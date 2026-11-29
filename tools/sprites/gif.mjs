@@ -4,6 +4,7 @@
 //
 //   node render.mjs growth-facility           (the preview must exist first)
 //   node gif.mjs growth-facility --out=../../spacelab/docs
+//   node gif.mjs stargate --showcase=blender --variants=active --step=1 --scale=0.4 --out=../../stargate/docs
 //     [--scale=0.5] (of the high-resolution sprite size) [--step=2] (building frames per GIF
 //     frame; the GIF still plays at game speed) [--variants=a,b]
 //
@@ -37,7 +38,10 @@ const browser = await chromium.launch({ channel: opt.channel ?? "chrome", headle
 const work = mkdtempSync(join(tmpdir(), "bte-gif-"));
 try {
   const page = await browser.newPage({ viewport: { width: 2400, height: 1400 } });
-  await page.goto(`${pathToFileURL(join(HERE, "out", `${name}-preview.html`)).href}?frame=0`);
+  const url = opt.showcase
+    ? `${pathToFileURL(join(HERE, `${name}-showcase.html`)).href}?out=${encodeURIComponent(opt.showcase)}&capture`
+    : `${pathToFileURL(join(HERE, "out", `${name}-preview.html`)).href}?frame=0`;
+  await page.goto(url);
   await page.waitForFunction(() => window.previewReady === true, null, { timeout: 60000 });
   const { variants, fps, periods, rect } = await page.evaluate(() => {
     const meta = window.SPRITE_META;
@@ -59,7 +63,7 @@ try {
     y1 = Math.min(H, Math.ceil(y1 + margin));
     return { variants: meta.variants ?? [], fps: meta.fps ?? 12, periods, rect: [x0, y0, x1 - x0, y1 - y0] };
   });
-  const chosen = opt.variants ? opt.variants.split(",") : variants;
+  const chosen = opt.variants ? opt.variants.split(",") : opt.showcase ? Object.keys(periods) : variants;
   mkdirSync(out, { recursive: true });
 
   for (const variant of chosen) {
@@ -69,7 +73,7 @@ try {
     for (let i = 0; i < count; i++) {
       const dataURL = await page.evaluate(([v, f, [x, y, w, h], s]) => {
         window.showFrame(v, f);
-        const panel = document.getElementById("panel-0");
+        const panel = document.getElementById("panel-0") ?? document.getElementById("view");
         const canvas = document.createElement("canvas");
         canvas.width = Math.round(w * s);
         canvas.height = Math.round(h * s);

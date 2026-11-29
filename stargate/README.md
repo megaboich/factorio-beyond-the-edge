@@ -8,7 +8,7 @@ A Stargate is a heavy portal installation built on a recessed concrete basin. An
 
 All three build stages (**Construction Site**, **Assembling Stargate**, and **Finished Stargate**) snap to the same 2×2 grid as railway tracks. Across the 14-tile width, the layout provides 4 tiles of side platform, a 2-tile rail lane, a 2-tile center median, a second 2-tile rail lane, and 4 tiles of side platform—allowing incoming and outgoing rails to connect flush against the south edge of the building.
 
-| Property | Construction Site | Assembling Stargate | Finished Stargate |
+| Property | <img src="../docs/icons/bte-stargate-construction-kit.png" width="48" height="48" alt=""><br>Construction Site | Assembling Stargate | Finished Stargate |
 | --- | --- | --- | --- |
 | **Dimensions** | 14×14 (2×2 rail grid) | 14×14 (2×2 rail grid) | 14×14 (2×2 rail grid) |
 | **Health** | 3,000 | 5,000 | 20,000 |
@@ -61,7 +61,11 @@ Once all 11 slots are full, the site consumes the materials and transitions into
 
 ## Operation and portal travel
 
-Opening a finished Stargate displays its control panel:
+When a Stargate opens, a blue veil gathers inward from the rim. Once it fills the ring, fine aqua ripples continue to cross its surface for as long as the portal stays open. Crossing this veil initiates a jump; crossing the bare concrete apron of a closed gate does not.
+
+![The open Stargate: aqua ripples cross the veil above the concrete approach](docs/stargate-active.gif)
+
+Selecting the finished gate opens its control panel:
 
 - **Name:** Assigned a generated designation on completion (such as *Abydos-417*) and freely renameable.
 - **Paired gate:** Unlocked by **Controllable Stargate Jumps**. Links the gate reciprocally with any other gate owned by the same force on the same or another planet (breaking any prior pairing on either gate). Pairing cannot be changed while a train is actively passing through an affected gate, and destroying a gate leaves its former partner unpaired.
@@ -103,7 +107,7 @@ For the complete capacitor formulas, exponential decay curves, and multi-gate sh
 
 ## Train station mode
 
-Researching **Stargate Rail Transit** enables the **Train station** selector in the gate window, installing ramped tracks across the basin and registering an internal train stop matching the gate's name:
+Researching **Stargate Rail Transit** enables the **Train station** selector in the gate window. Each layout installs ramped tracks across the basin and a train stop named after the gate. The stop sits on the last rail at the north edge, so approaching trains brake for a point well beyond the south entrance.
 
 - **Single track, bidirectional:** One central rail lane shared by northbound departures and southbound arrivals. Simple to connect, but a train cannot enter while another occupies the partner gate's single track; two trains waiting nose-to-nose at paired single-track gates will deadlock unless passing sidings are provided outside.
 - **Double track, right-hand or left-hand running:** Dedicated departure and arrival lanes spaced two tiles to either side of the center line (4 tiles center-to-center), supporting continuous simultaneous two-way rail traffic.

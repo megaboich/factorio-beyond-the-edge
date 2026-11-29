@@ -1293,13 +1293,14 @@ local steps = {
     end
     expect("two-track station shows the right chevrons, alarm lamps", layout(ra), 8)
     expect("left layout has its own chevrons", math.floor((layout(rb) - 1) / 3), 3)
-    expect("and three hidden behind the ring", #ra.find_entities_filtered({name = "bte-stargate-rail-hidden"}), 6)
+    expect("four hidden pieces per lane reach the north edge", #ra.find_entities_filtered({name = "bte-stargate-rail-hidden"}), 8)
     local station = remote.call("bte-stargate-test", "station", g1.unit_number)
     expect("the station is named after the gate", station.backer_name, remote.call("bte-stargate-test", "state", g1.unit_number).name)
-    expect("the station stands on the departure lane behind the ring", station.connected_rail and serpent.line(station.connected_rail.position), "{x = 3, y = -3}")
+    expect("the stop connects to the last departure rail inside the footprint", station.connected_rail and serpent.line(station.connected_rail.position), "{x = 3, y = -5}")
     remote.call("bte-stargate-test", "pair", g1.unit_number, g2.unit_number)
     -- Off at first, so the train waits at the station; and laid out as an earlier version would be.
     remote.call("bte-stargate-test", "set_enabled", g1.unit_number, false)
+    storage.old_station_id = station.unit_number
     remote.call("bte-stargate-test", "forget_layout", g1.unit_number)
     expect("an old layout has no hidden rails", #ra.find_entities_filtered({name = "bte-stargate-rail-hidden"}), 0)
     for _, s in pairs({ra, rb}) do
@@ -1351,9 +1352,10 @@ local steps = {
     local train = storage.pushed
     train.manual_mode = true
     train.speed = (train.front_stock.position.y < train.back_stock.position.y and 1 or -1) * 0.3
-    expect("an old layout gets its hidden rails back", #storage.ra.find_entities_filtered({name = "bte-stargate-rail-hidden", area = {{-8, -8}, {10, 10}}}), 6)
+    expect("an old layout gets its hidden rails back", #storage.ra.find_entities_filtered({name = "bte-stargate-rail-hidden", area = {{-8, -8}, {10, 10}}}), 8)
     local station = remote.call("bte-stargate-test", "station", storage.g1.unit_number)
-    expect("and its station moves behind the ring", station.connected_rail and station.connected_rail.position.y, -3)
+    expect("and its station moves to the last rail", station.connected_rail and station.connected_rail.position.y, -5)
+    expect("the upgrade preserves the train stop", station.unit_number, storage.old_station_id)
     local waiting = storage.ra.find_entities_filtered({name = "locomotive", area = {{2, 0}, {4, 80}}})[1]
     -- At the gate's entry signal, red while the gate cannot send: still heading for the station, so
     -- it never looks for a path beyond the gate.

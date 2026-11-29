@@ -36,7 +36,7 @@ The runner packages the mod, checks the ZIP excludes `tests/`, smoke-tests a fre
 **Trains** ([railway.md](railway.md))
 - that station mode lays rails, a named station, and its signals;
 - that it sends a crewed train with cargo, fluid, a group schedule, and its next stop across surfaces through two-track gates, and a hand-pushed train through single-track ones;
-- that it refuses a mode change with a train on the rails, and upgrades a gate laid out by an earlier version (hidden rails added, station moved to the edge);
+- that it refuses a mode change with a train on the rails, and that both new and upgraded gates connect their stop to the last rail inside the north edge, preserving the existing stop's unit number on upgrade;
 - that it keeps a train waiting at the gate's closed entry signal, in automatic mode, while the gate is off or the partner's exit block is occupied, and that each entry signal has its wired switch;
 - that it smashes the carriages that do not fit at a partner, including the last one sent when it stops still in the ring;
 - that an automatic train inside a gate whose partner cannot receive stops at the edge instead of driving into the ring, is sent once the gate is paired, and arrives in automatic mode; and that a train driven by hand into a closed gate is not taken;

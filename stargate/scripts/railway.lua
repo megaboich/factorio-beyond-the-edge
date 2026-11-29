@@ -36,8 +36,10 @@ local CENTER = 1
 -- edge (7) to the ring (2, ending a tile behind its plane), then hidden track behind it to RAIL_END,
 -- long enough for a carriage to pass wholly behind the veil.
 local RAIL_Y = {2, 4, 6}
-local HIDDEN_Y = {-4, -2, 0}
-local RAIL_END = -5
+local HIDDEN_Y = {-6, -4, -2, 0}
+local RAIL_END = HIDDEN_Y[1] - 1
+-- Keep the arrival pocket behind the veil; the extra northern rail is for approach braking.
+local ARRIVAL_END = -5
 local EDGE = 7
 -- The ring's plane. A carriage is taken once its rear has passed it, so it has driven in under the
 -- veil before it disappears. The art fades it by height; its centre never changes sprite order.
@@ -51,7 +53,7 @@ local REACH = 0.1
 -- rails behind the ring. A train brakes to stop there, so it still crosses the edge, where it is
 -- taken, at speed (it would stop with its front 1.4 tiles short of the rails' end).
 local STATION_DX = 2
-local STATION_Y = -4
+local STATION_Y = HIDDEN_Y[1]
 -- Lane offsets from the centre for each mode; the departure lane takes the station.
 local LAYOUTS = {
   single = {depart = 0, arrive = 0},
@@ -169,7 +171,7 @@ function Railway.can_enable(force)
 end
 
 -- The layout's version: gates built with an earlier one get the missing pieces and a moved station.
-local LAYOUT = 7
+local LAYOUT = 8
 
 -- Places the rails and station for record.railway, adding whatever is missing (after a configuration
 -- change, or a layout from an earlier version: then a train may stand on the rails, so nothing is
@@ -228,7 +230,8 @@ local function build(record)
   local at = {x = c.x + spec.depart + STATION_DX, y = c.y + STATION_Y}
   local station = record.station
   if station and station.valid and (station.position.x ~= at.x or station.position.y ~= at.y) then
-    station.destroy()
+    -- Move the existing stop so train limits, wiring and dispatcher references survive the upgrade.
+    if not station.teleport(at) then station.destroy() end
   end
   if not (record.station and record.station.valid) then
     station = surface.create_entity({name = STATION, position = at, direction = NORTH, force = gate.force,
@@ -489,16 +492,14 @@ local function half_length(name)
 end
 
 -- Where the next carriage of kind `name` appears: on the partner's arrival lane, its front at the
--- end of the hidden rails behind the ring (a vanilla locomotive's centre 3.5 tiles south of the rail
--- end, its rear still behind the ring's plane), so it drives out through the veil. After the first,
+-- back of the arrival pocket, still behind the ring's plane, so it drives out through the veil. After the first,
 -- each is placed exactly one coupling length behind the previous one, which room() lets move at
 -- least that far first: at speed it has moved up to a tick's travel further, and a clone placed at
 -- the rail end then would not couple.
 local function spawn_position(target, name, last)
   local c = center(target)
-  -- Half a tile further south than the hidden rails' end allows, so no part of the carriage shows
-  -- above the ring's top on screen; it still lies wholly behind the veil.
-  local y = c.y + RAIL_END + half_length(name) - 0.5
+  -- Keep the half-tile offset tuned to the artwork, independent of the station's braking target.
+  local y = c.y + ARRIVAL_END + half_length(name) - 0.5
   if last and last.valid then
     y = math.max(y, last.position.y - half_length(last.name) - half_length(name))
   end
@@ -514,7 +515,7 @@ local function room(transfer, target, name)
     return last.position.y - spawn.y >= half_length(last.name) + half_length(name) - 0.01
   end
   return target.entity.surface.count_entities_filtered({type = ROLLING_STOCK,
-    area = lane_area(target, layout(target).arrive, RAIL_END - 0.5, RAIL_END + 2 * half_length(name) + 0.5), limit = 1}) == 0
+    area = lane_area(target, layout(target).arrive, ARRIVAL_END - 0.5, ARRIVAL_END + 2 * half_length(name) + 0.5), limit = 1}) == 0
 end
 
 -- Whether `car` came out of `record`'s gate less than GUARD_TICKS ago. Guards are kept per gate:

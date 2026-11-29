@@ -489,6 +489,21 @@ $("transfer").onclick = () => { state.transfer = { at: state.time }; };
 $("train").onclick = () => { state.train = { at: state.time, gone: [], flash: [], come: [] }; };
 $("pause").onclick = () => { state.paused = !state.paused; $("pause").textContent = state.paused ? "▶" : "⏸"; };
 
-load().then(() => { refreshButtons(); requestAnimationFrame(tick); window.previewReady = true; })
+load().then(() => {
+  refreshButtons();
+  if (new URLSearchParams(location.search).has("capture")) {
+    // Let gif.mjs sample exact game frames, using the same layer order and tints as this view.
+    resize();
+    const meta = metas.stargate;
+    window.previewInfo = { W, H, TILE, periods: { active: meta.sheets["glow-veil-front"].frame_count } };
+    window.SPRITE_META = meta;
+    window.showFrame = (variant, index) => {
+      setGate(variant, 0);
+      state.time = index / meta.fps;
+      frame(0);
+    };
+  } else requestAnimationFrame(tick);
+  window.previewReady = true;
+})
   .catch((e) => { $("error").textContent = `${e.message}\n\nRender first, from tools/sprites/:\n  node render.mjs stargate-site stargate-stage1 stargate-stage2 stargate-stage3 stargate-stage4 stargate-stage5 stargate stargate-ruin`; });
 </script>

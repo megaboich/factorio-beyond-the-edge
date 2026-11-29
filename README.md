@@ -50,7 +50,12 @@ Full mechanics, formulas, and circuit controls: [Warp Drive manual](warp-drive/R
 
 ## Beyond the Edge: Stargate
 
-**Stargate** introduces interplanetary portals integrated directly with the planetary rail grid. A rocket-portable **Stargate Construction Kit** establishes a ground construction site that consumes bulk late-game materials and assembles into a permanent gate. Progression moves from an uncontrolled experimental jump into uncharted territory, to reciprocal gate pairing across planets, and finally to **Train station** mode—allowing manual and automatic trains (including **LTN** and **Cybersyn 2** multi-hop schedules) to run directly between worlds carriage by carriage.
+<table>
+  <tr><th>Active Stargate</th></tr>
+  <tr><td align="center"><a href="stargate/README.md#operation-and-portal-travel"><img src="stargate/docs/stargate-active.gif" alt="An open Stargate with a rippling blue veil" width="200"></a></td></tr>
+</table>
+
+**Stargate** adds planetary portals that develop from experimental transport devices into links between rail networks. The first uncontrolled jump opens the way to gate pairing, establishing fixed routes for travel on foot or by vehicle. Tanks and Spidertrons cross with their crews, equipment, and cargo intact. **Stargate Rail Transit** extends those routes to whole trains, with a choice of one bidirectional track or separate arrival and departure tracks. Automated freight services can cross several planets on a single schedule; **LTN** and **Cybersyn 2** also support deliveries through multiple gate pairs.
 
 Full mechanics, power figures, and railway rules: [Stargate manual](stargate/README.md) · [Future campaign integration plan](stargate/PLAN.md).
 
