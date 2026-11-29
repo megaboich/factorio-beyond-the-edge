@@ -50,7 +50,11 @@ local BARRIERS = {
 local CAPACITOR = "bte-stargate-capacitor"
 local BODY = "bte-stargate-body"
 local TOP = "bte-stargate-top"
+-- The veil's back part, under every entity, and its front part over them all (prototypes/entities.lua).
 local VEIL = {veil = "bte-stargate-veil", veil_top = "bte-stargate-veil-top"}
+-- The open veil's loop (prototypes/entities.lua): VEIL_FRAMES frames every VEIL_TICKS ticks, one
+-- companion variation per starting frame.
+local VEIL_FRAMES, VEIL_TICKS = 48, 192
 -- The open veil's cyan light on its surroundings, centred where the veil's middle is drawn: the
 -- ring's centre stands 2.8 tiles high on the ring's line, about 1.6 tiles up on screen.
 local VEIL_LIGHT = {sprite = "utility/light_medium", scale = 5, intensity = 0.55, color = {0.2, 0.8, 1}}
@@ -285,14 +289,14 @@ local function remove_companions(record)
     end
   end
   record.veil_fx = nil
-  for _, key in pairs({"body", "top", "veil", "veil_top", "veil_light", "lights", "lights_high", "tracks", "frost", "map"}) do
+  for _, key in pairs({"body", "top", "veil", "veil_top", "veil_light", "lights", "lights_high", "map"}) do
     if record[key] and record[key].valid then
       record[key].destroy()
     end
   end
   record.capacitor, record.capacitor_idle = nil, nil
   record.body, record.lights, record.lights_high, record.lights_state, record.top = nil, nil, nil, nil, nil
-  record.veil, record.veil_top, record.veil_light, record.tracks, record.map = nil, nil, nil, nil, nil
+  record.veil, record.veil_top, record.veil_light, record.map = nil, nil, nil, nil
 end
 
 -- The gate's store is a power bank (scripts/power_bank.lua, a copy of Warp Drive's; see
@@ -527,51 +531,12 @@ function Gate.circuit_allows(record)
   return not (behavior and behavior.circuit_enable_disable and behavior.disabled and Gate.wired(record))
 end
 
--- The building and its status lights (prototypes/entities.lua): bte-stargate-body on the ring's
--- line, so Factorio draws characters behind the ring under it and those in front over it, and
--- bte-stargate-top, the upper arc again, over spidertrons. Variation 1 has cyan lights, 2 red.
--- Created on demand, so gates from earlier versions get them and lose the render objects they drew.
-local TRACK_MODES = {single = 1, right = 2, left = 2}
--- The track companion's picture: one track, or two with chevrons for each layout.
-local TRACK_PICTURES = {single = 1, right = 2, left = 3}
+-- Ground layouts each have cyan, alarm and frozen variations (prototypes/entities.lua).
+-- Open/close changes the veil alone; the wall under the fading surface never changes layer.
+local LAYOUT = {single = 1, right = 2, left = 3}
 local function show_body(record, red)
-  -- The station's track (scripts/railway.lua) is a companion of its own, and the body's picture for
-  -- it has the track cut out where it crosses the ring's lower arc (prototypes/entities.lua).
-  local mode = TRACK_MODES[record.railway] or 0
-  local frozen = record.frozen
-  -- Frozen, the building, the arc, and the floor show their frosted pictures, lamps dark.
-  local variation = frozen and 7 + mode or mode * 2 + (red and 2 or 1)
-  local frost = record.frost
-  if frozen and not (frost and frost.valid) then
-    local c = center(record)
-    frost = record.entity.surface.create_entity({name = "bte-stargate-floor-frost", position = {c.x, c.y + RING_Z},
-      force = record.entity.force, create_build_effect_smoke = false})
-    frost.destructible = false
-    record.frost = frost
-  elseif not frozen and frost then
-    if frost.valid then
-      frost.destroy()
-    end
-    record.frost = nil
-  end
-  local tracks = record.tracks
-  if mode == 0 or not (tracks and tracks.valid) then
-    if tracks and tracks.valid and mode == 0 then
-      tracks.destroy()
-    end
-    record.tracks = nil
-    if mode > 0 then
-      local c = center(record)
-      tracks = record.entity.surface.create_entity({name = "bte-stargate-tracks", position = {c.x, c.y + RING_Z},
-        force = record.entity.force, create_build_effect_smoke = false})
-      tracks.destructible = false
-      record.tracks = tracks
-    end
-  end
-  local picture = TRACK_PICTURES[record.railway]
-  if record.tracks and record.tracks.graphics_variation ~= picture then
-    record.tracks.graphics_variation = picture
-  end
+  local state = record.frozen and 3 or red and 2 or 1
+  local variation = 3 * (LAYOUT[record.railway] or 0) + state
   for key, name in pairs({body = BODY, top = TOP}) do
     local entity = record[key]
     -- Earlier versions kept a render object under `top`.
@@ -595,15 +560,70 @@ local function show_body(record, red)
       entity.destructible = false
       record[key] = entity
     end
-    local wanted = key == "body" and variation or (frozen and 3 or red and 2 or 1)
+    local wanted = key == "body" and variation or state
     if entity.graphics_variation ~= wanted then
       entity.graphics_variation = wanted
     end
   end
 end
 
--- Plays the portal forming or collapsing once (prototypes/entities.lua, 4 ticks a frame), its lower
--- half with objects and its upper half over spidertrons, like the veil companions.
+-- The waves of the portal forming (prototypes/entities.lua, bte-stargate-wave): one ring starting
+-- each of WAVES ticks after the gate opens, as the opening's flash fades, eased out over WAVE_TICKS
+-- from a speck at the veil's middle to WAVE_SCALE times the veil, some 30 % beyond the building, and
+-- fading as it goes, or gone as the gate closes. Scaled every tick by Gate.update_waves while any
+-- run; stargate-showcase.html plays the same.
+local WAVES, WAVE_TICKS, WAVE_SCALE = {93, 108, 123}, 84, 1.95
+
+local function start_waves(record)
+  storage.waves = storage.waves or {}
+  storage.waves[#storage.waves + 1] = {entity = record.entity, from = game.tick, objects = {}}
+end
+
+function Gate.waves_running()
+  return storage.waves ~= nil and next(storage.waves) ~= nil
+end
+
+function Gate.update_waves()
+  local tick = game.tick
+  local offset = prototypes.mod_data["bte-stargate-wave"].data.offset
+  for i = #storage.waves, 1, -1 do
+    local run = storage.waves[i]
+    -- A gate closing (disabled by script) ends its waves with it.
+    local live = run.entity.valid and not run.entity.disabled_by_script
+    local done = true
+    for n, start in pairs(WAVES) do
+      local p = (tick - run.from - start) / WAVE_TICKS
+      local object = run.objects[n]
+      if live and p >= 0 and p < 1 then
+        done = false
+        if not (object and object.valid) then
+          object = rendering.draw_sprite({sprite = "bte-stargate-wave", surface = run.entity.surface,
+            target = {entity = run.entity, offset = offset}, render_layer = "air-object"})
+          run.objects[n] = object
+        end
+        local scale = 0.05 + (WAVE_SCALE - 0.05) * (1 - (1 - p) ^ 2)
+        local alpha = math.min(1, p / 0.08) * (1 - p) ^ 1.6
+        object.x_scale, object.y_scale = scale, scale
+        -- Additive: premultiplied, so every channel fades.
+        object.color = {alpha, alpha, alpha, alpha}
+      else
+        if object and object.valid then
+          object.destroy()
+        end
+        run.objects[n] = nil
+        if live and p < 0 then
+          done = false
+        end
+      end
+    end
+    if done then
+      table.remove(storage.waves, i)
+    end
+  end
+end
+
+-- Plays the portal forming or collapsing once (prototypes/entities.lua, 4 ticks a frame), its back
+-- part under every entity and its front part over them all, like the veil companions.
 local TRANSITIONS = {opening = {frames = 32, ticks = 128}, closing = {frames = 18, ticks = 72}}
 local function play_transition(record, name)
   for _, fx in pairs(record.veil_fx or {}) do
@@ -614,9 +634,10 @@ local function play_transition(record, name)
   local spec = TRANSITIONS[name]
   local speed = 1 / 4
   record.veil_fx = {}
-  for part, layer in pairs({[""] = "object", ["-high"] = "elevated-object"}) do
+  -- The back part under every entity and the front part over them all, as the open veil's companions.
+  for part, layer in pairs({[name] = "lower-object-above-shadow", [name .. "-high"] = "elevated-higher-object"}) do
     record.veil_fx[#record.veil_fx + 1] = rendering.draw_animation({
-      animation = "bte-stargate-" .. name .. part, target = record.entity, surface = record.entity.surface,
+      animation = "bte-stargate-" .. part, target = record.entity, surface = record.entity.surface,
       render_layer = layer, animation_speed = speed,
       -- Starts on the first frame whatever the tick.
       animation_offset = (spec.frames - (game.tick * speed) % spec.frames) % spec.frames,
@@ -625,12 +646,13 @@ local function play_transition(record, name)
   end
 end
 
--- The open portal's veil (prototypes/entities.lua): two companions on the ring's line, the lower
--- part sorted with characters and the upper drawn over spidertrons, present only while open, once
+-- The open portal's veil (prototypes/entities.lua): two companions on the ring's line, its back
+-- part under every entity and its front part over them all, present only while open, once
 -- the opening animation has played (record.veil_from); closing plays its collapse instead.
 local function show_veil(record, was_open)
   if record.open and not was_open then
     play_transition(record, "opening")
+    start_waves(record)
   elseif was_open and not record.open then
     play_transition(record, "closing")
   end
@@ -643,7 +665,17 @@ local function show_veil(record, was_open)
         name = name, position = {c.x, c.y + RING_Z}, force = gate.force, create_build_effect_smoke = false
       })
       entity.destructible = false
+      -- The variation whose loop shows its first frame now (its frame is the tick's, at
+      -- VEIL_FRAMES / VEIL_TICKS a tick), which the opening's last frame leads into; the opening
+      -- itself stops here, so the two never overlap.
+      entity.graphics_variation = math.floor(game.tick * VEIL_FRAMES / VEIL_TICKS) % VEIL_FRAMES + 1
       record[key] = entity
+      for _, fx in pairs(record.veil_fx or {}) do
+        if fx.valid then
+          fx.destroy()
+        end
+      end
+      record.veil_fx = nil
     elseif not record.open and entity then
       if entity.valid then
         entity.destroy()
@@ -1009,6 +1041,14 @@ end
 function Gate.update(enter)
   local now = game.tick
   local gates = storage.gates
+  -- Same-version installs do not raise on_configuration_changed. Even an idle, disabled gate
+  -- must select its new layout once; Factorio already removed the obsolete companion prototypes.
+  if not storage.flat_gate_art then
+    for _, record in pairs(gates) do
+      record.shown, record.tracks, record.frost = nil, nil, nil
+    end
+    storage.flat_gate_art = true
+  end
   for _, record in pairs(gates) do
     -- A switched-off gate is looked at too when it freezes or thaws, for its pictures.
     if record.entity.valid and (record.enabled or record.open or not record.shown or record.entity.frozen ~= record.frozen) then

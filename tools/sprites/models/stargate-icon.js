@@ -3,6 +3,7 @@
 // A chunky segmented ring with bright clamp lights and an open, glowing veil, between two plain
 // towers on a concrete deck with a hazard rim. Units are tiles; x east, y up, z south.
 import * as THREE from "three";
+import { veilValue } from "../lib/stargate-parts.js";
 
 const TAU = Math.PI * 2;
 const DECK = 0.5;
@@ -12,8 +13,8 @@ const OUTER = 4.5;
 const DEPTH = 1.1;
 const CLAMPS = 9;
 
-/** One still of the open veil: concentric blue ripples brightening to a white-cyan core and rim. */
-function veilTexture() {
+/** One still of the building's open veil, coloured for an icon's self-lit, opaque surface. */
+export function veilTexture() {
   const size = 256;
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = size;
@@ -24,20 +25,16 @@ function veilTexture() {
       const x = (px + 0.5) / size * 2 - 1, y = (py + 0.5) / size * 2 - 1;
       const r = Math.hypot(x, y);
       if (r > 1) continue;
-      const a = Math.atan2(y, x);
-      // Three broad ripples, slightly swirled, so they still read at 32 px.
-      let v = 0.35 + 0.35 * r ** 2;
-      v += 0.2 * (0.5 + 0.5 * Math.cos((r * 3 + 0.04 * Math.sin(3 * a)) * TAU)) * (1 - r * 0.4);
-      v += 0.6 * Math.exp(-r * r * 16);
-      v += 0.4 * Math.exp(-(((1 - r) / 0.08) ** 2));
-      v = Math.min(1.3, v);
+      const v = Math.min(1.3, veilValue(x, y, 0.15));
       const hot = Math.max(0, (v - 0.75) / 0.55);
       const cyan = Math.max(0, (v - 0.3) / 0.7);
+      const pool = Math.max(0, 1 - cyan);
       const i = (py * size + px) * 4;
-      image.data[i] = Math.min(255, 20 + 40 * cyan + 200 * hot);
-      image.data[i + 1] = Math.min(255, 70 + 160 * cyan + 30 * hot);
-      image.data[i + 2] = Math.min(255, 190 + 65 * Math.min(1, v));
-      image.data[i + 3] = 255;
+      // Keep the troughs electric blue and carry aqua through the crests, even at inventory size.
+      image.data[i] = 9 + 25 * cyan + 108 * hot + 9 * pool;
+      image.data[i + 1] = 78 + 182 * cyan + 35 * hot + 15 * pool;
+      image.data[i + 2] = 172 + 85 * Math.min(1, v) + 13 * pool;
+      image.data[i + 3] = 255 * Math.min(1, (1 - r) * 40);
     }
   }
   ctx.putImageData(image, 0, 0);

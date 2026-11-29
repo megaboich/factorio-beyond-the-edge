@@ -36,7 +36,7 @@ data:extend({
     icons = {
       base_icon,
       badge("__space-age__/graphics/icons/quantum-processor.png", {-42, 42}),
-      badge("__base__/graphics/icons/beacon.png", {42, 42})
+      badge("__base__/graphics/icons/radar.png", {42, 42})
     },
     prerequisites = {"bte-stargate-experimental-gates"},
     -- Shown but closed until the force's first jump through an unpaired gate, when scripts/gate.lua

@@ -18,7 +18,7 @@ rail.collision_mask = {layers = {rail = true}}
 rail.corpse = nil
 rail.fast_replaceable_group = nil
 rail.next_upgrade = nil
--- Never drawn: the gate draws its own track (bte-stargate-tracks, prototypes/entities.lua) on a ramp
+-- Never drawn: the gate draws its own track (the ground picture, prototypes/entities.lua) on a ramp
 -- that the game's rails, below the gate's floor, could not follow. `zero` is under the ground.
 rail.pictures.render_layers = {stone_path_lower = "zero", stone_path = "zero", tie = "zero", screw = "zero", metal = "zero"}
 

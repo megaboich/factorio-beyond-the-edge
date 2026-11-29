@@ -4,7 +4,7 @@
 --   bte-stargate-assembling          the gate going up over a minute, through one picture per stage
 --   bte-stargate                     the finished gate; cannot be mined or deconstructed, only destroyed
 -- Sprites are rendered by tools/sprites (models/stargate*.js): main, shadow, and additive glow-lights,
--- and for the finished gate the animated glow-veil shown while the portal is open.
+-- and for the finished gate the animated veil shown while the portal is open.
 --
 -- The finished gate is an assembling machine running a hidden recipe with no ingredients or results
 -- (prototypes/recipes.lua) on a void energy source. That gives it a circuit connection with the
@@ -73,8 +73,9 @@ local footprint = {
   drawing_box_vertical_extension = 9
 }
 
--- The veil: VEIL_FRAMES frames that loop once every 64 ticks, matching models/stargate.js.
-local VEIL_FRAMES = 16
+-- The veil: VEIL_FRAMES frames that loop once every VEIL_TICKS ticks, matching models/stargate.js.
+local VEIL_FRAMES = 48
+local VEIL_TICKS = 192
 
 -- At the foot of the west tower's front face; one per direction, though the gate never rotates.
 local connector = {
@@ -197,15 +198,8 @@ data:extend({
       audible_distance_modifier = 1.5,
       max_sounds_per_prototype = 3
     },
-    -- People and vehicles move through the gate, so its picture is split (models/stargate.js): the
-    -- concrete floor is the integration patch, drawn under everything (on `floor`, so rails laid
-    -- through the gate later draw over it), and the building itself with its lights is
-    -- bte-stargate-body, a companion standing on the ring's line, as is the veil. The gate keeps the shadow.
-    graphics_set = {
-      animation = {layers = {sprite(gate_sprites .. "shadow", {draw_as_shadow = true})}},
-      integration_patch = sprite(gate_sprites .. "floor", {}),
-      integration_patch_render_layer = "floor"
-    }
+    -- The ground-layer companion owns the layout; the machine itself casts only the shadow.
+    graphics_set = {animation = {layers = {sprite(gate_sprites .. "shadow", {draw_as_shadow = true})}}}
   })
 })
 
@@ -241,33 +235,21 @@ data:extend({
   barrier("bte-stargate-rack-block", 0.8, 1.3)
 })
 
--- The gate's building and status lights, placed by scripts/gate.lua on the ring's line, BODY tiles
--- south of the gate's centre. Factorio draws objects in order of position, so a character behind
--- the ring is drawn before this and passes under the whole ring, lights and all, and one in front is
--- drawn after it and covers it; with the picture on the gate itself, sorted by the gate's position
--- three tiles north of the ring, characters between the two were drawn over the ring.
---
--- Spidertron bodies are drawn later than every ordinary object (render layer `under-elevated`), so
--- the ring's upper arc and its lights are drawn once more by bte-stargate-top, on `elevated-object`,
--- as Space Age draws elevated rails and the trains on them: over spidertrons wherever they stand.
--- Nobody in front of the ring reaches the arc on screen (models/stargate.js, TOP), so characters
--- are unaffected. The body's lights leave out the arc's, so none is drawn twice.
---
--- Variation 1 of each has cyan lights, 2 red (scripts/gate.lua sets graphics_variation).
+-- Keep the existing ring anchor so all companion sheets use the same shift. Only the arch
+-- draws above travellers; neither the body nor the veil sorts against them by position.
 local BODY = 2
-local function companion_picture(picture, lights)
-  local layers = {}
-  for _, layer in pairs({
-    {picture, {}},
-    {lights, {blend_mode = "additive", draw_as_glow = true}}
-  }) do
-    local options = layer[2]
-    options.scale, options.priority, options.shift = 0.5, "high", {0, -BODY}
-    layers[#layers + 1] = util.sprite_load(gate_sprites .. layer[1], options)
-  end
-  return {layers = layers}
+local function part(name, options)
+  options = options or {}
+  options.scale, options.priority, options.shift = 0.5, "high", {0, -BODY}
+  return util.sprite_load(gate_sprites .. name, options)
 end
-local function companion(name, render_layer, picture, lights)
+
+local function lamps(name, alarm)
+  return part(name, {blend_mode = "additive", draw_as_glow = true,
+    tint = alarm and {255, 42, 26} or {47, 210, 255}})
+end
+
+local function companion(name, render_layer, picture)
   local entity = {
     type = "simple-entity-with-owner",
     name = name,
@@ -286,60 +268,61 @@ local function companion(name, render_layer, picture, lights)
     render_layer = render_layer,
     random_variation_on_create = false
   }
-  if lights == "track" then
-    -- The station track (scripts/railway.lua): variation 1 one track, 2 and 3 two tracks with
-    -- chevrons for the "right" and "left" layouts, pointing the way each lane's trains run.
-    local function track(name)
-      return util.sprite_load(gate_sprites .. name, {scale = 0.5, priority = "high", shift = {0, -BODY}})
-    end
-    entity.pictures = {
-      {layers = {track("rails-single")}},
-      {layers = {track("rails-double"), track("chevrons-right")}},
-      {layers = {track("rails-double"), track("chevrons-left")}}
-    }
-  elseif lights == "frozen" then
-    -- One frozen picture (the floor's frost).
-    entity.pictures = {{layers = {util.sprite_load(gate_sprites .. picture,
-      {scale = 0.5, priority = "high", shift = {0, -BODY}})}}}
-  elseif lights and picture == "main" then
-    -- Cyan and red, for no station track, one track, and two tracks: the station's pictures have the
-    -- track cut out of the building where it runs over the ring's lower arc, and their lights hidden
-    -- behind it. Variation (mode * 2) + 1 is cyan, + 2 red, mode 0 none, 1 one track, 2 two tracks.
-    -- Variations 7 to 9 are the three frozen, lamps dark, for modes 0 to 2.
+  if picture == "main" then
+    -- Three states share one ground image per layout. Both double-track layouts use
+    -- the same base and add only their small direction arrows, including while frozen.
     entity.pictures = {}
-    for _, suffix in pairs({"", "-single", "-double"}) do
-      entity.pictures[#entity.pictures + 1] = companion_picture(picture .. suffix, lights .. suffix)
-      entity.pictures[#entity.pictures + 1] = companion_picture(picture .. suffix, lights:gsub("^glow%-lights", "glow-lights-red") .. suffix)
+    for _, layout in ipairs({{"main"}, {"main-single"}, {"main-double", "chevrons-right"}, {"main-double", "chevrons-left"}}) do
+      for state = 1, 3 do
+        local suffix = layout[1]:sub(5)
+        local layers
+        if state == 3 then
+          layers = {part("frost")}
+          if suffix ~= "" then layers[2] = part("frozen-ramp" .. suffix) end
+        else
+          layers = {part(layout[1]), lamps("glow-lights" .. suffix, state == 2)}
+        end
+        if layout[2] then layers[#layers + 1] = part(layout[2]) end
+        entity.pictures[#entity.pictures + 1] = {layers = layers}
+      end
     end
-    for _, suffix in pairs({"", "-single", "-double"}) do
-      entity.pictures[#entity.pictures + 1] = {layers = {util.sprite_load(gate_sprites .. picture .. suffix .. "-frozen",
-        {scale = 0.5, priority = "high", shift = {0, -BODY}})}}
-    end
-  elseif lights then
-    -- Cyan, red, and frozen (3).
-    entity.pictures = {companion_picture(picture, lights), companion_picture(picture, lights:gsub("^glow%-lights", "glow-lights-red")),
-      {layers = {util.sprite_load(gate_sprites .. picture .. "-frozen", {scale = 0.5, priority = "high", shift = {0, -BODY}})}}}
+  elseif picture == "top" then
+    entity.pictures = {{layers = {part("top"), lamps("glow-lights-high", false)}},
+      {layers = {part("top"), lamps("glow-lights-high", true)}}, {layers = {part("top-frozen")}}}
   else
-    -- The open portal's veil, VEIL_FRAMES frames looping once every 64 ticks (models/stargate.js).
-    entity.animations = {util.sprite_load(gate_sprites .. picture, {
-      frame_count = VEIL_FRAMES, animation_speed = VEIL_FRAMES / 64, blend_mode = "additive", draw_as_glow = true,
-      scale = 0.5, priority = "high", shift = {0, -BODY}
-    })}
+    -- Phase variations all reuse the same sheets. The first loop frame follows the opening.
+    local speed = VEIL_FRAMES / VEIL_TICKS
+    local options = {scale = 0.5, priority = "high", shift = {0, -BODY}, animation_speed = speed, draw_as_glow = true}
+    entity.random_variation_on_create = false
+    entity.animations = {}
+    for start = 0, VEIL_FRAMES - 1 do
+      local sequence, still = {}, {}
+      for frame = 0, VEIL_FRAMES - 1 do
+        sequence[frame + 1] = (frame - start) % VEIL_FRAMES + 1
+        still[frame + 1] = 1
+      end
+      local layers = {
+        util.sprite_load(gate_sprites .. "cover-veil-" .. picture, util.merge({options, {frame_count = 1, frame_sequence = still}})),
+        util.sprite_load(gate_sprites .. "glow-veil-" .. picture,
+          util.merge({options, {frame_count = VEIL_FRAMES, frame_sequence = sequence, blend_mode = "additive"}}))
+      }
+      entity.animations[start + 1] = {layers = layers}
+    end
   end
   return entity
 end
--- The veil is split at the same height as the ring: its lower part sorts with characters like the
--- body, so legs and people behind the ring are drawn under it, and its upper part is drawn with the
--- upper arc over spidertron bodies. scripts/gate.lua places both only while the portal is open.
+-- The veil is drawn twice, whole: a back part under every entity, over the track and the floor,
+-- and a front part over every entity, its cover clear over the bottom 10% and opaque from 90% of
+-- the way up, with the light split between them in the same proportion (models/stargate.js,
+-- lib/stargate-parts.js veilFront). Seen from the game's camera, what lies behind the ring shows
+-- higher up the veil, so it fades into the portal under the front part, while things in front of
+-- the ring overlap only the thin bottom of its gradient; neither part sorts with entities, so the
+-- veil has no seam. scripts/gate.lua places both only while the portal is open.
 data:extend({
-  companion("bte-stargate-body", "object", "main", "glow-lights"),
-  companion("bte-stargate-top", "elevated-object", "top", "glow-lights-high"),
-  companion("bte-stargate-veil", "object", "glow-veil"),
-  companion("bte-stargate-veil-top", "elevated-object", "glow-veil-high"),
-  -- Above the gate's floor and the ground, under trains and everything else.
-  companion("bte-stargate-tracks", "floor-mechanics", nil, "track"),
-  -- The frozen floor, over the gate's own floor and under its station track.
-  companion("bte-stargate-floor-frost", "floor-mechanics-under-corpse", "floor-frozen", "frozen")
+  companion("bte-stargate-body", "floor-mechanics", "main"),
+  companion("bte-stargate-top", "elevated-object", "top"),
+  companion("bte-stargate-veil", "lower-object-above-shadow", "back"),
+  companion("bte-stargate-veil-top", "elevated-higher-object", "front")
 })
 
 -- The construction site's frozen picture, placed by scripts/construction.lua over a site whose
@@ -394,25 +377,38 @@ data:extend({{
 }})
 
 -- The portal forming and collapsing (models/stargate.js), played once by scripts/gate.lua as it opens
--- and closes, each split at the ring's centre like the veil. Each frame lasts four ticks; the opening
+-- and closes, each in a back and a front part like the veil. Each frame lasts four ticks; the opening
 -- holds its last frame two more, to cover the wait for the veil companions (Gate.update, 3 ticks).
 local transitions = {}
 for _, spec in pairs({{"opening", 30, 2}, {"closing", 18, 0}}) do
   local name, frames, hold = spec[1], spec[2], spec[3]
-  for _, part in pairs({"", "-high"}) do
-    local animation = sprite(gate_sprites .. "glow-" .. name .. part, {
-      frame_count = frames, blend_mode = "additive", draw_as_glow = true
-    })
-    animation.type = "animation"
-    animation.name = "bte-stargate-" .. name .. part
-    animation.frame_sequence = {}
-    for frame = 1, frames + hold do
-      animation.frame_sequence[frame] = math.min(frame, frames)
-    end
-    transitions[#transitions + 1] = animation
+  local sequence = {}
+  for frame = 1, frames + hold do
+    sequence[frame] = math.min(frame, frames)
+  end
+  -- The back and front parts, as the open veil's, each its cover and its light.
+  for part, suffix in pairs({back = "", front = "-high"}) do
+    local options = {frame_count = frames, frame_sequence = sequence, draw_as_glow = true}
+    transitions[#transitions + 1] = {type = "animation", name = "bte-stargate-" .. name .. suffix, layers = {
+      sprite(gate_sprites .. "cover-" .. name .. "-" .. part, util.table.deepcopy(options)),
+      sprite(gate_sprites .. "glow-" .. name .. "-" .. part, util.merge({options, {blend_mode = "additive"}}))
+    }}
   end
 end
 data:extend(transitions)
+
+-- The waves of the portal forming (models/stargate.js, glow-wave): one ring of light the size of the
+-- veil, which scripts/gate.lua draws several times as the opening's flash fades, each scaled up from
+-- the middle past the building and fading. Its scale must not move its centre, so the sprite has no
+-- shift; the veil's centre, relative to the gate's position, goes to the script as mod-data.
+local wave_sheet = require("__bte-stargate__/graphics/entity/stargate/stargate-glow-wave")
+data:extend({
+  util.sprite_load(gate_sprites .. "glow-wave", {
+    type = "sprite", name = "bte-stargate-wave", multiply_shift = 0,
+    blend_mode = "additive", draw_as_glow = true, scale = 0.5, priority = "high"
+  }),
+  {type = "mod-data", name = "bte-stargate-wave", data = {offset = {1 + wave_sheet.shift[1], 1 + wave_sheet.shift[2]}}}
+})
 
 -- The veil's reaction to a traveller: PASSAGE_FRAMES frames over TRANSIT_TICKS, drawn once over the
 -- open gate by scripts/transfer.lua (models/stargate.js, glow-passage).

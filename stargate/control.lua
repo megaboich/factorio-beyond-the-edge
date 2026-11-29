@@ -155,8 +155,8 @@ script.on_nth_tick(Gate.TRANSFER_TICKS, function()
   Gate.update(Transfer.start)
   Railway.check()
 end)
--- Gates charge every tick. Ripples, arrivals, and the run out of the ring are timed per tick, but only
--- while someone travels.
+-- Gates charge every tick. Ripples, arrivals, the run out of the ring, and the waves of a gate opening
+-- are timed per tick, but only while someone travels or a gate opens.
 script.on_event(defines.events.on_tick, function()
   Gate.collect()
   if (storage.transfers and next(storage.transfers)) or (storage.exits and next(storage.exits)) then
@@ -164,6 +164,9 @@ script.on_event(defines.events.on_tick, function()
   end
   if Railway.active() then
     Railway.update()
+  end
+  if Gate.waves_running() then
+    Gate.update_waves()
   end
 end)
 

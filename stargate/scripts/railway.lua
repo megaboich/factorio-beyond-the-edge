@@ -40,7 +40,7 @@ local HIDDEN_Y = {-4, -2, 0}
 local RAIL_END = -5
 local EDGE = 7
 -- The ring's plane. A carriage is taken once its rear has passed it, so it has driven in under the
--- veil (sorted behind the ring's body companion once its centre is past) before it disappears.
+-- veil before it disappears. The art fades it by height; its centre never changes sprite order.
 local RING_PLANE = 2
 -- Tiles a carriage waiting for room at the partner may roll on behind the ring before the train is
 -- stopped.
@@ -577,7 +577,8 @@ local function splash(record, dx, sound)
   local speed = SPLASH_FRAMES / SPLASH_TICKS
   rendering.draw_animation({
     animation = "bte-stargate-splash", target = {gate.position.x + dx, gate.position.y}, surface = gate.surface,
-    render_layer = "higher-object-above", animation_speed = speed,
+    -- Over the veil's front part (elevated-higher-object), which would dim it.
+    render_layer = "explosion", animation_speed = speed,
     animation_offset = (SPLASH_FRAMES - (game.tick * speed) % SPLASH_FRAMES) % SPLASH_FRAMES, time_to_live = SPLASH_TICKS
   })
   local c = center(record)

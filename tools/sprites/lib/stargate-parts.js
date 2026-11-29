@@ -19,7 +19,7 @@
 //   complete  the finished gate: clamps and lights on the ring, lights on, markings; the tape is gone
 // Nothing but the finished gate lights up: before that its lamps are dark.
 // Lit parts carry `userData.glow = {layer: "lights"}`, exported as `glow-lights`; the earlier states have none.
-// Their material is also tagged "light", so the finished model can re-render them red (glow-lights-red).
+// The finished model isolates these lamps as neutral masks for the cyan and red status tints.
 // The finished gate also holds the veil, the active portal's light (tag "veil", see veil() and drawVeil()).
 import * as THREE from "three";
 import { factorioTexture, textured } from "./textures.js";
@@ -34,8 +34,8 @@ const GROUND = 0.08;
 const DECK = -0.6;
 const TRENCH = -2.9;
 // The ring stands this far south of the platform's centre, so its height does not pile up over the
-// back of the building on screen. The trench spans the ring along z; its south side is a slope, so the
-// camera (looking north and down) can see the ring's lowest point over it.
+// back of the building on screen. The low bed under the ring rises to the north rim over the full
+// rear apron; the shorter south slope keeps the ring's lowest point visible from the camera.
 const RING_Z = 2;
 const TRENCH_Z = [RING_Z - 1.25, RING_Z + 2.5];
 const TRENCH_X = 5.75;
@@ -105,12 +105,14 @@ const lerp = (a, b, t) => a + (b - a) * Math.min(1, Math.max(0, t));
 /** The floor height at (x, z): level at the border, sloping into the basin, with the trench under the ring. */
 function floorHeight(x, z, { trench = true } = {}) {
   const edge = HALF - Math.max(Math.abs(x), Math.abs(z));
-  let y = lerp(GROUND, DECK, (edge - 0.75) / 1.5);
-  if (trench && Math.abs(x) <= TRENCH_X && z >= TRENCH_Z[0] && z <= TRENCH_Z[1]) {
-    // A sheer north wall and a sloped south one, which keeps the ring's lowest point in view.
-    y = Math.min(y, lerp(TRENCH, DECK, (z - (TRENCH_Z[1] - 1.5)) / 1.5));
-  }
-  return y;
+  const y = lerp(GROUND, DECK, (edge - 0.75) / 1.5);
+  if (!trench || Math.abs(x) >= TRENCH_X || z > TRENCH_Z[1]) return y;
+  // Ease into both ends of the long rear slope: a sudden change in its normal reads as a
+  // horizontal stripe through the portal. Blend back into the side decks outside the rail lanes.
+  const bed = z < TRENCH_Z[0]
+    ? lerp(GROUND, TRENCH, smooth((z + HALF) / (TRENCH_Z[0] + HALF)))
+    : lerp(TRENCH, DECK, (z - (TRENCH_Z[1] - 1.5)) / 1.5);
+  return lerp(y, bed, smooth((TRENCH_X - Math.abs(x)) / 2));
 }
 
 // The blast craters of a destroyed gate: [x, z, radius, depth], and the floor's height with them,
@@ -390,8 +392,8 @@ const TRACK_FAR = RING_Z - 5.406;
  * rails join it, over the basin and the ring's lower arc into the ring.
  */
 function laneTrack(root, m, x) {
-  // Its own layer is rendered with the building hidden (models/stargate.js), so the track shades only
-  // itself and both lanes look alike: in game the gate's shadow layer falls over it anyway.
+  // Keep the lane identity on each part: the base includes this lane in station mode, and
+  // the shared frozen base draws only its visible rail pixels as a cropped overlay.
   const add = (mesh) => { mesh.userData.track = x; return mesh; };
   const step = 0.25;
   // Over the last EASE tiles before the gate's edge every layer above the ramp sinks to nothing, so
@@ -552,29 +554,40 @@ function capacitors(root, m, banks, wired = true) {
   const towerNorth = RING_Z - TOWER.depth / 2;
   for (const side of [-1, 1]) {
     if (!banks.includes(side < 0 ? "west" : "east")) continue;
+    const bank = new THREE.Group();
+    root.add(bank);
     // The back bank: two rows of four cans between the north wall and the tower.
     const rows = [4.75, 6.05];
     const zs = [-5.0, -3.7, -2.4, -1.1];
     const plinthX = (rows[0] + rows[1]) / 2;
-    part(root, new THREE.BoxGeometry(2.3, 0.22, 5.6), m.plate, [side * plinthX, GROUND + 0.11, -3.3]);
-    part(root, new THREE.BoxGeometry(0.5, 0.04, 5.4), m.grating, [side * plinthX, GROUND + 0.24, -3.3]);
+    part(bank, new THREE.BoxGeometry(2.3, 0.22, 5.6), m.plate, [side * plinthX, GROUND + 0.11, -3.3]);
+    part(bank, new THREE.BoxGeometry(0.5, 0.04, 5.4), m.grating, [side * plinthX, GROUND + 0.24, -3.3]);
     for (const x of rows) {
       let top = 0;
-      for (const z of zs) top = capacitorCan(root, m, side * x, z, GROUND + 0.22, 1.2);
+      for (const z of zs) top = capacitorCan(bank, m, side * x, z, GROUND + 0.22, 1.2);
       // The busbar along the row's terminals, dropping into the tower's north face.
-      part(root, new THREE.BoxGeometry(0.1, 0.07, zs[zs.length - 1] - zs[0] + 0.3), m.tungsten, [side * x, top + 0.01, (zs[0] + zs[zs.length - 1]) / 2]);
-      tube(root, [[side * x, top, zs[zs.length - 1] + 0.1], [side * x, top + 0.05, towerNorth - 0.35], [side * x, top + 0.3, towerNorth - 0.05]], 0.055, m.tungsten, 16);
+      part(bank, new THREE.BoxGeometry(0.1, 0.07, zs[zs.length - 1] - zs[0] + 0.3), m.tungsten, [side * x, top + 0.01, (zs[0] + zs[zs.length - 1]) / 2]);
+      tube(bank, [[side * x, top, zs[zs.length - 1] + 0.1], [side * x, top + 0.05, towerNorth - 0.35], [side * x, top + 0.3, towerNorth - 0.05]], 0.055, m.tungsten, 16);
     }
     // A cross busbar tying the rows, and a cryo cooler at the north end with frosted coolant lines.
-    part(root, new THREE.BoxGeometry(rows[1] - rows[0] + 0.1, 0.07, 0.1), m.tungsten, [side * plinthX, GROUND + 1.86, zs[0] - 0.05]);
+    part(bank, new THREE.BoxGeometry(rows[1] - rows[0] + 0.1, 0.07, 0.1), m.tungsten, [side * plinthX, GROUND + 1.86, zs[0] - 0.05]);
     const cooler = [side * plinthX, -6.1];
-    part(root, new THREE.BoxGeometry(2.1, 0.6, 0.7), m.plate, [cooler[0], GROUND + 0.3, cooler[1]]);
-    fan(root, m, [cooler[0], GROUND + 0.63, cooler[1]], [0, 1, 0], 0.3);
+    part(bank, new THREE.BoxGeometry(2.1, 0.6, 0.7), m.plate, [cooler[0], GROUND + 0.3, cooler[1]]);
+    fan(bank, m, [cooler[0], GROUND + 0.63, cooler[1]], [0, 1, 0], 0.3);
     for (const x of rows) {
       const lx = side * (x + (x === rows[0] ? 0.38 : -0.38));
-      tube(root, [[lx, GROUND + 0.45, cooler[1] + 0.35], [lx, GROUND + 0.45, zs[0]], [lx, GROUND + 0.45, zs[zs.length - 1]], [lx, GROUND + 0.9, towerNorth - 0.1]], 0.07, m.frost, 24);
+      tube(bank, [[lx, GROUND + 0.45, cooler[1] + 0.35], [lx, GROUND + 0.45, zs[0]], [lx, GROUND + 0.45, zs[zs.length - 1]], [lx, GROUND + 0.9, towerNorth - 0.1]], 0.07, m.frost, 24);
     }
-    part(root, new THREE.BoxGeometry(0.5, 0.06, 0.03), m.glow, [cooler[0], GROUND + 0.45, cooler[1] + 0.36]);
+    part(bank, new THREE.BoxGeometry(0.5, 0.06, 0.03), m.glow, [cooler[0], GROUND + 0.45, cooler[1] + 0.36]);
+    // Let the plinth, feet and lower ribs cast a short shadow onto the apron. The full-height
+    // cans, terminal busbars and overhead leads would project long bars into the portal.
+    // Measure before lean() bakes the transforms; the per-mesh flag survives it.
+    if (side < 0) {
+      const bounds = new THREE.Box3();
+      bank.traverse(mesh => {
+        if (mesh.isMesh && bounds.setFromObject(mesh).max.y > GROUND + 0.9) mesh.userData.noCastShadow = true;
+      });
+    }
   }
   // The front east corner: a low rack of four cans, opposite the control cabinet.
   if (!banks.includes("front")) return;
@@ -612,6 +625,11 @@ function tape(root, m) {
 }
 
 const VEIL_SIZE = 256;
+// The veil's plane: at the front of the ring's tungsten core, just behind the lamp circle on its
+// front face (RING_DEPTH * 0.4 + 0.015), so the two line up on screen; seen from 50°, a veil in the
+// ring's middle plane showed a third of a tile above the lamps. The core's face still hides the
+// disc's rim, 0.05 past its inner edge.
+const VEIL_Z = RING_Z + RING_DEPTH * 0.4 - 0.05;
 
 /**
  * The active portal: a disc filling the ring's opening, lit by a canvas texture that drawVeil()
@@ -627,9 +645,113 @@ function veil(root) {
     transparent: true, depthWrite: false, side: THREE.DoubleSide, roughness: 1, metalness: 0
   });
   material.userData.tag = "veil";
-  const mesh = part(root, new THREE.CircleGeometry(RING.inner + 0.05, 96), material, [0, RING.cy, RING_Z + 0.02]);
+  const mesh = part(root, new THREE.CircleGeometry(RING.inner + 0.05, 96), material, [0, RING.cy, VEIL_Z + 0.02]);
   mesh.visible = false;
-  root.userData.veil = { canvas, texture, material };
+  root.userData.veil = { canvas, texture, material, depth: veilDepth(root), wave: veilWave(root) };
+}
+
+/**
+ * One wave of the portal forming, a soft ring of light on the veil's plane as wide as the veil (tag
+ * "veil-wave", shown only by its own layer). scripts/gate.lua draws it as the opening's flash fades,
+ * several in turn, each scaled up from the middle past the ring and beyond the building and fading
+ * as it goes, so this sprite is the wave at scale 1, centred on the veil.
+ */
+function veilWave(root) {
+  const R = RING.inner + 0.05;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = VEIL_SIZE;
+  const ctx = canvas.getContext("2d");
+  const image = ctx.createImageData(VEIL_SIZE, VEIL_SIZE);
+  for (let py = 0; py < VEIL_SIZE; py++) {
+    for (let px = 0; px < VEIL_SIZE; px++) {
+      const r = Math.hypot((px + 0.5) / VEIL_SIZE * 2 - 1, (py + 0.5) / VEIL_SIZE * 2 - 1);
+      // A crest just inside the rim with a soft trailing glow behind it, nothing at the edge itself.
+      const v = r > 1 ? 0 : Math.exp(-(((r - 0.9) / 0.035) ** 2)) + 0.35 * Math.exp(-(((r - 0.8) / 0.08) ** 2));
+      const i = (py * VEIL_SIZE + px) * 4;
+      image.data[i] = 255 * Math.min(1, 0.35 * v);
+      image.data[i + 1] = 255 * Math.min(1, 0.8 * v);
+      image.data[i + 2] = 255 * Math.min(1, v);
+      image.data[i + 3] = 255;
+    }
+  }
+  ctx.putImageData(image, 0, 0);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  const material = new THREE.MeshStandardMaterial({
+    color: 0x000000, emissive: 0xffffff, emissiveIntensity: 1, emissiveMap: texture,
+    transparent: true, depthWrite: false, side: THREE.DoubleSide
+  });
+  material.userData.tag = "veil-wave";
+  const mesh = part(root, new THREE.CircleGeometry(R, 128), material, [0, RING.cy, VEIL_Z + 0.03]);
+  mesh.visible = false;
+  return mesh;
+}
+
+// The veil's cover colour, its deep pool, and the back veil's opacity.
+const VEIL_COVER_COLOR = 0x06283c;
+const VEIL_BACK = 0.5;
+
+/**
+ * The front veil's share at height `u` of the unit disc (-1 bottom, 1 top): none over the bottom 10%,
+ * rising smoothly to all of it at 90% of the way up. The veil is drawn twice in game: a back veil under every
+ * entity, its cover at VEIL_BACK, and a front veil over every entity, its cover at this share; the
+ * light is split between them by the same share, so where nothing stands between them they add up
+ * to one veil. Seen from the game's 50° camera, a point at height h on the veil lies on the line
+ * of sight to the ground h / tan(50°) behind it, so what is behind the ring shows higher up and
+ * fades into the portal, while anything up to about two tiles tall in front of it only ever
+ * overlaps the clear bottom; neither needs sorting or a split.
+ */
+function veilFront(u) {
+  return smooth((u + 0.8) / 1.6);
+}
+
+// The light's weight for the part being drawn ("back", "front", or the whole veil).
+function veilShare(part, u) {
+  return part === "front" ? veilFront(u) : part === "back" ? 1 - veilFront(u) : 1;
+}
+
+/**
+ * The veil's cover: a disc on the veil's plane in its deep colour, drawn with normal blending under
+ * its additive light (tag "veil-depth", shown only by its own layers), at VEIL_BACK in the back
+ * veil and at veilFront() in the front one.
+ */
+function veilDepth(root) {
+  const R = RING.inner + 0.05;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = VEIL_SIZE;
+  const alphaMap = new THREE.CanvasTexture(canvas);
+  const material = new THREE.MeshBasicMaterial({
+    color: VEIL_COVER_COLOR, alphaMap, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false
+  });
+  material.userData.tag = "veil-depth";
+  const mesh = part(root, new THREE.CircleGeometry(R, 96), material, [0, RING.cy, VEIL_Z + 0.01]);
+  mesh.visible = false;
+  mesh.userData.canvas = canvas;
+  return mesh;
+}
+
+// Paints the cover for the part being drawn, within the veil's shape as it forms or fades (look).
+function paintVeilCover(root, look) {
+  const mesh = root.userData.veil.depth;
+  const part = root.userData.veil.part;
+  const canvas = mesh.userData.canvas;
+  const ctx = canvas.getContext("2d");
+  const image = ctx.createImageData(VEIL_SIZE, VEIL_SIZE);
+  for (let py = 0; py < VEIL_SIZE; py++) {
+    for (let px = 0; px < VEIL_SIZE; px++) {
+      const x = (px + 0.5) / VEIL_SIZE * 2 - 1;
+      const y = 1 - (py + 0.5) / VEIL_SIZE * 2;
+      const r = Math.hypot(x, y);
+      const rim = Math.max(0, Math.min(1, (1 - r) * 40));
+      const share = part === "front" ? veilFront(y) : VEIL_BACK;
+      const a = 255 * share * rim * look.alpha * veilCover(x, -y, look);
+      const i = (py * VEIL_SIZE + px) * 4;
+      image.data[i] = image.data[i + 1] = image.data[i + 2] = a;
+      image.data[i + 3] = 255;
+    }
+  }
+  ctx.putImageData(image, 0, 0);
+  mesh.material.alphaMap.needsUpdate = true;
 }
 
 /**
@@ -638,72 +760,160 @@ function veil(root) {
  * per loop, so the animation loops seamlessly.
  */
 export function drawVeil(root, t) {
-  drawVeilShape(root, t, () => ({ reach: 1, alpha: 1, flash: 0, surge: 0 }));
+  drawVeilShape(root, t, { fill: 1, spin: 0, alpha: 1, pulse: 0, time: t });
 }
 
-// The veil's brightness at (x, y) of the unit disc, `t` (0 to 1) into its loop.
-function veilValue(x, y, t) {
-  const wave = (v) => Math.sin(v * TAU);
+// The veil's surface, after the film: fine ripples from every direction at once, lit from a bright
+// core in the middle. 28 wave trains, their directions spread by the golden angle so none
+// dominates (a few broad trains always read as a grid), with sizes and speeds that share no
+// pattern; `n` crests a loop are whole numbers, so the loop is seamless.
+const VEIL_RIPPLES = Array.from({ length: 28 }, (_, i) => {
+  const k = 4.5 + ((i * 7) % 13) * 0.45;
+  return {
+    angle: i * 2.39996 + 0.3 * Math.sin(i * 1.7),
+    k,
+    n: (i % 2 ? 1 : -1) * (2 + ((i * 5) % 4)),
+    a: 1 / k,
+    phase: (i * 0.618) % 1
+  };
+});
+// Surges: a slightly bigger swell rising somewhere on the surface and running out, one after another
+// at scattered points (unit-disc coordinates), each over `life` of the loop from `at`. Each begins
+// as a broad swell already some way out and grows and fades smoothly, so it never shows the point
+// it came from.
+const VEIL_SURGES = [
+  { x: -0.35, y: 0.25, at: 0.0, life: 0.4 },
+  { x: 0.4, y: -0.1, at: 0.2, life: 0.35 },
+  { x: 0.05, y: -0.45, at: 0.38, life: 0.4 },
+  { x: -0.2, y: -0.15, at: 0.57, life: 0.35 },
+  { x: 0.3, y: 0.45, at: 0.72, life: 0.4 },
+  { x: -0.5, y: -0.4, at: 0.88, life: 0.35 }
+];
+
+// The surface's slope at (x, y) of the unit disc, `t` (0 to 1) into its loop, facing the core of
+// light at the middle (a broad core, so no single point shows): the ripples' derivatives summed directly, drawn through a slow drifting
+// warp so their crests bend, plus the surges' broader rings.
+function veilSlope(x, y, t) {
+  const wx = x + 0.06 * Math.sin((1.1 * y + 0.4 * x + t) * TAU);
+  const wy = y + 0.06 * Math.sin((0.9 * x - 0.5 * y - t) * TAU);
+  let sx = 0, sy = 0;
+  for (const w of VEIL_RIPPLES) {
+    const c = Math.cos(w.angle), s = Math.sin(w.angle);
+    const g = w.a * w.k * Math.cos((w.k * (wx * c + wy * s) - w.n * t + w.phase) * TAU);
+    sx += g * c;
+    sy += g * s;
+  }
+  for (const s of VEIL_SURGES) {
+    const age = (((t - s.at) % 1) + 1) % 1 / s.life;
+    if (age >= 1) continue;
+    const dx = wx - s.x, dy = wy - s.y;
+    const dist = Math.hypot(dx, dy) + 1e-6;
+    const d = dist - (0.15 + 0.9 * age);
+    const g = 2.2 * Math.sin(Math.PI * age) ** 2 * Math.exp(-((d / 0.14) ** 2)) * Math.sin(d * 9 * TAU);
+    sx += g * dx / dist;
+    sy += g * dy / dist;
+  }
+  const r = Math.hypot(x, y) + 0.25;
+  return -(sx * x + sy * y) / r / 4;
+}
+
+// The veil's brightness at (x, y) of the unit disc, `t` (0 to 1) into its loop: dark navy at the
+// rim, lighter towards the middle, and the ripples' slopes catching the core's light as sharp
+// glints, brightest near the middle and sparse towards the rim. The core shows only through them.
+export function veilValue(x, y, t) {
   const r = Math.hypot(x, y);
-  const a = Math.atan2(y, x) / TAU;
-  let v = 0.35 + 0.45 * r ** 3;
-  v += 0.16 * wave(5 * r - 2 * t) * (1 - r * 0.6);
-  v += 0.08 * wave(11 * r - 3 * t + 0.3 * wave(3 * a + t));
-  v += 0.1 * wave(3 * a + 2.5 * r - t) * r;
-  v += 0.05 * wave(7 * a - 4 * r + 2 * t);
-  v += 0.35 * Math.max(0, 1 - r * 4) * (0.6 + 0.4 * wave(t));
+  const slope = veilSlope(x, y, t);
+  const light = Math.exp(-r * r * 3);
+  // A lower threshold near the middle, so the glints there are denser as well as brighter.
+  const glint = Math.max(0, slope - 0.2 + 0.12 * light) ** 2 * 2.6;
+  let v = 0.26 + 0.1 * r ** 4 + 0.3 * light;
+  v += glint * (0.1 + 3.2 * light) + 0.05 * slope;
   return v;
 }
 
 /**
  * The portal forming or collapsing, played once by scripts/gate.lua: `t` runs 0 to 1. Opening
- * (2.2 s) starts with a flash at the centre, then a burst overshoots out of the middle and settles
- * as the veil spreads to the rim; closing (1.2 s) shrinks and fades it to nothing. Same timings as
+ * (2.2 s) gathers the veil in from the ring's rim in a whirl that closes over the middle, a soft
+ * pulse where it meets, and the spin settling into the open veil; closing (1.2 s) fades the whole
+ * veil out in three swells, each weaker than the last. Same timings as
  * stargate-showcase.html.
  */
 export function drawVeilTransition(root, t, closing) {
-  drawVeilShape(root, t, (t) => {
-    if (closing) {
-      const since = t * 1.2;
-      const k = Math.max(0, 1 - t);
-      return { reach: k ** 0.6, alpha: k, flash: since < 0.2 ? (0.2 - since) * 2 : 0, surge: 0 };
-    }
-    const since = t * 2.2;
-    const reach = Math.min(1, Math.max(0, (since - 0.35) / 0.9));
-    const flash = since < 0.35 ? since / 0.35 : Math.max(0, 1 - (since - 0.35) / 1.2);
-    const surge = since > 0.3 && since < 1.4 ? Math.sin((since - 0.3) / 1.1 * Math.PI) : 0;
-    return { reach: Math.max(reach, surge * 0.6), alpha: 0.4 + 0.6 * reach, flash, surge };
-  });
+  drawVeilShape(root, t, veilTransitionLook(t, closing));
+}
+
+// The open veil's and the opening's frame counts (models/stargate.js VEIL_FRAMES, OPENING_FRAMES).
+const VEIL_LOOP_FRAMES = 48;
+const OPENING_FRAMES = 30;
+
+const smooth = (v) => {
+  const c = Math.max(0, Math.min(1, v));
+  return c * c * (3 - 2 * c);
+};
+
+// The veil's state `t` (0 to 1) into its opening or closing: `fill` how far in from the rim it has
+// gathered (1 the whole disc), `spin` its whirl in radians, `alpha` its strength, `pulse` the light
+// where the whirl closes, and `time` the surface's place in its loop (three seconds).
+function veilTransitionLook(t, closing) {
+  if (closing) {
+    // Three swells, each weaker, as the whole veil fades out.
+    const since = t * 1.2;
+    const fade = (1 - t) ** 1.4;
+    const beat = 0.5 + 0.5 * Math.cos(t * 3 * TAU);
+    return { fill: 1, spin: 0, alpha: fade * (0.65 + 0.35 * beat), pulse: 0.35 * fade * beat * (1 - t), time: since / 3 };
+  }
+  const since = t * 2.2;
+  const fill = smooth((since - 0.1) / 1.4);
+  const pulse = since > 1.3 ? Math.sin(Math.min(1, (since - 1.3) / 0.9) * Math.PI) * 0.6 : 0;
+  // The surface runs at the open veil's pace (one of its 48 frames a frame) and its last frame is
+  // the one before the open veil's first, so the loop takes over without a jump.
+  return { fill, spin: 3 * (1 - fill) ** 2, alpha: 0.5 + 0.5 * fill, pulse, time: (t * (OPENING_FRAMES - 1) - OPENING_FRAMES) / VEIL_LOOP_FRAMES };
+}
+
+// How much of the veil covers (x, y) of the unit disc as it gathers in from the rim: a hole in the
+// middle of radius set by `fill`, behind one broad, soft wave front made uneven by a few weak
+// ripples of unrelated sizes that sweep round with the whirl and smooth out as the veil closes
+// (and near the middle, where they would crowd). 1 everywhere once `fill` reaches 1.
+function veilCover(x, y, { fill, spin }) {
+  if (fill >= 1) return 1;
+  const r = Math.hypot(x, y);
+  const hole = (1 - fill) * 1.3 - 0.3;
+  const a = Math.atan2(y, x);
+  const ripple = 0.06 * Math.sin(5 * a + 6 * r + spin * 2) + 0.04 * Math.sin(9 * a - 4 * r + spin * 3 + 1)
+    + 0.025 * Math.sin(17 * a + 10 * r + spin * 2 + 2);
+  const edge = (1 - fill) * Math.min(1, r / 0.35) * ripple;
+  return smooth((r + edge - hole) / 0.35);
 }
 
 function drawVeilShape(root, t, look) {
-  const { canvas, texture } = root.userData.veil;
+  paintVeilCover(root, look);
+  const { canvas, texture, part } = root.userData.veil;
   const ctx = canvas.getContext("2d");
   const image = ctx.createImageData(VEIL_SIZE, VEIL_SIZE);
-  const { reach, alpha, flash, surge } = look(t);
+  const { fill, spin, alpha, pulse, time } = look;
   for (let py = 0; py < VEIL_SIZE; py++) {
     for (let px = 0; px < VEIL_SIZE; px++) {
       const x = (px + 0.5) / VEIL_SIZE * 2 - 1;
       const y = (py + 0.5) / VEIL_SIZE * 2 - 1;
       const r = Math.hypot(x, y);
+      const cover = veilCover(x, y, look);
       let v = 0;
-      if (reach > 0) {
-        // A soft edge: the veil fades in over the outer quarter of its reach (a full veil keeps its
-        // hard rim, below), so a growing or shrinking veil has no sharp, pixelated border.
-        const soft = reach >= 1 ? 0 : 0.25 * reach + 0.05;
-        const edge = soft ? Math.min(1, Math.max(0, (reach - r) / soft)) : r < 1 ? 1 : 0;
-        const fade = edge * edge * (3 - 2 * edge);
-        if (fade > 0) v = veilValue(x / Math.max(reach, 0.01), y / Math.max(reach, 0.01), t) * alpha * fade;
-        // The burst's leading edge, a broad glow brightest at the front.
-        v += surge * 0.5 * Math.exp(-(((reach - r) * 4) ** 2));
+      if (cover > 0) {
+        // The surface turned with the whirl, the middle further than the rim.
+        const turn = spin * (1 - 0.6 * r);
+        const c = Math.cos(turn), s = Math.sin(turn);
+        v = veilValue(x * c - y * s, x * s + y * c, time) * alpha * cover;
+        // The whirl's leading edge, brightest at the front.
+        if (fill < 1) v += 0.45 * cover * (1 - cover) * 4 * (1 - fill);
       }
-      // The flash, a light at the centre that fills the ring.
-      v += flash * 1.1 * Math.exp(-r * r * 5);
-      v = Math.max(0, Math.min(1.2, v));
+      // The light where the whirl closes over the middle.
+      v += pulse * Math.exp(-r * r * 6);
+      v = Math.max(0, Math.min(1.2, v)) * veilShare(part, -y);
       const rim = Math.max(0, Math.min(1, (1 - r) * 40));
       const i = (py * VEIL_SIZE + px) * 4;
-      image.data[i] = Math.min(255, 255 * (0.08 * v + 0.7 * Math.max(0, v - 0.75)));
-      image.data[i + 1] = Math.min(255, 255 * (0.45 * v + 0.5 * Math.max(0, v - 0.7)));
+      // Electric blue to aqua, the bright glints running to white.
+      image.data[i] = Math.min(255, 255 * (0.12 * v + 0.7 * Math.max(0, v - 0.7)));
+      image.data[i + 1] = Math.min(255, 255 * (0.62 * v + 0.45 * Math.max(0, v - 0.65)));
       image.data[i + 2] = Math.min(255, 255 * (0.95 * v));
       image.data[i + 3] = 255 * rim;
     }

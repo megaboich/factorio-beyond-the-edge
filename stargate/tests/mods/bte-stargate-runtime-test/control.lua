@@ -46,7 +46,8 @@ end
 local function drawn(kind)
   local count = 0
   for _, object in pairs(rendering.get_all_objects("bte-stargate")) do
-    if object.type == kind or (object.type == "animation" and object.animation == kind) then
+    if object.type == kind or (object.type == "animation" and object.animation == kind)
+        or (object.type == "sprite" and object.sprite == kind) then
       count = count + 1
     end
   end
@@ -540,6 +541,9 @@ local steps = {
     -- The veil forms over 120 ticks before its companions take over.
     local veils = #surface().find_entities_filtered({name = {"bte-stargate-veil", "bte-stargate-veil-top"}})
     expect("the open gate shows its veil or its opening", veils >= 2 or drawn("bte-stargate-opening") == 1 and drawn("bte-stargate-opening-high") == 1, true)
+    -- The opening stops as the veil companions take over, so the two never draw together.
+    expect("the veil and the opening never overlap", veils >= 2 and drawn("bte-stargate-opening") > 0, false)
+    expect("at most three waves of the opening run", drawn("bte-stargate-wave") <= 3, true)
     -- Headless runs have no player, so check where the portal sends a character rather than moving one.
     -- A's centre is (1, 1) and its ring two tiles south; B's centre is (21, 1).
     local to = remote.call("bte-stargate-test", "destination", a.unit_number, 1, 3)
@@ -573,6 +577,7 @@ local steps = {
     local a = storage.a
     expect("a false condition closes the gate", remote.call("bte-stargate-test", "is_open", a.unit_number), false)
     expect("the closing gate plays its collapse", drawn("bte-stargate-closing") >= 1 and drawn("bte-stargate-closing-high") >= 1, true)
+    expect("the opening's waves have run out", drawn("bte-stargate-wave"), 0)
     expect("the closed gate's veil is gone", #surface().find_entities_filtered({name = "bte-stargate-veil", position = {a.position.x + 1, a.position.y + 3}, radius = 0.5}), 0)
     storage.closed_charge = remote.call("bte-stargate-test", "charge", a.unit_number)
   end},
@@ -1283,12 +1288,11 @@ local steps = {
     expect("station mode switches on", remote.call("bte-stargate-test", "set_station", g1.unit_number, "right"), true)
     remote.call("bte-stargate-test", "set_station", g2.unit_number, "left")
     expect("two lanes of three rails", #ra.find_entities_filtered({name = "bte-stargate-rail"}), 6)
-    local tracks = ra.find_entities_filtered({name = "bte-stargate-tracks", area = {{-8, -8}, {10, 10}}})
-    expect("a two-track station draws its track, chevrons for its layout", #tracks == 1 and tracks[1].graphics_variation, 2)
-    local partner_tracks = rb.find_entities_filtered({name = "bte-stargate-tracks", area = {{-8, -8}, {10, 10}}})
-    expect("the left layout has its own chevrons", #partner_tracks == 1 and partner_tracks[1].graphics_variation, 3)
-    local body = ra.find_entities_filtered({name = "bte-stargate-body", area = {{-8, -8}, {10, 10}}})[1]
-    expect("its body has the track cut out (two tracks, red while charging)", body.graphics_variation, 6)
+    local function layout(surface)
+      return surface.find_entities_filtered({name = "bte-stargate-body", area = {{-8, -8}, {10, 10}}})[1].graphics_variation
+    end
+    expect("two-track station shows the right chevrons, alarm lamps", layout(ra), 8)
+    expect("left layout has its own chevrons", math.floor((layout(rb) - 1) / 3), 3)
     expect("and three hidden behind the ring", #ra.find_entities_filtered({name = "bte-stargate-rail-hidden"}), 6)
     local station = remote.call("bte-stargate-test", "station", g1.unit_number)
     expect("the station is named after the gate", station.backer_name, remote.call("bte-stargate-test", "state", g1.unit_number).name)
@@ -1420,7 +1424,8 @@ local steps = {
     storage.s1.destroy()
     storage.s2.destroy()
     expect("an empty station gate changes mode", remote.call("bte-stargate-test", "set_station", storage.g1.unit_number, nil), true)
-    expect("its track picture is gone", ra.count_entities_filtered({name = "bte-stargate-tracks", area = {{-8, -8}, {10, 10}}}), 0)
+    local body = ra.find_entities_filtered({name = "bte-stargate-body", area = {{-8, -8}, {10, 10}}})[1]
+    expect("its base shows no rails", body.graphics_variation <= 3, true)
     expect("its rails are gone", ra.count_entities_filtered({name = {"bte-stargate-rail", "bte-stargate-rail-hidden", "bte-stargate-station"}, area = {{-8, -8}, {10, 10}}}), 0)
     storage.g1.destroy()
     storage.g2.destroy()
@@ -1911,7 +1916,7 @@ local steps = {
     game.delete_surface(debt.cb_s)
   end},
 
-  -- Frost on Aquilo: an unheated gate freezes (no charge, frozen pictures, floor frost), and a site
+  -- Frost on Aquilo: an unheated gate freezes (no charge, iced base and arch), and a site
   -- shows its frozen picture through its thermometer while it keeps working; heat pipes thaw both.
   {5, function()
     local fs = game.planets.aquilo.create_surface()
@@ -1940,9 +1945,8 @@ local steps = {
     expect("a frozen gate stays closed", f.gate.disabled_by_script, true)
     local body = f.fs.find_entities_filtered({name = "bte-stargate-body"})[1]
     local top = f.fs.find_entities_filtered({name = "bte-stargate-top"})[1]
-    expect("a frozen gate shows its frozen building", body and body.graphics_variation, 7)
+    expect("a frozen gate shows its frozen building", body and body.graphics_variation, 3)
     expect("a frozen gate shows its frozen arc", top and top.graphics_variation, 3)
-    expect("a frozen gate has floor frost", count("bte-stargate-floor-frost"), 1)
     expect("a cold site gets a thermometer", count("bte-stargate-thermometer"), 1)
     expect("a cold site shows its frozen picture", count("bte-stargate-site-frost"), 1)
     expect("a cold site still takes its materials",
@@ -1964,8 +1968,7 @@ local steps = {
     expect("a heated gate thaws", f.gate.frozen, false)
     expect("a thawed gate charges", remote.call("bte-stargate-test", "charge", f.gate.unit_number) > 0, true)
     local body = f.fs.find_entities_filtered({name = "bte-stargate-body"})[1]
-    expect("a thawed gate shows its lit building", body and body.graphics_variation ~= 7, true)
-    expect("a thawed gate loses its floor frost", count("bte-stargate-floor-frost"), 0)
+    expect("a thawed gate shows its lit building", body and body.graphics_variation ~= 3, true)
     expect("a heated site loses its frozen picture", count("bte-stargate-site-frost"), 0)
     f.site.destroy({raise_destroy = true})
   end},

@@ -155,7 +155,7 @@ With [Cybersyn 2](https://mods.factorio.com/mod/cybersyn2) (0.6.1 or newer) inst
 - **Dependencies:** Requires `base >= 2.1.0` and `space-age >= 2.1.0`. Optional integrations activate automatically when `LogisticTrainNetwork >= 2.7.1` or `cybersyn2 >= 0.6.1` is present.
 - **Existing saves:** Safe to add to an ongoing late-game save; existing gate pairings and station lines from earlier versions are preserved automatically.
 - **Technical references:**
-  - [Stargate architecture and grid geometry](docs/architecture.md) — Rail-grid coordinate alignment, stack-exact construction slots, depth-sorted ring/veil companions, collision barriers, and Aquilo frost mechanics.
+  - [Stargate architecture and grid geometry](docs/architecture.md) — Rail-grid coordinate alignment, stack-exact construction slots, ground artwork and elevated arch, collision barriers, and Aquilo frost mechanics.
   - [Portal transit and random destinations](docs/portal-transit.md) — Cross-surface cutscene choreography, vehicle vs. unit transfer, and uncharted solid-ground destination selection.
   - [Stargate railway mechanics](docs/railway.md) — Recessed stop braking geometry, carriage-by-carriage cloning, supersonic coupling guards, multi-gate chaining, Factorio curved-approach rendering quirks, and RiftRail comparison.
   - [Logistic train dispatcher integration](docs/logistic-trains.md) — Strongly connected surface graphs, tiered multi-hop pathfinding, LTN schedule injection, and Cybersyn 2 plugin handoff.

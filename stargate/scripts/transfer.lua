@@ -204,7 +204,8 @@ local function play(animation, surface, origin, ticks)
     surface = surface, target = {position.x + 1, position.y + 1.4}, time_to_live = math.min(ticks, 60)})
   return rendering.draw_animation({
     animation = animation, target = origin, surface = surface,
-    render_layer = "higher-object-above", animation_speed = speed,
+    -- Over the veil's front part (elevated-higher-object), which would dim it.
+    render_layer = "explosion", animation_speed = speed,
     animation_offset = (PASSAGE_FRAMES - (game.tick * speed) % PASSAGE_FRAMES) % PASSAGE_FRAMES,
     time_to_live = ticks
   })

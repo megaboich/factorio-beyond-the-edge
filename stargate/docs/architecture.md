@@ -1,6 +1,6 @@
 # Stargate: Architecture and grid geometry
 
-Technical reference for the **Beyond the Edge: Stargate** entity lifecycle, `2×2` rail-grid alignment, depth-sorted rendering companions, collision barriers, Aquilo frost mechanics, and 3D sprite geometry. Gameplay mechanics, recipes, and power figures are documented in the [Stargate manual](../README.md).
+Technical reference for the **Beyond the Edge: Stargate** entity lifecycle, `2×2` rail-grid alignment, ground and elevated rendering layers, collision barriers, Aquilo frost mechanics, and 3D sprite geometry. Gameplay mechanics, recipes, and power figures are documented in the [Stargate manual](../README.md).
 
 ## Rail-grid alignment and `(1, 1)` center offset
 
@@ -23,20 +23,19 @@ Construction replaces three entities in place at identical coordinates while pre
 2. **Assembling Stargate (`bte-stargate-assembling`):** Once a `30`-tick check detects a complete bill, the site is replaced by a non-minable `simple-entity-with-owner` cycling `graphics_variation` (`1` through `6`) across `build_ticks` (`3,600` ticks / `60 s`). Stage `1` reuses the Construction Site sprite so the transition is visually seamless, while two `LuaRendering` rectangles draw a progress bar on `entity-info-icon-above` (clearing the tall ring).
 3. **Finished Stargate (`bte-stargate`):** A permanent `assembling-machine` (`20,000` health, `gravity >= 0.1`, non-minable, non-deconstructable) locked to a hidden zero-ingredient `bte-stargate-portal` recipe on a `void` energy source. Using an `assembling-machine` provides native circuit-network `Engage when` control (`LuaGenericOnOffControlBehavior`) and native Aquilo freezing (`heating_energy = "1MW"`).
 
-## Depth-sorted companions and elevated Spidertron clearance
+## Ground artwork and elevated arch
 
-Because characters, vehicles, and trains pass directly through the upright ring—standing behind the ring on the north apron and in front of it on the south apron—a single entity sprite anchored near the platform center would sort incorrectly against travellers. `scripts/gate.lua` therefore splits the gate's visuals across position-sorted companions (`models/stargate.js`):
+The six-tile passage between the side barriers keeps ground travellers in the middle of the ring. The deck, machinery, inner walls and ramp are one ground picture: a traveller draws over that picture wherever they stand. Only the upper arch and the front veil draw above travellers. Every layout uses the same ordering throughout opening and shutdown.
 
 | Companion / layer | Render layer | Anchor position | Visual role |
 | --- | --- | --- | --- |
-| `integration_patch` (`stargate-floor.png`) | `floor` | Gate origin (`+1, +1` shift) | Recessed concrete basin and central trench beneath rails and vehicles. |
-| `bte-stargate` (`shadow.png`) | `object` | Gate origin | Cast ground shadow only. |
-| `bte-stargate-body` | `object` | Ring plane (`CENTER + (0, 2)`) | Towers, capacitor racks, lower/mid ring, and cyan (`1`) or red (`2`) glow lamps (with `-single` / `-double` track cutouts in station mode). |
+| `bte-stargate` (`shadow.png`) | Ground shadow | Gate origin | External cast shadow only; self-shadow is already in the base. |
+| `bte-stargate-body` | `floor-mechanics` | Ring plane (`CENTER + (0, 2)`) | One base per layout (plain, single, double). Double layouts share a base and add their direction arrows. Each has three variations: cyan, red or frozen. |
 | `bte-stargate-top` | `elevated-object` | Ring plane (`CENTER + (0, 2)`) | Upper arc of the ring and high lamps (`glow-lights-high`), drawn above `under-elevated` Spidertron bodies just like Space Age elevated rails. |
-| `bte-stargate-veil` / `-veil-top` | `object` / `elevated-object` | Ring plane (`CENTER + (0, 2)`) | Split `16`-frame (`64`-tick) additive event-horizon shimmer plus a steady `rendering.draw_light` while open; `30`-frame opening and `18`-frame closing animations bridge transitions. |
+| `bte-stargate-veil` / `-veil-top` | `lower-object-above-shadow` / `elevated-higher-object` | Ring plane (`CENTER + (0, 2)`) | The veil's back part, under every entity, and its front part over them all, each whole: its cover and its `48`-frame (`192`-tick) light, plus a steady `rendering.draw_light` while open; `30`-frame opening and `18`-frame closing animations in the same two parts bridge transitions (see [The veil](#the-veil)). |
 | `render_mode = "chart"` sprite | Map chart | `CENTER` | Displays `bte-stargate-map` (closed) or `bte-stargate-map-open` (active) in map view, where hidden companions are omitted. |
 
-Lamps are baked dark and matte into the base diffuse sheets so illumination color comes strictly from additive glow layers—preventing red alarm glow over cyan diffuse pixels from washing out to white—and clipping planes ensure no lamp appears in both `body` and `top`.
+Lamps are baked dark and matte into the base diffuse sheets so illumination color comes strictly from neutral additive masks tinted by the prototype—preventing red alarm glow over cyan diffuse pixels from washing out to white—and each lower mask keeps clear of its own ramp. Clipping planes ensure no lamp appears in both `body` and `top`.
 
 ## Collision barriers and portal trigger zone
 
@@ -50,8 +49,39 @@ To let characters walk freely across the concrete basin while blocking movement 
 ## Power bank and Aquilo frost
 
 - **Capacitor companion (`bte-stargate-capacitor`):** A footprint-wide, zero-collision `electric-energy-interface` (`secondary-input`, up to `1.25 GW` input, `0 W` output) driven by `scripts/power_bank.lua` using parameters from `bte-stargate-power` (`10 GJ` capacity, `1 GW` upkeep, `1 GW` charge rate, `200 MW` running refill; see [Power bank mechanics](../../docs/power.md)). Settled full gates enter C++ direct-draw mode after `5 s` and leave `storage.active_gates`, while disengaged gates without `keep_charged` zero their interface and compute exponential decay analytically from `decay_from`.
-- **Aquilo freezing (`heating_energy = "1MW"`):** Finished gates freeze natively when unheated on Aquilo (`entity.frozen`), halting charging, keeping the portal closed, switching `body` and `top` to iced variations (`7–9` and `3`) with dark lamps, and adding `bte-stargate-floor-frost` (`floor-mechanics-under-corpse`, above concrete and below station rails). Because Factorio never freezes `container` or `simple-entity-with-owner` prototypes, Construction Sites and Assembling Stargates spawn a hidden zero-collision `assembling-machine` (`bte-stargate-thermometer`, `1 MW` heating) over their footprint (`storage.cold`) to drive visual frost overlays (`bte-stargate-site-frost` and assembling variations `7–12`) while still accepting deliveries and completing assembly.
+- **Aquilo freezing (`heating_energy = "1MW"`):** Finished gates freeze natively when unheated on Aquilo (`entity.frozen`), halting charging, keeping the portal closed, selecting one shared frosted base and a frosted upper arch, both without status lamps. Station layouts layer only their cropped ramp over this base; neither the whole frozen building nor a floor-frost companion is duplicated for tracks. Because Factorio never freezes `container` or `simple-entity-with-owner` prototypes, Construction Sites and Assembling Stargates spawn a hidden zero-collision `assembling-machine` (`bte-stargate-thermometer`, `1 MW` heating) over their footprint (`storage.cold`) to drive visual frost overlays (`bte-stargate-site-frost` and assembling variations `7–12`) while still accepting deliveries and completing assembly.
 
 ## 3D model notes
 
 All Stargate sprites (`construction-site`, `assembling-1..5`, `stargate`, `remnants`, icons, and map markers) are rendered from `tools/sprites/lib/stargate-parts.js` and `models/stargate*.js` (commands in [`AGENTS.md`](../../AGENTS.md#generated-assets); interactive layer/audio preview in `tools/sprites/stargate-showcase.html`). Vertical structures apply a subtle inward `lean()` above `y = 0` so side faces remain readable under orthographic projection, and concrete basin tiles sample vanilla `refined-concrete.png` via `FACTORIO_DATA`.
+
+### Blender final renders
+
+The rear concrete apron descends from the north rim to the low bed beneath the ring over 7.75 tiles. The grade eases to level at both ends and blends into the side decks outside the rail lanes. The former vertical rear wall read as a dark stripe through the portal. The rail tops follow their own ramp profile; only the supports extend down to the sloping concrete.
+
+The building, floor, upper arc, track, station bodies, frozen pictures, and shadows are rendered by Blender Cycles (`node render.mjs ... --blender`, `tools/sprites/blender.js` and `blender.py`); the glow layers (lamps, veil, opening, closing, passage, splash) stay WebGL. Both use the same models, camera, and canvas, so every sheet keeps its WebGL size, crop, and shift, and the WebGL renderer stays the quick draft view. The page records each lit pass as a scene snapshot, Blender renders the snapshots (cached in `out/<model>.blender/` until the scene or `blender.py` changes), and the page renders the model again with Blender's images in their place.
+
+What the port must keep, each found as an artifact in these sheets:
+
+- Parts cut by the `top`/`low` clipping planes are left out when wholly clipped: drawn transparent, the stacks of them at the capacitors ran out of Cycles' transparent bounces, which renders opaque black.
+- Each part is lifted by a different fraction of a pixel, so overlapping coplanar faces (the floor curbs at its corners) do not shadow each other black.
+- Transparent parts (decals, the veil) cast no shadow and light nothing, as in WebGL; otherwise the remnants' scorch marks darken the floor twice.
+- The west capacitor bank casts a short shadow from its plinth, feet and lower ribs. Parts reaching more than 0.9 tile above the rim, including the terminal busbars and overhead leads, remain visible but carry `noCastShadow` in both renderers. This keeps the cable silhouette off the rear slope.
+- The shadow catcher leaves faint noise over the whole ground plane; under 2% opacity is cleared so the shadow sheet crops.
+- `lib/frost.js` is rebuilt node for node, with the same value-noise construction on Blender's white noise, and the output goes through three.js's ACES curve so Blender pictures sit with the WebGL glow layers.
+
+Blender's sky dome, camera fill, and their strengths are at the top of `blender.py`. The inside of the ring's lower arc renders darker than in WebGL, since Blender shadows the light WebGL's environment adds everywhere.
+
+## The veil
+
+The open portal is a cover, a deep teal disc drawn with normal blending, under its additive light, both at the front of the ring's core, just behind the lamp circle on its front face (`VEIL_Z`, `veil()` and `veilDepth()` in `tools/sprites/lib/stargate-parts.js`): in the ring's middle plane, the 50° camera showed it a third of a tile above the lamps. The game draws it twice, each time whole: a back part (`cover-veil-back`, `glow-veil-back`) by a companion under every entity but over the track and the floor, and a front part (`-front`) by one over every entity. The back cover is at 50 %; the front cover is clear over the bottom 10 % of the disc and opaque from 90 % of the way up (`veilFront()`), and the light is split between the parts in the same proportion, so where nothing stands between them they add up to one veil.
+
+This works without sorting because of the camera. Seen from 50°, a point at height `h` above the deck on the veil lies on the line of sight to the ground `h / tan 50°` tiles behind it, so whatever is behind the ring shows higher up the veil and fades into the portal under the front part, the track included, while something in front of the ring overlaps only the thin bottom of the gradient: a carriage's roof right at the ring is veiled a little, a spidertron's body there more. Earlier the veil was split at the ring's centre into a lower half sorted with entities and an upper half over spidertrons: harmless while it was only light, but a cover in those halves cut trains in front of the veil in two, swallowed a wagon whole the moment its centre passed the ring, and left a line where the halves met. The splash and the passage are drawn on `explosion`, over the front part, which would dim them. The base is always below the back veil, so its inner walls show through the veil without a separate inner-wall sprite. Closing fades the veil over exactly the same base: restoring a whole wall above the collapse on its first tick used to make it flash.
+
+- **The light** (`glow-veil`), additive: fine ripples from every direction at once lit from a core in the middle. 28 wave trains with directions spread by the golden angle, so none dominates (a few broad trains always read as a grid), through a slow drifting warp, and six surges, each a slightly bigger swell rising somewhere else and fading before it shows where it began. Every term repeats a whole number of times per loop. The glints face the core, so they lie in loose rings round it, brightest and densest in the middle; no glow is added on top.
+
+The opening (`bte-stargate-opening`, 120 ticks plus a two-frame hold) gathers the veil in from the rim behind one soft, uneven wave front that sweeps round as the surface turns, closes over the middle with a pulse, and settles; the closing (72 ticks) fades the whole veil out in three weakening swells. Both come in the same two parts as the open veil (`bte-stargate-opening` back and `-high` front), their covers painted with the same mask as their light (`veilCover()`), so the track fades in and out with it.
+
+Two things keep the hand-over to the open veil smooth. The opening's surface runs at the loop's pace and ends one frame before its first. An entity's animation runs on the game's tick, so each veil companion has one variation per frame, each starting the loop at a different frame; `show_veil` picks the one on its first frame at the tick it places the companion and stops the opening there, so the two never draw together.
+
+As the opening's flash fades, `Gate.update_waves` draws three waves (`bte-stargate-wave`, one ring of light the size of the veil): each starts at the veil's middle and eases out over 84 ticks to 1.95 times the veil, some 30% beyond the building, fading as it goes; a gate closing ends its waves. The sprite has no shift, since scaling it would move its centre; the veil's centre goes to the script as the `bte-stargate-wave` mod-data. `tools/sprites/stargate-showcase.html` (`?out=blender` for the Blender renders) plays the open veil, the opening with its waves, and the closing as the game does.

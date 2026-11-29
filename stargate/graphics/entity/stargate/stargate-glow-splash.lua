@@ -3,6 +3,6 @@ return
 {
   width = 488,
   height = 495,
-  shift = {0, -0.3046875},
+  shift = {0, 0.0390625},
   line_length = 8,
 }

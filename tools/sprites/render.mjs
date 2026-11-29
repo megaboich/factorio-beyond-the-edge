@@ -22,6 +22,8 @@
 // in inventory slots beside vanilla icons; --export copies the strip to the model's export path.
 // FACTORIO_DATA overrides the Factorio data directory used for vanilla reference art.
 import { chromium } from "playwright-core";
+import { createHash } from "node:crypto";
+import { spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, extname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -82,6 +84,35 @@ return
 `);
     console.log(`exported ${relative(REPO, prefix)}-${layer}.png`);
   }
+}
+
+/**
+ * --blender: the model's lit passes rendered by Blender Cycles (blender.js, blender.py). The page
+ * records the passes, Blender renders them into out/<name>.blender/ (skipped when the scene and
+ * blender.py are unchanged), and the page renders the model again with those images.
+ */
+async function renderWithBlender(page, name) {
+  const options = { elevation: number(opt.elevation), frames: number(opt.frames) };
+  const { blenderJobs: scene } = await page.evaluate(([model, options]) => window.renderSprite(model, { ...options, blender: "collect" }), [name, options]);
+  const work = join(out, `${name}.blender`);
+  if (!work.startsWith(REPO + sep)) throw new Error("--blender needs --out inside the repository");
+  mkdirSync(work, { recursive: true });
+  const json = JSON.stringify(scene);
+  const hash = createHash("sha256").update(json).update(readFileSync(join(HERE, "blender.py"))).update(String(opt.samples ?? "")).digest("hex");
+  const stamp = join(work, "hash");
+  const images = scene.jobs.map((_, i) => join(work, `job-${i}.png`));
+  if (!(existsSync(stamp) && readFileSync(stamp, "utf8") === hash && images.every(existsSync))) {
+    writeFileSync(join(work, "scene.json"), json);
+    const started = Date.now();
+    console.log(`${name}: rendering ${scene.jobs.length} passes in Blender`);
+    const result = spawnSync(process.env.BLENDER ?? "blender", ["-b", "--factory-startup", "--python-exit-code", "1", "-P", join(HERE, "blender.py"), "--", work, ...(opt.samples ? [`--samples=${opt.samples}`] : [])], { stdio: ["ignore", "pipe", "inherit"], encoding: "utf8", maxBuffer: 1 << 28 });
+    for (const line of result.stdout.split("\n")) if (/^bte:|Error|Traceback/.test(line)) console.log(`  ${line}`);
+    if (result.status !== 0 || !images.every(existsSync)) throw new Error(`${name}: Blender failed (${result.status})`);
+    writeFileSync(stamp, hash);
+    console.log(`${name}: Blender done (${((Date.now() - started) / 1000).toFixed(0)} s)`);
+  }
+  const urls = images.map((path) => `${ORIGIN}/${relative(REPO, path).split(sep).join("/")}`);
+  return page.evaluate(([model, options]) => window.renderSprite(model, options), [name, { ...options, blender: { images: urls } }]);
 }
 
 async function renderIcon(page, name) {
@@ -159,8 +190,10 @@ try {
       console.log(`${name}: icon (${((Date.now() - started) / 1000).toFixed(1)} s)`);
       continue;
     }
-    const { sheets, model } = await page.evaluate(([model, options]) => window.renderSprite(model, options),
-      [name, { elevation: number(opt.elevation), frames: number(opt.frames) }]);
+    const { sheets, model } = "blender" in opt
+      ? await renderWithBlender(page, name)
+      : await page.evaluate(([model, options]) => window.renderSprite(model, options),
+        [name, { elevation: number(opt.elevation), frames: number(opt.frames) }]);
     // The model's `sounds` name files as reference paths (repo:..., factorio:...); the page gets copies.
     const sounds = model.sounds && {
       states: (model.sounds.states ?? []).map((s) => ({ ...s, enter: s.enter && copyReference(s.enter), leave: s.leave && copyReference(s.leave) })),

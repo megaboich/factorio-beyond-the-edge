@@ -30,11 +30,16 @@
 //   Meshes whose material has `userData.cutsLayers` hide these layers wherever they are drawn,
 //   regardless of depth, for parts such as lids that tagged contents must never overlap.
 //   With `glow: true` the layer instead captures the tagged meshes' emitted light like a glow-*
-//   layer (emissive colour, intensity, and emissive and alpha maps), for an additive overlay.
+//   layer (emissive colour, intensity, and emissive and alpha maps), for an additive overlay;
+//   `unoccluded: true` draws it whole, hidden by nothing, for light a script draws over everything.
+//   With `webgl: true` the layer is always rendered by WebGL, also under --blender, for unlit
+//   parts that Blender would only reproduce.
 // - shadow: the sun shadow alone, from frame 0, for `draw_as_shadow`, with the model's
-//   `shadowVariant` (default none) active.
+//   `shadowVariant` (default none) active. `externalShadow` removes pixels inside the main
+//   silhouette for a ground-layer building that would otherwise receive its own cast shadow.
 import * as THREE from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { createBlenderBridge } from "./blender.js";
 
 // Factorio draws high-resolution sprites at `scale = 0.5`, which is 64 image pixels per tile.
 const TILE = 64;
@@ -137,7 +142,7 @@ window.renderSprite = async function (name, options = {}) {
   root.traverse((object) => {
     if (!object.isMesh) return;
     meshes.push(object);
-    object.castShadow = !object.material.transparent;
+    object.castShadow = !object.userData.noCastShadow && !object.material.transparent;
     // `userData.unshadowed` meshes take no sun shadow, for parts the game shades with the shadow layer.
     object.receiveShadow = !object.userData.unshadowed;
     const data = object.material.userData;
@@ -150,6 +155,12 @@ window.renderSprite = async function (name, options = {}) {
   work.height = H;
   const ctx = work.getContext("2d", { willReadFrequently: true });
   ctx.imageSmoothingQuality = "high";
+
+  // Blender backend (render.mjs --blender, blender.js): lit passes are recorded as scene
+  // snapshots in "collect" mode, then replayed with Blender's images in their place.
+  const blender = options.blender ? createBlenderBridge({ THREE, scene, root, meshes, sun, sky, ground, W, H, sin, cos, halfW, halfH, elevation, renderer, camera, mode: options.blender }) : null;
+  if (blender?.ready) await blender.ready;
+  const lit = (kind, capture) => (blender ? blender.capture(kind) : capture());
 
   function read(color) {
     renderer.setClearColor(color, 1);
@@ -254,7 +265,7 @@ window.renderSprite = async function (name, options = {}) {
   setVariant(null);
   for (let f = 0; f < frameCount; f++) {
     pose(f / frameCount);
-    layers.main.push(crop(captureAlpha(), W, H));
+    layers.main.push(crop(lit("alpha", captureAlpha), W, H));
     for (const mask of masks) {
       layers[`mask-${mask}`].push(crop(swap((m) => (m.userData.mask === mask ? undefined : m.transparent ? null : occluder), captureAlpha), W, H));
     }
@@ -272,7 +283,8 @@ window.renderSprite = async function (name, options = {}) {
     for (let f = 0; f < layer.frames; f++) {
       pose((f / layer.frames) * (layer.span ?? 1));
       if (layer.glow) {
-        layers[layer.name].push(crop(swap((m) => (tagged(m) ? glowMaterial(m) : m.transparent ? null : black), captureGlow), W, H));
+        const hide = layer.unoccluded ? null : black;
+        layers[layer.name].push(crop(swap((m) => (tagged(m) ? glowMaterial(m) : m.transparent ? null : hide), captureGlow), W, H));
         continue;
       }
       const amounts = new Set();
@@ -281,7 +293,8 @@ window.renderSprite = async function (name, options = {}) {
       for (const amount of amounts) {
         const pass = mute(amount, swap((m) => (tagged(m)
           ? (muteOf(m) === amount ? void cutByMask(m) : m.transparent ? null : occluder)
-          : m.userData.cutsLayers ? stencilMask : m.transparent ? null : occluder), captureAlpha));
+          : m.userData.cutsLayers ? stencilMask : m.transparent ? null : occluder),
+        () => (layer.webgl ? captureAlpha() : lit("alpha", captureAlpha))));
         image = image ? over(pass, image) : pass;
       }
       if (image && (layer.blur || layer.alpha !== undefined || layer.shade !== undefined)) image = soften(image, layer);
@@ -297,13 +310,23 @@ window.renderSprite = async function (name, options = {}) {
   for (const light of sky) light.visible = false;
   ground.visible = true;
   const caster = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
-  const solid = swap((m) => (m.transparent ? null : caster), captureAlpha);
-  for (const mesh of meshes) mesh.castShadow = true;
+  const solid = swap((m) => (m.transparent ? null : caster), () => lit("shadow", captureAlpha));
+  for (const mesh of meshes) mesh.castShadow = !mesh.userData.noCastShadow;
   renderer.shadowMap.needsUpdate = true;
-  const withGlass = swap(() => caster, captureAlpha);
-  for (const mesh of meshes) mesh.castShadow = !mesh.material.transparent;
+  const withGlass = blender ? solid : swap(() => caster, captureAlpha);
+  for (const mesh of meshes) mesh.castShadow = !mesh.userData.noCastShadow && !mesh.material.transparent;
   for (let i = 3; i < solid.data.length; i += 4) {
     solid.data[i] = Math.max(solid.data[i], Math.round(withGlass.data[i] * GLASS_SHADOW));
+  }
+  // A floor-layer building receives ground shadows in game; its own self-shadow is already
+  // baked into the lit render. Keep only the cast shadow outside its silhouette.
+  const body = model.externalShadow && layers.main[0];
+  if (body) {
+    const { x0, y0, image } = body;
+    for (let y = 0; y < image.height; y++) for (let x = 0; x < image.width; x++) {
+      const a = 4 * ((y0 + y) * W + x0 + x) + 3;
+      solid.data[a] *= 1 - image.data[4 * (y * image.width + x) + 3] / 255;
+    }
   }
   layers.shadow = [crop(solid, W, H)];
   setVariant(null);
@@ -316,6 +339,7 @@ window.renderSprite = async function (name, options = {}) {
     if (result) sheets[layer] = result;
   }
   renderer.dispose();
+  if (blender?.collecting) return { blenderJobs: blender.result() };
   const { tiles, ground: groundTexture = null, references = [], export: exportPath = null, fps = 12, variants = [], variantColors = {}, loop = frameCount, labels = {}, night = true, sounds = null } = model;
   return { sheets, model: { tiles, ground: groundTexture, references, variants, variantColors, exportPath, fps, loop, labels, night, sounds } };
 };

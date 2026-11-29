@@ -159,28 +159,37 @@ def check_buildings(t):
         if sound:
             file = re.fullmatch(r"__bte-stargate__/(.+)", sound.get("filename", ""))
             t.check(f"{name} file exists", bool(file) and (t.mods["bte-stargate"] / file[1]).is_file(), True)
-    # The building and its lights stand on the ring's line, two tiles south of the gate's centre, so
-    # characters sort against the ring; the upper arc is drawn again over spidertrons, like elevated
-    # rails. Variation 1 has cyan lights, 2 red.
-    for label, layer, picture, lights in (("body", "object", "main", "glow-lights"),
-                                          ("top", "elevated-object", "top", "glow-lights-high")):
+    # Opening and shutdown never swap walls. Every power/frost state keeps the selected base,
+    # below the back veil, with only the upper arch above travellers.
+    for label, layer in (("body", "floor-mechanics"), ("top", "elevated-object")):
         companion = t.prototype("simple-entity-with-owner", f"bte-stargate-{label}")
         if not companion:
             continue
         t.check(f"{label} collides with nothing", companion.get("collision_mask", {}).get("layers"), {})
-        t.check(f"{label} render layer", companion.get("render_layer", "object"), layer)
+        order = "inner walls stay under the back veil throughout shutdown" if label == "body" else "arch stays above travellers"
+        t.check(order, companion.get("render_layer"), layer)
         t.check(f"{label} keeps its variation", companion.get("random_variation_on_create"), False)
-        red = lights.replace("glow-lights", "glow-lights-red")
-        # The body also has pictures for a station gate's one and two tracks (scripts/gate.lua, show_body).
-        suffixes = ("", "-single", "-double") if label == "body" else ("",)
-        expected = [(picture + x, glow + x) for x in suffixes for glow in (lights, red)]
-        # Then the frozen pictures, one per station mode (checked with the graphics).
-        t.check(f"{label} has {len(expected)} lit variations, then frozen ones",
-                len(companion.get("pictures", [])), len(expected) + len(suffixes))
-        for n, (variation, (pic, glow)) in enumerate(zip(companion.get("pictures", []), expected), 1):
+        layouts = [("main", []), ("main-single", []), ("main-double", ["chevrons-right"]),
+                   ("main-double", ["chevrons-left"])] if label == "body" else [("top", [])]
+        glow = "glow-lights" if label == "body" else "glow-lights-high"
+        variations = companion.get("pictures", [])
+        t.check(f"{label} has three states per layout", len(variations), 3 * len(layouts))
+        for n, variation in enumerate(variations):
+            base, arrows = layouts[n // 3]
             sprites = variation["layers"]
-            t.check(f"{label} variation {n} layers", [x["filename"].rsplit("stargate-", 1)[-1] for x in sprites], [f"{pic}.png", f"{glow}.png"])
-            t.check(f"{label} variation {n} lights are an additive glow", (sprites[1].get("blend_mode"), sprites[1].get("draw_as_glow")), ("additive", True))
+            suffix = base.removeprefix("main") if label == "body" else ""
+            if n % 3 < 2:
+                parts = [base, glow + suffix]
+            elif label == "body":
+                parts = ["frost"] + (["frozen-ramp" + suffix] if suffix else [])
+            else:
+                parts = ["top-frozen"]
+            t.check(f"{label} variation {n + 1} sheets", [s["filename"].rsplit("stargate-", 1)[-1] for s in sprites],
+                    [f"{name}.png" for name in parts + arrows])
+            if n % 3 < 2:
+                lamp = sprites[1]
+                t.check(f"{label} lamps glow", (lamp.get("blend_mode"), lamp.get("draw_as_glow")), ("additive", True))
+                t.check(f"{label} alarm changes tint", lamp.get("tint") != variations[(n // 3) * 3]["layers"][1].get("tint"), n % 3 == 1)
             for sprite in sprites:
                 name = sprite["filename"].rsplit("/", 1)[-1]
                 t.sprite_sheet(f"{label} {name}", sprite)
@@ -198,21 +207,10 @@ def check_buildings(t):
         layers = pictures.pop("render_layers", {})
         vanilla.pop("render_layers", None)
         t.check("station rail keeps the vanilla look", pictures == vanilla, True)
-        # Never drawn: the gate draws its own track on a ramp (bte-stargate-tracks).
+        # Never drawn: the gate draws its own track on a ramp in the ground picture.
         t.check("station rail is drawn under the ground", set(layers.values()), {"zero"})
     splash = t.raw.get("animation", {}).get("bte-stargate-splash")
     t.check("each train carriage's splash exists, 32 frames", splash and splash.get("frame_count"), 32)
-    tracks = t.prototype("simple-entity-with-owner", "bte-stargate-tracks")
-    t.check("station track companion exists", tracks is not None, True)
-    if tracks:
-        t.check("station track is drawn above the floor, under trains", tracks.get("render_layer"), "floor-mechanics")
-        t.check("station track collides with nothing", tracks.get("collision_mask", {}).get("layers"), {})
-        t.check("station track has one track, and two with chevrons for either layout",
-                [[layer["filename"].rsplit("stargate-", 1)[-1] for layer in v["layers"]] for v in tracks.get("pictures", [])],
-                [["rails-single.png"], ["rails-double.png", "chevrons-right.png"], ["rails-double.png", "chevrons-left.png"]])
-        for v in tracks.get("pictures", []):
-            for layer in v["layers"]:
-                t.sprite_sheet("station track", layer)
     hidden = t.prototype("straight-rail", "bte-stargate-rail-hidden")
     if hidden:
         t.check("hidden rail is drawn under the ground", set(hidden.get("pictures", {}).get("render_layers", {}).values()), {"zero"})
@@ -269,46 +267,39 @@ def check_graphics(t):
                     [s["filename"] for s in site["picture"]["layers"]])
     if gate:
         pictures["gate"] = [gate["graphics_set"]["animation"]]
-        patch = gate["graphics_set"].get("integration_patch")
-        t.check("gate floor is its integration patch, under rails", (bool(patch), gate["graphics_set"].get("integration_patch_render_layer")), (True, "floor"))
-        if patch:
-            t.check("gate floor patch draws the floor", patch["filename"].endswith("stargate-floor.png"), True)
-            t.check("gate floor patch shift follows the box", [round(v, 4) for v in patch["shift"]],
-                    [round(v + 1, 4) for v in exported_shift(t, patch["filename"])])
         t.check("gate leaves the veil to its companions", gate["graphics_set"].get("working_visualisations"), None)
         t.check("gate freezes unless heated with 1 MW", gate.get("heating_energy"), "1MW")
     thermometer = t.prototype("assembling-machine", "bte-stargate-thermometer")
     if thermometer:
         t.check("thermometer needs the gate's heating", thermometer.get("heating_energy"), "1MW")
         t.check("thermometer collides with nothing", thermometer.get("collision_mask", {}).get("layers"), {})
-    body = t.prototype("simple-entity-with-owner", "bte-stargate-body")
-    if body:
-        t.check("body has cyan, red, and frozen pictures for each station mode", len(body["pictures"]), 9)
-        t.check("frozen body pictures", [p["layers"][0]["filename"].rsplit("/", 1)[-1] for p in body["pictures"][6:]],
-                ["stargate-main-frozen.png", "stargate-main-single-frozen.png", "stargate-main-double-frozen.png"])
-    top = t.prototype("simple-entity-with-owner", "bte-stargate-top")
-    if top:
-        t.check("top's third picture is frozen", top["pictures"][2]["layers"][0]["filename"].endswith("stargate-top-frozen.png"), True)
-    for name, sheet in (("bte-stargate-floor-frost", "stargate-floor-frozen.png"), ("bte-stargate-site-frost", "construction-site-frozen.png")):
-        frost = t.prototype("simple-entity-with-owner", name)
-        if frost:
-            pictures_of = frost.get("pictures") or [frost.get("picture")]
-            t.check(f"{name} draws {sheet}", pictures_of[0]["layers"][0]["filename"].endswith(sheet), True)
-            t.check(f"{name} collides with nothing", frost.get("collision_mask", {}).get("layers"), {})
-    # The veil, split like the ring: the lower part sorts with characters, the upper over spidertrons.
-    for name, layer, sheet in (("bte-stargate-veil", "object", "glow-veil"), ("bte-stargate-veil-top", "elevated-object", "glow-veil-high")):
+    frost = t.prototype("simple-entity-with-owner", "bte-stargate-site-frost")
+    if frost:
+        t.check("site frost draws its frozen site", frost["picture"]["layers"][0]["filename"].endswith("construction-site-frozen.png"), True)
+        t.check("site frost collides with nothing", frost.get("collision_mask", {}).get("layers"), {})
+    # The veil, whole, twice: a back part under every entity and a front part over them all, each its
+    # cover (normal blending) and its light (additive), both drawn as glow.
+    for name, layer, part in (("bte-stargate-veil", "lower-object-above-shadow", "back"),
+                              ("bte-stargate-veil-top", "elevated-higher-object", "front")):
         companion = t.prototype("simple-entity-with-owner", name)
         if not companion:
             continue
         t.check(f"{name} render layer", companion.get("render_layer", "object"), layer)
         t.check(f"{name} collides with nothing", companion.get("collision_mask", {}).get("layers"), {})
-        veil = companion.get("animations", [{}])[0]
-        t.check(f"{name} draws {sheet}", veil.get("filename", "").endswith(f"stargate-{sheet}.png"), True)
-        t.check(f"{name} is an additive glow", (veil.get("blend_mode"), veil.get("draw_as_glow")), ("additive", True))
-        t.check(f"{name} frames", veil.get("frame_count"), 16)
-        t.sprite_sheet(f"{name} {sheet}.png", veil)
-        t.check(f"{name} shift puts the veil on the gate", [round(v, 4) for v in veil["shift"]],
-                (lambda shift: [round(shift[0], 4), round(shift[1] - 2, 4)])(exported_shift(t, veil["filename"])))
+        variations = companion.get("animations", [{}])
+        # One variation per starting frame, so scripts/gate.lua can start the loop on its first frame.
+        t.check(f"{name} variations", len(variations), 48)
+        t.check(f"{name} variations start on every frame", sorted(v["layers"][-1]["frame_sequence"][0] for v in variations), list(range(1, 49)))
+        cover, veil = variations[0]["layers"]
+        for sheet, sprite, blend in ((f"cover-veil-{part}", cover, "normal"), (f"glow-veil-{part}", veil, "additive")):
+            t.check(f"{name} draws {sheet}", sprite.get("filename", "").endswith(f"stargate-{sheet}.png"), True)
+            t.check(f"{name} {sheet} blending", (sprite.get("blend_mode", "normal"), sprite.get("draw_as_glow")), (blend, True))
+            t.check(f"{name} {sheet} keeps step", len(sprite.get("frame_sequence", [])), 48)
+            t.sprite_sheet(f"{name} {sheet}.png", sprite)
+            t.check(f"{name} {sheet} shift puts the veil on the gate", [round(v, 4) for v in sprite["shift"]],
+                    (lambda shift: [round(shift[0], 4), round(shift[1] - 2, 4)])(exported_shift(t, sprite["filename"])))
+        t.check(f"{name} frames", veil.get("frame_count"), 48)
+        t.check(f"{name} loops every 192 ticks", round(48 / veil.get("animation_speed", 1)), 192)
     for label, [picture] in pictures.items():
         sprites = picture["layers"]
         # The gate's building is its body (above); the gate itself draws only the shadow.
@@ -329,6 +320,26 @@ def check_graphics(t):
         t.check("passage is an additive glow of 32 frames",
                 (passage.get("blend_mode"), passage.get("draw_as_glow"), passage.get("frame_count")), ("additive", True, 32))
         t.sprite_sheet("passage glow-passage.png", passage)
+    # Opening and closing, each a back and a front part like the veil, its cover and its light.
+    for name in ("opening", "closing"):
+        for suffix, part in (("", "back"), ("-high", "front")):
+            transition = t.raw.get("animation", {}).get(f"bte-stargate-{name}{suffix}")
+            t.check(f"{name}{suffix} animation exists", transition is not None, True)
+            if transition:
+                cover, glow = transition.get("layers", [{}, {}])
+                t.check(f"{name}{suffix} draws cover-{name}-{part} under glow-{name}-{part}",
+                        (cover.get("filename", "").endswith(f"stargate-cover-{name}-{part}.png"), glow.get("filename", "").endswith(f"stargate-glow-{name}-{part}.png")), (True, True))
+                t.check(f"{name}{suffix} blending", (cover.get("blend_mode", "normal"), glow.get("blend_mode")), ("normal", "additive"))
+                t.check(f"{name}{suffix} layers keep step", len(cover.get("frame_sequence", [])), len(glow.get("frame_sequence", [])))
+    # The waves of the portal forming: a sprite without shift, scaled by script about the veil's centre.
+    wave = t.raw.get("sprite", {}).get("bte-stargate-wave")
+    t.check("wave sprite exists", wave is not None, True)
+    if wave:
+        t.check("wave is an additive glow", (wave.get("blend_mode"), wave.get("draw_as_glow")), ("additive", True))
+        t.check("wave has no shift", [round(v, 4) for v in wave.get("shift", [0, 0])], [0, 0])
+        offset = t.raw.get("mod-data", {}).get("bte-stargate-wave", {}).get("data", {}).get("offset")
+        t.check("wave centre goes to the script", [round(v, 4) for v in offset or []],
+                [round(v + 1, 4) for v in exported_shift(t, wave["filename"])])
     for name, icon in (("bte-stargate-construction-kit", "construction-kit"), ("bte-stargate", "stargate")):
         prototype = t.raw["item" if "kit" in name else "assembling-machine"].get(name)
         if prototype:

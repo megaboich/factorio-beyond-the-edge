@@ -42,6 +42,7 @@
   </fieldset>
   <fieldset><legend>Gate</legend>
     <button data-gate="closed">Closed</button>
+    <button data-gate="frozen">Frozen</button>
     <button data-gate="activating">Activate</button>
     <button data-gate="active">Active</button>
     <button data-gate="closing">Shut down</button>
@@ -109,14 +110,33 @@ const loadImage = (src) => new Promise((resolve, reject) => {
   img.src = src;
 });
 
+// ?out=blender reads the Blender renders (render.mjs --out=out/blender) instead of out/.
+const OUT = new URLSearchParams(location.search).get("out") ? `out/${new URLSearchParams(location.search).get("out")}` : "out";
+
 async function load() {
   for (const name of MODELS) {
-    await loadScript(`out/${name}.meta.js?${Date.now()}`);
+    await loadScript(`${OUT}/${name}.meta.js?${Date.now()}`);
     metas[name] = window.SPRITE_META;
-    for (const layer of Object.keys(metas[name].sheets)) images[`${name}-${layer}`] = await loadImage(`out/${name}-${layer}.png?${Date.now()}`);
+    for (const layer of Object.keys(metas[name].sheets)) images[`${name}-${layer}`] = await loadImage(`${OUT}/${name}-${layer}.png?${Date.now()}`);
+  }
+  // Cache the fixed tints once: lamp sheets are neutral alpha masks in game and here.
+  for (const layer of ["glow-lights", "glow-lights-single", "glow-lights-double", "glow-lights-high", "top", "top-frozen"]) {
+    const source = images[`stargate-${layer}`];
+    if (!source) continue;
+    for (const [tint, color] of Object.entries(layer === "top" || layer === "top-frozen"
+      ? {night: "rgb(55,62,95)"} : {cyan: "#2fd2ff", red: "#ff2a1a"})) {
+      const image = document.createElement("canvas");
+      image.width = source.width; image.height = source.height;
+      const c = image.getContext("2d");
+      c.drawImage(source, 0, 0);
+      c.globalCompositeOperation = tint === "night" ? "multiply" : "source-in";
+      c.fillStyle = color; c.fillRect(0, 0, image.width, image.height);
+      if (tint === "night") { c.globalCompositeOperation = "destination-in"; c.drawImage(source, 0, 0); }
+      images[`stargate-${layer}${tint}`] = image;
+    }
   }
   const bg = metas.stargate.background;
-  images.grass = await loadImage(`out/${bg.texture}`);
+  images.grass = await loadImage(`${OUT}/${bg.texture}`);
 }
 
 // --- drawing helpers; the building's centre is the canvas centre, (x, y) in tiles on the ground, h tiles up.
@@ -126,7 +146,7 @@ const py = (y, h = 0) => H / 2 + (y - h * COT) * TILE * Z;
 
 function sheet(name, layer, frame = 0, opts = {}) {
   const meta = metas[name].sheets[layer];
-  const img = images[`${name}-${layer}`];
+  const img = images[`${name}-${layer}${opts.tint ?? ""}`];
   if (!meta || !img) return;
   const f = frame % meta.frame_count;
   const sx = (f % meta.line_length) * meta.width, sy = Math.floor(f / meta.line_length) * meta.height;
@@ -149,31 +169,41 @@ function ground() {
   }
 }
 
-// The portal forming or collapsing: the game's animations, 4 ticks (1/15 s) a frame.
-function transition(layer, since) {
+// The veil, as the game draws it: a back part under every entity and a front part over them all
+// (lib/stargate-parts.js veilFront), each its cover (normal blending) and its light (additive). Open,
+// `t` seconds into its loop, or forming or collapsing (look.transition), `look.since` seconds in;
+// 4 ticks (1/15 s) a frame.
+function veilPart(part, look, t) {
+  if (!look.transition && look.alpha <= 0) return;
+  const state = look.transition ?? "veil";
+  const glow = metas.stargate.sheets[`glow-${state}-${part}`];
+  if (!glow) return;
+  const frame = look.transition ? Math.min(glow.frame_count - 1, Math.floor(look.since * 15)) : Math.floor(t * 15) % glow.frame_count;
+  const cover = metas.stargate.sheets[`cover-${state}-${part}`];
+  if (cover) sheet("stargate", `cover-${state}-${part}`, Math.min(cover.frame_count - 1, frame));
   ctx.save();
   ctx.globalCompositeOperation = "lighter";
-  for (const part of ["", "-high"]) {
-    const meta = metas.stargate.sheets[`glow-${layer}${part}`];
-    if (meta) sheet("stargate", `glow-${layer}${part}`, Math.min(meta.frame_count - 1, Math.floor(since * 15)));
-  }
+  sheet("stargate", `glow-${state}-${part}`, frame);
   ctx.restore();
 }
 
-// The veil, clipped to an ellipse of `reach` (0-1) of the ring opening, at `alpha`.
-function veil(t, reach, alpha) {
-  if (reach <= 0 || alpha <= 0) return;
-  const meta = metas.stargate.sheets["glow-veil"];
-  const frame = Math.floor(t * 16) % meta.frame_count;
+// The waves of the portal forming, as scripts/gate.lua draws them: as the opening's flash fades,
+// WAVES rings of glow-wave start in turn from the middle of the veil, each easing out over
+// WAVE_LIFE seconds past the ring to WAVE_SCALE (some 30% beyond the building) and fading.
+const WAVES = [1.55, 1.8, 2.05], WAVE_LIFE = 1.4, WAVE_SCALE = 1.95;
+function waves(since) {
+  const meta = metas.stargate.sheets["glow-wave"], img = images["stargate-glow-wave"];
+  if (!meta || !img) return;
   ctx.save();
-  ctx.beginPath();
-  ctx.ellipse(px(0), py(RING_Z, VEIL_CENTER), VEIL_RADIUS * reach * TILE * Z, VEIL_RADIUS * reach * TILE * Z, 0, 0, Math.PI * 2);
-  ctx.clip();
   ctx.globalCompositeOperation = "lighter";
-  ctx.globalAlpha = alpha;
-  sheet("stargate", "glow-veil", frame);
-  // The veil's upper part, a companion of its own in game (drawn over spidertrons).
-  if (metas.stargate.sheets["glow-veil-high"]) sheet("stargate", "glow-veil-high", frame);
+  for (const start of WAVES) {
+    const p = (since - start) / WAVE_LIFE;
+    if (p <= 0 || p >= 1) continue;
+    const scale = 0.05 + (WAVE_SCALE - 0.05) * (1 - (1 - p) ** 2);
+    ctx.globalAlpha = Math.min(1, p / 0.08) * (1 - p) ** 1.6;
+    const w = meta.width * Z * scale, h = meta.height * Z * scale;
+    ctx.drawImage(img, 0, 0, meta.width, meta.height, px(meta.shift[0]) - w / 2, py(meta.shift[1]) - h / 2, w, h);
+  }
   ctx.restore();
 }
 
@@ -244,6 +274,7 @@ function setGate(gate, now = state.time) {
   const open = (g) => g === "activating" || g === "active";
   if (open(gate) && !open(state.gate)) sound("open");
   if (!open(gate) && open(state.gate)) sound("close");
+  if (gate === "activating") state.activatedAt = now;
   state.gate = gate; state.gateSince = now;
   refreshButtons();
 }
@@ -260,60 +291,45 @@ function frame(dt) {
   }
 
   ground();
-  // The finished gate's floor is its own layer, drawn under everything (the integration patch).
-  if (metas[model].sheets.floor) sheet(model, "floor");
-  // Station-mode track (a companion just above the floor in game), only on the finished gate.
-  if (finished && !state.building && state.rails !== "off" && metas[model].sheets[`rails-${state.rails}`]) sheet(model, `rails-${state.rails}`);
-  // Two tracks run as scripts/railway.lua's "right" layout: trains leave on the east lane.
-  if (finished && !state.building && state.rails === "double" && metas[model].sheets["chevrons-right"]) sheet(model, "chevrons-right");
+  const complete = finished && !state.building;
+  const frozen = complete && state.gate === "frozen";
+  const rails = complete && state.rails !== "off" ? state.rails : null;
+  const look = complete && !frozen ? gateLook(now) : {alpha: 0};
+  const veilTime = state.gate === "active" ? now - state.gateSince : now;
   if ($("shadow").checked) sheet(model, "shadow");
-
-  // A station gate's building has its track cut out where it runs over the ring's lower arc.
-  const rails = finished && !state.building && state.rails !== "off" ? state.rails : null;
-  const look = finished && !state.building ? gateLook(now) : { reach: 0, alpha: 0, flash: 0, surge: 0 };
-  const tr = state.transfer && finished ? transferPose(now) : null;
-  if (tr && tr.y < RING_Z) engineer(0, tr.y, tr.alpha, tr.walk); // behind the ring (arriving side not shown)
-  const train = state.train && finished && rails ? trainCars(now) : null;
-  if (state.train && !train) state.train = null;
-  // Carriages sort against the ring's body by their centre, as objects do in game.
-  if (train) for (const c of train.cars) if ((c.front + c.rear) / 2 < RING_Z) carriage(c);
-  sheet(model, rails && metas[model].sheets[`main-${rails}`] ? `main-${rails}` : "main");
-  // The upper arc (drawn last in game, on an elevated layer); its pixels match main's, so drawing it
-  // before the lights and the night tint changes nothing here.
-  if (metas[model].sheets.top) sheet(model, "top");
-
-  if ($("night").checked) {
-    ctx.save();
-    ctx.globalCompositeOperation = "multiply";
-    ctx.fillStyle = "rgb(55,62,95)";
-    ctx.fillRect(0, 0, W, H);
-    ctx.restore();
-    // The veil lights its surroundings at night.
+  sheet(model, frozen ? "frost" : rails ? `main-${rails}` : "main");
+  if (frozen && rails) sheet(model, `frozen-ramp-${rails}`);
+  if (rails === "double") sheet(model, "chevrons-right");
+  const night = $("night").checked;
+  if (night) {
+    ctx.save(); ctx.globalCompositeOperation = "multiply";
+    ctx.fillStyle = "rgb(55,62,95)"; ctx.fillRect(0, 0, W, H); ctx.restore();
     if (look.alpha > 0) bloom(0, RING_Z, VEIL_CENTER - 1.5, 9, 0.18 * look.alpha);
   }
-  const red = $("red").checked && metas[model].sheets["glow-lights-red"];
-  if ($("lights").checked && metas[model].sheets["glow-lights"]) {
-    const lights = (red ? "glow-lights-red" : "glow-lights") + (rails && metas[model].sheets[`glow-lights-${rails}`] ? `-${rails}` : "");
-    ctx.save(); ctx.globalCompositeOperation = "lighter"; sheet(model, lights); ctx.restore();
-  }
-  // The upper arc's lights.
-  if (metas[model].sheets.top) {
-    if ($("lights").checked) {
-      ctx.save(); ctx.globalCompositeOperation = "lighter"; sheet(model, red ? "glow-lights-red-high" : "glow-lights-high"); ctx.restore();
-    }
-  }
-  if (look.transition) transition(look.transition, look.since);
-  else veil(now, look.reach, look.alpha);
+  const lamps = layer => {
+    if (!complete || frozen || !$("lights").checked) return;
+    ctx.save(); ctx.globalCompositeOperation = "lighter";
+    sheet(model, layer, 0, {tint: $("red").checked ? "red" : "cyan"}); ctx.restore();
+  };
+  lamps(rails ? `glow-lights-${rails}` : "glow-lights");
+  if (complete) veilPart("back", look, veilTime);
+  const tr = state.transfer && complete && !frozen ? transferPose(now) : null;
+  if (tr) engineer(0, tr.y, tr.alpha, tr.walk);
+  const train = state.train && rails && !frozen ? trainCars(now) : null;
+  if (state.train && !train) state.train = null;
+  if (train) for (const c of train.cars) carriage(c);
+  if (complete) sheet(model, frozen ? "top-frozen" : "top", 0, {tint: night ? "night" : ""});
+  lamps("glow-lights-high");
+  // The front veil, over every entity, then the waves, passage, and splashes over it.
+  if (finished && !state.building) veilPart("front", look, veilTime);
+  if ((state.gate === "activating" || state.gate === "active") && state.activatedAt !== undefined) waves(now - state.activatedAt);
   // The game's passage animation over the veil while someone passes, reversed for the arrival.
   if (tr && tr.passage !== undefined && metas.stargate.sheets["glow-passage"]) {
     ctx.save(); ctx.globalCompositeOperation = "lighter";
     sheet("stargate", "glow-passage", Math.max(0, Math.min(metas.stargate.sheets["glow-passage"].frame_count - 1, tr.passage)));
     ctx.restore();
   }
-  // In front of the ring, so drawn over its light.
-  if (tr && tr.y >= RING_Z) engineer(0, tr.y, tr.alpha, tr.walk);
   if (train) {
-    for (const c of train.cars) if ((c.front + c.rear) / 2 >= RING_Z) carriage(c);
     const meta = metas.stargate.sheets["glow-splash"];
     ctx.save(); ctx.globalCompositeOperation = "lighter";
     for (const sp of train.splashes) {
@@ -330,7 +346,7 @@ function frame(dt) {
     : !finished ? `Construction ${state.phase === "site" ? "site (phase 1 of 6)" : `phase ${STAGES.indexOf(PHASE_MODEL[state.phase]) + 1} of 6`}`
     : tr ? tr.label
     : train ? train.label
-    : { closed: "Closed: unpaired, off, or unpowered", activating: "Opening…", active: "Open: 1 GW, walk through to travel", closing: "Shutting down…" }[state.gate];
+    : { frozen: "Frozen: unheated on Aquilo", closed: "Closed: unpaired, off, or unpowered", activating: "Opening…", active: "Open: 1 GW, walk through to travel", closing: "Shutting down…" }[state.gate];
 }
 
 // A train through a station gate, as scripts/railway.lua runs it: four carriages (a locomotive and
@@ -438,8 +454,8 @@ function refreshButtons() {
     b.disabled = !finished;
     b.classList.toggle("on", finished && b.dataset.gate === state.gate);
   }
-  $("transfer").disabled = !finished;
-  $("train").disabled = !finished || state.rails === "off";
+  $("transfer").disabled = !finished || state.gate === "frozen";
+  $("train").disabled = !finished || state.gate === "frozen" || state.rails === "off";
   for (const b of document.querySelectorAll("[data-rails]")) {
     b.disabled = !finished;
     b.classList.toggle("on", b.dataset.rails === state.rails);
