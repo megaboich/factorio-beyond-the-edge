@@ -12,6 +12,7 @@
 -- destination. A receiving gate needs no power and may be off.
 local Destinations = require("scripts.destinations")
 local PowerBank = require("scripts.power_bank")
+local Routes = require("scripts.routes")
 
 local Gate = {}
 
@@ -266,9 +267,10 @@ function Gate.remove_railway(record)
       storage.station_gates[id] = nil
     end
   end
-  record.rails, record.edge_rail, record.station = nil, nil, nil
+  record.rails, record.edge_rail, record.arrive_rail, record.arrive_direction, record.station = nil, nil, nil, nil, nil
   record.signals, record.exit_signal, record.entry_control, record.entry_open = nil, nil, nil, nil
   record.depart_filter, record.depart_edge_y = nil, nil
+  Routes.invalidate()
 end
 
 local function remove_companions(record)
@@ -768,6 +770,7 @@ local function unpair(record)
     apply(partner)
   end
   apply(record)
+  Routes.invalidate()
 end
 
 local function busy_in_rail_transfer(record)
@@ -812,6 +815,7 @@ function Gate.pair(record, other)
     apply(other)
   end
   apply(record)
+  Routes.invalidate()
   return true
 end
 
@@ -835,6 +839,7 @@ function Gate.set_name(record, name)
   if record.station and record.station.valid and record.station.backer_name ~= name then
     record.station.backer_name = name
   end
+  Routes.invalidate()
 end
 
 -- Every other gate of the record's force, by name, for the pairing selector.
@@ -917,6 +922,7 @@ function Gate.rebuild(on_removed)
       Gate.record_jump(force)
     end
   end
+  Routes.invalidate()
 end
 
 function Gate.surface_deleted(surface_index, on_removed)

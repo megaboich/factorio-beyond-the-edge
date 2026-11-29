@@ -15,49 +15,46 @@ Required installation:
 | `base >= 2.1.0`, `space-age >= 2.1.0` | Game and expansion |
 | `bte-spacelab` | Orbital production and research infrastructure |
 | `bte-warp-drive` | Opening detection, tachyon-assisted research, deep-space travel |
-| `bte-mechanoids` | Guardian prototypes and finite encounter lifecycle |
+| `bte-mechanoids` | Guardian prototypes, finite initial garrisons, and recurring reclamation raids |
 | `bte-stargate` | Construction, powered player travel, connections, and train passage |
 
 All four family dependencies are **hard**, not optional. Read their actual versions from their metadata when implementing; declare supported minimum versions after integration contracts exist. No standalone campaign fallback. These directories remain placeholders without `info.json`; do not advertise them as installable.
 
-Homecoming owns discovery signals, fifteen ancient site identities/layouts, ancient-network topology, inspection/deciphering, restoration requirements, artifacts, journal/clues/puzzle, campaign research/balance, Massive Space Gate, route qualification, and ending.
+Homecoming owns discovery signals, eight ancient site identities/layouts (four on Fulgora paired one-to-one with Nauvis, Vulcanus, Gleba, and Aquilo), fixed hub-and-spoke ancient-network topology, inspection/deciphering, restoration requirements, databanks and artifacts across the eight sites, unlock gating for player-craftable Stargates after all eight ancient gates are active, optional final navigation puzzle, campaign research/balance, Massive Space Gate, route qualification, and ending.
 
 Mechanoids owns enemy behavior/rosters. Stargate owns gate companions, construction accounting, operational power, transfer safety, pairing/connection enforcement, and train sessions. Homecoming requests and queries these capabilities; it does not reach into private `storage`, share Lua files across packages, or copy their implementations.
 
 ## 2. Campaign versus standalone progression
 
-The campaign's ancient ruins are not Stargate's easy standalone experimental kit route. Ancient gates get their own Fulgoran-style art on the same 14x14 footprint as Stargate's modern gate, so ancient and player-built gates stay compatible. The family mods retain useful independent play; installing Homecoming deliberately adds a harder authored journey.
+The campaign's ancient ruins are not Stargate's immediate standalone experimental kit route. Ancient gates get their own Fulgoran-style art on the same 14x14 footprint as Stargate's modern gate, so ancient and player-built gates stay rail-grid compatible. The family mods retain useful independent play; installing Homecoming deliberately structures gate progression around restoring the Fulgoran network first.
 
 | Without Homecoming | With Homecoming |
 | --- | --- |
-| Mechanoids provisionally guards Fulgoran ruins | Campaign requests additional finite guards at authored sites on all five planets |
-| Stargate: experimental research → kit/material assembly → random first jump → controlled pairs → trains | Ancient discovery → guarded ruins → decipher/restoration → authored connections → artifacts/research → orbital homecoming |
-| Player-built gate pairs, no story route constraints | Campaign-managed ancient links enforce allowed connections and journal milestones |
+| Mechanoids guards massive resource deposits on Fulgora (finite garrison + recurring warp-in raids) | Campaign requests Mechanoid garrisons + post-clearance ~30 min warp-in raids at eight authored ancient gate sites across all five planets |
+| Stargate: experimental research → kit/material assembly → random first jump → controlled pairs → trains | Ancient Nauvis discovery → one-way jump to Fulgora → restore first pair (unlocks **Stargate Rail Transit**) → restore all 8 ancient gates → unlock player-craftable Stargates → orbital homecoming |
+| Player-built gate pairs available directly via research | Ancient Fulgoran gates allow **Train station** mode once researched, keep immutable fixed pairings, and cannot be targeted by player gates; player-craftable gates unlock after all 8 ancient gates are restored |
 | Standalone construction/research/power tuned for accessibility | Ancient gate budgets and enormous capstone tuned for full-family endgame |
 
-**Unresolved integration decision:** how experimental kits and freely paired player-built gates coexist with the ancient campaign. A direct player-built Nauvis–Aquilo pair could undermine the intended multi-hop gate journey. Before campaign implementation, choose an explicit policy: campaign-specific research/access gating, restrictions on campaign-mode links, or accepting such infrastructure outside the authored route. Do not claim a globally enforced no-shortcut campaign while leaving this unresolved. Any campaign-wide change must be visible, documented, scoped to this mod's presence, and preserve existing saves rather than silently deleting gates or revoking completed research.
+**Coexistence of ancient and player-crafted gates:** In campaign mode, activating the **first restored ancient gate pair** (`nauvis:spoke` ↔ `fulgora:nauvis_hub`) unlocks **Stargate Rail Transit** for research so restored ancient gates can be switched into **Train station** mode in their GUI while their **Paired gate** destination stays permanently locked. Standalone player-craftable Stargate kits remain gated behind restoring and activating **all 8 ancient Fulgoran gates**. Ancient gates keep locked Fulgoran pairings (4 on Fulgora ↔ 1 each on Nauvis, Vulcanus, Gleba, and Aquilo) and never appear as selectable targets for player-built gates; ancient ruins are indestructible (collapsing back to a repairable ruin if destroyed), whereas player-crafted gates unlocked afterward can pair freely with other player-crafted gates and can be permanently destroyed like standalone Stargates. Ensure existing saves migrating into or out of campaign state are handled cleanly without silently deleting player-built gates.
 
-Installing only Mechanoids + Stargate does not trigger a campaign, increase all gate costs, populate five planets with campaign encounters, or add victory prerequisites.
+Installing only Mechanoids + Stargate does not trigger a campaign, delay kit crafting, populate five planets with campaign encounters, or add victory prerequisites.
 
-## 3. Discovery and fifteen-site network
+## 3. Discovery and eight-gate Fulgoran hub network
 
 Warp Drive's **first successful activation reveals unusual tachyon activity on Nauvis**, in a distant unexplored region. Inspecting the secured ruin enables paid **Ruin Deciphering** research. Restoration then accepts high-tech components and powered commissioning.
 
-Initial normal progression: Nauvis → Gleba. First arrival is near an unrestored gate and must have a recoverable prepaid return. Returning normally through the **restored Gleba gate** reveals Vulcanus coordinates exactly once per force; an emergency return from its unrestored receiver does not advance this milestone.
+Initial normal progression: **Nauvis → Fulgora**. Stepping through the restored Nauvis gate is a genuine one-way commitment onto a distant Fulgoran island beside its unpowered, unrestored partner ruin guarded by Mechanoids—there is no artificial emergency/prepaid return reserve on unrestored ruins (Factorio's normal respawn and autosaves handle unprepared deaths). Restoring and activating that first Fulgoran receiver establishes two-way transit, unlocks **Stargate Rail Transit** for research, and reveals the remaining **three ancient hub gates on Fulgora**, each hardwired to one of the remaining worlds (**Vulcanus**, **Gleba**, and **Aquilo**), for **8 ancient gates total (4 fixed pairs)**:
 
-Later discoveries expose Vulcanus, Fulgora, and Aquilo with planet-specific variations. Three sites per existing planet, **fifteen total**:
+| Fixed pair | Hub site (Fulgora) | Spoke site | Reward focus |
+| --- | --- | --- | --- |
+| Pair 1 | `fulgora:nauvis_hub` | `nauvis:spoke` | Initial deciphering, Fulgora hub map & network records |
+| Pair 2 | `fulgora:vulcanus_hub` | `vulcanus:spoke` | Databanks + structural/containment artifact |
+| Pair 3 | `fulgora:gleba_hub` | `gleba:spoke` | Databanks + biological/synchronization artifact |
+| Pair 4 | `fulgora:aquilo_hub` | `aquilo:spoke` | Databanks + cryogenic/phase artifact; completing all 8 unlocks player-craftable Stargates |
 
-| Role | Purpose / reward |
-| --- | --- |
-| Anchor | Arrival, foothold, local network knowledge |
-| Archive | Stronger restoration/clearance challenge, one planetary artifact, cipher clue |
-| Relay | Optional infrastructure, route flexibility, redundant lore/hints |
+Stable IDs such as `nauvis:spoke` and `fulgora:nauvis_hub` are record keys, not prototype names. Location seeds persist through reload, damage collapse, and repair. Each of the 8 sites provides databanks and/or artifacts driving gradual research progress toward the Massive Space Gate.
 
-Stable IDs such as `nauvis:anchor` are record keys, not prototype names. Roles/location seeds persist through reload, destruction, and replacement. Artifacts and address reveals are distinct progress events. Finding a site physically may record it early; visit, discovery, and authorized connection are separate facts.
-
-An authored graph governs allowed ancient links, not an all-discovered-destinations picker. Validate full reachability, all five artifacts accessible, Nauvis–Gleba return, and **no direct Nauvis–Aquilo edge**, with at least two gate hops between them. The exact fifteen-site graph remains to design. Do not imply Stargate's initial one-partner mode already supports this graph: define multi-link support or a workable graph/selection contract during integration. Trains follow the same campaign connection policy.
-
-Only archives and necessary approaches are mandatory initially; restoring every relay should not become fifteen identical chores. Normal Space Age transport remains useful for supplies and expeditions, subject to the still-open gate coexistence policy above.
+Because every ancient spoke terminates on Fulgora, **any ancient-network route between non-Fulgora planets (such as Vulcanus → Nauvis or Nauvis → Aquilo) traverses two gate hops via Fulgora's island railway**, naturally making Fulgora an interplanetary logistics hub until all 8 gates are restored and player-craftable gates unlock.
 
 ### Warp integration and existing saves
 
@@ -74,23 +71,23 @@ Deterministic bounded placement jobs:
 3. Generate footprint and approaches, validate terrain, safe arrival, restoration space, and practical access.
 4. Reject player construction or incompatible terrain; never erase a factory to force a site.
 5. Commit location/identity once, request gate site from Stargate and encounter from Mechanoids idempotently.
-6. Chart the intended area and create force marker; do not generate all fifteen encounters on installation.
+6. Chart the intended area and create force marker; do not generate all eight encounters on installation.
 
 Candidate distance starts a few thousand tiles from settlement, adjusted by map settings/exploration; bounded batches and no-valid-location diagnostics prevent infinite searches. Preserve committed IDs across cross-mod retries.
 
-| Planet | Encounter / restoration identity | Artifact theme |
-| --- | --- | --- |
-| Nauvis | Biters nearby and Mechanoid perimeter; learn inspection/materials/startup | Address / coordinates |
-| Gleba | Pentapod pressure, several approaches, sustained remote supplies | Synchronization / living signal |
-| Vulcanus | Lava-separated terrain, strong Mechanoids, nearby demolisher territory | Structure / containment |
-| Fulgora | Large enough ruin islands, lightning, constrained electrical layout | Phase / resonance |
-| Aquilo | Ice, heating, sparse support, dependable return | Thermal balance / control |
+| Planet | Sites | Encounter / restoration identity | Databank / artifact theme |
+| --- | --- | --- | --- |
+| Nauvis | 1 spoke | Biters nearby and Mechanoid perimeter; learn inspection/materials/startup | Initial address / Fulgora coordinates |
+| Fulgora | 4 hubs | Large enough ruin islands, lightning, Mechanoid garrisons, central interplanetary rail interchange | Hub records, phase / resonance databanks |
+| Vulcanus | 1 spoke | Lava-separated terrain, strong Mechanoids, nearby demolisher territory | Structure / containment |
+| Gleba | 1 spoke | Pentapod pressure and Mechanoid garrison, several approaches, spoilable logistics | Synchronization / living signal |
+| Aquilo | 1 spoke | Generated contiguous landmass / ice shelf around the ruin supporting its Mechanoid garrison, heat-pipe routing, rail approaches, and raid landing zones | Thermal balance / control |
 
-Do not invent native enemy factions on Fulgora or Aquilo or assume controlled demolisher spawning. Ancient anchors must survive demolishers. Coordinate lightning/heat policy for actual gate companions with Stargate; mobile enemy environmental checks belong to Mechanoids.
+Mechanoids defend all eight ancient gate ruins across every planet, including Fulgora and Aquilo (on Aquilo, site generation must lay down solid ground / ice shelf around the gate rather than placing an unguarded ruin over open ammonia ocean). Do not assume controlled demolisher spawning; ancient anchors must survive demolishers. Coordinate lightning/heat policy for actual gate companions with Stargate; mobile enemy environmental checks belong to Mechanoids.
 
-Pass compositions/exclusion geometry to Mechanoids; query completed placement plus no surviving guards before clearance. Native kills count. No automatic respawn on reload, re-entry, gate damage, or repair. Arrival pads lie outside initial firing envelopes, with room to retreat. Ordinary factory combat solutions remain valid. Campaign artifacts are archive rewards, never random corpse loot.
+Pass compositions/exclusion geometry to Mechanoids; query completed placement plus no surviving resident guards before marking initial clearance. Native kills count, and standing garrisons do not silently refill on reload or retreat. Arrival pads lie outside initial firing envelopes. Once a site's resident garrison is cleared, Mechanoids' recurring raid scheduler becomes eligible to target it: on a randomized **~30-minute** cadence, reclamation squads warp into open ground at standoff distance from **1 or 2 cleared ancient gates at a time** (using the Stargate portal-shimmer visual) and receive attack commands against structures around the corresponding gate(s). Ordinary factory combat and perimeter turret defenses remain valid. Campaign databanks and artifacts are site rewards, never random corpse loot.
 
-Peaceful/enemies-disabled direction: disabled security with a restoration objective rather than a compulsory ambush. Final policy must agree with Mechanoids' standalone setting behavior. Do not conflate this campaign's fifteen sites with standalone Fulgoran encounter density.
+Peaceful/enemies-disabled direction: disabled security with a restoration objective rather than a compulsory ambush. Final policy must agree with Mechanoids' standalone setting behavior. Do not conflate this campaign's eight ancient sites with standalone Fulgoran encounter density.
 
 ## 5. Restoration, damage, and campaign power
 
@@ -100,7 +97,7 @@ Campaign progress and gate operation are separate:
 hidden -> discovered -> secured -> deciphered -> restored
 ```
 
-Homecoming records the story states; Stargate records actual construction and operational readiness. Losing power does not erase knowledge. Ancient anchors are indestructible/unmineable; restored machinery can collapse back to a ruin, retaining site identity, clearance, deciphering, and artifact credit. Prevent mining with the current API (`minable_flag`, not read-only `minable`); verify against the supported engine. Decide whether Homecoming owns the anchor entity while Stargate owns machinery, with explicit removal/rebuild contracts.
+Homecoming records the story states; Stargate records actual construction and operational readiness. Losing power does not erase knowledge. **Ancient Fulgoran anchors are indestructible and unmineable**: restored ancient machinery can collapse back to a repairable ruin when heavily damaged, retaining site identity, clearance, deciphering, and databank/artifact credit. **Player-crafted Stargates** (unlocked only after all eight ancient gates are restored) follow standard standalone mortality and **can be permanently destroyed**. Prevent mining with the current API (`minable_flag`, not read-only `minable`); verify against the supported engine. Decide whether Homecoming owns the ancient anchor entity while Stargate owns machinery, with explicit removal/rebuild contracts.
 
 Use Stargate's material-fed assembly, not duplicate inventory logic. Secure → inspect/decipher → structural delivery → phase hardware → powered calibration. Inherited **candidate campaign bill per ordinary ancient gate**:
 
@@ -119,12 +116,11 @@ Power targets retained from the original vision:
 | Ancient planetary activation | **1 GW** charging target; candidate **30 GJ** activation charge |
 | Operating reserve | Candidate **1 GJ** |
 | Active ancient gate | **500 MW** per gate; manual offline state avoids active upkeep |
-| Expedition | Candidate **1 GJ outbound + 1 GJ prepaid return per traveler**, beyond startup |
 | Orbital activation | **10 GW**, candidate **120 seconds** in valid route band |
 
-At full charge, 31 GJ takes 31 seconds at 1 GW; 1 GJ covers 2 seconds at 500 MW. Pair upkeep is 1 GW; fifteen always-active gates draw 7.5 GW. Orbital pulse is 1.2 TJ plus platform demand. Interpret startup as charging rate initially, not a verified hard supply threshold. Durations/reserves remain provisional.
+At full charge, 31 GJ takes 31 seconds at 1 GW; 1 GJ covers 2 seconds at 500 MW. Pair upkeep is 1 GW; eight always-active ancient gates draw 4 GW. Orbital pulse is 1.2 TJ plus platform demand. Interpret startup as charging rate initially, not a verified hard supply threshold. Durations/reserves remain provisional.
 
-Stargate implements actual per-gate joule accounting and safe return reservations. Homecoming supplies ancient gate profiles; the orbital device's distinct power reservoir belongs here. Test same-grid multiple gates rather than copying Warp Drive's one-drive-per-platform network statistics. Shutdown/damage must not revoke prepaid accepted returns; blocked pads wait with clear status instead of forcing placement.
+Stargate implements actual per-gate joule accounting through its power bank; unrestored ancient receivers are unpowered arrival endpoints only and provide no prepaid return reserve. Homecoming supplies ancient gate profiles; the orbital device's distinct power reservoir belongs here. Test same-grid multiple gates rather than copying Warp Drive's one-drive-per-platform network statistics.
 
 ## 6. Artifacts, research, and industrial scale
 
@@ -141,17 +137,20 @@ Proposed campaign technology namespace: `bte-homecoming-journey-*`, not the form
 | Massive Stargate | First unique artifact recovered | 100,000 units |
 | Tachyon Matrix Stabilization | Massive Stargate research complete | 1,000,000 units |
 
-Stargate owns controlled-pair and rail technologies; decide how campaign access maps to them without repeating standalone's random experiment at every ancient gate. Merely requesting a gate must not silently mark paid research complete. Exact pack lists/times and prerequisites remain open.
+Stargate owns controlled-pair and rail technologies. In campaign mode:
+- Activating the **first restored ancient gate pair** (`nauvis:spoke` ↔ `fulgora:nauvis_hub`) unlocks `bte-stargate-rail-transit` for research, enabling **Train station** mode selection in restored ancient gate GUIs while keeping **Paired gate** destination locked.
+- Restoring and activating **all 8 ancient gates** unlocks player-craftable Stargate research (`bte-stargate-experimental-gates` / `bte-stargate-controlled-jumps`) so newly crafted player gates can select destinations freely among player gates.
+Merely requesting a gate must not silently mark paid research complete. Exact pack lists/times and prerequisites remain open.
 
 One million units take about 16.7 hours at 1,000 effective units/minute, or 100 minutes at 10,000. Twelve packs per unit would mean twelve million pack inputs before productivity. This is a pacing decision, not a decorative large number.
 
 Tune against the complete factory loop: planetary production and Stargate trains, launch/platform logistics, Space Lab orbital industry, and Warp Drive's legitimate research assistance. Measure sustained science delivery, laboratory use, loading buffers, congestion, power, and capstone completion time under comparable capacity/modifiers. Players may choose gate trains plus conventional transport; completion checks research and construction, not a mandatory transport choice. Cheap developer fixtures must not dictate release ambition.
 
-### Journal and seeded puzzle
+### Journal and exploratory navigation puzzle
 
-Reading a databank records permanent force-level clues even if its item is lost. Anchors explain operating principles and local addresses; archives give artifact/clue; relays give optional redundant hints.
+Reading a databank records permanent force-level clues even if its item is lost. Across the eight ancient sites, databanks and artifacts gradually advance phase research, reveal the Fulgora hub topology, unlock player-craftable Stargates upon full 8-gate restoration, and supply spatial/rune clues for the orbital finale.
 
-Candidate finale puzzle: five-symbol ordering. Seed a permutation, generate order/adjacency constraints, enumerate all 120 orders to prove the mandatory clue set has exactly one solution, and persist puzzle format/version. GUI includes clues and order/socket controls. Wrong answers preserve components and give feedback; localization, reload, and updates must not reroll the answer. Puzzle is a proposal, not a mandatory prerequisite for the first playable slice.
+Exploratory finale puzzle (unsettled concept): a mathematical, geometric, or astrometric coordinate problem using Stargate-style Fulgoran rune symbols and hints recovered across the eight databanks, solved by the player to compute and lock the destination coordinates on the Massive Space Gate at the Shattered Planet. Ensure any seeded puzzle is deterministic, uniquely solvable from recovered clues, non-destructive on wrong attempts, and preserved across reloads and localization.
 
 ## 7. Orbital gate and homecoming
 
@@ -188,8 +187,8 @@ Persist schema, force campaigns, stable sites, placement jobs, artifact escrow, 
 Required future contracts:
 
 - Warp Drive: first-activation event and existing-activation query; no new research-bonus implementation.
-- Stargate: register/query campaign sites/receivers, material/power profiles, allowed-link policy, successful transfer/construction events, prepaid return, campaign-managed re-pairing locks.
-- Mechanoids: idempotent encounter registration/query, finite-clear event, safe arrival exclusions, no duplicated standalone site at the same location.
+- Stargate: register/query campaign sites/receivers, material/power profiles, locked-link policy (locking **Paired gate** selection in UI while permitting **Train station** mode once `bte-stargate-rail-transit` is researched), unlock hook for `bte-stargate-rail-transit` on first pair activation, and successful transfer/construction events.
+- Mechanoids: idempotent encounter registration/query, resident-garrison-clear event, post-clearance ~30-minute portal-flash reclamation raids against 1–2 cleared gates, safe arrival exclusions, no duplicated standalone site at the same location.
 - Space Lab: initially use its actual recipes/labs through normal gameplay; introduce no remote interface without a concrete integration need. Hard dependency does not mean every sibling needs a runtime API.
 
 These are proposed contracts, not tools currently exposed by the mods. Handle missing/unsupported interfaces as explicit compatibility errors and declare minimum supported versions when real APIs exist. Never work around an absent API by reading another mod's state.
@@ -200,11 +199,11 @@ Campaign GUI shows inspection/restoration blockers, clearance, research, journal
 
 | Milestone | Exit criterion |
 | --- | --- |
-| H0 — Boundaries and APIs | Gate coexistence/network policy settled; versioned sibling contracts and dependency metadata planned |
-| H1 — One expedition | Warp activation → Nauvis finite encounter → inspect/research/restore → Gleba safe landing/return → restored return reveals Vulcanus |
-| H2 — Five planets | Fifteen persistent sites, valid graph, all five archives, first-artifact research, recoverable ledger, optional puzzle |
-| H3 — Orbital capstone | Shippable assembly, five identities, real fly-through probe, 10 GW activation, homecoming and continuation |
-| H4 — Industrial release pass | Complete family, train-enabled and conventional supply comparisons, final costs, persistence, generated assets/documentation |
+| H0 — Boundaries and APIs | Locked ancient pairs + post-8-gate player-craftable unlock contracts and dependency metadata planned |
+| H1 — First Fulgora link | Warp activation → Nauvis garrison clear → inspect/research/restore → one-way Fulgora landing → clear/restore Fulgora hub (unlocks **Stargate Rail Transit** & reveals remaining 3 Fulgora hub gates) |
+| H2 — Eight-gate network | All 8 persistent ancient sites (incl. Aquilo generated shelf), ~30 min portal-flash reclamation raids on cleared gates, databanks/artifacts, unlock of player-craftable Stargates |
+| H3 — Orbital capstone | Shippable assembly, validated artifacts, real fly-through probe, optional navigation/symbol puzzle, 10 GW activation, homecoming and continuation |
+| H4 — Industrial release pass | Complete family, Fulgora rail-hub and player-gate supply comparisons, final costs, persistence, generated assets/documentation |
 
 H1 depends on tested Mechanoids encounter support and Stargate transfer/construction APIs, not yet on train implementation. Full release H4 includes Stargate's later train logistics. Neither independent mod must wait for the full campaign to be playable or releasable.
 
@@ -213,11 +212,11 @@ Prototype tests cover campaign entities/items, artifacts, recipes, technology av
 Required runtime/interactive matrix:
 
 - First activation and qualifying existing save; repeated initialization, events, and integration retries.
-- Site generation in generated/ungenerated and charted/uncharted areas; same seed, bounded failure, no factory overwrite.
-- Enemy placement/clear query, native kills, no refill, safe arrival and emergency return; peaceful variant.
-- Restoration consumption/refunds, damage back to ruin, artifact duplication/loss/reissue, first-artifact research versus five-artifact construction.
-- Ancient graph reachability, restored-Gleba-return milestone, forbidden direct edge, and chosen player-built-gate coexistence policy.
-- Shared-grid power, accepted return reservations, co-op arrivals, force merges, surface deletion, save/configuration changes.
+- Site generation in generated/ungenerated and charted/uncharted areas (including Aquilo landmass/ice-shelf generation around its gate); same seed, bounded failure, no factory overwrite.
+- Resident garrison placement/clear query, native kills, no mid-clearance refill, safe arrival outside initial firing range, and post-clearance ~30-minute portal-flash reclamation raids targeting 1–2 cleared gates; peaceful variant.
+- Restoration consumption/refunds, damage back to ruin (including under reclamation raids), artifact duplication/loss/reissue, first-artifact research versus five-artifact construction.
+- Ancient hub-and-spoke reachability through Fulgora, locked ancient pairings (non-targetable by player gates) with **Train station** UI enabled once `bte-stargate-rail-transit` is researched after first pair activation, unlock of player-craftable gates on 8th ancient restoration, and ancient collapse-to-ruin vs. player-gate destruction.
+- Shared-grid power, one-way arrival at unpowered unrestored ruins, co-op arrivals, force merges, surface deletion, save/configuration changes.
 - Fly-through endpoint orientation, fast approaches, valid-region duration, interrupted pulse, platform loss, existing vanilla win, and continuation.
 - Sustained science/material throughput, train congestion/power and spoilage, research pacing with legitimate Warp bonuses and Space Lab production.
 
@@ -230,11 +229,11 @@ Implemented mechanics eventually live in `homecoming-journey/README.md` with mat
 ## 10. Evidence and remaining decisions
 
 - [Stargate plan](../stargate/PLAN.md): preserved player/energy/train safety and preservation matrix; the Rift Rail source map and pinned reference are in [Stargate's railway notes](../stargate/docs/railway.md#provenance).
-- [Mechanoids plan](../mechanoids/PLAN.md): preserved candidate combat stats, finite-roster bookkeeping, AI details, pinned Robot Army/Castra/AbandonedRuins references and licensing.
+- [Mechanoids plan](../mechanoids/PLAN.md): preserved candidate combat stats, resident-garrison and reclamation-raid bookkeeping, AI details, pinned Robot Army/Castra/AbandonedRuins references and licensing.
 - [Warp Drive composition](../warp-drive/control.lua), [research/route calculation](../warp-drive/scripts/research.lua), [power](../warp-drive/scripts/warp.lua).
 - [Platform distance](https://lua-api.factorio.com/2.1.24/classes/LuaSpacePlatform.html#distance), [game state](https://lua-api.factorio.com/2.1.24/classes/LuaGameScript.html#set_game_state), [vanilla planet/location source](https://github.com/wube/factorio-data/blob/master/space-age/prototypes/planet/planet.lua) (moving upstream source; recheck resolved prototypes).
 - [Development rules](../AGENTS.md), [packaging](../make.sh), [prototype runner](../tests/run-prototype-tests.sh).
 
-Highest-value open decisions: standalone-gate coexistence and campaign shortcuts; exact ancient graph/multi-link semantics; existing-save first-activation detection; ancient versus player-built costs; peaceful/security policy; artifact recovery under platform loss; capstone budget and puzzle; final-route activation window; actual homecoming interaction; competitive-force site ownership.
+Highest-value open decisions: exact databank vs. artifact split across the 8 sites; existing-save first-activation detection; ancient restoration bill versus post-restoration player-crafted gate costs; peaceful/security policy; artifact recovery under platform loss; concrete design of the mathematical/geometric/symbol navigation puzzle; final-route activation window; actual homecoming interaction; competitive-force site ownership.
 
 **Next campaign action:** settle the gate progression/coexistence contract while Stargate develops S0 and Mechanoids develops M0 independently.

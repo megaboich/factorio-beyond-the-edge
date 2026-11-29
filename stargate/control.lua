@@ -4,6 +4,44 @@ local Gui = require("scripts.gui")
 local Transfer = require("scripts.transfer")
 local Destinations = require("scripts.destinations")
 local Railway = require("scripts.railway")
+local Routes = require("scripts.routes")
+local Ltn = require("scripts.ltn")
+local Cybersyn = require("scripts.cybersyn")
+
+-- Enrolled logistic-train dispatcher integrations. Adding a new train manager is a matter of adding
+-- its adapter module here; inactive mods are filtered out at load so vanilla runs pay zero cost.
+local DISPATCHERS = {Cybersyn, Ltn}
+local ACTIVE_DISPATCHERS = {}
+for _, mod in ipairs(DISPATCHERS) do
+  if mod.active then
+    ACTIVE_DISPATCHERS[#ACTIVE_DISPATCHERS + 1] = mod
+  end
+end
+
+if #ACTIVE_DISPATCHERS > 0 then
+  Railway.hooks.sent = function(candidates, clone, car, neighbours)
+    for i = 1, #ACTIVE_DISPATCHERS do
+      if ACTIVE_DISPATCHERS[i].carriage_sent(candidates, clone, car, neighbours) then
+        return
+      end
+    end
+  end
+  Railway.hooks.arrived = function(train)
+    for i = 1, #ACTIVE_DISPATCHERS do
+      ACTIVE_DISPATCHERS[i].arrived(train)
+    end
+  end
+end
+
+-- A gate going: active dispatchers hear of it while its entity is still valid, then its rails are cleared.
+local function gate_removed(id, record)
+  for i = 1, #ACTIVE_DISPATCHERS do
+    if ACTIVE_DISPATCHERS[i].gate_removed then
+      ACTIVE_DISPATCHERS[i].gate_removed(id)
+    end
+  end
+  Railway.gate_removed(id, record)
+end
 
 local UPDATE_TICKS = 30
 local GATE = "bte-stargate"
@@ -11,21 +49,53 @@ local BUILT = {
   {filter = "name", name = "bte-stargate-construction-site"},
   {filter = "name", name = GATE}
 }
+local REMOVED = {
+  {filter = "name", name = GATE}
+}
+if #ACTIVE_DISPATCHERS > 0 then
+  BUILT[#BUILT + 1] = {filter = "type", type = "train-stop"}
+  REMOVED[#REMOVED + 1] = {filter = "type", type = "train-stop"}
+end
+
+local function register_dispatchers()
+  for i = 1, #ACTIVE_DISPATCHERS do
+    if ACTIVE_DISPATCHERS[i].register then
+      ACTIVE_DISPATCHERS[i].register()
+    end
+  end
+end
 
 local function rebuild()
   Construction.rebuild()
-  Gate.rebuild(Railway.gate_removed)
+  Gate.rebuild(gate_removed)
   Gui.init_storage()
   Transfer.init_storage()
   Railway.rebuild()
+  Routes.init_storage()
+  if storage.ltn then
+    storage.ltn.links = {}
+  end
+  if #ACTIVE_DISPATCHERS > 0 then
+    local graph = Routes.get(true)
+    for i = 1, #ACTIVE_DISPATCHERS do
+      ACTIVE_DISPATCHERS[i].init_storage()
+      ACTIVE_DISPATCHERS[i].sync(graph, true)
+    end
+  end
 end
 
-script.on_init(rebuild)
+script.on_init(function()
+  rebuild()
+  register_dispatchers()
+end)
 script.on_configuration_changed(rebuild)
+script.on_load(register_dispatchers)
 
 local function built(entity)
   if entity.name == GATE then
     Gate.register(entity)
+  elseif entity.type == "train-stop" then
+    Routes.invalidate()
   else
     Construction.register(entity)
   end
@@ -45,14 +115,37 @@ end
 
 for _, event in pairs({defines.events.on_entity_died, defines.events.script_raised_destroy}) do
   script.on_event(event, function(event_data)
-    Gate.removed(event_data.entity, Railway.gate_removed)
-  end, {{filter = "name", name = GATE}})
+    local entity = event_data.entity
+    if entity.name == GATE then
+      Gate.removed(entity, gate_removed)
+    else
+      Routes.invalidate()
+    end
+  end, REMOVED)
+end
+
+if #ACTIVE_DISPATCHERS > 0 then
+  for _, event in pairs({defines.events.on_player_mined_entity, defines.events.on_robot_mined_entity}) do
+    script.on_event(event, function()
+      Routes.invalidate()
+    end, {{filter = "type", type = "train-stop"}})
+  end
 end
 
 script.on_nth_tick(UPDATE_TICKS, function()
   Construction.update()
-  Gate.prune(Railway.gate_removed)
+  Gate.prune(gate_removed)
   Railway.maintain()
+  if #ACTIVE_DISPATCHERS > 0 then
+    local graph = Routes.get()
+    for i = 1, #ACTIVE_DISPATCHERS do
+      local mod = ACTIVE_DISPATCHERS[i]
+      mod.sync(graph)
+      if mod.check then
+        mod.check()
+      end
+    end
+  end
   Gui.update()
 end)
 -- Gates fed in full run their steady draw without the script (scripts/power_bank.lua, direct mode);
@@ -76,12 +169,18 @@ end)
 
 script.on_event({defines.events.on_cutscene_cancelled, defines.events.on_cutscene_finished}, Transfer.on_cutscene_cancelled)
 script.on_event(defines.events.on_gui_opened, Gui.on_opened)
--- A gate's station renamed in its train stop window renames the gate.
+-- A gate's station renamed in its train stop window renames the gate; any train-stop rename can
+-- create or resolve a station-name collision with a gate.
 script.on_event(defines.events.on_entity_renamed, function(event_data)
   local entity = event_data.entity
-  local record = entity.valid and entity.name == "bte-stargate-station" and Railway.gate_of(entity)
+  if not entity.valid then
+    return
+  end
+  local record = entity.name == "bte-stargate-station" and Railway.gate_of(entity)
   if record then
     Gate.set_name(record, entity.backer_name)
+  elseif entity.type == "train-stop" then
+    Routes.invalidate()
   end
 end)
 script.on_event(defines.events.on_gui_closed, Gui.on_closed)
@@ -95,7 +194,7 @@ script.on_event(defines.events.on_research_finished, function()
 end)
 script.on_event(defines.events.on_pre_surface_deleted, function(event_data)
   Construction.surface_deleted(event_data.surface_index)
-  Gate.surface_deleted(event_data.surface_index, Railway.gate_removed)
+  Gate.surface_deleted(event_data.surface_index, gate_removed)
   Destinations.clear_cache()
 end)
 script.on_event(defines.events.on_surface_deleted, function()
@@ -104,11 +203,42 @@ end)
 script.on_event(defines.events.on_forces_merging, function(event_data)
   Gate.forces_merging(event_data.source, event_data.destination)
   Destinations.clear_cache()
+  Routes.invalidate()
 end)
 
--- Lets the headless runtime test drive what the window does; registered only alongside its helper mod.
-if script.active_mods["bte-stargate-runtime-test"] then
+-- Lets the headless runtime tests drive what the window does; registered only alongside their helper mods.
+if script.active_mods["bte-stargate-runtime-test"] or script.active_mods["bte-stargate-ltn-test"]
+  or script.active_mods["bte-stargate-cybersyn-test"] then
   remote.add_interface("bte-stargate-test", {
+    set_name = function(id, name)
+      Gate.set_name(Gate.get(id), name)
+    end,
+    -- The gate networks Cybersyn 2 sees, as surface name to the name of its network's first surface.
+    -- The trains Cybersyn 2 has handed over that are still on their way, or were lost.
+    cybersyn_records = function()
+      local count = 0
+      local cs = storage.cybersyn
+      for _, list in pairs({cs and cs.trains or {}, cs and cs.moving or {}, cs and cs.failed or {}}) do
+        for _ in pairs(list) do
+          count = count + 1
+        end
+      end
+      return count
+    end,
+    cybersyn_networks = function()
+      local result = {}
+      for surface, root in pairs(storage.cybersyn and storage.cybersyn.networks or {}) do
+        result[game.get_surface(surface).name] = game.get_surface(root).name
+      end
+      return result
+    end,
+    ltn_links = function()
+      return table_size(storage.ltn and storage.ltn.links or {})
+    end,
+    ltn_records = function()
+      local ltn = storage.ltn
+      return table_size(ltn and ltn.homes or {}) + table_size(ltn and ltn.moving or {})
+    end,
     state = function(id)
       local record = Gate.get(id)
       return record and {name = record.name, partner = record.partner, enabled = record.enabled}

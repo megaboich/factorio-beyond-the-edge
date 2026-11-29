@@ -1,0 +1,13 @@
+{
+  "name": "bte-stargate-ltn-test",
+  "version": "0.0.1",
+  "title": "Stargate LTN Test",
+  "author": "Stargate test suite",
+  "factorio_version": "2.1",
+  "dependencies": [
+    "base >= 2.1.0",
+    "space-age >= 2.1.0",
+    "bte-stargate >= 0.1.0",
+    "LogisticTrainNetwork"
+  ]
+}

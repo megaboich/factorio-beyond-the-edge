@@ -1,136 +1,118 @@
-# Dynamic Power: The Power Bank
+# Power bank mechanics
 
-Two machines in this family need far more power than an ordinary building: the [Warp Drive](../warp-drive/README.md) and the [Stargate](../stargate/README.md). Both draw it the same way, through a **power bank**: an energy store of capacitors, charged from the electric network, which the machine runs from. This page describes how a bank charges, spends, leaks, and shares the network with the rest of your factory. Each mod's README gives its own numbers.
+Two buildings in the **Beyond the Edge** family operate at gigawatt power scales far exceeding ordinary production machines: the [Warp Drive](../warp-drive/README.md) and the [Stargate](../stargate/README.md). Rather than connecting as fixed-wattage consumers—which would drag down electric network satisfaction across an entire factory or space platform whenever power is tight—both machines draw power through an internal **superconducting power bank**.
 
-The code is one module, [`warp-drive/scripts/power_bank.lua`](../warp-drive/scripts/power_bank.lua). Mods cannot share code, so the Stargate carries a verbatim copy in [`stargate/scripts/power_bank.lua`](../stargate/scripts/power_bank.lua).
+This document explains how a power bank stores energy, self-discharges, activates, shares surplus grid generation without browning out neighboring machines, and settles into zero-overhead steady operation.
 
-## The store
+## Capacitor storage and self-discharge
 
-A bank holds up to its **capacity** $C$. It is not an accumulator: it belongs to its machine alone, never powers anything else, and does not appear as accumulator storage in the electric network window.
+Each power bank holds up to a maximum **capacity** $C$ in joules. Unlike a standard Factorio accumulator, a power bank belongs exclusively to its host machine: stored energy cannot flow back into the electric network, and the bank does not appear in the network's accumulator charge bar.
 
-The store is a bank of superconducting capacitors, and like any real store it is not perfect:
-
-- It **leaks**: it loses half a percent of its charge every second, whether the machine is running or not. Self-discharge scales with what is stored, so a full store loses the most and a nearly empty one almost nothing. (Real capacitors leak far slower; here the loss also covers the bank's cooling and containment.)
+Because superconducting storage requires active cryogenic containment, the bank loses **0.5% of its current charge every second** whether the machine is idle or running:
 
 $$
 P_{\mathrm{leak}} = \lambda E, \qquad \lambda = 0.005\ \mathrm{s^{-1}}
 $$
 
-Left alone, a store decays exponentially, $E(t) = E_0\,e^{-\lambda t}$: to 37 % in 200 seconds, to 5 % in 10 minutes. A machine that should stay ready keeps drawing $\lambda C$ to stay full.
-
-Each tick ($\Delta t = 1/60$ s) the store loses the machine's running **load** $L$ (the gate's portal, the drive's warp support) and the leak, and gains its share of what the network delivered, $P_{\mathrm{in}}$:
+Self-discharge scales proportionally with stored energy $E$: a full bank loses the most power, whereas a nearly empty bank loses almost nothing. Left disconnected from power, stored charge decays exponentially:
 
 $$
-E_{t+\Delta t} = \mathrm{clamp}\Big(E_t + \big(P_{\mathrm{in}} - L - \lambda E_t\big)\,\Delta t,\ 0,\ C\Big)
+E(t) = E_0\,e^{-\lambda t}
 $$
 
-## Activation
+An unpowered bank falls to **37%** charge after **200 s** and to **5%** after **10 minutes** (600 s). Keeping an idle bank ready at **100%** capacity continuously draws $\lambda C$ from the grid.
 
-A machine starts only from a **full** store, and starting spends 80 % of it. The remaining 20 % is the running reserve the load is drawn from while the network refills the store:
-
-$$
-E \geq C \quad\Longrightarrow\quad E \leftarrow (1 - \alpha)\,C, \qquad \alpha = 0.8
-$$
-
-The machine stops when the store runs dry, $E = 0$. With no power at all, the reserve right after activation lasts
+While active, the bank supplies the machine's continuous **operating load** $L$ (wormhole upkeep for a Stargate, or subspace field support for a Warp Drive) alongside self-discharge, replenished by whatever power $P_{\mathrm{in}}$ the electric network delivers:
 
 $$
-t_{\mathrm{cover}} = \frac{1}{\lambda}\ln\Big(1 + \frac{\lambda E}{L}\Big) \;\approx\; \frac{E}{L + \lambda E / 2}
+\frac{dE}{dt} = P_{\mathrm{in}} - L - \lambda E, \qquad 0 \leq E \leq C
 $$
 
-which grows as the store refills: the longer a machine has been running on ample power, the longer it rides out an outage.
+## Activation and outage reserve
 
-## How much it draws
+Initiating a Stargate portal or a Warp Drive subspace jump requires a **completely full** capacitor ($E = C$). Activation immediately expends **80%** of the stored energy ($\alpha = 0.8$), leaving **20%** in the bank as an initial operating buffer while grid power ramps up:
 
-A bank never asks for more than
+$$
+E_{\mathrm{initial}} = (1 - \alpha)\,C = 0.2\,C
+$$
+
+If grid power fails completely ($P_{\mathrm{in}} = 0$), the machine continues operating from its remaining charge $E$ until the capacitor reaches 0 J, lasting:
+
+$$
+t_{\mathrm{cover}} = \frac{1}{\lambda}\ln\!\left(1 + \frac{\lambda E}{L}\right) \;\approx\; \frac{E}{L + \tfrac{1}{2}\lambda E}
+$$
+
+As surplus grid power refills the capacitor back toward $C$ during operation, $t_{\mathrm{cover}}$ grows—allowing a well-supplied gate or drive to ride out progressively longer power interruptions.
+
+## Stargate and Warp Drive parameters
+
+A bank never requests more power from the electric network than its maximum draw ceiling:
 
 $$
 P_{\max} = L + \lambda C + R
 $$
 
-where $R$ is its **refill** allowance: how fast it may charge the store beyond covering the load and the leak of a full store. It also never asks for more than the store can take, so a full bank draws exactly $L + \lambda C$.
+where $R$ is the **refill allowance** governing how rapidly spent activation energy is restored above running upkeep and full-bank leakage. Demand is also capped by remaining capacitor headroom, so once the bank reaches 100% charge its draw settles to $L + \lambda C$.
 
-| | Stargate | Warp Drive (ship of mass $m$) |
+| Parameter | Stargate | Warp Drive (platform of mass $m$ in kg) |
 | --- | --- | --- |
-| Capacity $C$ | `10 GJ` | $m \cdot 100\ \mathrm{J/kg}$ |
-| Leak when full, $\lambda C$ | `50 MW` | $m \cdot 0.5\ \mathrm{W/kg}$ |
-| Kept full, idle | `50 MW` | — |
-| Charging (closed / engaged), $L = 0$ | $R$ = `1 GW`: draws up to `1.05 GW` | $R = m \cdot 10\ \mathrm{W/kg}$: draws up to $m \cdot 10.5\ \mathrm{W/kg}$ |
-| Activation spends | `8 GJ` (80 %), leaving `2 GJ` | $m \cdot 80\ \mathrm{J/kg}$, leaving $m \cdot 20\ \mathrm{J/kg}$ |
-| Running load $L$ | `1 GW` (open portal) | $m \cdot 10\ \mathrm{W/kg}$ per warp level |
-| Running refill $R$ | `200 MW`: draws up to `1.25 GW` | $m \cdot 10\ \mathrm{W/kg}$, plus the next level's support while climbing |
-| Running, store full | `1.05 GW` | $(\ell \cdot 10 + 0.5)\,m\ \mathrm{W/kg}$ at level $\ell$ |
+| **Capacity ($C$)** | 10 GJ | $m \cdot 100\ \mathrm{J/kg}$ |
+| **Full self-discharge ($\lambda C$)** | 50 MW | $m \cdot 0.5\ \mathrm{W/kg}$ |
+| **Idle trickle (keep charged)** | 50 MW | — |
+| **Charging closed ($L = 0$)** | $R = 1\ \mathrm{GW}$ → up to 1.05 GW | $R = m \cdot 10\ \mathrm{W/kg}$ → up to $m \cdot 10.5\ \mathrm{W/kg}$ |
+| **Activation expenditure (80%)** | 8 GJ spent, 2 GJ retained | $m \cdot 80\ \mathrm{J/kg}$ spent, $m \cdot 20\ \mathrm{J/kg}$ retained |
+| **Operating load ($L$)** | 1 GW (open wormhole) | $m \cdot 10\ \mathrm{W/kg}$ per warp level $\ell$ |
+| **Operating refill ($R$)** | 200 MW → up to 1.25 GW | $m \cdot 10\ \mathrm{W/kg}$ (plus next level's support while climbing) |
+| **Steady draw when full ($L + \lambda C$)** | 1.05 GW | $(\ell \cdot 10 + 0.5)\,m\ \mathrm{W/kg}$ |
 
-With enough spare power the store fills at $P_{\max} - L - \lambda E$ net, so from empty it takes $\frac{1}{\lambda}\ln\frac{R + \lambda C}{R} \approx 9.8$ seconds for both machines. After activation the running refill restores what was spent in about 37 seconds for the gate and 8 for the drive.
+With ample surplus power, charging an empty bank from 0% to 100% takes $\frac{1}{\lambda}\ln\!\left(\frac{R + \lambda C}{R}\right) \approx 9.8\ \mathrm{s}$ on both machines. Replenishing the 80% activation expenditure while running takes roughly **37 s** on a Stargate and **8 s** on a Warp Drive.
 
 ![Stargate power cycle](power/stargate-cycle.svg)
 
-The gate above charges closed at `1.05 GW`, then is held closed for a few seconds with **Keep charged when deactivated**, full and drawing only `50 MW` to cover its leak. It opens at 15 s: the store drops to `2 GJ`, and the gate draws `1.25 GW` (the `1 GW` upkeep, the leak, and `200 MW` of refill) until the store is full again, then `1.05 GW`.
+*Stargate power cycle: charges closed at 1.05 GW, holds full at 50 MW with **Keep charged when disengaged**, opens at 15 s (dropping stored charge to 2 GJ), draws 1.25 GW while refilling, and settles to 1.05 GW once full.*
 
 ![Warp Drive power cycle](power/warp-drive-cycle.svg)
 
-The drive above is on a `10,000 t` ship: it charges its `1 GJ` reserve at `105 MW`, jumps, and climbs half a level a second to Warp-5. While it climbs it draws the next level's support plus the refill, so the reserve is full again by the time it reaches Warp-5. From then on it draws `505 MW`: `500 MW` of support and the `5 MW` leak.
+*Warp Drive power cycle on a 10,000 t platform: charges its 1 GJ capacitor at 105 MW, breaches subspace, and climbs 0.5 levels/s to Warp-5 while refilling the reserve, settling at 505 MW (500 MW support + 5 MW leakage).*
 
-## Sharing the network
+## Adaptive surplus grid sharing
 
-A bank is an ordinary machine on the electric network. When a network cannot supply everyone, Factorio gives every machine the same fraction of what it asks for, so a bank that asked for its full $P_{\max}$ at once would slow every assembler in the factory. A bank therefore never asks for its maximum outright: it **adapts** its request $Q$ to what the network can spare.
+In Factorio's electric network, all secondary-priority consumers receive the exact same satisfaction fraction whenever total demand exceeds generation. If a Stargate requested **1.25 GW** instantaneously on a **500 MW** factory grid, every assembler, inserter, and pump on that grid would immediately slow down.
 
-Each tick it compares what arrived, $P_{\mathrm{in}}$, with what it asked for:
+Instead, each power bank **probes** available surplus capacity dynamically by adjusting an internal power request $Q$ every tick (1/60 s):
 
-- **Fully met** ($P_{\mathrm{in}} \geq 0.999\,Q$): ask for more next tick, by a step $s$ that grows with every success, from `10 MW` up to `50 MW`:
+- **Fully satisfied ($P_{\mathrm{in}} \geq 0.999\,Q$):** Demand steps upward by $s$, and the step size accelerates by 10% per satisfied tick from **10 MW** up to **50 MW**:
 
 $$
 Q \leftarrow Q + s, \qquad s \leftarrow \min(1.1\,s,\ 50\ \mathrm{MW})
 $$
 
-- **Short:** the network was overloaded. Back off below what arrived, by the step or twice the shortfall, whichever is more, but never below half of what arrived. Reset the step to `10 MW` and hold for two seconds before asking for more:
+- **Grid shortfall ($P_{\mathrm{in}} < 0.999\,Q$):** The grid was overloaded. Demand backs off below delivered power by the greater of $s$ or twice the shortfall (floored at half of delivered power), resets $s$ to **10 MW**, and **holds steady for 2 s** before probing upward again:
 
 $$
-Q \leftarrow \max\Big(\tfrac{1}{2}P_{\mathrm{in}},\ \min\big(P_{\mathrm{in}},\ Q - \max(s,\ 2\,(Q - P_{\mathrm{in}}))\big)\Big), \qquad s \leftarrow 10\ \mathrm{MW}
+Q \leftarrow \max\!\Big(\tfrac{1}{2}P_{\mathrm{in}},\ \min\!\big(P_{\mathrm{in}},\ Q - \max(s,\ 2\,(Q - P_{\mathrm{in}}))\big)\Big), \qquad s \leftarrow 10\ \mathrm{MW}
 $$
 
-The factory loses power in the same proportion as the bank, so backing off by twice the bank's own shortfall ends the factory's dip sooner. The hold keeps the bank from pushing at the limit every tick; it probes again every two seconds, in small steps. When nothing arrived at all there is nobody to protect, so there is no hold.
-
-- **Starting:** activation resets the step to `50 MW`, so a gate or drive that sat full on its small leak top-up climbs quickly to its running load. The reserve covers the climb.
-
-The bank asks for $\min(Q,\ P_{\max})$, also capped by what the store can take. It only raises $Q$ when it asked for all of it, so a bank capped by a full store does not learn a request it never tested.
+Backing off by twice the bank's own shortfall compensates for the proportional loss experienced simultaneously by factory machines, restoring 100% factory satisfaction within one or two ticks. Upon activation, $s$ resets to **50 MW** so a newly opened portal or warp field climbs rapidly toward running load while buffered by its 20% reserve.
 
 ![Three gates sharing spare power](power/shared-gates.svg)
 
-Above, three gates switch on a third of a second apart beside a `300 MW` factory with `200 MW` to spare. Each start dips the factory for a tick or two; afterwards the gates settle under the spare power and the factory keeps its power, with a brief dip every two seconds when one of them probes. The first gate keeps the larger share: banks back off in proportion to what they draw, so they even out only slowly. The gates' total stays close to the spare power, which is what matters to the factory.
+*Three Stargates engaging 0.33 s apart beside a 300 MW factory with 200 MW of spare generation. Factory satisfaction experiences only single-tick probe dips every 2 s while the three gates divide the surplus.*
 
-### Measured
+In headless in-game verification with three Stargates competing for **100 MW** of surplus alongside a **300 MW** factory load, the factory retains **99.97%** of its required energy while the gates capture roughly **80%** of the tight surplus (95–99% on single-gate or high-headroom grids).
 
-[`stargate/tests/power-model.py`](../stargate/tests/power-model.py) simulates the sharing rule over 30 seconds, comparing this policy with a fixed `50 MW` step and a one-second hold that it replaced:
+## Practical grid behavior
 
-| Case | Factory energy lost, fixed → adaptive | Share of spare power used, fixed → adaptive |
-| --- | --- | --- |
-| `300 MW` factory, `100 MW` spare, 1 gate | 11.7 → 1.7 MJ | 84 → 95 % |
-| `300 MW` factory, `200 MW` spare, 1 gate | 6.1 → 1.3 MJ | 81 → 97 % |
-| `300 MW` factory, `300 MW` spare, 1 gate | 6.5 → 1.0 MJ | 90 → 99 % |
-| `300 MW` factory, `100 MW` spare, 3 gates | 32.4 → 4.0 MJ | 54 → 78 % |
-| `300 MW` factory, `200 MW` spare, 3 gates | 12.3 → 3.0 MJ | 47 → 89 % |
-| `300 MW` factory, `300 MW` spare, 3 gates | 7.3 → 2.5 MJ | 60 → 92 % |
-| `3 GW` factory, `1 GW` spare, 3 gates | 40.8 → 4.1 MJ | 94 → 98 % |
+- **Steam turbines, nuclear, and fusion generators** throttle output to match demand, so their unused capacity counts as available surplus: a charging bank ramps them up without slowing factory machines.
+- **Solar panels** contribute whatever power remains above active factory demand.
+- **Accumulators** sit at tertiary priority below secondary consumers. When generators alone cannot cover $Q$, accumulators discharge to satisfy the power bank just like any other machine—so leaving a Stargate open on a solar-accumulator grid at night will drain its accumulators unless gated by circuit logic.
+- **Arrival order:** Because banks back off proportionally to current draw, an earlier-activated gate retains a larger share of limited surplus power than gates switched on later, though their combined draw tracks total grid headroom closely.
+- **Steady-state handoff:** Once a bank has remained 100% full and fully satisfied for **5 s**, per-tick script probing suspends completely and Factorio's native C++ electric network handles the constant $L + \lambda C$ draw directly. Network power statistics are checked once per second (10 ticks during active warp); if any shortfall occurs, the deficit is deducted from $E$ and per-tick adaptive probing resumes within a second.
 
-The Stargate's runtime test runs the hardest case, three gates sharing `100 MW`, in the game itself: the factory keeps 99.97 % of its power and the gates take about 80 % of the spare.
+## Implementation notes
 
-## Steady draw
+The power bank is implemented in `warp-drive/scripts/power_bank.lua` and mirrored verbatim in `stargate/scripts/power_bank.lua` (since Factorio mods are packaged independently; charts are generated from the same equations by `tools/power-charts.py`, and sharing dynamics are modeled in `stargate/tests/power-model.py`):
 
-A bank whose store is full and that the network has fed in full for five seconds needs only a steady draw: its load and its leak. It then hands that draw to the game, which takes it every tick with no script running, and the mod checks once a second, from the network's power statistics (the figures the power screen shows), that the bank's interfaces got all of it. If they did not, the missing energy comes out of the store and the bank returns to asking tick by tick, as above; any change of load or limit (opening, closing, switching off, a full store being spent) does the same. So a shortage costs a bank up to one second at its full steady draw before it backs off, and costs no script time at all while there is none.
-
-## Things to know
-
-- **Spare means spare generation, and accumulators count.** A bank is an ordinary machine, so when generators fall short, accumulators discharge into it as into any assembler, until they run empty. A gate held open on an accumulator bank drains it.
-- **Steam engines, turbines, and reactors** produce only what is used, so their idle capacity is spare: a bank makes them work harder, but the factory still gets everything it asks for. Solar panels count only what they make beyond the factory's use.
-- **A bank settles a little below an exact limit.** Probing finds the edge, backs off, and waits, so on a network with exactly `200 MW` to spare a bank averages about `190 MW`.
-- **Banks start in order of arrival.** Several banks on one network share its spare power, but not evenly: whichever started first keeps the larger share.
-
-## For maintainers
-
-- The store is in script storage. Factorio counts a tertiary interface's buffer as accumulator storage, so the hidden interface is an ordinary `secondary-input` consumer whose buffer holds one tick of the current request and is emptied into the store every tick. With a larger buffer emptied less often, `input_flow_limit` did not hold back the refill, which took several ticks' worth in one tick and dipped the network each time.
-- Interface modes and buffer sizes are saved per entity and survive prototype changes, so `PowerBank.tick` verifies them on the first tick after load or reset and then updates `input_flow_limit` and `electric_buffer_size` only when `applied` changes.
-- Asking for the network's measured spare generation (`LuaElectricNetwork.flow_last_tick`) instead of probing was tried and reverted: every bank on a network sees the same spare at once, and several of them oscillated.
-- Test fixtures that supply "exactly" some power with an `electric-energy-interface` must give it a buffer of one tick of output. A larger buffer stores whatever a backing-off bank leaves unused, then releases it all at once, above the intended limit.
-- Steady draw: the interface's `power_usage` is the need and its buffer one tick of it, and `PowerBank.expected` (what the bank believes it drew, exact while ticked) summed over a network is compared with the change in that network's `get_input_count(<interface prototype>)` via `unit.electric_network.parent_network.statistics`, which is in joules and matched the banks' own sums to a few joules in 846 MJ. Both the Stargate (`Gate.check_power`) and the Warp Drive (`Warp.check_power` for steady `1 GW` `sink` detectors and 10-tick checks during steady warp) use direct mode so settled gates and drives leave the `on_tick` loop completely.
-- Change the module in Warp Drive, copy it to the Stargate, and keep the charts current: `python3 tools/power-charts.py` regenerates [`docs/power/`](power/) from the same rules.
+- **Hidden `secondary-input` interface:** Factorio displays any `tertiary` electric interface buffer inside the network's accumulator bar even when `output_flow_limit = 0`. Both mods therefore use a hidden `electric-energy-interface` configured as `secondary-input` with a `1`-tick `electric_buffer_size`, drained into `bank.charge` in script `storage` each active tick. Using a multi-tick buffer drained less frequently caused `input_flow_limit` spikes that dipped grid satisfaction.
+- **Direct steady mode:** In steady draw, the interface's `power_usage` is set to the exact steady load with a `1`-tick buffer so active gates and steady `1 GW` tachyon detectors leave `on_tick` entirely. Network delivery is verified by comparing summed `PowerBank.expected` joules against `electric_network.parent_network.statistics.get_input_count(...)`. Switched-off gates zero their interface immediately and evaluate exponential self-discharge analytically from `decay_from` when inspected or re-enabled.
+- **Why local probing beats reading `flow_last_tick`:** Querying network spare capacity directly caused multiple banks on the same grid to observe identical spare headroom on the same tick and oscillate against one another. Independent additive-increase / multiplicative-backoff probing converges without cross-entity coordination.

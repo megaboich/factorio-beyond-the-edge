@@ -31,3 +31,17 @@ data:extend({
 })
 -- Lets the runtime test verify rolling-stock equipment grid conservation across surface cloning.
 data.raw.locomotive.locomotive.equipment_grid = data.raw.locomotive.locomotive.equipment_grid or "medium-equipment-grid"
+-- A supersonic locomotive (1,080 km/h, 5 tiles/tick) with strong brakes, so an automatic train
+-- crosses the gate's edge and reaches its hidden stop between two 3-tick checks, and exits onto an
+-- immediate curve faster than unthrottled portal cloning can couple.
+local supersonic = table.deepcopy(data.raw.locomotive.locomotive)
+supersonic.name = "bte-stargate-test-supersonic-locomotive"
+supersonic.max_speed = 9.0
+supersonic.max_power = "60MW"
+supersonic.air_resistance = 0.0001
+supersonic.braking_force = 200
+local hyperfuel = table.deepcopy(data.raw.item["nuclear-fuel"])
+hyperfuel.name = "bte-stargate-test-hyperfuel"
+hyperfuel.fuel_acceleration_multiplier = 40
+hyperfuel.fuel_top_speed_multiplier = 5
+data:extend({supersonic, hyperfuel})

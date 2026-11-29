@@ -14,8 +14,8 @@ Owned jointly with [Homecoming Journey](../homecoming-journey/PLAN.md) when the 
 
 - **Versioned `remote` interface & custom events:**
   - Register campaign-owned ancient gate anchors and unrestored receivers by caller-owned stable ID (idempotent across reloads).
-  - Configure campaign gate power profiles and locked links without reading or mutating `bte-stargate`'s private `storage`, locking out manual re-pairing on campaign-managed gates while still enforcing energy, collision, and train-transfer safety checks.
-  - Support explicit one-shot prepaid return entitlements for unrestored campaign receivers.
+  - Configure campaign gate power profiles and locked links without reading or mutating `bte-stargate`'s private `storage`: lock out manual **Paired gate** re-pairing on campaign-managed ancient gates (and exclude them from player-gate target pickers) while still allowing **Train station** mode selection once **Stargate Rail Transit** is researched, and enforcing energy, collision, and train-transfer safety checks.
+  - Support campaign technology gating hooks: unlock **Stargate Rail Transit** upon restoration/activation of the first ancient gate pair without requiring standalone **Controllable Stargate Jumps**, and hold standalone player-craftable gate technologies until all eight ancient gates are restored.
   - Emit events / query hooks for completed construction, player transfer, and train transfer.
 - **Ancient Fulgoran gate art (`tools/sprites/`):**
   - Separate 3D model and generated sprite sheets on the same `14x14` rail-aligned footprint for Homecoming Journey's ancient gate network.
@@ -26,7 +26,7 @@ Owned jointly with [Homecoming Journey](../homecoming-journey/PLAN.md) when the 
 
 These are candidate future enhancements rather than settled promises:
 
-- **Train dispatcher mods:** evaluate optional compatibility hooks for LTN and Project Cybersyn if needed beyond vanilla Factorio 2.0/2.1 train groups, `trains_limit`, and interrupts.
+- **Project Cybersyn:** LTN and Cybersyn 2 are supported ([README](README.md#logistic-train-networks), [`docs/logistic-trains.md`](docs/logistic-trains.md)). The original Project Cybersyn has no API for another mod's surface connections; support would wait for one.
 - **Multi-gate routing:** evaluate whether a station gate should ever address multiple destination gates via circuit signals (standalone gates currently keep one reciprocal partner by design).
 - **Per-train energy cost:** evaluate whether sending a train should draw additional energy per carriage beyond keeping the sending gate open (`1 GW` upkeep); accepted trains currently always finish their trip once past the entry signal.
 - **Interactive client spot checks:** multi-rider cutscene skipping, spidertron leg settling on crowded pads, and blueprint/cursor grid snapping in a live client window (automated screenshot probes are documented in [`docs/testing.md`](docs/testing.md#seeing-what-is-drawn)).

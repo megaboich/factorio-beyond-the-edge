@@ -9,8 +9,15 @@
 -- in, clones each carriage behind the veil onto the partner's arrival lane, drives the arriving part
 -- out, smashes carriages that cannot come out, and gives the complete train its schedule back.
 local Gate = require("scripts.gate")
+local Routes = require("scripts.routes")
 
 local Railway = {}
+
+-- Set by control.lua for the train dispatchers (scripts/ltn.lua, scripts/cybersyn.lua):
+-- `sent(candidates, clone)` when a transfer's first carriage has come out, with the ids of the
+-- trains its delivery may be on (the train as it came in, then the parts it was split into), and
+-- `arrived(train)` once a train is wholly through with its schedule back.
+Railway.hooks = {}
 
 local RAIL = "bte-stargate-rail"
 local STATION = "bte-stargate-station"
@@ -55,6 +62,11 @@ Railway.MODES = {"single", "right", "left"}
 -- Tiles a tick (64.8 km/h): the slowest a train is driven through the ring, if it came in slower and
 -- has no locomotive to speed it up, and the speed the splash timings were tuned at.
 local SPEED = 0.3
+-- Tiles a tick (324 km/h, above vanilla nuclear fuel's 1.383): the fastest carriages step through
+-- the ring, so the first clone is still on the gate's straight arrival rail when the second spawns
+-- one coupling length behind it, even when a curve starts right outside the partner's edge. Once the
+-- last carriage emerges, the complete train accelerates freely back to its own top speed.
+local MAX_SPEED = 1.5
 -- A train passing through keeps the speed it came in with and gathers speed as it would on its own:
 -- vanilla trains gain about ACCELERATION * (locomotives * fuel acceleration multiplier) / weight tiles
 -- a tick each tick from a standstill (measured: 0.0011 for one locomotive and four wagons on coal,
@@ -200,6 +212,17 @@ local function build(record)
   -- A departure-lane piece inside the entry signal (the edge piece is cut by it): its block, the
   -- gate's lane, tells whether a train is in.
   record.edge_rail = surface.find_entity(RAIL, {c.x + spec.depart, c.y + RAIL_Y[2]})
+  local arrive_rail = surface.find_entity(RAIL, {c.x + spec.arrive, c.y + RAIL_Y[2]})
+  local arrive_direction = defines.rail_direction.front
+  if arrive_rail then
+    for _, way in pairs({defines.rail_direction.front, defines.rail_direction.back}) do
+      if arrive_rail.get_rail_end(way).location.direction == defines.direction.south then
+        arrive_direction = way
+        break
+      end
+    end
+  end
+  record.arrive_rail, record.arrive_direction = arrive_rail, arrive_direction
   record.depart_edge_y = c.y + EDGE + REACH
   record.depart_filter = {type = ROLLING_STOCK, area = lane_area(record, spec.depart, RAIL_END - 0.5, EDGE + REACH)}
   local at = {x = c.x + spec.depart + STATION_DX, y = c.y + STATION_Y}
@@ -263,6 +286,7 @@ local function build(record)
   local id = record.unit_number or gate.unit_number
   record.unit_number = id
   station_gates()[id] = record
+  Routes.invalidate()
 end
 
 -- Whether the block out of `target`'s arrival lane is free and not reserved, as its exit signal
@@ -589,10 +613,10 @@ local function start(record, target, train, car, chain)
   end
   saved.station = record.station and record.station.valid and record.station.backer_name or record.name
   local acceleration, top = pulling(train, record)
-  local speed = math.abs(train.speed)
+  local speed = math.min(math.abs(train.speed), MAX_SPEED)
   storage.rail_transfers[#storage.rail_transfers + 1] = {
     from = record.entity.unit_number, to = target.entity.unit_number, car = car, saved = saved,
-    speed = speed, acceleration = acceleration, top = math.max(top, speed, SPEED)
+    speed = speed, acceleration = acceleration, top = math.min(math.max(top, speed, SPEED), MAX_SPEED)
   }
   drive_in(train, leading(train, record), speed)
 end
@@ -797,6 +821,12 @@ local function send(transfer, record, target, car)
   -- The clone keeps the carriage's orientation, and it must leave the partner facing the way it
   -- entered relative to its motion: lanes always run north into one gate and south out of the other,
   -- so every carriage is turned first, which needs it uncoupled.
+  -- The train as it was, and the rest of it, whose ids change as this carriage is uncoupled.
+  local before = car.train and car.train.id
+  local neighbours = not transfer.first_sent and Railway.hooks.sent and {
+    car.get_connected_rolling_stock(defines.rail_direction.front),
+    (car.get_connected_rolling_stock(defines.rail_direction.back))
+  }
   car.disconnect_rolling_stock(defines.rail_direction.front)
   car.disconnect_rolling_stock(defines.rail_direction.back)
   local turned = car.rotate()
@@ -819,6 +849,17 @@ local function send(transfer, record, target, car)
     if player.valid then
       player.opened = clone
     end
+  end
+  if neighbours then
+    -- Before the carriage goes: the part it was on may hold the train's delivery.
+    local candidates = {before, car.train.id}
+    for _, other in pairs(neighbours) do
+      if other.valid and other.train then
+        candidates[#candidates + 1] = other.train.id
+      end
+    end
+    Railway.hooks.sent(candidates, clone, car, neighbours)
+    transfer.first_sent = true
   end
   car.destroy()
   storage.rail_guard[clone.unit_number] = {tick = game.tick + GUARD_TICKS, gate = transfer.to}
@@ -940,6 +981,7 @@ function restore_schedule(train, saved, keep_gate_stop)
   current = math.max(1, math.min(current, #records))
   if not keep_gate_stop and not saved.manual and records[current] and records[current].station == saved.station then
     if records[current].temporary then
+      saved.removed = true
       table.remove(records, current)
       if current > #records then
         current = 1
@@ -1007,6 +1049,12 @@ end
 -- record (measured).
 local function drive_itself(transfer, train)
   local current = train.speed
+  if transfer.saved.removed then
+    -- A coupled locomotive brings the schedule it was cloned with, which still has the temporary
+    -- stop restore_schedule took out, so the stop's index would point at the old gate (an LTN test:
+    -- a double-headed train stood with no path behind the gate it came out of).
+    restore_schedule(train, transfer.saved)
+  end
   train.get_schedule().go_to_station(transfer.stop)
   train.manual_mode = false
   keep_speed(train, current)
@@ -1080,12 +1128,15 @@ local function finish_arrived(transfer)
   if transfer.stop then
     -- It drives itself from here, at the speed it has.
     drive_itself(transfer, train)
-    return
+  else
+    restore_schedule(train, transfer.saved)
+    train.manual_mode = transfer.saved.manual
+    -- Leaves at the speed it came through; an automatic train then follows its path.
+    keep_speed(train, (transfer.speed or SPEED) * out_sign(train, last))
   end
-  restore_schedule(train, transfer.saved)
-  train.manual_mode = transfer.saved.manual
-  -- Leaves at the speed it came through; an automatic train then follows its path.
-  keep_speed(train, (transfer.speed or SPEED) * out_sign(train, last))
+  if Railway.hooks.arrived and not transfer.saved.manual then
+    Railway.hooks.arrived(train)
+  end
 end
 
 local function finish(index, transfer)
@@ -1212,7 +1263,14 @@ function Railway.update()
       if out and out.valid and out.train then
         local current = math.abs(out.train.speed)
         if train and not handed and current > speed then
-          keep_speed(out.train, speed * (out.train.speed > 0 and 1 or -1))
+          -- A hyper-accelerating modded locomotive that gains > 0.5 tiles/tick in a single C++ tick
+          -- would outrun the coupling window in automatic mode; hold it manually until coupled.
+          if current - speed > 0.5 then
+            transfer.pushing = speed
+            drive_out(out.train, out, speed)
+          else
+            keep_speed(out.train, speed * (out.train.speed > 0 and 1 or -1))
+          end
         else
           speed = math.max(speed, current)
         end

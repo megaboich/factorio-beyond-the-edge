@@ -1162,6 +1162,105 @@ local steps = {
       .. tostring(arrived and #arrived.train.carriages))
     expect("with the track broken beyond the partner the locomotive is pushed out and survives",
       arrived ~= nil and arrived.position.y > 12 and not fast.loco.valid, true)
+    -- Supersonic trains (5 tiles/tick, strong brakes, empty gate wait condition) with a curve
+    -- immediately outside the partner's exit: three offsets a tick apart so at least one crosses the
+    -- edge and finishes its 0-tick stop between two 3-tick Railway.check calls, and every arrival must
+    -- stay coupled round the immediate curve.
+    for _, s in ipairs({fast.fa, fast.fb}) do
+      s.request_to_generate_chunks({120, 120}, 10)
+      s.force_generate_chunk_requests()
+    end
+    fast.super = {}
+    for idx = 1, 3 do
+      local gx = 60 * idx
+      local sa = fast.fa.create_entity({name = GATE, position = {gx, 0}, force = "player", raise_built = true})
+      local sb = fast.fb.create_entity({name = GATE, position = {gx, 0}, force = "player", raise_built = true})
+      fast.fa.create_entity({name = "substation", position = {gx - 10, -6}, force = "player"})
+      local sp = fast.fa.create_entity({name = "bte-stargate-test-power", position = {gx - 12, -6}, force = "player"})
+      sp.power_production, sp.electric_buffer_size, sp.energy = 1e9, 1e10, 1e10
+      remote.call("bte-stargate-test", "set_station", sa.unit_number, "right")
+      remote.call("bte-stargate-test", "set_station", sb.unit_number, "left")
+      remote.call("bte-stargate-test", "pair", sa.unit_number, sb.unit_number)
+      local lx = gx + 3
+      for y = 9, 451, 2 do
+        fast.fa.create_entity({name = "straight-rail", position = {lx, y}, direction = defines.direction.north, force = "player"})
+      end
+      -- Sharp 180-degree curve starting immediately outside the arrival gate's edge (y = 9).
+      fast.fb.create_entity({name = "straight-rail", position = {lx, 9}, direction = defines.direction.north, force = "player"})
+      local crail = fast.fb.find_entity("straight-rail", {lx, 9})
+      local ctail
+      for _, way in pairs({defines.rail_direction.front, defines.rail_direction.back}) do
+        local e = crail.get_rail_end(way)
+        if e.location.direction == defines.direction.south then
+          ctail = e
+        end
+      end
+      for _ = 1, 40 do
+        local dir = ctail.location.direction
+        if dir == defines.direction.north then
+          break
+        end
+        local best, turn
+        for _, ext in pairs(ctail.get_rail_extensions("rail")) do
+          local t = (dir - ext.goal.direction) % 16
+          if ext.goal.rail_layer == 0 and t > 0 and t < 8 and (not turn or t < turn) then
+            best, turn = ext, t
+          end
+        end
+        local built = fast.fb.create_entity({name = best.name, position = best.position, direction = best.direction, force = "player"})
+        for _, way in pairs({defines.rail_direction.front, defines.rail_direction.back}) do
+          local e = built.get_rail_end(way)
+          local at = e.location.position
+          if e.location.direction == best.goal.direction and math.abs(at.x - best.goal.position.x) < 0.01
+            and math.abs(at.y - best.goal.position.y) < 0.01 then
+            ctail = e
+          end
+        end
+      end
+      local ret_x = ctail.location.position.x
+      for y = -121, ctail.location.position.y - 1, 2 do
+        fast.fb.create_entity({name = "straight-rail", position = {ret_x, y}, direction = defines.direction.north, force = "player"})
+      end
+      local stop_name = "bte-test-super-far-" .. idx
+      fast.fb.create_entity({name = "train-stop", position = {ret_x + 2, -81}, direction = defines.direction.north, force = "player"}).backer_name = stop_name
+      local sloco = fast.fa.create_entity({name = "bte-stargate-test-supersonic-locomotive", position = {lx, 360 + idx * 5}, direction = defines.direction.north, force = "player"})
+      for w = 1, 4 do
+        fast.fa.create_entity({name = "cargo-wagon", position = {lx, 360 + idx * 5 + 7 * w}, direction = defines.direction.north, force = "player"})
+      end
+      sloco.insert({name = "bte-stargate-test-hyperfuel", count = 2})
+      local sched = sloco.train.get_schedule()
+      sched.add_record({station = remote.call("bte-stargate-test", "station", sa.unit_number).backer_name, wait_conditions = {}})
+      sched.add_record({station = stop_name, wait_conditions = {{type = "time", ticks = 6000}}})
+      sched.go_to_station(1)
+      sloco.train.manual_mode = true
+      fast.super[idx] = {sa = sa, sb = sb, loco = sloco, stop_name = stop_name}
+    end
+  end},
+  {90, function()
+    for idx, item in ipairs(storage.fast.super) do
+      if idx == 3 then
+        -- Driven manually into the open gate at 4.5 tiles/tick (~970 km/h).
+        item.loco.train.manual_mode = true
+        item.manual = true
+      else
+        item.loco.train.manual_mode = false
+      end
+    end
+  end},
+  {450, function()
+    local fast = storage.fast
+    for idx, item in ipairs(fast.super) do
+      local gx = 60 * idx
+      local left = fast.fa.count_entities_filtered({type = {"locomotive", "cargo-wagon"}, area = {{gx - 10, -10}, {gx + 15, 470}}})
+      expect("supersonic train " .. idx .. " left sender completely", left, 0)
+      local arrived = fast.fb.find_entities_filtered({name = "bte-stargate-test-supersonic-locomotive", area = {{gx - 10, -140}, {gx + 40, 60}}})[1]
+      expect("supersonic train " .. idx .. " arrived whole and coupled across immediate exit curve",
+        arrived ~= nil and #arrived.train.carriages, 5)
+      if not item.manual then
+        expect("supersonic train " .. idx .. " reached its destination stop",
+          arrived and arrived.train.station and arrived.train.station.backer_name, item.stop_name)
+      end
+    end
     storage.fast = nil
   end},
 
@@ -1892,6 +1991,13 @@ local steps = {
 
 script.on_event(defines.events.on_tick, function()
   local fast = storage.fast
+  if fast and fast.super then
+    for _, item in ipairs(fast.super) do
+      if item.manual and item.loco.valid and item.loco.surface == fast.fa and item.loco.position.y > 9 then
+        item.loco.train.speed = 6.5
+      end
+    end
+  end
   if fast and fast.loco then
     if fast.loco.valid and not fast.entry then
       if remote.call("bte-stargate-test", "rail_transfers") > 0 then

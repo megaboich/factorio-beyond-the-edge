@@ -1,167 +1,55 @@
-# Warp Drive Audio
+# Warp Drive: Audio synthesis and playback
 
-**Document role:** this is the maintainer reference for audio assets, synthesis,
-runtime playback, persistent scheduling state, and regeneration. `README.md` is
-authoritative for player-facing behavior; [`building.md`](building.md) covers the composite
-entity and electrical lifecycle.
+Technical reference for the **Beyond the Edge: Warp Drive** procedural sound bank, acoustic layering, and Factorio runtime scheduling. Gameplay mechanics are documented in the [Warp Drive manual](../README.md); entity companions and visual timing are covered in [architecture.md](architecture.md).
 
-## Sound Bank
+## Procedural sound bank
 
-All runtime audio is 48 kHz Ogg Vorbis under `resources/audio/`, synthesized by
-`resources/audio/generate.py`. Activation and deactivation are stereo; everything else
-is mono.
+Every sound in `warp-drive/resources/audio/` is deterministically synthesized at `48 kHz` Ogg Vorbis from pure Python (`warp-drive/resources/audio/generate.py`, using standard library math and `ffmpeg` `libvorbis` encoding with no external audio samples):
 
-| Assets | Duration | Role |
-| --- | --- | --- |
-| `warp-buzz-01.ogg` through `warp-buzz-20.ogg` | 0.5 seconds each | Charge-progress hum and capacitor whine |
-| `warp-failed-activation-01.ogg` through `warp-failed-activation-20.ogg` | 1.6 seconds each | Charge-matched interrupted-activation power-down |
-| `warp-activation.ogg` | 5 seconds | A vortex breaking through the dimensional edge, fading into the ambience |
-| `warp-deactivation.ogg` | 3.2 seconds | The vortex rushing back in, an exit thump, and spin-down |
-| `warp-background-01.ogg`, `warp-background-02.ogg` | 6 seconds each | Phase-contiguous ship-wide active-warp ambience |
-| `warp-field-hum.ogg` | 256 ticks (about 4.27 seconds) | Seamless positional loop the building plays while warp holds |
+| Asset group | Duration | Channels | Acoustic role |
+| --- | --- | --- | --- |
+| `warp-buzz-01.ogg` – `20.ogg` | `0.5 s` each | Mono | Progressive `20`-step capacitor charge hum, inverter buzz, and rising whine (`190 Hz → 760 Hz`). |
+| `warp-failed-activation-01.ogg` – `20.ogg` | `1.6 s` each | Mono | Step-matched interrupted-charge spin-down ending in a mechanical relay dropout. |
+| `warp-activation.ogg` | `5.0 s` | Stereo | Suction buildup, `0.54 s` dimensional breach vortex, stereo hall bloom, and crossfade into warp ambience. |
+| `warp-deactivation.ogg` | `3.2 s` | Stereo | Reversed vortex collapse, normal-space re-entry thump, capacitor spin-down, and relay clunk. |
+| `warp-background-01.ogg`, `02.ogg` | `6.0 s` each | Mono | Alternating `12 s` phase-contiguous ship-wide subspace ambience and sonar pings. |
+| `warp-field-hum.ogg` | `256` ticks (`~4.27 s`) | Mono | Seamless positional loop emitted by the Warp Drive core itself during subspace flight. |
 
-Loudness targets small speakers as well as full-range ones. Laptop speakers and small
-headphones reproduce little below about 150 Hz, so every event carries its weight in the
-midrange; sub-bass only adds to it. Compare candidates with ffmpeg's `ebur128` filter both
-unfiltered and after a 150 Hz high-pass.
+All sound prototypes register under Factorio's `game-effect` mixer category rather than `ambient` (which maps to the music volume slider and defaults to roughly one-third of effects volume). Midrange harmonics above `150 Hz` carry every cue so charge progression and transitions remain clear on laptop speakers and compact headphones as well as full-range audio setups.
 
-`resources/audio/generate.py` deterministically synthesizes every asset in pure Python
-(no third-party packages). The charge bank
-progressively increases magnetic and inverter activity, raises a capacitor whine from
-190 Hz to 760 Hz while its pulse rate quickens, and adds denser electrical sparks;
-output compensation keeps early steps present. Each charge step is a periodic waveform
-whose every component completes whole cycles per file, with a shared zero-crossing
-boundary and a six-millisecond codec-safe edge taper, so steps join without clicks.
-The generator adds libvorbis encoder preroll so each file decodes to exactly 24,000
-samples.
+## Synthesis architecture
 
-Each failed-activation sound begins with its corresponding hum waveform and pitch,
-then sags unevenly, sheds inverter texture, and ends with a muted relay thud. This
-keeps interrupted buildup continuous instead of cutting to an unrelated effect.
+### Seamless charge steps and matched aborts
 
-Activation is timed with the building's activation overlay, whose core flashes at
-0.54 seconds:
+Each `0.5 s` charge step (`24,000` samples with `libvorbis` preroll compensation) is built from harmonic oscillators completing exact integer cycle counts across the file, aligned on a shared zero-crossing with a `6 ms` edge taper so consecutive steps join without clicks as capacitor charge climbs. Every `warp-failed-activation-NN.ogg` starts at the exact pitch and harmonic profile of step `NN` before sagging unevenly and dropping out, ensuring an aborted charge sounds like the live machine losing containment rather than cutting to a generic sound effect.
 
-- Suction (0 to 0.54 s): the exact step-20 waveform accelerates while the whine
-  screams up 1.6 octaves, a band of air is drawn upward, and the reversed hall of the
-  coming roar swells into the breach. Everything cuts out for a breath just before it.
-- Breach (0.54 s), `breach_layers`: a vortex. A soft thump of displaced air over a
-  sub-bass drop from 90 Hz to 30 Hz; a jet-like phasing roar (noise through a feedback
-  comb whose delay sweeps from 0.4 ms to 9 ms) tearing across the stereo field; wind
-  howling through resonant bands that wander in pitch; and a deep 55 Hz harmonic hum
-  that blooms underneath, each harmonic beating against a slightly sharp twin and the
-  whole drone breathing at the core's 1.875 Hz pulse. A Freeverb-style stereo hall
-  makes the event fill the ship rather than one machine.
-- Aftermath: lows below 120 Hz are pulled down so the limiter spends its headroom on
-  the audible midrange; the opening is saturated and limited for density, then eases
-  back to the clean signal while the hall decays and the ambience fades in beneath it.
+### Dimensional breach and vortex transition
 
-Deactivation uses the same palette: a short vortex reversed rushes back in, lands on a
-thump and a fading gust, and the capacitor whine and hum spin down while the deep hum
-dies away and a relay clunks off.
+`warp-activation.ogg` is synchronized frame-for-frame with the `activation` core overlay (`0.54 s` flash):
 
-The vortex was chosen by audition over three alternatives built from the same kind of
-material: a formant "om" choir hum, a Doppler pass-through, and a harmonic-chord
-resonance. Earlier brass and shattering-glass layers were rejected as not fitting a
-passage into another dimension.
+1. **Suction (`0.00 – 0.54 s`):** Continues the step-20 waveform while sweeping the capacitor whine upward by `1.6` octaves alongside rising air intake and reverse-hall pre-verb, dropping to near-silence for a split-second breath immediately before breach.
+2. **Dimensional breach (`0.54 s`):** Layers a `90 Hz → 30 Hz` sub-bass displacement thump, a stereo feedback-comb phasing roar (`0.4 ms → 9 ms` delay sweep), resonant howling wind bands, and a `55 Hz` detuned harmonic drone pulsing at the core's `1.875 Hz` cycle inside a Freeverb-style stereo hall.
+3. **Ambience handoff:** Sub-`120 Hz` energy tapers back so a `4 ms` look-ahead limiter (`0.64` ceiling, keeping Vorbis reconstruction peaks below `-0.5 dBFS`) preserves midrange punch while fading the final seconds of the `12 s` background composition underneath—landing on the exact phase boundary where `warp-background-01.ogg` begins.
 
-Transitions pass a 4 ms look-ahead limiter at 0.64 of full scale. Saturated material
-overshoots in Vorbis reconstruction, and this ceiling keeps decoded peaks below
--0.5 dBFS; `write_wave` also rejects any PCM above `ENCODER_SAFE_PEAK`.
+### Positional core hum
 
-The background is one 12-second phase-contiguous composition split into two files.
-It contains quiet machinery ambience, sparse retro console pings, and long
-hyperspace-sonar calls in its second half. Activation fades in the composition's
-final seconds beneath its tail and ends exactly on the loop's start, so segment 01
-continues it seamlessly; segments 01 and 02 then alternate.
+`warp-field-hum.ogg` sustains the `55 Hz` harmonic drone alongside band-passed plasma breath and subtle electrical sparks across `256` game ticks—exactly four `64`-tick building animation cycles (`204,800` samples without preroll). Filtered noise is rendered across two consecutive loop passes, retaining the second pass so filter startup transients never cause a loop seam.
 
-The field hum holds the activation's deep hum for as long as warp lasts, adding a breath
-of band-passed plasma noise and a low rumble that pulse with the core, a faint shimmer,
-and sparse sparks. Its loop lasts 256 ticks, four of the building's 64-tick animation
-loops, and every component completes whole cycles in it; noise is filtered over two
-passes of the loop, keeping the second, so the filter carries no start-up transient into
-the seam. Unlike the 0.5-second charge steps, it is written without encoder preroll,
-which decodes to exactly one loop (204,800 samples).
+## Runtime playback and save-safe scheduling
 
-## Runtime Playback
+Factorio's Lua API provides no handle to stop or pitch-shift a playing `play_sound` instance. `scripts/warp.lua` therefore composes ship-wide audio (`LuaSurface.play_sound` without a position so platform panning never attenuates ship-wide transitions) from short one-shot files governed by serialized tick deadlines on each drive record (`charge_sound_next_tick`, `charge_sound_step`, `warp_sound_next_tick`, and `warp_background_sound_index`):
 
-`scripts/warp.lua` plays drive audio globally on the platform surface. Omitting a
-position from `LuaSurface.play_sound` prevents attenuation around the controller.
-Every sound prototype in `data.lua` uses the `game-effect` category: the `ambient`
-category is the music slider, which defaults to a third of the game-effects volume
-and made the charge hum nearly inaudible. The prototype tests enforce this.
+- **Charging:** Schedules the current progress step (`1 – 20`) every `30` ticks (`0.5 s`). Aborting after the first step has played triggers the matching `warp-failed-activation-NN` one-shot and `300`-tick lockout; aborting before any sound plays stays silent without lockout.
+- **Active warp:** Plays `warp-activation` on entry, schedules alternating `warp-background-01` / `02` segments every `360` ticks (`6.0 s`) after the `300`-tick (`5.0 s`) activation finishes, and spawns the hidden `bte-warp-drive-field-hum` companion (`working_sound` fades in and attenuates naturally with camera distance and zoom).
+- **Disengaging:** Stops scheduling future background segments, destroys `bte-warp-drive-field-hum`, and plays `warp-deactivation`.
 
-Charging schedules a half-second hum every 30 ticks. At each file boundary, reserve
-progress selects one of the 20 steps. If preparation becomes invalid after an
-audible hum has started, runtime plays the matching failed-activation sound and
-starts the existing 300-tick cooldown. Invalid preparation before the first hum
-does not play a power-down or start that cooldown.
+## Regenerating audio assets
 
-Warp entry replaces charge scheduling with activation. After its 300-tick duration
-(`WARP_ACTIVATION_SOUND_TICKS`), background segment 01 starts, followed by alternating segments every 360 ticks.
-Warp exit stops scheduling future segments, lets any current segment finish, and
-plays deactivation.
-
-The building's own hum is positional, so it is audible around the drive and fades with
-distance and zoom like other machines. `bte-warp-drive-field-hum` is a hidden
-`simple-entity-with-owner` companion whose `working_sound` loops `warp-field-hum.ogg`;
-any entity plays its working sound continuously, as Vulcanus's chimney vents do. The
-background update creates it while the drive is in warp (fading in over 120 ticks
-beneath the activation) and destroys it on exit. Companion recovery adopts or removes
-it like the other companions; see [`building.md`](building.md).
-
-Factorio exposes neither a runtime sound handle nor a stop operation. Playback is
-therefore composed from one-shots and serialized deadlines rather than stoppable
-loops. The relevant drive-record fields are:
-
-| Field | Role |
-| --- | --- |
-| `charge_sound_next_tick`, `charge_sound_step` | Next half-second charge boundary and current progress step |
-| `warp_sound_next_tick`, `warp_background_sound_index` | Next background boundary and alternating segment |
-
-These fields preserve one-shot and sequence timing across ordinary save/load. An
-active save migrating from the stock sounds has no recoverable playback phase, so
-runtime resumes at a background segment boundary instead of guessing mid-file.
-
-## Regenerate Synthesized Bank
-
-Requirements:
-
-- Python 3.9 or newer
-- `ffmpeg` with `libvorbis` support (`brew install ffmpeg`)
-
-Run from any directory; from the repository root:
+Regenerate the full bank (~20 s) or individual cues from the repository root (requires Python 3.9+ and `ffmpeg` with `libvorbis`):
 
 ```sh
 python3 warp-drive/resources/audio/generate.py
 python3 warp-drive/resources/audio/generate.py --only warp-activation warp-deactivation
 ```
 
-A full run takes about 20 seconds.
-
-Edit the constants near the top of `generate.py` to change durations, pitch range,
-output count, sample rate, Vorbis quality, or final mix gains. Buzz steps use
-`BUZZ_OUTPUT_GAIN`, with `BUZZ_EARLY_PRESENCE_GAIN` tapering extra gain away as
-charge rises. Activation and deactivation are limited to `TRANSITION_PEAK`;
-changing `ACTIVATION_DURATION` also requires `WARP_ACTIVATION_SOUND_TICKS` in
-`scripts/warp.lua`, and `ACTIVATION_BREACH` must stay on the activation overlay's
-flash in `tools/sprites/models/warp-drive.js`. Ambience and the activation tail use
-`BACKGROUND_OUTPUT_GAIN`. The field hum's length is `FIELD_HUM_DURATION` and its level
-`FIELD_HUM_PEAK`, with its in-game volume and audible distance set on the
-`bte-warp-drive-field-hum` prototype. `OUTPUT_PEAK_LIMIT` contains failed-activation
-peaks, while `ENCODER_SAFE_PEAK` reserves headroom for Vorbis reconstruction. Temporary
-PCM files use the system temporary directory and are removed automatically.
-
-## Validation
-
-After changing audio assets, prototypes, or scheduling, from the repository root:
-
-1. Inspect regenerated files with `ffprobe` and listen to transitions in sequence.
-2. Run `./make.sh warp-drive` and verify the assets are present in the ZIP.
-3. Run Factorio with `--dump-data` and inspect the resolved sound prototypes.
-4. Run `./warp-drive/tests/run-runtime-tests.sh`.
-5. Run `git diff --check`.
-
-Headless tests verify sound paths and scheduling state, but Factorio disables audio
-in that mode. Interactive checks remain necessary for loudness, seam quality, interruptions,
-transition timing, and how the field hum fades with distance and zoom.
+Changing `ACTIVATION_DURATION` in `generate.py` requires matching `WARP_ACTIVATION_SOUND_TICKS` in `warp-drive/scripts/warp.lua`, and `ACTIVATION_BREACH` (`0.54 s`) must remain aligned with the activation flash frame in `tools/sprites/models/warp-drive.js`.

@@ -15,7 +15,7 @@ This repository holds a family of Factorio: Space Age mods. Space Lab, Warp Driv
 - `tools/sprites/`: sprite renderer for buildings, icons, and effects. Three.js models in `models/` (shared helpers in `lib/`) are rendered by headless Chrome (`node render.mjs`, after `npm install`) into Factorio sheets under the git-ignored `out/`: main, shadow, model-defined extra layers (such as per-variant specimens with their own frame count and speed), and additive `glow-*` layers with their `shift` metadata, plus an animated day/night preview (`<name>-preview.html`, with a no-recipe mode) beside the current and vanilla art. `gif.mjs` records README GIFs from that preview (needs `ffmpeg` and `gifsicle`). Lives outside every mod root, so it is never packaged.
 - `spacelab/`: Space Lab mod root (`info.json` name `bte-spacelab`, title `Beyond the Edge: Space Lab`).
 - `warp-drive/`: Warp Drive mod root (`info.json` name `bte-warp-drive`, title `Beyond the Edge: Warp Drive`).
-- `mechanoids/`: documentation-only placeholder for Mechanoids — Guardians of the Ruins (planned name `bte-mechanoids`); owns enemies and finite ruin encounters. Contains `VISION.md` and `PLAN.md`.
+- `mechanoids/`: documentation-only placeholder for Mechanoids — Guardians of the Ruins (planned name `bte-mechanoids`); owns enemies, guarded resource-deposit/ruin garrisons, and recurring reclamation raids. Contains `VISION.md` and `PLAN.md`.
 - `stargate/`: Stargate mod root (`info.json` name `bte-stargate`, title `Beyond the Edge: Stargate`); owns experimental construction, the uncontrolled first jump and three-step technology progression, pairing, power, and travel on foot, by vehicle, and by train (station mode). Holds `PLAN.md` for future Homecoming campaign integration and optional evaluations.
 - `homecoming-journey/`: documentation-only placeholder for Homecoming Journey (planned name `bte-homecoming-journey`); owns the all-family campaign, artifacts, and orbital ending. Contains `VISION.md` and `PLAN.md`.
 - `media-posts/`: all publishing/media campaigns; see its `README.md`. `forum-post/` and `reddit-post/` keep post text and images; `mod-portal/` keeps descriptions, gallery images, and `make-assets.sh` (also generates each mod's packaged `thumbnail.png`); `video-demo/` keeps YouTube scripts, narration, subtitles, descriptions, and thumbnails. Recordings, masters, and audio go to the git-ignored `media-posts/video-demo-output/`. Never packaged.
@@ -29,23 +29,26 @@ Each implemented mod directory is a complete Factorio mod root. The two planned 
 - `prototypes/helpers.lua`: prototype guards, icon lookup, recipe registration, and technology helpers.
 - `prototypes/categories.lua`, `items.lua`, `entities.lua`, `recipes.lua`, `technologies.lua`, `overrides.lua`: feature-sized prototype files.
 - `tests/prototypes.py`: resolved-prototype expectations; never packaged.
-- `docs/`: README images (the Growth Facility GIFs) and the maintainer reference [`growth-facility.md`](spacelab/docs/growth-facility.md) (tint channels, generated graphics); never packaged.
+- `docs/`: README images (the Growth Facility GIFs) and the technical reference [`growth-facility.md`](spacelab/docs/growth-facility.md) (tint channels, silhouette lighting, fluid lanes, projection); never packaged.
 
 ### Stargate
 
 - `control.lua`: runtime composition root; registers construction sites and gates, checks sites, builds, and open windows every 30 ticks and portals and station departures every 3, and moves passing trains every tick. Registers the `bte-stargate-test` remote interface only alongside its runtime test helper.
-- `scripts/construction.lua`: filters a site's slots, detects a complete delivery, replaces the site with the assembling gate, times the build, and replaces that with the finished gate. See [`stargate/docs/construction.md`](stargate/docs/construction.md).
-- `scripts/gate.lua`: gate records in `storage.gates` (name, partner, on/off), mutual pairing, enabling by script, power, and the companions that draw the gate. See [`stargate/docs/gate.md`](stargate/docs/gate.md).
-- `scripts/transfer.lua`: a traveller's trip through a gate: characters through limbo under a cutscene, vehicles teleported whole with their crew, units as clones. See [`stargate/docs/transfer.md`](stargate/docs/transfer.md).
-- `scripts/destinations.lua`: random destinations for unpaired gates. See [`stargate/docs/transfer.md`](stargate/docs/transfer.md).
+- `scripts/construction.lua`: filters a site's slots, detects a complete delivery, replaces the site with the assembling gate, times the build, and replaces that with the finished gate. See [`stargate/docs/architecture.md`](stargate/docs/architecture.md).
+- `scripts/gate.lua`: gate records in `storage.gates` (name, partner, on/off), mutual pairing, enabling by script, power, and the companions that draw the gate. See [`stargate/docs/architecture.md`](stargate/docs/architecture.md).
+- `scripts/transfer.lua`: a traveller's trip through a gate: characters through limbo under a cutscene, vehicles teleported whole with their crew, units as clones. See [`stargate/docs/portal-transit.md`](stargate/docs/portal-transit.md).
+- `scripts/destinations.lua`: random destinations for unpaired gates. See [`stargate/docs/portal-transit.md`](stargate/docs/portal-transit.md).
 - `scripts/railway.lua`: station mode: rails, station, and hidden signals, sending trains carriage by carriage, and crashes. See [`stargate/docs/railway.md`](stargate/docs/railway.md).
+- `scripts/ltn.lua`: optional LTN support: surface connections for every pair of surfaces the gates link, directly or through others, and each delivery's gates added as temporary stops. See [`stargate/docs/logistic-trains.md`](stargate/docs/logistic-trains.md).
+- `scripts/cybersyn.lua`: optional Cybersyn 2 support, as a route plugin: one topology per network of surfaces the gates join, and trains taken through the gates of a route and handed back. See [`stargate/docs/logistic-trains.md`](stargate/docs/logistic-trains.md).
+- `scripts/routes.lua`: what the LTN and Cybersyn 2 support share: the gate links between surfaces, the shortest routes through them with the pathfinder tie-break, and the temporary gate records. See [`stargate/docs/logistic-trains.md`](stargate/docs/logistic-trains.md).
 - `scripts/gui.lua`: the gate window that replaces the assembling-machine GUI; for a station gate it opens the station's train stop window instead and attaches itself to its right as a relative GUI.
 - `scripts/power_bank.lua`: a verbatim copy of Warp Drive's power bank (see Mod Independence).
-- `prototypes/`: `rails.lua` (station mode's script-only rails, train stop, and signals), `construction.lua` (the site's bill of materials, build time, and stage count, as plain data; the kit's ingredients are in `recipes.lua`), `items.lua`, `entities.lua`, `recipes.lua`, `technologies.lua`, `gui.lua` (the station-mode diagram sprites). `data-final-fixes.lua` lays out the site's slots from final stack sizes and publishes the plan to the runtime as a `mod-data` prototype.
+- `prototypes/`: `rails.lua` (station mode's script-only rails, train stop, and signals), `construction.lua` (the site's bill of materials, build time, and stage count, as plain data; the kit's ingredients are in `recipes.lua`), `items.lua`, `entities.lua`, `recipes.lua`, `technologies.lua`, `gui.lua` (the station-mode diagram sprites), `cybersyn.lua` (registers the Cybersyn 2 callbacks in its mod-data when it is installed). `data-final-fixes.lua` lays out the site's slots from final stack sizes and publishes the plan to the runtime as a `mod-data` prototype.
 - `graphics/`: generated entity sheets, item icon, technology icon, and the gate window's station-mode diagrams (`gui/`, with their generator).
 - `resources/audio/`: the gate's sounds (open, close, the open gate's hum loop, depart, arrive, and a carriage in and out), mixed from patterns measured in the film's gate sounds, and their generator, `generate.py` (`--elements DIR` writes those patterns alone, `--out DIR` auditions the bank elsewhere).
-- `tests/`: resolved-prototype expectations (`prototypes.py`), the runtime runner (`run-runtime-tests.sh`), a helper mod, and `power-model.py`, the model the gate's power draw was tuned with; never packaged.
-- `docs/`: maintainer references, never packaged: [`construction.md`](stargate/docs/construction.md), [`gate.md`](stargate/docs/gate.md) (entity, power, collision, companions and layers), [`sprites.md`](stargate/docs/sprites.md), [`transfer.md`](stargate/docs/transfer.md), [`railway.md`](stargate/docs/railway.md), and [`testing.md`](stargate/docs/testing.md).
+- `tests/`: resolved-prototype expectations (`prototypes.py`), the runtime runner (`run-runtime-tests.sh`), the LTN and Cybersyn 2 runners (`run-ltn-tests.sh`, `run-cybersyn-tests.sh`), their helper mods, and `power-model.py`, the model the gate's power draw was tuned with; never packaged.
+- `docs/`: technical and test references, never packaged: [`architecture.md`](stargate/docs/architecture.md) (grid alignment, 3-stage construction, companions, barriers, frost, and sprites), [`portal-transit.md`](stargate/docs/portal-transit.md), [`railway.md`](stargate/docs/railway.md), [`logistic-trains.md`](stargate/docs/logistic-trains.md) (shared routing, LTN, and Cybersyn 2), and [`testing.md`](stargate/docs/testing.md).
 
 ### Warp Drive
 
@@ -54,16 +57,19 @@ Each implemented mod directory is a complete Factorio mod root. The two planned 
 - `prototypes/`: feature-sized prototype files.
 - `graphics/`: generated building sheets, item icon, and technology icon.
 - `resources/audio/`: committed sound bank and its generator.
-- `docs/`: README GIFs, the tachyon chart, and the maintainer references, never packaged: [`building.md`](warp-drive/docs/building.md) (composite-entity composition, ownership, electrical lifecycle, wiring, and rendering), [`audio.md`](warp-drive/docs/audio.md) (sound assets, synthesis, runtime playback, scheduling state, and regeneration), [`sprites.md`](warp-drive/docs/sprites.md), and [`testing.md`](warp-drive/docs/testing.md).
+- `docs/`: README GIFs, the tachyon chart, and the technical and test references, never packaged: [`architecture.md`](warp-drive/docs/architecture.md) (composite entity, state overlays, subspace field effects, electrical lifecycle, and circuit terminal), [`audio.md`](warp-drive/docs/audio.md) (sound synthesis, runtime playback, scheduling state, and regeneration), and [`testing.md`](warp-drive/docs/testing.md).
 - `tests/`: resolved-prototype expectations (`prototypes.py`), runtime test runner, and helper mods; never packaged.
 
 ## Documentation Rules
 
+- **Two-tier player and technical structure:**
+  - **Tier 1 (`README.md` and `<mod>/README.md`):** Player-facing manuals written in **Factorio Wiki style**—encyclopedic third-person prose (avoiding conversational "you/your" except in explicit **Tip** notes), sentence-case section headings, quick-reference specification tables up front, and physical in-world rules with high-level formulas and concrete worked examples. Keep engine workarounds, prototype internals, tick cadences, and CLI commands out of player manuals.
+  - **Tier 2 (`docs/power.md` and `<mod>/docs/*.md`, excluding `testing.md`):** Focused technical deep-dives linked from the player manuals. Write them in clear engineering prose readable by curious players as well as modders, while preserving every maintainer invariant, entity role, layer order, and edge case. Keep headless test-runner checklists and probes in `<mod>/docs/testing.md` and `AGENTS.md`.
 - Each mod's `README.md` is the single source of truth for its player-facing mechanics, recipes, yields, technology costs, balance values, dependencies, and asset attribution. Update it whenever that mod's gameplay changes.
 - In mod READMEs, every ingredient and product in recipe tables and lists, every building described, and every science pack a technology needs, is preceded by its game icon, like the Factorio wiki: `<img src="../docs/icons/<prototype-name>.png" width="24" height="24" alt="">`. Technology tables show the technology icon at 48 px (`../docs/icons/technology/<prototype-name>.png`). The icons are shared by all mods at the repository root, so a new reference needs no copy. Regenerate the icons with `tools/readme-icons.py`.
 - The root `README.md` only summarizes each mod and links to its README. Do not copy recipes, costs, or balance values into it.
-- Keep this file limited to development context: cross-mod rules, the repository map, and the invariants a change must keep. Do not duplicate player-facing information here. Implementation detail for one mod (how a feature works, what was measured, why the obvious approach failed) goes in that mod's maintainer references, linked from here.
-- Each mod's maintainer references are in `<mod>/docs/` (never packaged, beside the README images), one per feature, listed in the Repository Map; update the matching one with the code.
+- Keep this file limited to development context: cross-mod rules, the repository map, and the invariants a change must keep. Do not duplicate player-facing information here. Implementation detail for one mod (how a feature works, what was measured, why the obvious approach failed) goes in that mod's technical references in `<mod>/docs/`, linked from here and from the mod's README.
+- Each mod's technical references are in `<mod>/docs/` (never packaged, beside the README images), listed in the Repository Map; update the matching one with the code.
 - The user-requested `VISION.md` and `PLAN.md` pairs in the planned mod directories (and `stargate/PLAN.md` for Stargate's remaining campaign boundary) describe intended experience and implementation respectively. Keep unresolved proposals marked as such; move authoritative implemented behavior into each mod's README and tests as it ships. Do not add additional speculative design documents.
 
 ## Naming
@@ -127,7 +133,7 @@ Facts found the hard way in this repository. Most are not in the API docs; each 
 - A train stop with `hidden = true` still gets the game's own station name on the map, so a script label beside it doubles up (seen in game, Stargate). Check a label is missing on the entity that should carry it before drawing one.
 - Reinstalling a mod with the same version raises no `on_configuration_changed`; upgrades of stored state that must reach existing saves during development run from a periodic check instead (`stargate/scripts/railway.lua`, `Railway.maintain`).
 - `tests/factorio.sh` treats every argument after the tick count as a mod: a stray ZIP there (such as a backup of `base.zip`) fails to load as a mod, and a mod directory must be named after its `info.json` name.
-- When a moving train loses a carriage and Factorio makes the far end of what is left its new `front_stock`, that train is drawn shifted along the track from that tick on, by up to two tiles, while `LuaEntity.position` moves on smoothly. A train with a locomotive keeps one as its front; a wagon-only rest gets the far end when the train came round a U-turn turning east from south (a left turn), and keeps the near end after a west turn or on straight track. Speed, manual or automatic mode, uncoupling first, and cloning make no difference, and plain vanilla does it too (graphics-mode screenshots, Stargate: [railway.md](stargate/docs/railway.md#drawing-glitch-at-the-first-send)).
+- When a moving train loses a carriage and Factorio makes the far end of what is left its new `front_stock`, that train is drawn shifted along the track from that tick on, by up to two tiles, while `LuaEntity.position` moves on smoothly. A train with a locomotive keeps one as its front; a wagon-only rest gets the far end when the train came round a U-turn turning east from south (a left turn), and keeps the near end after a west turn or on straight track. Speed, manual or automatic mode, uncoupling first, and cloning make no difference, and plain vanilla does it too (graphics-mode screenshots, Stargate: [railway.md](stargate/docs/railway.md#curved-approach-rendering-quirk)).
 - `game.take_screenshot` from `on_tick` captures that tick's drawing; headless runs cannot take one. Started outside Steam with a window, the Steam build asks Steam to restart it and exits, leaving a second copy running by itself, unless the working directory holds a `steam_appid.txt` (`tests/factorio.sh graphics` writes one). Closing that window ends the run with "Closed during loading".
 - `tools/sprites/package-lock.json` points at an internal registry, so `npm install` fails outside that network; `npm install --no-package-lock` from `package.json` works and leaves the lockfile alone.
 - Factorio's crop cache (`crop-cache.dat` in the write-data directory) keeps a sprite file's old bounds when the file changes under the same mod version: a re-rendered sheet that grew was drawn cut off at its old size, so the change looked missing in game (Stargate station track, screenshots). Delete it, with the game closed, after re-exporting sprites into an installed mod without a version bump; `tests/factorio.sh graphics` does so before each run.
@@ -142,8 +148,8 @@ Facts found the hard way in this repository. Most are not in the API docs; each 
 
 ## Warp Drive Constraints
 
-- Building sheets, icons, and warp field effects are generated from `tools/sprites/models/warp-drive*.js` and `warp-field.js` ([sprites.md](warp-drive/docs/sprites.md)).
-- State overlay frame counts are duplicated in `prototypes/entities.lua` and `scripts/visuals.lua`, and the circuit wire points follow the model's terminal; change them together ([sprites.md](warp-drive/docs/sprites.md)).
+- Building sheets, icons, and warp field effects are generated from `tools/sprites/models/warp-drive*.js` and `warp-field.js` ([architecture.md](warp-drive/docs/architecture.md)).
+- State overlay frame counts are duplicated in `prototypes/entities.lua` and `scripts/visuals.lua`, and the circuit wire points follow the model's terminal; change them together ([architecture.md](warp-drive/docs/architecture.md)).
 
 Round parts of both buildings (tanks, dais, caps, rings, and the activation shockwave) are squashed front to back by `ROUND_DEPTH` (0.78), duplicated in `growth-facility.js`, `warp-drive.js`, `warp-field.js`, and `warp-drive/scripts/shockwaves.lua` (which sweeps asteroids along the ring's oval): the renderer keeps ground tiles square to match the game grid, which would otherwise draw flat circles as circles rather than the ovals vanilla art shows.
 
@@ -151,11 +157,11 @@ Round parts of both buildings (tanks, dais, caps, rings, and the activation shoc
 
 The details are in `stargate/docs/`; these are the rules a change must keep.
 
-- The construction bill is written only in `prototypes/construction.lua`; the README table and `tests/prototypes.py` mirror it. Every bulk amount is a whole number of stacks, so a delivery cannot overshoot ([construction.md](stargate/docs/construction.md)).
-- The gate's 14x14 footprint is offset from its origin to sit on the rail grid: its centre is its position plus (1, 1) (`CENTER`), and every sprite shift follows the boxes ([construction.md](stargate/docs/construction.md)).
-- The picture is split across companions sorted by position (body on the ring's line, `top` and veil top on `elevated-object`), and lamp colour comes only from glow layers; keep a light in exactly one layer ([gate.md](stargate/docs/gate.md)).
-- All sprites are generated from `tools/sprites/lib/stargate-parts.js` and its thin models ([sprites.md](stargate/docs/sprites.md)).
-- The gate's power runs on the shared power bank (see Mod Independence); its figures are the `bte-stargate-power` mod-data ([gate.md](stargate/docs/gate.md), [`docs/power.md`](docs/power.md)).
+- The construction bill is written only in `prototypes/construction.lua`; the README table and `tests/prototypes.py` mirror it. Every bulk amount is a whole number of stacks, so a delivery cannot overshoot ([architecture.md](stargate/docs/architecture.md)).
+- The gate's 14x14 footprint is offset from its origin to sit on the rail grid: its centre is its position plus (1, 1) (`CENTER`), and every sprite shift follows the boxes ([architecture.md](stargate/docs/architecture.md)).
+- The picture is split across companions sorted by position (body on the ring's line, `top` and veil top on `elevated-object`), and lamp colour comes only from glow layers; keep a light in exactly one layer ([architecture.md](stargate/docs/architecture.md)).
+- All sprites are generated from `tools/sprites/lib/stargate-parts.js` and its thin models ([architecture.md](stargate/docs/architecture.md)).
+- The gate's power runs on the shared power bank (see Mod Independence); its figures are the `bte-stargate-power` mod-data ([architecture.md](stargate/docs/architecture.md), [`docs/power.md`](docs/power.md)).
 
 ## Generated Assets
 
@@ -277,7 +283,7 @@ Run `git diff --check` before finishing documentation or code changes.
 ./stargate/tests/run-runtime-tests.sh
 ```
 
-The runner packages the mod, checks the ZIP excludes `tests/`, smoke-tests a fresh save with the package alone, then runs the helper mod `stargate/tests/mods/bte-stargate-runtime-test` in a headless save. The pass marker is `STARGATE_TEST_PASS`; failures use `error("STARGATE_TEST_FAIL: ...")`. What it covers, and what it cannot, is in [`stargate/docs/testing.md`](stargate/docs/testing.md); keep that list current when adding cases.
+The runner packages the mod, checks the ZIP excludes `tests/`, smoke-tests a fresh save with the package alone, then runs the helper mod `stargate/tests/mods/bte-stargate-runtime-test` in a headless save. After changes to `scripts/ltn.lua`, `scripts/cybersyn.lua`, `scripts/routes.lua`, or the railway, also run `./stargate/tests/run-ltn-tests.sh` and `./stargate/tests/run-cybersyn-tests.sh` (they clone LTN, or Cybersyn 2 and Things, once if `LTN_MOD`, `CYBERSYN_MOD`, and `THINGS_MOD` are not set). The pass marker is `STARGATE_TEST_PASS`; failures use `error("STARGATE_TEST_FAIL: ...")`. What it covers, and what it cannot, is in [`stargate/docs/testing.md`](stargate/docs/testing.md); keep that list current when adding cases.
 
 ### Warp Drive Runtime Tests
 

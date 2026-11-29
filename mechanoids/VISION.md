@@ -1,36 +1,34 @@
-# Beyond the Edge: Mechanoids — Guardians of the Ruins — vision
+# Beyond the Edge: Mechanoids
 
-**The ruins are abandoned. Their guardians are not.**
+**Beyond the Edge: Mechanoids — Guardians of the Ruins** is a planned standalone enemy mod for **Factorio: Space Age**. Ancient mechanical defenders guard massive resource deposits and Fulgoran ruins—rewarding combat preparation, expeditionary assault, and permanent outpost fortification without requiring any other mod in the Beyond the Edge family.
 
-Mechanoids is a standalone enemy mod for Factorio: Space Age. Ancient mechanical defenders make exploring ruins a reason to prepare weapons, armor, supplies, and a way out.
+> **Status:** Design document only (not yet implemented). Combat architecture, candidate unit specifications, and open questions are tracked in [PLAN.md](PLAN.md). Requires only Factorio 2.1 and Space Age; neither [Stargate](../stargate/README.md) nor [Homecoming Journey](../homecoming-journey/VISION.md) is required.
 
-> Planning only. Standalone placement and rewards are still being designed. [PLAN.md](PLAN.md) preserves the combat design, implementation references, and open questions. The mod requires Factorio and Space Age, not Stargate or the campaign.
+## Guarding massive resource deposits
 
-## A first home on Fulgora
+In standalone play, Mechanoids appear amid ancient ruins—provisionally starting on **Fulgora**, whose ruined civilization gives them a natural home—where they stand watch over **enormous, high-yield resource deposits** (such as rich ancient scrap vaults).
 
-The current proposal is to place standalone Mechanoids **only on Fulgora**, whose existing ruins give them a natural setting. The player encounters surviving security machines among the remains of an older civilization, rather than a gate campaign appearing on every planet.
-
-This is a direction to investigate, not a finished encounter-generation specification. How frequently guarded areas appear, what exactly they protect, and whether clearance gives salvage or simply safer access still need design work. The mod must be worth encountering without requiring a gate, quest artifact, or homecoming objective.
+Rather than acting as an ambient pest everywhere on the map, each Mechanoid site anchors a high-value prize: clearing its defenders opens access to a lucrative long-term mining outpost worth building supply lines and heavy defenses to hold.
 
 ## Recognizable machines, readable battles
 
-The initial roster has two roles:
+Mechanoid garrisons combine distinct tactical roles:
 
-- **Skirmishers:** low, fast melee machines that pressure the player's movement.
-- **Sentinels:** ranged defenders that cover approaches and reward careful positioning.
+- **Skirmishers:** Low, fast melee quadrupeds that close distance rapidly and pressure player movement.
+- **Sentinels:** Ranged defenders that cover approaches and reward careful positioning.
+- **Bulwarks:** Slow, heavily armored assault frames firing high-impact explosive salvos.
 
-Heavier **Bulwarks** can follow once the first two produce enjoyable encounters. Difficulty should come from composition, terrain, and preparation, not fifteen copies of a fight with ever larger health bars.
+Standard Factorio combat tools all apply—personal weapons, power armor, combat robots, turret creep, land mines, vehicles, and artillery. Standing defenders patrol and protect their assigned site rather than chasing an engineer endlessly across the planet.
 
-Ordinary Factorio solutions remain valid: personal weapons, combat robots, fortifications, mines, artillery, vehicles, and cooperation. The machines defend their ruin rather than chasing an engineer indefinitely across the planet.
+## Claiming the site—and holding it against subspace raids
 
-## A cleared ruin stays cleared
+Every Mechanoid-guarded deposit progresses through two distinct combat phases:
 
-The starting design is a finite roster per defended site. Damaging a guardian and retreating should retain that damage; defeating it should leave lasting progress. Reloading, re-entering the area, or installing another family mod must not refill the encounter.
-
-The exact standalone spawning policy remains open, but infinite reinforcements and factory-wide invasions are not the baseline. Peaceful and enemies-disabled configurations also need a deliberate policy before release.
+1. **Finite resident garrison:** Each guarded deposit begins with a fixed roster of standing defenders. Damage dealt and machines destroyed persist permanently across retreats and reloads, so methodically whittling down and defeating the garrison claims the deposit cleanly.
+2. **Recurring warp-in reclamation attacks:** Once the standing garrison at a deposit has been completely wiped out, dormant security beacons periodically summon reinforcements from an unknown off-world origin. On a randomized **~30-minute** schedule, a reclamation squad materializes out of empty ground some distance away—arriving in the **same shimmering subspace portal flash** seen on Stargate transitions—and marches in to attack miners, rails, and defenses built around the deposit. Claiming a rich deposit is an expedition; holding its output requires a fortified perimeter.
 
 ## Guardians for a larger journey
 
-[Homecoming Journey](../homecoming-journey/VISION.md) can ask this mod to defend authored ruins on all five planets. The campaign decides where those sites are, what their clearance unlocks, and which artifacts they contain. Mechanoids remains responsible for its enemies and their encounter behavior.
+When [Homecoming Journey](../homecoming-journey/VISION.md) is installed, Mechanoids expands beyond standalone resource deposits to defend the **eight ancient Fulgoran Stargates** across all five planets (including a generated landmass and ice shelf around Aquilo's gate). Defeating a gate's resident garrison unlocks ruin deciphering and restoration, after which the same ~30-minute portal-flash reclamation raids periodically target one or two cleared ancient gates at a time.
 
-[Stargate](../stargate/README.md) stays independent: building experimental gates does not require fighting Mechanoids, and exploring guarded Fulgoran ruins does not require researching a gate.
+[Stargate](../stargate/README.md) remains completely independent when played without Homecoming Journey: building standalone Stargates does not require fighting Mechanoids, and mining Mechanoid-guarded resource deposits does not require building a gate.
