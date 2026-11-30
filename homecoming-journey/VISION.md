@@ -1,108 +1,84 @@
 # Beyond the Edge: Homecoming Journey
 
-**Beyond the Edge: Homecoming Journey** is the planned capstone campaign for **Factorio: Space Age** that unites all four mods in the Beyond the Edge family. Beginning with an anomalous deep-space tachyon reading on Nauvis and culminating in a massive orbital gate carried to the far end of the Shattered Planet route, the campaign tasks an established late-game factory with uncovering, restoring, defending, and industrializing an **eight-gate ancient Fulgoran network** to escape the star system and bring the engineer home.
+**Beyond the Edge: Homecoming Journey** is the planned endgame campaign for **Factorio: Space Age** that unites all four mods in the Beyond the Edge family.
 
-> **Status:** Design document only (not yet implemented). Candidate power budgets and campaign milestones are design targets; technical architecture and open integration questions are tracked in [PLAN.md](PLAN.md). Standalone combat and resource-deposit encounters belong to [Mechanoids](../mechanoids/VISION.md), and standalone gate construction and rail transport belong to [Stargate](../stargate/README.md).
+> Inspired by Earendel's [Space Exploration](https://mods.factorio.com/mod/space-exploration) mod, with its network of ancient planetary artifacts, orbital science, and astrogation victory.
 
-## The next chapter of Beyond the Edge
+Homecoming Journey takes a modular, vanilla-first approach. The campaign builds on standard *Space Age* gameplay and adds only the features and mechanics its story needs. The journey begins with an ancient tachyon signal discovered on Nauvis and ends with a **Inter-Stellar Stargate** carried to the Shattered Planet. Along the way, the player uncovers an **ancient Fulgoran interplanetary transportation network**, calculates the coordinates of their home world, and leaves the star system.
 
-Homecoming Journey has hard requirements on all four other family mods:
+> **Status:** Design document only. Nothing is implemented yet. [PLAN.md](PLAN.md) covers the technical architecture, integration contracts, and open balance questions. Standalone combat belongs to [Mechanoids](../mechanoids/VISION.md). Standalone gate construction and rail transit belong to [Stargate](../stargate/README.md).
 
-- [Space Lab](../spacelab/README.md) makes self-sufficient orbital industry and full-chain space research possible.
-- [Warp Drive](../warp-drive/README.md) turns deep-space exploration into tachyon research and subspace travel.
-- [Mechanoids — Guardians of the Ruins](../mechanoids/VISION.md) supplies the ancient mechanical defenders, initial ruin garrisons, and recurring reclamation raids.
-- [Stargate](../stargate/README.md) supplies gate restoration, portal travel, pairing, and interplanetary rail logistics.
+## How the four mods unite
 
-The campaign gives these capabilities a clear destination: uncover the civilization that spanned these worlds before their collapse, rebuild and defend their network, master their technology, and open a way home. Unlike the other four mods, Homecoming Journey is not standalone—installing Mechanoids and Stargate together without this campaign does not silently enable its story or restrictions.
+Homecoming Journey requires all four sibling mods:
 
-## The journey
+- **[Space Lab](../spacelab/README.md)** lets space platforms extract every remaining resource from asteroids, which opens up full production in deep space. Platforms can then manufacture all 12 science packs and late-game products such as cryogenic coolant and fusion fuel.
+- **[Warp Drive](../warp-drive/README.md)** detects tachyon signals and moves space platforms through subspace at warp speed. Its tachyon readings greatly accelerate research, and its speed makes the full 4,000,000 km trip to the Shattered Planet practical.
+- **[Mechanoids — Guardians of the Ruins](../mechanoids/VISION.md)** introduces the ancient machines that guard the ruins. Each ruin starts with a fixed garrison, and cleared ruins face raids about every 30 minutes.
+- **[Stargate](../stargate/README.md)** provides direct subspace travel between planet surfaces. It also supports stable, efficient rail transit between planets.
 
-### 1. A signal on Nauvis
+Together, these four mods supply the mechanics behind the full story and campaign.
 
-The Warp Drive's first successful activation detects something unexpected: unusual **tachyon activity on Nauvis**, originating from a distant, unexplored region far beyond the factory's perimeter.
+## Premise: the Fulgoran exodus and the Shattered Planet
 
-Reaching the coordinates reveals the ruins of an enormous ring-shaped Fulgoran structure. Biters inhabit the surrounding wilderness while ancient **Mechanoids** still guard the installation itself—surviving security machines that immediately treat the engineer as an intruder.
+Ages ago, the Fulgorans industrialized Fulgora and built an advanced interplanetary civilization. They linked Fulgora to Nauvis, Vulcanus, Gleba, and Aquilo with a network of **eight gates**. Over time, overconsumption and neglect of their environment turned their world into a scrapyard beyond repair. The Fulgorans then left the star system through a giant orbital gate and erased their destination behind them.
 
-The first objective is an expedition worthy of an endgame factory: bring advanced weapons, armor, ammunition, and field supplies, defeat the resident guardian garrison, and secure the site.
+The engineer does not follow them. The engineer's own background stays unspoken, and the goal is simply to get home:
 
-### 2. Decipher what was left behind
+- **Finding the way home:** The crashed ship's black box still records the **position of the engineer's home star**, but only in shipboard units. The ancient ruins preserve the Fulgoran numeral system, galactic maps, distance units, and calibration data. Together, these let the engineer translate the ship's records into Fulgoran Stargate coordinates.
+- **The Shattered Planet challenge:** The engineer's home world lies in another star system. Ordinary Stargates cannot overcome the sun's gravity to reach that far. The **Inter-Stellar Stargate** is powerful enough, but with no partner gate waiting on the other side, it can only open inside a strong tachyon field. The **Shattered Planet** belt, 4,000,000 km away, is the only place that meets every condition. The planet may even have been torn apart by the Fulgoran exodus itself, when their gate destabilized its tachyon field.
 
-Once the defenders are cleared, the ruin's control pedestals and inscribed ring segments become accessible, exposing encrypted records and unfamiliar symbols from a civilization the engineer cannot yet reproduce.
+## Campaign progression
 
-Inspecting the site unlocks **Ruin Deciphering** research. With Warp Drive installed, deep-space tachyon observations accelerate laboratory progress—the same phenomenon that betrayed the ruin's location helps decode its operating principles.
+### Phase 1 — First contact (`Nauvis ↔ Fulgora`)
 
-Deciphering turns an archaeological relic into an engineering project. Delivering tungsten, superconductors, quantum electronics, and structural materials restores the ancient ring, while establishing **1 GW** of charging capacity (**500 MW** active field upkeep) brings the installation online.
+1. **A signal on Nauvis:** After the Warp Drive's first jump, a map marker points to the source of an ancient tachyon signal: the ruined **Nauvis→Fulgora** gate, deep in uncharted Nauvis wilderness. A **Mechanoid** garrison stands guard over it.
+2. **Deciphering the ruin:** Once the garrison falls, inspecting the ruin recovers the first databank, **DB 1: Lingua & Base-8 Codex**, and unlocks **Ruin Deciphering** research. No ancient gate can be restored until this research is complete. Deciphering also opens the **Fulgoran Codex** window, which holds the base-8 numerals, the **Inter-Stellar Stargate** blueprint, and an early estimate of the gate's power demand.
+3. **Crossing to Fulgora:** Restoration consumes endgame materials and requires a fully charged capacitor. The restored **Nauvis→Fulgora** gate then carries the player one way to an uncharted Fulgoran island. There, the ruined **Fulgora→Nauvis** gate waits unpowered under Mechanoid guard. Because a ruin cannot send anyone back, the player must bring everything needed to clear and restore it.
+4. **Returning to Nauvis:** Arrival on Fulgora marks the **three remaining Fulgoran gates** on the map. Restoring **Fulgora→Nauvis** yields the first orbital gate segment, **HW 1: Primary Emitter Arc**. The first return trip through any restored gate pair unlocks optional **Stargate Rail Transit** research.
 
-### 3. Step through to Fulgora
+### Phase 2 — The eight-gate Fulgoran network
 
-Activating the restored Nauvis gate opens a hardwired connection to **Fulgora**—the ruined homeworld of the ancient builders who constructed the gate network.
+With **Fulgora→Vulcanus**, **Fulgora→Gleba**, and **Fulgora→Aquilo** on the map, the player can visit the remaining worlds in **any order**. The rewards follow a simple pattern. The four Fulgoran gates hold the four **hardware segments** of the orbital gate (`HW 1–4`). The four gates on the outer planets hold the four **scientific databanks** (`DB 1–4`). Each databank unlocks its own research, and Warp Drive tachyon readings speed up all of them, so the four can run in any order:
 
-Stepping through deposits the engineer on a distant, uncharted Fulgoran island beside an unpowered, unrestored partner ruin guarded by Mechanoids amid lightning storms and oil seas. Because an unrestored ruin cannot dial back on its own, crossing an ancient threshold is a true expeditionary commitment—arriving unprepared means fighting for survival, respawning, or reloading prior to the jump.
+| Ancient gate | Environment and encounter | Reward | Unlocks and role |
+| --- | --- | --- | --- |
+| **Nauvis→Fulgora** | Distant Nauvis wilderness with a Mechanoid garrison | **DB 1: Lingua & Base-8 Codex** | Unlocks **Ruin Deciphering**, which is required to restore gates and opens the Fulgoran Codex and orbital blueprint. Crossing to Fulgora reveals the other three Fulgoran gates. |
+| **Fulgora→Nauvis** | Fulgoran ruin island; lightning storms, oil seas, Mechanoids | **HW 1: Primary Emitter Arc** | First orbital gate segment. Completes the two-way link with Nauvis. |
+| **Fulgora→Vulcanus** | Fulgoran ruin island with room for a garrison and rails | **HW 2: Phase Stabilizer Arc** | Second orbital gate segment. Opens the one-way jump to Vulcanus. |
+| **Vulcanus→Fulgora** | Lava basins, heavy Mechanoids, nearby demolishers | **DB 2: Galactic Ecliptic Telemetry** | Unlocks **Galactic Plane Astrogation**: the galactic reference plane and 3D inclination. Completes the link with Vulcanus. |
+| **Fulgora→Gleba** | Fulgoran ruin island with room for a garrison and rails | **HW 3: Thermal Capacitor Arc** | Third orbital gate segment. Opens the one-way jump to Gleba. |
+| **Gleba→Fulgora** | Pentapods and Mechanoids pressuring spoilable supply lines | **DB 3: Interstellar Scale Metrics** | Unlocks **Star-Chart Scale Calibration**: distance units, spectral filters, and proof that the Fulgorans erased their destination. Completes the link with Gleba. |
+| **Fulgora→Aquilo** | Fulgoran ruin island with room for a garrison and rails | **HW 4: Subspace Anchor Arc** | Fourth orbital gate segment. Opens the one-way jump to Aquilo. |
+| **Aquilo→Fulgora** | Frozen island above the ammonia ocean, guarded by Mechanoids | **DB 4: Phase Offset & Checksum Data** | Unlocks **Final Astrogation & Matrix Lock**: the phase offset, stellar drift correction, and dialer checksum. Completes the link with Aquilo. |
 
-Securing, deciphering, and restoring this Fulgoran receiver establishes two-way travel, taps into the builders' central records, and reveals the architecture of the wider network: **Fulgora was the hub of the entire star system**, and three more ancient gates still stand across its islands.
+Two Stargate logistics upgrades are **optional**. Players who rely on space platforms never need to research or build them:
 
-This establishes the campaign's core loop:
+- **Stargate Rail Transit** *(unlocked by the first return trip through any restored pair)*: Enables **Train station** mode (**Single track** or **Double track**) on restored ancient gates. Their **Paired gate** destination stays fixed. Every ancient route passes through Fulgora, so elevated rails on [Rail support foundations](https://wiki.factorio.com/Rail_support_foundations_(research)) can join Fulgora's four gate islands into a central interplanetary rail interchange.
+- **Player-craftable Stargates** *(unlocked once all eight ancient gates are restored)*: Lets the player manufacture new gates that pair freely with each other anywhere. The eight ancient gates keep their fixed Fulgoran links.
 
-**Discover → secure → decipher → restore → defend → connect → recover knowledge.**
+### Phase 3 — Orbital assembly and deep-space voyage
 
-### 4. Restore the eight-gate Fulgoran hub network
+- **Assembling the Inter-Stellar Stargate:** Once shipped to a space platform, **HW 1–4** become four directional arc buildings. Each carries asymmetric conduits and orientation markers. The player arranges and rotates the arcs around a clear central opening while an alignment preview shows which joints match. When all four fit, they merge into the finished **Inter-Stellar Stargate**.
+- **Launching while research continues:** All four segments come from Fulgora, so the gate can be assembled well before the databank research ends. The flagship can then depart early for the **Shattered Planet**, 4,000,000 km away. **Space Lab** keeps it supplied in orbit, and the **Warp Drive** carries it through subspace. Meanwhile, labs on the planets and aboard the ship finish **DB 1–4** during the voyage.
 
-Rather than scattering dozens of repetitive ruins across every world, the ancient network consists of **eight Stargates arranged in four fixed Fulgoran pairs**:
+### Phase 4 — Charging the gate, locking coordinates, and Homecoming
 
-- **Four hub gates on Fulgora**, distributed across distinct ruin islands.
-- **One planetary spoke gate on each of the other four worlds**—**Nauvis**, **Vulcanus**, **Gleba**, and **Aquilo**—each permanently linked to its dedicated partner gate on Fulgora.
+- **Charging from surplus power:** The gate does not demand a fixed power target. Instead, it is tuned for a realistic endgame flagship, such as one with **about twelve fusion reactors** running weapons, production, and the Warp Drive. Inside the Shattered Planet tachyon zone, the gate fills its internal capacitor from **spare grid power** plus a modest maintenance load. Defenses and propulsion always come first, and extra fusion capacity shortens the charge.
+- **The Fulgoran Codex and coordinate dialer:** The completed **DB 1–4** entries in the Codex let the player convert the black box's home star readings into Fulgoran coordinates. The dialer checks each attempt. A wrong entry returns a specific diagnostic message and never resets progress.
+- **Homecoming:** With the capacitor full and the coordinates locked, the gate opens its exit portal and the campaign ends. The save stays open for continued play.
 
-| Fixed ancient link | Expedition character |
-| --- | --- |
-| **Nauvis ↔ Fulgora (Gate 1)** | First contact on Nauvis followed by a one-way expedition to the Fulgoran origin world, uncovering the central hub across lightning-swept islands. |
-| **Fulgora (Gate 2) ↔ Vulcanus** | Heavily armored Mechanoid installations set amid lava basins and demolisher territory. |
-| **Fulgora (Gate 3) ↔ Gleba** | A remote biological frontier where pentapods and Mechanoids pressure supply lines and spoilable logistics. |
-| **Fulgora (Gate 4) ↔ Aquilo** | A generated frozen landmass and ice shelf holding the ancient gate and its Mechanoid garrison above the ammonia ocean—demanding combat clearance alongside heat-pipe infrastructure and imported structural materials. |
+![Homecoming Journey campaign progression from Nauvis signal to Shattered Planet exit](docs/campaign-progression.svg)
 
-Keeping the ancient network to **eight gates** ensures every expedition is distinct and memorable while giving the star system real logistics geography: **every ancient route between outer planets passes through Fulgora**. Moving Vulcanus metallurgy to Nauvis, rushing fresh Gleba bio-products toward research centers, or supplying Aquilo by rail means bridging Fulgora's four hub gates across its islands and oil oceans.
+## Guardians, raids, and gate durability
 
-### 5. Databanks, artifacts, and unlocking player-crafted Stargates
-
-Every one of the **eight ancient gate sites** rewards exploration with **encrypted Fulgoran databanks, ancient artifacts, or both**:
-
-- **Gradual technological progression:** Early databanks reveal the coordinates of the remaining Fulgoran hub gates, deepen the engineer's mastery of subspace phase mechanics, and unlock initial research into the **Massive Orbital Stargate**.
-- **Irreplaceable ancient components:** Across the network, recovered **artifacts** serve as surviving Fulgoran core components that modern assemblers cannot fabricate—all required alongside industrial materials to assemble the final orbital gate.
-- **Fixed ancient links vs. unlockable player-built gates:** The eight Fulgoran gates have **immutable, hardwired pairings** set by their creators—their destinations cannot be reassigned in the gate UI, and no other gate can dial into an ancient Fulgoran gate. Only **after all eight ancient gates have been restored and activated** does the engineer piece together enough Fulgoran phase theory to unlock **player-craftable Stargates**. Newly manufactured player gates can be placed wherever needed and paired freely with any other player-built gate, allowing late-campaign factories to add direct point-to-point shortcuts alongside the ancient Fulgora hub.
-
-### 6. Interplanetary rail through the Fulgora interchange
-
-Restoring and activating the **first ancient gate pair** (**Nauvis ↔ Fulgora**) immediately unlocks **Stargate Rail Transit** for research. Completing it enables the **Train station** mode selector (**Single track** or **Double track**) in the control window of every restored ancient gate—allowing automated trains to run directly through the ruins even while their **Paired gate** destination field remains permanently locked to its Fulgoran partner.
-
-Throughout network recovery and industrial scaling, Fulgora becomes the **grand central rail interchange** of the solar system. Trains carrying restoration supplies, Vulcanus tungsten, Gleba bio-exports, Fulgora holmium electronics, and planetary science packs emerge from one Fulgoran hub gate, cross elevated island viaducts and sorting yards powered by Fulgora's lightning grids, and depart through another hub gate toward Nauvis or Aquilo. Once all eight ancient gates are online and player-craftable Stargates unlock, the engineer can decide where the Fulgora hub suffices and where dedicated player-built express rail gates are worth constructing.
-
-### 7. Build the Massive Stargate in space—and lock the final coordinates
-
-Completing the research and gathering the ancient artifacts unlocks the **Massive Stargate**, which carries two extraordinary requirements:
-
-1. **Built exclusively on a space platform:** The player must design a deep-space flagship around the gate's massive footprint, ship every recovered artifact and bulk structural stage into orbit, and sustain **10 GW** of activation power.
-2. **Activated at the far end of the Shattered Planet route:** Building the gate in orbit is only half the test—the platform must survive the **4,000,000 km** voyage to the Shattered Planet region and power the gate there, drawing together **Warp Drive** propulsion, **Space Lab** orbital self-sufficiency, and the **Stargate**-linked planetary factories behind it.
-
-> **Exploratory concept — Navigational symbol & geometry puzzle:** Under consideration (not yet finalized), activating the Massive Orbital Stargate at the Shattered Planet may also ask the player to solve an authentic **mathematical, geometric, or astrometric navigation problem** themselves—interpreting Fulgoran rune symbols and spatial hints collected across the eight databanks (inspired by classic Stargate address-dialing lore) to compute and lock the true coordinates of the engineer's home star system.
-
-### 8. Go home
-
-At the far edge of the Shattered Planet route, the Massive Stargate locks onto its destination and opens a stable passage out of the star system. The engineer steps through and returns home—**concluding the campaign**, while keeping the save open for continued post-victory play.
-
-## Guardians and recurring reclamation raids
-
-Mechanoid forces—fast melee **Skirmishers**, ranged **Sentinels**, and heavy **Bulwarks**—defend all eight ancient ruins across every planet (including the generated landmass around Aquilo's gate) in two distinct phases:
-
-1. **Resident garrison clearance:** Each ruin starts with a finite standing garrison. Damage dealt and machines destroyed persist across retreats and reloads, making initial site capture a deliberate military expedition across varied planetary terrain—from Vulcanus lava basins to Fulgora's ruin plateaus and Aquilo's frozen shelf.
-2. **Periodic warp-in counterattacks:** Defeating a gate's standing garrison triggers dormant off-world security protocols. On a randomized **~30-minute** cadence, reclamation squads materialize onto open ground at standoff distance from **one or two cleared gates at a time**—arriving in the same shimmering subspace portal flash seen during Stargate transit—and march in to attack everything built around the gate. Every restored Stargate and railhead therefore requires fortified perimeter defenses, ammunition supply, and automated repairs to stay online.
-
-## Indestructible ancient ruins, destructible player gates
-
-- **Ancient Fulgoran gates cannot be permanently lost:** Unrestored ancient ruins are **indestructible**, ensuring a wandering Vulcanus demolisher, biter wave, or Mechanoid reclamation raid can never erase a mandatory campaign objective. If a restored ancient gate is overwhelmed and destroyed during an attack, it collapses back into its ruined state—severing transit until repaired while preserving all cleared garrison progress, recovered databanks, and campaign milestones.
-- **Player-crafted gates follow standard mortal rules:** Once all eight ancient gates are restored and player-craftable Stargates are unlocked, any new gates manufactured and placed by the player behave like standalone Stargates—they **can be permanently destroyed** if left undefended, leaving only scorched remnants.
+- **Fixed garrisons:** Each ancient ruin starts with a set garrison of fast melee **Skirmishers**, ranged **Sentinels**, and heavy **Bulwarks**. Destroyed machines stay destroyed, even after a retreat or a reload.
+- **Recurring raids:** Clearing a garrison wakes the ruin's dormant security. About every **30 minutes**, reclamation squads appear in a portal flash on open ground near **one or two cleared gates** and march on them. Restored gates therefore need permanent defenses, an ammunition supply, and automated repair.
+- **Ancient gates survive, player gates do not:** An unrestored ancient ruin cannot be destroyed. A restored ancient gate that falls in battle collapses back into a repairable ruin. It keeps its cleared garrison, its recovered rewards, and all research. Any train passing through finishes or reroutes cleanly, and an alert names the fallen gate. Player-crafted Stargates follow the standard Stargate rules and can be destroyed for good.
 
 ## Design pillars
 
-- **Curiosity anchored on Fulgora:** Stepping from Nauvis straight onto Fulgora grounds the gate network in Space Age's own ancient-ruin planet and turns Fulgora into a natural central hub.
-- **Eight meaningful expeditions, lasting defense:** Four hub-and-spoke pairs touch every planet once on the outer rim and four times across Fulgora's islands, transitioning cleanly from expeditionary assault into fortified perimeter defense against recurring subspace raids.
-- **Early rail logistics, earned full mastery:** Activating the first Nauvis–Fulgora link unlocks interplanetary rail through hardwired ancient gates immediately, while restoring all eight gates unlocks freely targetable player-crafted Stargates.
-- **A factory-scale finale:** Orbital manufacturing, deep-space warp flight, fortified interplanetary railways, and a candidate navigational coordinate puzzle converge on one definitive journey home.
+- **Grounded on Fulgora:** The first jump leads from Nauvis straight to Fulgora. This ties the gate network to the ancient civilization *Space Age* already hints at, explains the Shattered Planet, and turns Fulgora into the natural crossing point for rail traffic.
+- **Open exploration, lasting defense:** Fulgora reveals all of its remaining gates at once. Players choose whether to gather the orbital hardware first or run databank research in parallel, while raids keep every cleared site under pressure.
+- **Optional logistics:** Rail transit and player-crafted Stargates reward players who build networks. Players who prefer space platforms never depend on them.
+- **A finale for all four mods:** The player assembles the gate in orbit, flies it to the Shattered Planet, finishes the databank research on the way, charges the gate from spare fusion power, and dials home. Every mod in the family has a part in that final trip.

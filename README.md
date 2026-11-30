@@ -10,7 +10,7 @@ Each mod is packaged, versioned, and playable independently. **Space Lab** and *
 | **Beyond the Edge: Warp Drive** | Released | Uses deep-space tachyon observations to research a subspace drive that accelerates platform travel along long routes. | [Warp Drive manual](warp-drive/README.md) |
 | **Beyond the Edge: Stargate** | In development | Builds planetary gates that link surfaces for characters, vehicles, wildlife, and automated interplanetary trains. | [Stargate manual](stargate/README.md) |
 | **Beyond the Edge: Mechanoids** | Planned | Introduces ancient mechanical guardians defending massive resource deposits and ruins, followed by periodic subspace reclamation raids. | [Mechanoids vision](mechanoids/VISION.md) |
-| **Beyond the Edge: Homecoming Journey** | Planned | Combines all four mods into an eight-gate Fulgoran ruin network, artifact recovery effort, and orbital journey home. | [Homecoming vision](homecoming-journey/VISION.md) |
+| **Beyond the Edge: Homecoming Journey** | Planned | Combines all four mods into an eight-gate Fulgoran ruin network, four hardware relics, four encrypted databanks, and an orbital journey home. | [Homecoming vision](homecoming-journey/VISION.md) |
 
 All mods target **Factorio 2.1** with the **Space Age** expansion.
 
@@ -62,7 +62,20 @@ Full mechanics, power figures, and railway rules: [Stargate manual](stargate/REA
 ## Planned expansions
 
 - **Mechanoids — Guardians of the Ruins:** Standalone robotic defenders guarding massive resource deposits amid ancient ruins, combining persistent initial garrisons with periodic portal-flash reclamation raids once claimed. [Vision](mechanoids/VISION.md) · [Development plan](mechanoids/PLAN.md).
-- **Homecoming Journey:** A full-family campaign requiring Space Lab, Warp Drive, Mechanoids, and Stargate. Uncovers an eight-gate Fulgoran hub network across all five planets, ancient databanks and artifacts, unlockable player-built gates, and a massive orbital gate activated at the far end of the Shattered Planet route. [Vision](homecoming-journey/VISION.md) · [Development plan](homecoming-journey/PLAN.md).
+- **Homecoming Journey:** A full-family campaign requiring Space Lab, Warp Drive, Mechanoids, and Stargate. Uncovers an eight-gate Fulgoran network across all five planets—splitting discoveries into four physical orbital-gate segments and four encrypted databanks—unlocks player-built gates upon full restoration, and culminates in assembling and energizing the Inter-Stellar Stargate at the far end of the Shattered Planet route. [Vision](homecoming-journey/VISION.md) · [Development plan](homecoming-journey/PLAN.md).
+
+## Design philosophy
+
+**Beyond the Edge** draws open inspiration from Earendel's [Space Exploration](https://mods.factorio.com/mod/space-exploration)—specifically multi-planet ancient gate networks, full-chain orbital science, and an astrogation-driven portal victory—while adopting a **modular, vanilla-first identity** built directly on **Factorio: Space Age**.
+
+Rather than replacing the base game with a monolithic 300+ hour total-conversion overhaul, the collection builds on top of vanilla *Space Age*—leaving its planets, production chains, fusion reactors, elevated rails, quality system, and space platforms intact, and adding new recipes, buildings, enemies, and mechanics only where needed.
+
+| Design axis | Classic overhaul approach | Beyond the Edge approach |
+| --- | --- | --- |
+| **Base game integration** | Replaces vanilla endgame with hundreds of custom intermediates and surfaces. | Builds on vanilla *Space Age* by adding targeted recipes, buildings, enemies, and mechanics without replacing core progression. |
+| **Recipe complexity** | Heavy custom multi-tier production chains. | Minimal new recipes and intermediates, crafted from existing vanilla *Space Age* items. |
+| **Modularity** | Monolithic single modpack. | Four standalone mods plus one optional campaign mod. |
+| **Target scale** | 200–500+ hour marathon. | Focused post-Aquilo endgame arc giving megabases, fusion power, elevated rail networks, and high-quality late-game gear a clear purpose in building deep-space flagships. |
 
 ## Mod independence and synergy
 

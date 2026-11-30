@@ -15,7 +15,8 @@ Owned jointly with [Homecoming Journey](../homecoming-journey/PLAN.md) when the 
 - **Versioned `remote` interface & custom events:**
   - Register campaign-owned ancient gate anchors and unrestored receivers by caller-owned stable ID (idempotent across reloads).
   - Configure campaign gate power profiles and locked links without reading or mutating `bte-stargate`'s private `storage`: lock out manual **Paired gate** re-pairing on campaign-managed ancient gates (and exclude them from player-gate target pickers) while still allowing **Train station** mode selection once **Stargate Rail Transit** is researched, and enforcing energy, collision, and train-transfer safety checks.
-  - Support campaign technology gating hooks: unlock **Stargate Rail Transit** upon restoration/activation of the first ancient gate pair without requiring standalone **Controllable Stargate Jumps**, and hold standalone player-craftable gate technologies until all eight ancient gates are restored.
+  - Support campaign technology gating hooks: unlock **Stargate Rail Transit** upon the first completed return trip between any restored ancient gate pair without requiring standalone **Controllable Stargate Jumps**, and hold standalone player-craftable gate technologies until all eight ancient gates are restored.
+  - Handle campaign collapse-to-ruin cleanly for active trains: when a campaign-managed ancient gate collapses back into its ruined state (for example during a Mechanoid reclamation raid), gracefully finish or reroute any train currently in transit without leaving orphaned carriages or broken station state, and fire a clear alert.
   - Emit events / query hooks for completed construction, player transfer, and train transfer.
 - **Ancient Fulgoran gate art (`tools/sprites/`):**
   - Separate 3D model and generated sprite sheets on the same `14x14` rail-aligned footprint for Homecoming Journey's ancient gate network.
@@ -26,6 +27,7 @@ Owned jointly with [Homecoming Journey](../homecoming-journey/PLAN.md) when the 
 
 These are candidate future enhancements rather than settled promises:
 
+- **Base-game (non-Space Age) compatibility:** evaluate making `space-age` an optional dependency so Stargate can run on vanilla Factorio 2.1—and alongside other multi-planet mods such as [Space Exploration](https://mods.factorio.com/mod/space-exploration)—by switching gate recipes, construction bills, and technology prerequisites to base-game materials whenever Space Age is not installed.
 - **Project Cybersyn:** LTN and Cybersyn 2 are supported ([README](README.md#logistic-train-networks), [`docs/logistic-trains.md`](docs/logistic-trains.md)). The original Project Cybersyn has no API for another mod's surface connections; support would wait for one.
 - **Multi-gate routing:** evaluate whether a station gate should ever address multiple destination gates via circuit signals (standalone gates currently keep one reciprocal partner by design).
 - **Per-train energy cost:** evaluate whether sending a train should draw additional energy per carriage beyond keeping the sending gate open (`1 GW` upkeep); accepted trains currently always finish their trip once past the entry signal.

@@ -1,0 +1,189 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="1170" viewBox="0 0 960 1170" role="img" aria-labelledby="fig-title fig-desc">
+  <title id="fig-title">Homecoming Journey campaign progression from Nauvis signal to Shattered Planet exit</title>
+  <desc id="fig-desc">A top-down four-stage progression diagram for Beyond the Edge: Homecoming Journey. Phase 1: Warp Drive first activation detects the Nauvis anomaly, clearing and inspecting Nauvis to Fulgora yields DB 1 (Lingua and Base-8 Codex), whose Ruin Deciphering research unlocks restoring and activating ancient gates; restoring Nauvis to Fulgora enables the one-way jump to Fulgora, revealing all three remaining Fulgoran gates at once alongside Fulgora to Nauvis (HW 1: Primary Emitter Arc), and the first return trip between any restored pair unlocks optional Stargate Rail Transit. Phase 2: All three remaining Fulgoran gates (Vulcanus, Gleba, Aquilo) open at once in any order; Fulgora holds all four orbital-gate hardware segments (HW 1 through HW 4) while the four outer planets hold all four scientific databanks (DB 1 through DB 4), and restoring all eight gates unlocks optional Player-Craftable Stargates with free pairing. Phase 3 splits into two vertical parallel columns: HW 1 through HW 4 align and snap-merge into the Inter-Stellar Stargate on a space platform to launch the flagship early and stabilize its surplus-driven capacitor, while all four tachyon-boosted Databank researches complete in parallel to populate the Fulgoran Codex and diagnostic dialer. Phase 4 converges at the Shattered Planet (4,000,000 km) to open the unanchored exit aperture for Homecoming.</desc>
+  <metadata>
+    <brief xmlns="urn:article-figures:1"><![CDATA[
+intent: Show the complete causal progression of Homecoming Journey—DB 1 Ruin Deciphering gating restoration, all 4 hardware parts on Fulgora assembling the Inter-Stellar Stargate, all 4 scientific databanks on outer planets researched in parallel, and optional rail/player-gate unlocks.
+audience: Players and contributors reading homecoming-journey/VISION.md
+used-in: homecoming-journey/VISION.md
+sources:
+  - homecoming-journey/VISION.md
+  - homecoming-journey/PLAN.md
+encoding:
+  dark ink box (#111111): campaign start trigger and final victory milestone
+  white box with dark border: core expedition, flight, and stabilization stages
+  orange box (#f6b365): all four Inter-Stellar Stargate hardware parts (on Fulgora) and 4-segment snap-merge
+  white box with blue border (#1d4ed8): all four scientific databanks (on Nauvis, Vulcanus, Gleba, Aquilo), tachyon-boosted researches, and Fulgoran Codex dialer
+  stacked blue box: all four databank researches completed in any order (parallel, not sequential)
+  lime box (#e7f584): optional logistics unlocks (Stargate Rail Transit, Player-Craftable Stargates) not required for astrogation
+  dashed amber zone: Phase 2 open Fulgoran network (all three remaining Fulgoran gates revealed at once; tackle in any order)
+layout: 960x1140 canvas, panel x=20..940 y=96..1120; 2-line detailed subtitles across all nodes; Phase 1 3-col x 2-row y=128..354; Phase 2 3-col dashed zone y=390..594 with optional player gates y=612; Phase 3 two straight vertical columns y=700..940; Phase 4 centered convergence y=976; legend y=1092
+regenerate: python3 tools/homecoming-progression.py
+changelog:
+  - 2026-11-30 created in tools/homecoming-progression.py
+  - 2026-11-30 all 4 HW on Fulgora, all 4 scientific DBs on outer planets; DB 1 prerequisite for gate restoration; expanded 2-line subtitles across all blocks and explicit Inter-Stellar Stargate assembly label
+]]></brief>
+  </metadata>
+  <defs>
+    <style>
+      .sans { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+      .mono { font-family: "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace; }
+      .eyebrow { font-size: 12px; font-weight: 700; fill: #3f3f3c; letter-spacing: 0.05em; }
+      .title { font-size: 24px; font-weight: 700; fill: #0a0a0a; }
+      .subtitle { font-size: 13.5px; fill: #3f3f3c; }
+      .label { font-size: 13.5px; font-weight: 700; fill: #0a0a0a; }
+      .label-sm { font-size: 13px; font-weight: 700; fill: #0a0a0a; }
+      .sub { font-size: 12px; fill: #262624; }
+      .blue { fill: #1d4ed8; }
+      .orange { fill: #b45309; }
+      .on-dark { fill: #ffffff; }
+      .on-dark-sub { fill: #e5e5e2; }
+      .note { font-size: 11.5px; fill: #262624; }
+      .edge-lbl { font-size: 11.5px; font-weight: 700; fill: #171717; }
+      .tag { font-size: 11.5px; font-weight: 700; letter-spacing: 0.04em; fill: #262624; }
+      .halo { paint-order: stroke; stroke: #f4f4f1; stroke-width: 8px; stroke-linejoin: round; }
+      .edge { stroke: #171717; stroke-width: 1.75; fill: none; marker-end: url(#arrow); }
+      .edge-blue { stroke: #1d4ed8; stroke-width: 1.75; fill: none; marker-end: url(#arrow-blue); }
+    </style>
+    <pattern id="grid" width="12" height="12" patternUnits="userSpaceOnUse">
+      <path d="M12 0H0V12" fill="none" stroke="#e7e7e3" stroke-width="0.75"/>
+    </pattern>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" fill="#171717"/>
+    </marker>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" fill="#1d4ed8"/>
+    </marker>
+  </defs>
+  <rect width="960" height="1170" fill="#fafaf7"/>
+  <text x="28" y="32" class="mono eyebrow">HOMECOMING JOURNEY · CAMPAIGN PROGRESSION</text>
+  <text x="28" y="60" class="sans title">From first Nauvis signal to the Shattered Planet exit</text>
+  <text x="28" y="80" class="sans subtitle">4 hardware parts on Fulgora · 4 scientific databanks on outer planets · optional rail and player gates</text>
+  <rect x="20" y="96" width="920" height="1054" fill="#f4f4f1"/>
+  <rect x="20" y="96" width="920" height="1054" fill="url(#grid)" stroke="#dcdcd6" stroke-width="1"/>
+  <text x="38" y="118" class="mono tag">PHASE 1 · FIRST CONTACT (NAUVIS ↔ FULGORA)</text>
+  <rect x="40" y="128" width="256" height="70" fill="#111111"/>
+  <text x="168.0" y="150.0" text-anchor="middle" class="sans label on-dark">Warp Drive activation</text>
+  <text x="168.0" y="170.0" text-anchor="middle" class="sans sub on-dark-sub">First subspace jump detects anomalous</text>
+  <text x="168.0" y="187.0" text-anchor="middle" class="sans sub on-dark-sub">tachyon signal on distant Nauvis</text>
+  <line x1="296.0" y1="163.0" x2="343.0" y2="163.0" class="edge"/>
+  <rect x="346" y="128" width="258" height="70" fill="#ffffff" stroke="#171717" stroke-width="1.5"/>
+  <text x="475.0" y="150.0" text-anchor="middle" class="sans label">Nauvis→Fulgora</text>
+  <text x="475.0" y="170.0" text-anchor="middle" class="sans sub">Defeat resident Mechanoid garrison</text>
+  <text x="475.0" y="187.0" text-anchor="middle" class="sans sub">Inspect pedestals to recover DB 1</text>
+  <line x1="604.0" y1="163.0" x2="651.0" y2="163.0" class="edge-blue"/>
+  <rect x="654" y="128" width="266" height="70" fill="#ffffff" stroke="#1d4ed8" stroke-width="2"/>
+  <text x="787.0" y="150.0" text-anchor="middle" class="sans label blue">DB 1: Lingua &amp; Base-8 Codex</text>
+  <text x="787.0" y="170.0" text-anchor="middle" class="sans sub">Ruin Deciphering · Fulgoran Codex</text>
+  <text x="787.0" y="187.0" text-anchor="middle" class="sans sub">Unlocks gate restoration &amp; blueprint</text>
+  <line x1="787.0" y1="198.0" x2="787.0" y2="225.0" class="edge-blue"/>
+  <text x="777.0" y="216.0" text-anchor="end" class="sans edge-lbl blue halo">enables restoration</text>
+  <rect x="654" y="228" width="266" height="70" fill="#ffffff" stroke="#171717" stroke-width="1.5"/>
+  <text x="787.0" y="250.0" text-anchor="middle" class="sans label">Restore Nauvis→Fulgora</text>
+  <text x="787.0" y="270.0" text-anchor="middle" class="sans sub">Deliver restoration materials &amp; power</text>
+  <text x="787.0" y="287.0" text-anchor="middle" class="sans sub">Activate &amp; take 1-way jump to Fulgora</text>
+  <line x1="654.0" y1="263.0" x2="607.0" y2="263.0" class="edge"/>
+  <text x="629.0" y="254.0" text-anchor="middle" class="sans edge-lbl halo">1-way</text>
+  <rect x="346" y="228" width="258" height="70" fill="#ffffff" stroke="#171717" stroke-width="1.5"/>
+  <text x="475.0" y="250.0" text-anchor="middle" class="sans label">Fulgora→Nauvis</text>
+  <text x="475.0" y="270.0" text-anchor="middle" class="sans sub">Defeat Fulgoran Mechanoid garrison</text>
+  <text x="475.0" y="287.0" text-anchor="middle" class="sans sub">Restore gate &amp; claim HW 1 on site</text>
+  <line x1="346.0" y1="263.0" x2="299.0" y2="263.0" class="edge"/>
+  <rect x="40" y="228" width="256" height="70" fill="#f6b365" stroke="#171717" stroke-width="1.5"/>
+  <text x="168.0" y="250.0" text-anchor="middle" class="sans label">HW 1: Primary Emitter Arc</text>
+  <text x="168.0" y="270.0" text-anchor="middle" class="sans sub">1st Inter-Stellar Stargate segment</text>
+  <text x="168.0" y="287.0" text-anchor="middle" class="sans sub">Recovered on Fulgora's arrival island</text>
+  <path d="M 556 298 V 350.0 H 617" class="edge"/>
+  <text x="610" y="368.0" text-anchor="end" class="sans note halo">1st return trip</text>
+  <rect x="620" y="316" width="300" height="68" fill="#e7f584" stroke="#171717" stroke-width="1.5"/>
+  <text x="770.0" y="338.0" text-anchor="middle" class="sans label-sm">Optional: Stargate Rail Transit</text>
+  <text x="770.0" y="358.0" text-anchor="middle" class="sans sub">Unlocks Train station mode on restored gates</text>
+  <text x="770.0" y="375.0" text-anchor="middle" class="sans sub">Triggers on 1st return trip of any restored pair</text>
+  <line x1="475.0" y1="298.0" x2="475.0" y2="409.0" class="edge"/>
+  <text x="465.0" y="336.0" text-anchor="end" class="sans edge-lbl halo">arriving on Fulgora reveals all 3 remaining gates at once</text>
+  <rect x="38" y="412" width="884" height="218" fill="none" stroke="#d97706" stroke-width="1.75" stroke-dasharray="7 5"/>
+  <text x="48" y="406" class="mono tag orange halo">PHASE 2 · REMAINING THREE PAIRS (OPEN IN ANY ORDER)</text>
+  <text x="190.0" y="432" text-anchor="middle" class="sans note">Vulcanus pair</text>
+  <rect x="52" y="440" width="276" height="70" fill="#f6b365" stroke="#171717" stroke-width="1.5"/>
+  <text x="190.0" y="462.0" text-anchor="middle" class="sans label">Fulgora→Vulcanus</text>
+  <text x="190.0" y="482.0" text-anchor="middle" class="sans sub">HW 2: Phase Stabilizer Arc</text>
+  <text x="190.0" y="499.0" text-anchor="middle" class="sans sub">2nd orbital-gate part · 1-way to Vulcanus</text>
+  <line x1="190.0" y1="510.0" x2="190.0" y2="526.0" class="edge"/>
+  <rect x="52" y="529" width="276" height="70" fill="#ffffff" stroke="#1d4ed8" stroke-width="2"/>
+  <text x="190.0" y="551.0" text-anchor="middle" class="sans label blue">Vulcanus→Fulgora</text>
+  <text x="190.0" y="571.0" text-anchor="middle" class="sans sub">DB 2: Galactic Ecliptic Telemetry</text>
+  <text x="190.0" y="588.0" text-anchor="middle" class="sans sub">Galactic Plane Astrogation · 3D inclination</text>
+  <text x="480.0" y="432" text-anchor="middle" class="sans note">Gleba pair</text>
+  <rect x="342" y="440" width="276" height="70" fill="#f6b365" stroke="#171717" stroke-width="1.5"/>
+  <text x="480.0" y="462.0" text-anchor="middle" class="sans label">Fulgora→Gleba</text>
+  <text x="480.0" y="482.0" text-anchor="middle" class="sans sub">HW 3: Thermal Capacitor Arc</text>
+  <text x="480.0" y="499.0" text-anchor="middle" class="sans sub">3rd orbital-gate part · 1-way to Gleba</text>
+  <line x1="480.0" y1="510.0" x2="480.0" y2="526.0" class="edge"/>
+  <rect x="342" y="529" width="276" height="70" fill="#ffffff" stroke="#1d4ed8" stroke-width="2"/>
+  <text x="480.0" y="551.0" text-anchor="middle" class="sans label blue">Gleba→Fulgora</text>
+  <text x="480.0" y="571.0" text-anchor="middle" class="sans sub">DB 3: Interstellar Scale Metrics</text>
+  <text x="480.0" y="588.0" text-anchor="middle" class="sans sub">Star-Chart Scale Calibration · purged exodus</text>
+  <text x="770.0" y="432" text-anchor="middle" class="sans note">Aquilo pair</text>
+  <rect x="632" y="440" width="276" height="70" fill="#f6b365" stroke="#171717" stroke-width="1.5"/>
+  <text x="770.0" y="462.0" text-anchor="middle" class="sans label">Fulgora→Aquilo</text>
+  <text x="770.0" y="482.0" text-anchor="middle" class="sans sub">HW 4: Subspace Anchor Arc</text>
+  <text x="770.0" y="499.0" text-anchor="middle" class="sans sub">4th orbital-gate part · 1-way to Aquilo</text>
+  <line x1="770.0" y1="510.0" x2="770.0" y2="526.0" class="edge"/>
+  <rect x="632" y="529" width="276" height="70" fill="#ffffff" stroke="#1d4ed8" stroke-width="2"/>
+  <text x="770.0" y="551.0" text-anchor="middle" class="sans label blue">Aquilo→Fulgora</text>
+  <text x="770.0" y="571.0" text-anchor="middle" class="sans sub">DB 4: Phase Offset &amp; Checksum Data</text>
+  <text x="770.0" y="588.0" text-anchor="middle" class="sans sub">Final Astrogation &amp; Matrix Lock · checksum</text>
+  <text x="52" y="618" class="sans note">All 4 hardware parts sit on Fulgora; all 4 databanks sit on outer planets · ~30-min Mechanoid raids hit 1–2 cleared gates</text>
+  <line x1="771.0" y1="630.0" x2="771.0" y2="643.0" class="edge"/>
+  <rect x="620" y="646" width="302" height="68" fill="#e7f584" stroke="#171717" stroke-width="1.5"/>
+  <text x="771.0" y="668.0" text-anchor="middle" class="sans label-sm">Optional: Player-Craftable Stargates</text>
+  <text x="771.0" y="688.0" text-anchor="middle" class="sans sub">Unlocks after all 8 ancient gates are restored</text>
+  <text x="771.0" y="705.0" text-anchor="middle" class="sans sub">Build new gates anywhere with free pairing</text>
+  <line x1="248.0" y1="630.0" x2="248.0" y2="745.0" class="edge"/>
+  <text x="258.0" y="672" class="sans edge-lbl halo">HW 1–4 + Orbital tech</text>
+  <line x1="560.0" y1="630.0" x2="560.0" y2="749.0" class="edge-blue"/>
+  <text x="550" y="672" text-anchor="end" class="sans edge-lbl blue halo">DB 1–4 (any order)</text>
+  <text x="56" y="736" class="mono tag orange halo">HARDWARE &amp; FLIGHT TRACK</text>
+  <text x="904" y="736" text-anchor="end" class="mono tag blue halo">ASTROGATION &amp; DIALER TRACK</text>
+  <rect x="56" y="748" width="384" height="70" fill="#f6b365" stroke="#171717" stroke-width="1.5"/>
+  <text x="248.0" y="770.0" text-anchor="middle" class="sans label">Assemble Inter-Stellar Stargate</text>
+  <text x="248.0" y="790.0" text-anchor="middle" class="sans sub">Align &amp; snap-merge HW 1–4 into one ring</text>
+  <text x="248.0" y="807.0" text-anchor="middle" class="sans sub">Space platform only · clear central aperture</text>
+  <line x1="248.0" y1="818.0" x2="248.0" y2="839.0" class="edge"/>
+  <rect x="56" y="842" width="384" height="70" fill="#ffffff" stroke="#171717" stroke-width="1.5"/>
+  <text x="248.0" y="864.0" text-anchor="middle" class="sans label">Launch flagship early to Shattered Planet</text>
+  <text x="248.0" y="884.0" text-anchor="middle" class="sans sub">Depart while databank research still runs</text>
+  <text x="248.0" y="901.0" text-anchor="middle" class="sans sub">Warp Drive · Space Lab · ~12-reactor fusion</text>
+  <line x1="248.0" y1="912.0" x2="248.0" y2="933.0" class="edge"/>
+  <text x="258.0" y="929" class="sans note halo">4,000,000 km voyage</text>
+  <rect x="56" y="936" width="384" height="70" fill="#ffffff" stroke="#171717" stroke-width="1.5"/>
+  <text x="248.0" y="958.0" text-anchor="middle" class="sans label">Surplus-driven capacitor stabilization</text>
+  <text x="248.0" y="978.0" text-anchor="middle" class="sans sub">Charges from grid surplus in tachyon zone</text>
+  <text x="248.0" y="995.0" text-anchor="middle" class="sans sub">Defenses &amp; Warp Drive keep power priority</text>
+  <rect x="530" y="752" width="374" height="72" fill="#f8fafc" stroke="#1d4ed8" stroke-width="1.5"/>
+  <rect x="525" y="757" width="374" height="72" fill="#f8fafc" stroke="#1d4ed8" stroke-width="1.5"/>
+  <rect x="520" y="762" width="374" height="72" fill="#ffffff" stroke="#1d4ed8" stroke-width="2"/>
+  <text x="707.0" y="784.0" text-anchor="middle" class="sans label blue">All 4 Databank researches complete</text>
+  <text x="707.0" y="804.0" text-anchor="middle" class="sans sub">DB 1–4 researched in parallel in any order</text>
+  <text x="707.0" y="821.0" text-anchor="middle" class="sans sub">Any labs (trains or platforms) · tachyon-boosted</text>
+  <line x1="707.0" y1="834.0" x2="707.0" y2="929.0" class="edge-blue"/>
+  <text x="717.0" y="887.0" class="sans note blue halo">populates Fulgoran Codex</text>
+  <rect x="520" y="932" width="384" height="74" fill="#ffffff" stroke="#1d4ed8" stroke-width="2"/>
+  <text x="712.0" y="954.0" text-anchor="middle" class="sans label blue">Fulgoran Codex &amp; diagnostic dialer</text>
+  <text x="712.0" y="974.0" text-anchor="middle" class="sans sub">Translate ship black-box home-star telemetry</text>
+  <text x="712.0" y="991.0" text-anchor="middle" class="sans sub">Clear diagnostic telemetry on miscalculations</text>
+  <rect x="190" y="1036" width="580" height="70" fill="#111111"/>
+  <text x="480.0" y="1058.0" text-anchor="middle" class="sans label on-dark">Unanchored exit aperture → Homecoming</text>
+  <text x="480.0" y="1078.0" text-anchor="middle" class="sans sub on-dark-sub">Inter-Stellar Stargate opens single-ring exit at 4,000,000 km</text>
+  <text x="480.0" y="1095.0" text-anchor="middle" class="sans sub on-dark-sub">Concludes campaign · save stays open for post-victory play</text>
+  <line x1="248.0" y1="1006.0" x2="248.0" y2="1033.0" class="edge"/>
+  <line x1="712.0" y1="1006.0" x2="712.0" y2="1033.0" class="edge-blue"/>
+  <rect x="36" y="1125" width="11" height="11" fill="#111111" stroke="#111111" stroke-width="1.5"/>
+  <text x="53" y="1134" class="sans note">Start / Victory</text>
+  <rect x="160" y="1125" width="11" height="11" fill="#f6b365" stroke="#171717" stroke-width="1.5"/>
+  <text x="177" y="1134" class="sans note">Hardware (Fulgora)</text>
+  <rect x="312" y="1125" width="11" height="11" fill="#ffffff" stroke="#1d4ed8" stroke-width="1.5"/>
+  <text x="329" y="1134" class="sans note">Databanks &amp; Astrogation (science boosted by Warp Drive tachyons)</text>
+  <rect x="754" y="1125" width="11" height="11" fill="#e7f584" stroke="#171717" stroke-width="1.5"/>
+  <text x="771" y="1134" class="sans note">Optional logistics</text>
+</svg>
