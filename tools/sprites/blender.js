@@ -87,7 +87,6 @@ export function createBlenderBridge({ THREE, scene, meshes, sun, sky, W, H, half
   }
 
   function geometryId(mesh) {
-    mesh.updateMatrixWorld(true);
     const key = `${mesh.geometry.uuid}:${mesh.matrixWorld.elements.map((e) => e.toFixed(5)).join(",")}`;
     if (!geometries.has(key)) {
       const geometry = mesh.geometry.clone().applyMatrix4(mesh.matrixWorld);
@@ -121,6 +120,9 @@ export function createBlenderBridge({ THREE, scene, meshes, sun, sky, W, H, half
   const cuts = (material) => material.colorWrite === false && material.depthTest === false;
 
   function snapshot(kind) {
+    // Collection replaces renderer.render(): propagate this pose through parents before
+    // baking world-space vertices (scaled core, pump mounts and animated ring holders).
+    scene.updateMatrixWorld(true);
     const items = [];
     for (const mesh of visibleMeshes()) {
       const material = mesh.material;

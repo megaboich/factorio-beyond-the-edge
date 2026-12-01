@@ -243,7 +243,8 @@ window.renderSprite = async function (name, options = {}) {
     const glow = source.userData.glow ?? {};
     const color = glow.color !== undefined ? new THREE.Color(glow.color) : source.emissive?.clone() ?? new THREE.Color(0);
     material.color.copy(color).multiplyScalar((source.emissiveIntensity ?? 1) * (glow.scale ?? 1));
-    material.map = source.emissiveMap ?? null;
+    // A reflected highlight can have a moving pattern without making the lit surface emissive.
+    material.map = glow.map ?? source.emissiveMap ?? null;
     material.alphaMap = source.alphaMap ?? null;
     material.transparent = source.transparent;
     material.opacity = source.transparent ? source.opacity : 1;
@@ -260,12 +261,42 @@ window.renderSprite = async function (name, options = {}) {
 
   const setVariant = (name) => model.setVariant?.(root, name);
   const layers = { main: [] };
+  if (options.layer) {
+    const layer = model.layers?.find(l => l.name === options.layer);
+    if (!layer || !(layer.glow || layer.webgl)) throw new Error(`Not a WebGL extra layer: ${options.layer}`);
+    renderExtra(layer);
+    const result = sheet(layers[layer.name], W, H);
+    if (!result) throw new Error(`Empty layer: ${layer.name}`);
+    renderer.dispose();
+    return { sheets: { [layer.name]: describeExtra(result, layer) }, model: { exportPath: model.export } };
+  }
   for (const mask of masks) layers[`mask-${mask}`] = [];
   for (const glow of glows) layers[`glow-${glow}`] = [];
+  // A mostly stationary hull can store one full frame plus small opaque patches.
+  // Crop the fully lit scene so the rotor, grille and their mutual shadows match.
+  const patches = model.mainPatches;
+  if (patches) {
+    setVariant(patches.variant);
+    for (const region of patches.regions) layers[region.name] = [];
+    for (let f = 0; f < patches.frames; f++) {
+      pose(f * patches.span / patches.frames);
+      const image = lit("alpha", captureAlpha);
+      if (!f) layers.main.push(crop(image, W, H));
+      for (const {name, x, y, width, height} of patches.regions) {
+        const x0 = Math.round(W / 2 + x * TILE - width / 2), y0 = Math.round(H / 2 + y * TILE - height / 2);
+        const part = new ImageData(width, height);
+        for (let j = 0; j < height; j++) {
+          const start = 4 * ((y0 + j) * W + x0);
+          part.data.set(image.data.subarray(start, start + width * 4), j * width * 4);
+        }
+        layers[name].push({x0, y0, image: part});
+      }
+    }
+  }
   setVariant(null);
   for (let f = 0; f < frameCount; f++) {
     pose(f / frameCount);
-    layers.main.push(crop(lit("alpha", captureAlpha), W, H));
+    if (!patches) layers.main.push(crop(lit("alpha", captureAlpha), W, H));
     for (const mask of masks) {
       layers[`mask-${mask}`].push(crop(swap((m) => (m.userData.mask === mask ? undefined : m.transparent ? null : occluder), captureAlpha), W, H));
     }
@@ -274,7 +305,8 @@ window.renderSprite = async function (name, options = {}) {
     }
   }
 
-  for (const layer of model.layers ?? []) {
+  for (const layer of model.layers ?? []) renderExtra(layer);
+  function renderExtra(layer) {
     setVariant(layer.variant ?? null);
     layers[layer.name] = [];
     const tags = layer.tags ?? [layer.tag];
@@ -335,7 +367,8 @@ window.renderSprite = async function (name, options = {}) {
   for (const [layer, crops] of Object.entries(layers)) {
     const result = sheet(crops, W, H);
     const extra = (model.layers ?? []).find((l) => l.name === layer);
-    if (result && extra) Object.assign(result, { span: extra.span ?? 1, preview: { ...(extra.glow ? { blend: "additive" } : {}), ...extra.preview } });
+    if (result && extra) describeExtra(result, extra);
+    if (result && patches?.regions.some(r => r.name === layer)) describeExtra(result, {span: patches.span, preview: {building: true, order: 0}});
     if (result) sheets[layer] = result;
   }
   renderer.dispose();
@@ -343,6 +376,10 @@ window.renderSprite = async function (name, options = {}) {
   const { tiles, ground: groundTexture = null, references = [], export: exportPath = null, fps = 12, variants = [], variantColors = {}, loop = frameCount, labels = {}, night = true, sounds = null } = model;
   return { sheets, model: { tiles, ground: groundTexture, references, variants, variantColors, exportPath, fps, loop, labels, night, sounds } };
 };
+
+function describeExtra(result, extra) {
+  return Object.assign(result, { span: extra.span ?? 1, preview: { ...(extra.glow ? { blend: "additive" } : {}), ...extra.preview } });
+}
 
 /**
  * Mutes an image in place: each channel moves `amount` of the way to the pixel's luminance

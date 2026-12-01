@@ -30,6 +30,12 @@ While the controller draws the static hull and shadow, `scripts/visuals.lua` ren
 
 Because Factorio computes animation frame index as `(tick * animation_speed + animation_offset) % frame_count`, changing `animation_speed` mid-loop recalculates `animation_offset` to preserve the current frame without visual popping, updating rendering properties only when speed or tint changes by more than `2%`.
 
+Each upper conduit shares a diagonal flange with its narrow roof feed and enters the globe on its corner projector through a collar. The state glow sheet shades the globe and three dimmer coil bands in the conduit’s plasma colour. The globe and halo compensate for the camera's square-ground projection so their on-screen profiles are circular. The base has two stationary steel races and fixed retaining brackets. Its 24 bronze shoes turn as one ring in the interior overlay: one shoe pitch per operating loop, stationary in standby. Repeating the same shoe at each position makes the last-to-first frame a normal step rather than a jump.
+
+### Deferred: lower-memory building animations
+
+The preview candidate halves the animated building sheets: 32 to 16 poses for the looping overlays, 30 to 15 for activation, with the first and last activation poses retained. Decoded RGBA frame pixels fall from about 232 to 117 MiB; this is a sheet estimate, not a game-memory measurement. Before adopting it, compare globe pulses and ring motion at game scale, keep the existing state durations, and update the prototype and runtime frame counts and playback speeds together. The candidate can be regenerated with `node memory-preview.mjs warp-drive` from `tools/sprites/`.
+
 ## Subspace field effects and asteroid clearing
 
 Entering subspace transforms the surrounding platform view using four coordinated rendering layers and per-tick asteroid removal:

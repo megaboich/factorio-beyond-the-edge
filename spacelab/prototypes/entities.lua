@@ -7,7 +7,15 @@ if data.raw["assembling-machine"] and data.raw["assembling-machine"]["assembling
 end
 
 local circuit_source = data.raw["assembling-machine"]["cryogenic-plant"]
-local circuit_connector = table.deepcopy(circuit_source.circuit_connector)
+-- The single hull sprite always faces south. Its terminal tips are at z=3.95, height=1.28;
+-- at 50 degrees their screen y is z - height*cot(50°). Sun shadows move (+1,+0.25) per tile up.
+local circuit_connector = {}
+for direction = 1, 4 do
+  circuit_connector[direction] = {points = {
+    wire = {red = {-0.77, 2.876}, green = {-1.33, 2.876}},
+    shadow = {red = {0.51, 4.27}, green = {-0.05, 4.27}}
+  }}
+end
 local circuit_wire_max_distance = circuit_source.circuit_wire_max_distance
 
 local animation_speed = (0.5 / 4) / 2
@@ -18,7 +26,7 @@ local frame_count = 32
 
 local function sprite_layer(name, options)
   options.frame_count = options.frame_count or frame_count
-  options.animation_speed = animation_speed
+  options.animation_speed = options.animation_speed or animation_speed
   options.scale = 0.5
   return util.sprite_load(sprite_path .. name, options)
 end
@@ -44,6 +52,13 @@ local no_recipe_tint = {
 -- the fluid colour), then the specimens over them as soft silhouettes, so the glow does not wash
 -- them out. This matches the order the model renders and previews them in.
 local working_visualisations = {}
+-- Four identical blades make a quarter-turn seamless. Ten poses played three
+-- times per 32-frame mechanical loop retain the original 270-degree travel.
+for _, side in ipairs({"left", "right"}) do
+  table.insert(working_visualisations, {always_draw = true, animation = sprite_layer("fan-" .. side, {
+    frame_count = 10, animation_speed = animation_speed * 30 / frame_count
+  })})
+end
 for _, recipe in pairs(recipe_channels) do
   table.insert(working_visualisations, {
     apply_recipe_tint = recipe.channel,
@@ -67,6 +82,10 @@ for _, recipe in pairs(recipe_channels) do
   specimens.animation_speed = specimen_speed
   table.insert(working_visualisations, {apply_recipe_tint = recipe.channel, always_draw = true, animation = specimens})
 end
+table.insert(working_visualisations, {
+  fadeout = true,
+  animation = sprite_layer("glow-mist", {animation_speed = animation_speed / 4, blend_mode = "additive", draw_as_glow = true})
+})
 table.insert(working_visualisations, {
   -- Status lamps, consoles, grow lights, and the roof beacon.
   fadeout = true,
@@ -158,7 +177,7 @@ local growth_facility = {
   graphics_set = {
     animation = {
       layers = {
-        sprite_layer("main", {priority = "high"}),
+        sprite_layer("main", {priority = "high", frame_count = 1, repeat_count = frame_count}),
         sprite_layer("shadow", {priority = "high", frame_count = 1, repeat_count = frame_count, draw_as_shadow = true})
       }
     },

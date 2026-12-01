@@ -15,10 +15,12 @@
 // The game shows only the running recipe's layers (see spacelab/prototypes/entities.lua). Status
 // lamps, consoles, grow lights, and the roof beacon form the untinted `glow-lights` layer.
 import * as THREE from "three";
-import { clouds, random, textured } from "../lib/textures.js";
+import { harvestFrame, harvestPose } from "../harvest-study.js";
+import { clouds, noise, random, textured } from "../lib/textures.js";
 import { beam, faceted, part, tube } from "../lib/geometry.js";
 
 const FRAMES = 32;
+const FOG_LOOPS = 4;
 // The hall is a hexagon with flat north and south walls and points east and west, so its bottom
 // edge reads horizontal on screen. The three fluid lanes (x = ±4, z = -2, 0, 2) meet the slanted
 // walls, and short pipe stubs carry them out to the footprint edge.
@@ -28,8 +30,8 @@ const Z_SCALE = FLAT / (R * Math.cos(Math.PI / 6));
 const HEX_START = Math.PI / 6; // first corner at 30° from south, so faces 5 and 2 are south and north
 const BASE = 0.1; // top of the ground plate
 const DECK = 0.6; // top of the plinth, where the capsules stand
-const EAVE = 2.6;
-const APEX = 3.4;
+const EAVE = 2.40; // clears the overhead feed pipes at 2.30
+const APEX = 2.76; // half a tile above the vat hubs
 const LANES = [-2, 0, 2];
 // Capsules: a honeycomb of rows with 3, 4, 5, 4, and 3 capsules, as large as the hall allows while
 // the consoles and junction boxes still fit beside them. Capsule units: base radius 0.62.
@@ -70,6 +72,15 @@ const SILHOUETTE = { blur: 1.5, shade: 0.55, alpha: 0.8 };
 // renderer keeps ground tiles square so the footprint and pipes match the game's grid, which would
 // otherwise draw every flat circle as a circle; vanilla art draws them as ovals about this tall.
 const ROUND_DEPTH = 0.78;
+// Offset each face from the outer vat centres by the projected radius of the oval base
+// plus one inter-vat gap. Scaling the plinth hex would leave wider aisles on its diagonals.
+const VAT_RADIUS = 0.625 * CAPSULE_SIZE;
+const AISLE = SPACING - 2 * VAT_RADIUS;
+const SIDE_X = Math.sqrt(3) / 2; // x component of the slanted wall's unit normal (z = 1/2)
+const ROW_Z = SPACING * SIDE_X;
+const HALL_Z = (ROWS.length - 1) / 2 * ROW_Z + VAT_RADIUS * ROUND_DEPTH + AISLE;
+const HALL_X = (Math.max(...ROWS) - 1) / 2 * SPACING + (VAT_RADIUS * Math.hypot(SIDE_X, ROUND_DEPTH / 2) + AISLE) / SIDE_X;
+const hallWallX = z => HALL_X - Math.abs(z) / Math.sqrt(3);
 const FLUID_GLOW_BOTTOM = 4.5;
 const FLUID_GLOW_TOP = 0.2;
 const FLUID_GLOW_EDGE = 0.45;
@@ -114,8 +125,10 @@ const smoothstep = (a, b, x) => {
 const mix = (a, b, t) => a + (b - a) * t;
 /** Zero scale makes a singular matrix, so hidden growth stages shrink to a speck instead. */
 const scaleTo = (object, value) => object.scale.setScalar(Math.max(0.001, value));
-/** A specimen's presence over its life `s`: it appears from nothing, then dissolves at harvest. */
-const presence = (s) => (s < 0.9 ? smoothstep(0, 0.06, s) : 1 - smoothstep(0.9, 0.98, s));
+// Plants start with the same small seed on the vat floor. At harvest, the stage wraps
+// directly from a full-size specimen to a fresh seed or egg; there is no empty frame.
+const plantSeed = (g, color, seed, material) => part(g, blob(0.045, color, seed, 0.14, [1, 0.4, 1]), material, [0, -0.44, 0]);
+const seedSize = stage => mix(0.40, 0.85, smoothstep(0, 0.18, stage));
 
 /** Squashes a round part's geometry front to back (ROUND_DEPTH), so it reads as an oval. */
 const oval = (geometry) => geometry.scale(1, 1, ROUND_DEPTH);
@@ -165,18 +178,27 @@ export default {
   height: 3.7,
   elevation: 50,
   frames: FRAMES,
+  // Capture the fans against their actual grilles, including blade shadows/reflections.
+  // Centres are in projected tiles from the entity origin, extents in sheet pixels.
+  mainPatches: {frames: 10, span: 1/3, variant: "hull", regions: [-1, 1].map(side => ({
+    name: side < 0 ? "fan-left" : "fan-right", x: side * 3.5,
+    y: 3.5 - (BASE + 0.6) / Math.tan(50 * Math.PI / 180), width: 52, height: 46
+  }))},
   // Matches the game: animation_speed (0.5 / 4) / 2 frames per tick at crafting speed 4, 60 ticks a second.
   fps: 15,
   export: "spacelab/graphics/entity/growth-facility/growth-facility",
   variants: VARIANTS,
   variantColors: VARIANT_COLORS,
   layers: [
+    { name: "glow-mist", tag: "mist", glow: true, variant: "mist", frames: FRAMES, span: FOG_LOOPS, preview: { order: 1510 } },
     // Specimens are muted (30% less saturation and contrast) so they sit calmly in the fluid.
     ...VARIANTS.map((v) => ({
-      name: `specimens-${v}`, tag: "specimen", variant: v, frames: SPECIMEN_FRAMES, span: SLOW, mute: 0.3, ...SILHOUETTE,
+      // The recipe underlights and animated shell opacity are evaluated per pose by WebGL.
+      name: `specimens-${v}`, tag: "specimen", variant: v, webgl: true, frames: SPECIMEN_FRAMES, span: SLOW, mute: 0.3, ...SILHOUETTE,
       preview: { variant: v, order: 1500 }
     })),
-    { name: "fluid", tag: "fluid", variant: "fluid", frames: FRAMES, span: 1, preview: { tint: "variant" } },
+    // litFromBelow is a custom GLSL shader; keep it with the moving cloud and bubble pass.
+    { name: "fluid", tag: "fluid", variant: "fluid", webgl: true, frames: FRAMES, span: 1, preview: { tint: "variant" } },
     ...Object.keys(VAT_GLOWS).map((part) => ({
       name: `glow-vat-${part}`, tag: "vatglow", glow: true, variant: `vat-${part}`, frames: 1,
       preview: { blend: "additive", tint: "variant", slider: `${part[0].toUpperCase()}${part.slice(1)} glow`, gain: 1 }
@@ -207,7 +229,7 @@ export default {
       plating: textured({ color: 0x8d8f8a, panels: 2, rivets: true, grime: 0.55, rust: 0.2, scratches: 0.4, scale: 1.6, metalness: 0.45, roughness: 0.55, seed: 3 }),
       dark: textured({ color: 0x43474c, panels: 1, rivets: true, grime: 0.55, rust: 0.25, scale: 1.2, metalness: 0.65, roughness: 0.5, seed: 5 }),
       frame: textured({ color: 0x6a7077, grime: 0.45, scratches: 0.5, scale: 1, metalness: 0.7, roughness: 0.45, seed: 7 }),
-      hazard: textured({ color: 0x55585b, stripes: true, grime: 0.55, scale: 1.2, metalness: 0.3, roughness: 0.6, seed: 9 }),
+      stainless: textured({ color: 0xa2aaa9, grime: 0.19, scratches: 0.45, variation: 0.05, scale: 0.85, metalness: 0.72, roughness: 0.42, seed: 9 }),
       grating: textured({ color: 0x4a4e52, holes: 20, grime: 0.55, rust: 0.1, scale: 1.4, metalness: 0.6, roughness: 0.5, seed: 11 }),
       light: textured({ color: 0xa3a6a0, panels: 1, grime: 0.45, rust: 0.1, scale: 1, metalness: 0.45, roughness: 0.45, seed: 15 }),
       pipe: textured({ color: 0x7d8288, grime: 0.35, scratches: 0.4, rust: 0.08, scale: 0.8, metalness: 0.8, roughness: 0.35, seed: 17 }),
@@ -223,9 +245,26 @@ export default {
       material.userData.renderOrder = order;
       return material;
     };
-    const roofGlass = glass(0xc6e2dc, 0.36, 4, 2);
-    const wallGlass = glass(0xd2e8e4, 0.26, 3, 1, 23);
-    const capsuleGlass = glass(0xeef8ff, 0.18, 2, 0, 25);
+    // Looking into a front-row vat crosses the hall glazing as well as the cylinder;
+    // let the frame and tank glare mark the surfaces instead of piling up pale veils.
+    const roofGlass = glass(0xc6e2dc, 0.13, 4, 2);
+    const wallGlass = glass(0xd2e8e4, 0.10, 3, 1, 23);
+    const capsuleGlass = glass(0xeef8ff, 0.14, 2, 0, 25);
+
+    // Let haze form and lift locally across the whole hex, including the outer lids.
+    // Smooth noise offsets the phase of each pocket: there is no shared wind direction.
+    const material = new THREE.MeshStandardMaterial({ emissive: 0xd5e9e9, transparent: true, depthWrite: false, opacity: 0.35 });
+    material.userData.tag = "mist";
+    state.mist = part(root, new THREE.PlaneGeometry(2 * HALL_X, 2 * HALL_Z), material, [0, EAVE - 0.06, 0], [-Math.PI / 2, 0, 0]);
+    const phaseNoise = noise(128, 307, 5, 2);
+    state.fogTexture = a => gradientTexture((u, v) => {
+      const x = (2 * u - 1) * HALL_X, z = (2 * v - 1) * HALL_Z;
+      const edge = Math.min(1, Math.max(0, Math.min(HALL_Z - Math.abs(z), hallWallX(z) - Math.abs(x)) / 0.48));
+      const n = phaseNoise[Math.floor(v * 128) * 128 + Math.floor(u * 128)];
+      const curl = TAU * n + 0.95 * Math.sin(z * 1.8 + x * 0.7);
+      const eddy = 0.5 + 0.32 * Math.sin(a + curl) + 0.18 * Math.sin(x * 2.5 - z * 1.3 - a + 2 * n);
+      return edge * edge * (3 - 2 * edge) * (0.04 + 0.94 * eddy ** 1.5);
+    });
 
     // Capsule contents: cloudy fluid whose two noise layers drift in opposite directions, and bubbles.
     const cloudColor = clouds(101, 0.4, 1);
@@ -291,9 +330,9 @@ export default {
       return part(parent, geometry, material, position);
     };
 
-    // Ground plate, hazard skirt, and plinth.
+    // A narrow exposed steel toe separates the plinth from its darker ground plate.
     part(root, new THREE.BoxGeometry(8.7, BASE, 8.7), m.base, [0, BASE / 2, 0]);
-    part(root, hexPrism(1.0, 0.1), m.hazard, [0, BASE + 0.05, 0]);
+    part(root, hexPrism(1.0, 0.1), m.stainless, [0, BASE + 0.05, 0]);
     part(root, hexPrism(0.99, DECK - BASE - 0.1), m.plating, [0, (BASE + 0.1 + DECK) / 2, 0]);
     part(root, hexPrism(1.005, 0.07), m.dark, [0, DECK - 0.035, 0]);
     part(root, hexPrism(0.96, 0.02), m.grating, [0, DECK + 0.01, 0]);
@@ -329,40 +368,47 @@ export default {
       }
     }
 
-    // Hall: glass walls and roof on a light frame.
-    part(root, hexPrism(0.975, EAVE - DECK, true), wallGlass, [0, (DECK + EAVE) / 2, 0]);
-    part(root, faceted(new THREE.ConeGeometry(R * 0.985, APEX - EAVE, 6, 1, true, HEX_START).scale(1, 1, Z_SCALE)), roofGlass, [0, (EAVE + APEX) / 2, 0]);
+    const end = hallWallX(HALL_Z);
+    const rim = [[end,HALL_Z], [HALL_X,0], [end,-HALL_Z], [-end,-HALL_Z], [-HALL_X,0], [-end,HALL_Z]];
+    const hallCorner = (i, y) => new THREE.Vector3(rim[i % 6][0], y, rim[i % 6][1]);
     const apex = new THREE.Vector3(0, APEX, 0);
+    const walls = [], roof = [];
     for (let i = 0; i < 6; i++) {
-      const c = corner(i, 0.975);
+      const c = hallCorner(i, DECK), d = hallCorner(i + 1, DECK);
+      const e = hallCorner(i, EAVE), f = hallCorner(i + 1, EAVE);
+      walls.push(c, d, f, c, f, e);
+      roof.push(e, f, apex);
       part(root, new THREE.BoxGeometry(0.13, EAVE - DECK, 0.13), m.frame, [c.x, (DECK + EAVE) / 2, c.z]);
-      beam(root, corner(i, 0.975, DECK + 0.05), corner(i + 1, 0.975, DECK + 0.05), 0.05, m.frame);
-      beam(root, corner(i, 0.975, EAVE), corner(i + 1, 0.975, EAVE), 0.055, m.frame);
-      beam(root, corner(i, 0.975, EAVE), apex, 0.04, m.frame);
+      beam(root, hallCorner(i, DECK + 0.05), hallCorner(i + 1, DECK + 0.05), 0.05, m.frame);
+      beam(root, e, f, 0.055, m.frame);
+      beam(root, e, apex, 0.04, m.frame);
       // Grow-light strip just under each roof rib.
-      const along = (f) => corner(i, 0.975, EAVE).lerp(apex, f).add(new THREE.Vector3(0, -0.08, 0));
+      const along = (t) => e.clone().lerp(apex, t).add(new THREE.Vector3(0, -0.08, 0));
       const strip = new THREE.MeshStandardMaterial({ color: 0x302028, emissive: 0xff9ad6, emissiveIntensity: 0.75, roughness: 0.4 });
       strip.userData.glow = { layer: "lights", scale: 0.5 };
       beam(root, along(0.12), along(0.7), 0.02, strip, 6);
+    }
+    for (const [points, material] of [[walls, wallGlass], [roof, roofGlass]]) {
+      const geometry = new THREE.BufferGeometry().setFromPoints(points);
+      geometry.computeVertexNormals();
+      part(root, geometry, material);
     }
     part(root, new THREE.CylinderGeometry(0.24, 0.28, 0.14, 6), m.dark, [0, APEX + 0.02, 0]);
     lamp(root, new THREE.SphereGeometry(0.07, 16, 8), 0xff3020, [0, APEX + 0.14, 0], { cycles: 2, duty: 0.2, on: 4, scale: 0.7 });
 
     // Growth capsules in honeycomb rows. Each row's cap hubs feed an overhead pipe that drops to the
     // deck in the gap between the row's last capsule and the wall.
-    const rowZ = SPACING * Math.sin(Math.PI / 3);
     const pipeY = DECK + CAPSULE_TOP * CAPSULE_SIZE + 0.05;
-    const baseRadius = 0.62 * CAPSULE_SIZE;
     let index = 0;
     ROWS.forEach((count, row) => {
-      const z = (row - (ROWS.length - 1) / 2) * rowZ;
+      const z = (row - (ROWS.length - 1) / 2) * ROW_Z;
       const half = ((count - 1) / 2) * SPACING;
       for (let k = 0; k < count; k++) {
         const x = -half + k * SPACING;
         // Golden-ratio phases spread the capsules evenly over the growth cycle.
         capsule(x, z, (index++ * 0.618034) % 1);
       }
-      const drop = (half + baseRadius + wallX(z, 0.96)) / 2;
+      const drop = (half + VAT_RADIUS + hallWallX(z)) / 2;
       beam(root, new THREE.Vector3(-half, pipeY, z), new THREE.Vector3(half, pipeY, z), 0.045, m.pipe, 10);
       for (const side of [-1, 1]) {
         tube(root, [[side * half, pipeY, z], [side * (drop - 0.05), pipeY - 0.05, z], [side * drop, pipeY - 0.3, z], [side * drop, DECK + 0.05, z]], 0.045, m.pipe, 16);
@@ -370,17 +416,21 @@ export default {
       }
     });
 
-    // Consoles against the north and south walls, facing into the hall.
-    for (const z of [-1, 1]) {
+    // One front-facing field controller. Its insulator tips are the red/green attachment
+    // points in spacelab/prototypes/entities.lua, independent of the machine's direction.
+    {
       const g = new THREE.Group();
-      g.position.set(-z * 1.4, DECK, z * 3.55);
-      g.rotation.y = z > 0 ? Math.PI : 0;
+      g.position.set(-1.05, DECK, 3.82);
       root.add(g);
-      part(g, new THREE.BoxGeometry(0.8, 0.32, 0.36), m.dark, [0, 0.16, 0]);
-      part(g, new THREE.BoxGeometry(0.8, 0.05, 0.4), m.frame, [0, 0.34, 0.01]);
+      part(g, new THREE.BoxGeometry(1.02, 0.40, 0.37), m.dark, [0, 0.20, 0]);
+      part(g, new THREE.BoxGeometry(1.06, 0.05, 0.40), m.frame, [0, 0.425, 0]);
+      for (const [x, color] of [[0.28, 0xb54235], [-0.28, 0x42945b]]) {
+        part(g, new THREE.CylinderGeometry(0.055, 0.075, 0.20, 10), m.pipe, [x, 0.55, 0.13]);
+        part(g, new THREE.SphereGeometry(0.056, 12, 8), new THREE.MeshStandardMaterial({color}), [x, 0.68, 0.13]);
+      }
       for (let k = 0; k < 3; k++) {
-        lamp(g, new THREE.BoxGeometry(0.2, 0.012, 0.16), [0x60e0ff, 0x7dff9a, 0x60e0ff][k], [-0.25 + k * 0.25, 0.37, 0.02],
-          { cycles: 4, phase: k * 0.37 + (z > 0 ? 0.5 : 0), duty: 0.7, on: 1.4, off: 0.6, scale: 0.5 });
+        lamp(g, new THREE.BoxGeometry(0.18, 0.012, 0.13), [0x60e0ff, 0x7dff9a, 0x60e0ff][k], [-0.24 + k * 0.24, 0.46, -0.07],
+          { cycles: 4, phase: k * 0.37, duty: 0.7, on: 1.4, off: 0.6, scale: 0.5 });
       }
     }
 
@@ -391,7 +441,9 @@ export default {
       part(root, oval(new THREE.CylinderGeometry(0.62, 0.66, 0.12, 32)), m.dark, [x, BASE + 0.06, z]);
       part(root, oval(new THREE.CylinderGeometry(0.5, 0.5, 1.2, 32)), m.light, [x, BASE + 0.6, z]);
       part(root, oval(new THREE.SphereGeometry(0.5, 32, 12, 0, Math.PI * 2, 0, Math.PI / 2)), m.light, [x, BASE + 1.2, z]);
-      part(root, oval(new THREE.CylinderGeometry(0.515, 0.515, 0.14, 32)), m.hazard, [x, BASE + 0.3, z]);
+      // Dark retaining strap on the light tank, with a steel buckle on its front face.
+      part(root, oval(new THREE.CylinderGeometry(0.515, 0.515, 0.12, 32)), m.dark, [x, BASE + 0.3, z]);
+      part(root, new THREE.BoxGeometry(0.13, 0.16, 0.04), m.stainless, [x, BASE + 0.3, z + 0.515 * ROUND_DEPTH]);
       part(root, oval(new THREE.CylinderGeometry(0.52, 0.52, 0.06, 32)), m.dark, [x, BASE + 1.15, z]);
       part(root, oval(new THREE.CylinderGeometry(0.1, 0.1, 0.16, 12)), m.pipe, [x, BASE + 1.72, z]);
       lamp(root, new THREE.BoxGeometry(0.1, 0.55, 0.04), 0x7dff9a, [x - side * 0.12, BASE + 0.75, z + 0.48 * ROUND_DEPTH],
@@ -415,7 +467,9 @@ export default {
       part(fan, new THREE.CylinderGeometry(0.07, 0.07, 0.05, 12), m.pipe);
       for (let b = 0; b < 4; b++) {
         const blade = part(fan, new THREE.BoxGeometry(0.3, 0.015, 0.09), m.frame, [Math.cos((b * Math.PI) / 2) * 0.17, 0, Math.sin((b * Math.PI) / 2) * 0.17]);
-        blade.rotation.set(0.35, -(b * Math.PI) / 2, 0);
+        // Pitch about each blade's own long axis before turning it around the hub.
+        // The loop turns 270°, so neighbouring blades must be identical under a quarter turn.
+        blade.rotation.set(0.35, -(b * Math.PI) / 2, 0, "YXZ");
       }
       state.fans.push({ fan, base: side * 0.4 });
       part(root, oval(new THREE.TorusGeometry(0.38, 0.025, 6, 32).rotateX(Math.PI / 2)), m.frame, [x, BASE + 0.6, z]);
@@ -435,7 +489,7 @@ export default {
 
     /**
      * Builds a sci-fi cloning tank at (x, z) whose specimens run `phase` ahead in their growth cycle:
-     * a heavy hazard-striped base, a glass cylinder with glare streaks, illuminator rings that make
+     * a heavy flanged base, a glass cylinder with glare streaks, illuminator rings that make
      * the fluid glow, three struts, side cables, and a machinery cap feeding the row's overhead pipe.
      */
     function capsule(x, z, phase) {
@@ -446,9 +500,9 @@ export default {
       const glassHeight = GLASS_TOP - GLASS_BOTTOM;
       const glassMid = (GLASS_TOP + GLASS_BOTTOM) / 2;
 
-      // Base: plinth, hazard band, and collar, with status lamps facing the camera.
+      // Base: cast plinth with a machined lip; status lamps face the camera.
       part(g, new THREE.CylinderGeometry(0.58, 0.62, 0.24, 32), m.dark, [0, 0.12, 0]);
-      part(g, new THREE.CylinderGeometry(0.625, 0.625, 0.07, 32), m.hazard, [0, 0.08, 0]);
+      part(g, new THREE.CylinderGeometry(0.613, 0.625, 0.055, 32), m.stainless, [0, 0.08, 0]);
       part(g, new THREE.CylinderGeometry(0.56, 0.58, 0.08, 32), m.frame, [0, 0.28, 0]);
       lamp(g, new THREE.BoxGeometry(0.12, 0.06, 0.04), 0x7dff6a, [-0.08, 0.17, 0.6], { cycles: 1, phase, duty: 0.6 });
       lamp(g, new THREE.BoxGeometry(0.06, 0.06, 0.04), 0xffb020, [0.08, 0.17, 0.6], { cycles: 3, phase: (phase * 2) % 1, duty: 0.4 });
@@ -510,7 +564,16 @@ export default {
         group.rotation.y = rand() * TAU;
         group.visible = false;
         g.add(group);
-        specimens[name] = { group, update: SPECIMENS[name](group, seed, s) };
+        const grow = SPECIMENS[name](group, seed, s);
+        grow(0, 0, phase);
+        const harvest = harvestPose(name, group, s);
+        let restore;
+        specimens[name] = { group, update(cycle) {
+          restore?.();
+          const {stage, collect} = harvestFrame(Math.floor(cycle * SPECIMEN_FRAMES));
+          grow(stage, stage, phase);
+          restore = collect ? harvest.draw(collect) : null;
+        } };
       }
       state.capsules.push({ specimens, phase });
 
@@ -529,6 +592,7 @@ export default {
   setVariant(root, name) {
     const state = root.userData;
     state.variant = name;
+    state.mist.visible = name === "mist";
     for (const fluid of state.fluidMeshes) fluid.material = state.fluids[name === "fluid" ? "fluid" : "idle"];
     for (const capsule of state.capsules) {
       for (const [variant, specimen] of Object.entries(capsule.specimens)) specimen.group.visible = variant === name;
@@ -549,10 +613,15 @@ export default {
   animate(root, t) {
     const { variant, lamps, bubbles, capsules, clouds: [cloudColor, cloudDensity], fans } = root.userData;
     for (const lamp of lamps) {
-      lamp.material.emissiveIntensity = (t * lamp.cycles + lamp.phase) % 1 < lamp.duty ? lamp.on : lamp.off;
+      lamp.material.emissiveIntensity = variant !== "hull" && (t * lamp.cycles + lamp.phase) % 1 < lamp.duty ? lamp.on : lamp.off;
     }
     cloudColor.offset.set(t, -t);
     cloudDensity.offset.set(-t, -2 * t);
+    if (variant === "mist") {
+      const fog = root.userData.mist.material;
+      fog.alphaMap?.dispose();
+      fog.alphaMap = root.userData.fogTexture(TAU * t / FOG_LOOPS);
+    }
     for (const bubble of bubbles) {
       const rise = (t * bubble.cycles + bubble.phase) % 1;
       const wobble = 0.02 * Math.sin(TAU * (t * bubble.cycles * 3 + bubble.phase));
@@ -561,7 +630,7 @@ export default {
     }
     if (VARIANTS.includes(variant)) {
       const slow = t / SLOW;
-      for (const capsule of capsules) capsule.specimens[variant].update((slow + capsule.phase) % 1, slow, capsule.phase);
+      for (const capsule of capsules) capsule.specimens[variant].update((slow + capsule.phase) % 1);
     }
     for (const { fan, base } of fans) fan.rotation.y = base + t * (Math.PI / 2) * 3;
   }
@@ -667,7 +736,7 @@ function tag(material) {
   return material;
 }
 
-function specimenMaterials() {
+export function specimenMaterials() {
   const tissue = (glow = 0x000000, intensity = 0, roughness = 0.5) =>
     tag(new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness, emissive: glow, emissiveIntensity: intensity }));
   const plain = (color, roughness = 0.6, emissive = 0x000000, intensity = 0, metalness = 0) =>
@@ -699,47 +768,113 @@ function shell() {
   return tag(new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.4, transparent: true, depthWrite: false }));
 }
 
-const SPECIMENS = {
+// Split the actual shell triangles along a ragged seam. Both halves share the same rest
+// pose and hinge near the floor, so opening the egg reveals a full-size, tucked hatchling.
+function hatchingEgg(parent, geometry, radiusY) {
+  const shellMat = shell();
+  shellMat.side = THREE.DoubleSide;
+  const base = new THREE.Group();
+  base.position.y = -0.44;
+  parent.add(base);
+  const src = geometry.index ? geometry.toNonIndexed() : geometry;
+  const pos = src.attributes.position, indices = [[], []];
+  for (let i = 0; i < pos.count; i += 3) {
+    const x = (pos.getX(i) + pos.getX(i+1) + pos.getX(i+2)) / 3;
+    const y = (pos.getY(i) + pos.getY(i+1) + pos.getY(i+2)) / 3;
+    indices[Number(x > 0.014 * Math.sin(53 * y))].push(i, i+1, i+2);
+  }
+  const halves = indices.map(idx => {
+    const half = new THREE.BufferGeometry();
+    for (const [k,v] of Object.entries(src.attributes)) half.setAttribute(k,v);
+    half.setIndex(idx);
+    const pivot = new THREE.Group(); base.add(pivot);
+    part(pivot, half, shellMat, [0,radiusY,0]);
+    return pivot;
+  });
+  return stage => {
+    const open = smoothstep(0.42, 0.59, stage), spent = smoothstep(0.51, 0.63, stage);
+    scaleTo(base, mix(0.28, 1, smoothstep(0.04, 0.40, stage)));
+    shellMat.opacity = 1 - spent;
+    base.visible = stage < 0.63;
+    halves.forEach((pivot,i) => {
+      pivot.rotation.z = (i ? -1 : 1) * open * 1.22;
+      pivot.scale.setScalar(1 - 0.8 * spent);
+    });
+    return open;
+  };
+}
+
+// An arched lance-shaped leaf, with its stem at the origin so it unfurls from the twig.
+function leaf(length, width) {
+  const g = new THREE.BufferGeometry();
+  const points = [], indices = [];
+  for (let j = 0; j <= 6; j++) {
+    const t = j / 6, arch = Math.sin(Math.PI * t), w = width * arch * (1.3 - 0.6*t);
+    const y = 0.055 * arch - 0.018*t;
+    points.push(-w,y,t*length, 0,y+0.014*arch,t*length, w,y,t*length);
+    if (j) for (let k=0; k<2; k++) { const i=(j-1)*3+k; indices.push(i,i+3,i+1,i+1,i+3,i+4); }
+  }
+  g.setAttribute('position', new THREE.Float32BufferAttribute(points,3));
+  g.setIndex(indices); g.computeVertexNormals(); return g;
+}
+
+export const SPECIMENS = {
   // Yumako: a seed puts down roots, a twisted trunk rises, frond-tipped branches spread, and red
   // fruit swells at their tips.
   "yumako"(g, seed, s) {
     const r = random(seed + 1);
-    const seedling = part(g, blob(0.06, 0x7a5232, seed, 0.06, [1, 1.3, 1], 2), s.bark, [0, -0.36, 0]);
+    const seedling = plantSeed(g, 0x7a5232, seed, s.tissue);
     const plant = new THREE.Group();
     plant.position.y = -0.42;
     g.add(plant);
-    const roots = new THREE.Group();
-    plant.add(roots);
-    for (let k = 0; k < 5; k++) {
-      const a = (k * TAU) / 5 + r();
-      tube(roots, [[0, 0.02, 0], [Math.sin(a) * 0.1, -0.02, Math.cos(a) * 0.1], [Math.sin(a) * 0.22, 0.01 - r() * 0.04, Math.cos(a) * 0.22]], 0.012, s.root, 8);
+    const roots = [];
+    for (let k = 0; k < 7; k++) {
+      const a = (k + r() * 0.35) * TAU / 7, reach = 0.12 + r() * 0.07;
+      const rootlet = new THREE.Group();
+      rootlet.rotation.y = a;
+      rootlet.position.y = -0.437;
+      g.add(rootlet);
+      tube(rootlet, [[0,0,0],[0.014,0.008,reach*0.4],[-0.009,0.002,reach*0.75],[0,0,reach]], 0.0055, s.root, 8);
+      roots.push(rootlet);
     }
     const trunk = new THREE.Group();
     plant.add(trunk);
     tube(trunk, [[0, 0, 0], [0.04, 0.2, 0.01], [-0.03, 0.42, -0.02], [0.01, 0.6, 0.01]], 0.035, s.bark, 16);
     const crown = new THREE.Group();
     plant.add(crown);
-    const fruits = new THREE.Group();
-    crown.add(fruits);
+    const shoots = [];
+    s.frond.side = THREE.DoubleSide;
     for (let k = 0; k < 5; k++) {
       const a = (k * TAU) / 5 + r() * 0.4;
       const length = 0.17 + r() * 0.06;
       const end = [Math.sin(a) * length, 0.1 + r() * 0.08, Math.cos(a) * length];
-      tube(crown, [[0, 0, 0], [end[0] * 0.5, end[1] * 0.9, end[2] * 0.5], end], 0.018, s.bark, 8);
-      part(crown, new THREE.ConeGeometry(0.035, 0.18, 6), s.frond, end).rotation.set(Math.cos(a) * 0.9, 0, -Math.sin(a) * 0.9);
-      part(fruits, blob(0.05, 0xe8442a, seed + k, 0.08), s.fruit, [end[0] * 0.85, end[1] - 0.05, end[2] * 0.85]);
+      const twig = new THREE.Group(); crown.add(twig);
+      twig.position.y = 0.032 * k;
+      tube(twig, [[0, 0, 0], [end[0] * 0.5, end[1] * 0.9, end[2] * 0.5], end], 0.015, s.bark, 8);
+      const leaves = [-1,1].map(side => {
+        const blade = part(twig, leaf(0.13,0.034), s.frond, end);
+        blade.rotation.set(0, a + side * 1.03, 0, 'YXZ');
+        return blade;
+      });
+      const fruit = part(twig, blob(0.057, 0xe8442a, seed + k, 0.08), s.fruit);
+      shoots.push({twig,leaves,fruit,end});
     }
     return (stage, slow, phase) => {
-      const shown = presence(stage);
       const grow = smoothstep(0.08, 0.6, stage);
-      scaleTo(seedling, shown * (1 - smoothstep(0.12, 0.32, stage)));
-      scaleTo(plant, shown);
-      scaleTo(roots, smoothstep(0.05, 0.4, stage));
+      scaleTo(seedling, seedSize(stage) * (1 - smoothstep(0.12, 0.32, stage)));
+      scaleTo(plant, smoothstep(0.04, 0.12, stage));
+      roots.forEach((rootlet, k) => scaleTo(rootlet, smoothstep(0.013 + k*0.018, 0.19 + k*0.018, stage)));
       // The trunk reaches 0.75 of its modelled 0.6 height, keeping the tree low in its tank.
       trunk.scale.set(0.4 + 0.6 * grow, Math.max(0.001, 0.75 * grow), 0.4 + 0.6 * grow);
-      crown.position.y = 0.41 * grow;
+      crown.position.y = 0.26 * grow;
       scaleTo(crown, smoothstep(0.3, 0.65, stage));
-      scaleTo(fruits, smoothstep(0.55, 0.8, stage) * (1 + 0.06 * Math.sin(TAU * 8 * slow)));
+      shoots.forEach(({twig,leaves,fruit,end}, k) => {
+        const bud = 0.19 + k * 0.055, ripe = smoothstep(bud + 0.32, bud + 0.49, stage);
+        scaleTo(twig, smoothstep(bud, bud + 0.22, stage));
+        leaves.forEach(l => l.rotation.x = mix(-1.05,0.05,smoothstep(bud + 0.1,bud + 0.30,stage)));
+        scaleTo(fruit,ripe);
+        fruit.position.set(end[0],end[1]-0.053*ripe,end[2]);
+      });
       plant.rotation.set(0.05 * Math.cos(TAU * (6 * slow + phase)), 0, 0.07 * Math.sin(TAU * (6 * slow + phase)));
     };
   },
@@ -749,7 +884,7 @@ const SPECIMENS = {
   "jellynut"(g, seed, s) {
     const r = random(seed + 2);
     const HEIGHT = 0.62;
-    const mound = part(g, blob(0.11, 0x6e3f5c, seed, 0.14, [1.3, 0.45, 1.3]), s.jellystem, [0, -0.45, 0]);
+    const mound = plantSeed(g, 0x6e3f5c, seed, s.jellystem);
     const plant = new THREE.Group();
     plant.position.y = -0.43;
     g.add(plant);
@@ -768,28 +903,35 @@ const SPECIMENS = {
       const strand = tube(trunk, points, 0.03 * (1 - 0.1 * k), s.jellystem, 24);
       mottled(strand.geometry, [0x7a4068, 0x8c5078, 0x6a3460][k], seed + k, 0.25);
     }
-    // Pods: [height fraction, angle, size]; the last three crown the top.
-    const spots = [[0.3, 0.4, 0.8], [0.45, 2.6, 0.9], [0.58, 4.6, 0.95], [0.7, 1.4, 1], [0.8, 3.6, 1], [0.98, 0.6, 1.05], [0.98, 2.7, 1], [1.02, 4.8, 1.1]];
+    // Alternate pendants along the stalk; a paired terminal cluster leaves the fork visible.
+    const spots = [[0.26, 1.4, 0.85], [0.43, 4.6, 0.95], [0.61, 2.0, 0.94], [0.76, 5.2, 0.9], [0.97, 0.6, 0.85], [1, 3.7, 0.9]];
     const pods = spots.map(([f, angle, size], k) => {
       const pod = new THREE.Group();
       plant.add(pod);
-      const out = f > 0.95 ? 0.06 : 0.075;
-      part(pod, jellynutPod(0.08 * size, seed + k), s.pod, [Math.sin(angle) * out, 0, Math.cos(angle) * out]).rotation.set(0.3 * Math.cos(angle), angle, -0.3 * Math.sin(angle));
+      // The lower limbs spread widest; the crown forks upward inside the narrower vat lid.
+      const out = f > 0.95 ? 0.155 : mix(0.235, 0.20, f);
+      const rise = f > 0.95 ? 0.065 : 0.045;
+      const dir = [Math.sin(angle),Math.cos(angle)];
+      tube(pod, [[0,0,0],[dir[0]*out*0.40,0.055,dir[1]*out*0.40],
+        [dir[0]*out*0.78,rise+0.026,dir[1]*out*0.78],[dir[0]*out,rise,dir[1]*out]],0.022,s.bark,12);
+      const nut = part(pod, jellynutPod(0.072 * size, seed + k), s.pod, [dir[0]*out,0,dir[1]*out]);
       // A curled mauve leaf cupping each pod from below.
       part(pod, blob(0.04 * size, 0x9a6888, seed + k + 7, 0.12, [1.3, 0.35, 1]), s.jellystem, [Math.sin(angle) * out * 0.7, -0.06 * size, Math.cos(angle) * out * 0.7]).rotation.y = angle;
-      return { pod, f: Math.min(1, f), appear: 0.18 + 0.42 * Math.min(1, f) + r() * 0.04, offset: r() };
+      return { pod, nut, rise, f: Math.min(1, f), appear: 0.12 + 0.36 * Math.min(1, f) + r() * 0.04 };
     });
     return (stage, slow, phase) => {
-      const shown = presence(stage);
       const grow = smoothstep(0.06, 0.62, stage);
-      scaleTo(mound, shown * (0.5 + 0.5 * smoothstep(0, 0.2, stage)));
-      scaleTo(plant, shown);
-      const width = 0.45 + 0.55 * grow;
+      scaleTo(mound, seedSize(stage));
+      scaleTo(plant, smoothstep(0, 0.06, stage));
+      const width = 0.25 + 0.75 * grow;
       trunk.scale.set(width, Math.max(0.001, grow), width);
-      for (const { pod, f, appear, offset } of pods) {
+      for (const { pod, nut, rise, f, appear } of pods) {
         const [lx, lz] = lean(f);
         pod.position.set(lx * width, f * HEIGHT * grow, lz * width);
-        scaleTo(pod, smoothstep(appear, appear + 0.2, stage) * (1 + 0.05 * Math.sin(TAU * (6 * slow + offset))));
+        scaleTo(pod, smoothstep(appear, appear + 0.20, stage));
+        const weight = smoothstep(appear+0.15, appear+0.39,stage);
+        scaleTo(nut,weight);
+        nut.position.y = rise - 0.075 * weight;
       }
       plant.rotation.set(0.04 * Math.cos(TAU * (4 * slow + phase)), 0, 0.05 * Math.sin(TAU * (4 * slow + phase)));
     };
@@ -801,8 +943,7 @@ const SPECIMENS = {
   // eye ring on each side and downturned mandibles, and six thin pale legs with high knees. Once
   // free it stands mostly side-on, like the in-game sprites, and steps in place.
   "biter-egg"(g, seed, s) {
-    const eggShell = shell();
-    const egg = part(g, biterEgg(0.15), eggShell, [0, -0.22, 0]);
+    const hatch = hatchingEgg(g, biterEgg(0.15), 0.195);
     const bug = new THREE.Group();
     g.add(bug);
     const body = new THREE.Group();
@@ -843,15 +984,13 @@ const SPECIMENS = {
     // Side-on, facing either way, as biters are usually seen.
     const facing = (seed % 2 ? 1 : -1) * Math.PI / 2;
     return (stage, slow, phase) => {
-      const shown = presence(stage);
-      eggShell.opacity = mix(0.97, 0.35, smoothstep(0.32, 0.5, stage)) * (1 - smoothstep(0.55, 0.68, stage));
-      egg.visible = eggShell.opacity > 0.01;
-      scaleTo(egg, shown * (0.45 + 0.55 * smoothstep(0, 0.3, stage)) * (1 + 0.12 * smoothstep(0.5, 0.68, stage)));
-      const hatched = smoothstep(0.55, 0.75, stage);
-      scaleTo(bug, shown * smoothstep(0.3, 0.7, stage));
-      bug.position.y = mix(-0.24, -0.33, hatched) + 0.008 * Math.sin(TAU * (16 * slow + phase));
+      const hatched = hatch(stage);
+      bug.visible = stage >= 0.42;
+      const size = mix(0.81,1.28,smoothstep(0.62,0.90,stage));
+      scaleTo(bug, size);
+      bug.position.y = mix(-0.245,-0.44 + 0.12*size,hatched) + hatched * 0.008 * Math.sin(TAU * (16 * slow + phase));
       // Curled up in the egg, then upright and turning slowly between its two profiles.
-      bug.rotation.set(mix(1.3, 0, hatched), facing + phase * 2 + 0.5 * Math.sin(TAU * (2 * slow + phase)), 0);
+      bug.rotation.set(mix(1.3, 0, hatched), facing - g.rotation.y + 0.22 * Math.sin(TAU * (2 * slow + phase)), 0, 'YXZ');
       head.rotation.x = 0.35 + 0.15 * hatched * Math.sin(TAU * (8 * slow + phase));
       for (const { leg, side, gait } of legs) {
         // Tripod gait: alternate legs step together once they are free.
@@ -864,8 +1003,7 @@ const SPECIMENS = {
 
   // Pentapod: a ridged green egg hatches a five-legged hatchling that paddles slowly upwards.
   "pentapod-egg"(g, seed, s) {
-    const eggShell = shell();
-    const egg = part(g, blob(0.14, 0x4f8f6a, seed, 0.1, [1, 1.15, 1], 4), eggShell, [0, -0.28, 0]);
+    const hatch = hatchingEgg(g, blob(0.14, 0x4f8f6a, seed, 0.1, [1, 1.15, 1], 4), 0.161);
     const pod = new THREE.Group();
     g.add(pod);
     part(pod, blob(0.07, 0x9cbf3c, seed + 1, 0.07, [1, 0.75, 1]), s.tissue);
@@ -880,17 +1018,15 @@ const SPECIMENS = {
       pod.add(leg);
       const joint = new THREE.Group();
       leg.add(joint);
-      tube(joint, [[0.05, 0, 0], [0.11, 0.06, 0], [0.18, 0.03, 0], [0.23, -0.07, 0]], 0.011, s.pentaLeg, 10);
+      tube(joint, [[0.05, 0, 0], [0.11, 0.06, 0], [0.17, 0.055, 0], [0.216, -0.045, 0]], 0.011, s.pentaLeg, 10);
+      part(joint, new THREE.ConeGeometry(0.012, 0.068, 7), s.pentaLeg, [0.226, -0.076, 0], [0, 0, Math.PI + 0.31]);
       legs.push({ joint, k });
     }
     return (stage, slow, phase) => {
-      const shown = presence(stage);
-      eggShell.opacity = mix(0.95, 0.35, smoothstep(0.3, 0.48, stage)) * (1 - smoothstep(0.52, 0.66, stage));
-      egg.visible = eggShell.opacity > 0.01;
-      scaleTo(egg, shown * (0.5 + 0.5 * smoothstep(0, 0.28, stage)));
-      const hatched = smoothstep(0.52, 0.72, stage);
-      scaleTo(pod, shown * 0.9 * smoothstep(0.28, 0.68, stage));
-      pod.position.y = -0.28 + 0.25 * smoothstep(0.6, 0.88, stage) + 0.025 * Math.sin(TAU * (8 * slow + phase));
+      const hatched = hatch(stage);
+      pod.visible = stage >= 0.42;
+      scaleTo(pod, mix(0.72,1.26,smoothstep(0.62,0.90,stage)));
+      pod.position.y = -0.29 + 0.13 * hatched + 0.1 * smoothstep(0.62,0.9,stage) + hatched*0.018*Math.sin(TAU*(8*slow+phase));
       pod.rotation.y = -TAU * slow + phase * 6;
       for (const { joint, k } of legs) {
         joint.rotation.z = mix(0.9, 0, hatched) + 0.3 * hatched * Math.sin(TAU * (12 * slow + k / 5));

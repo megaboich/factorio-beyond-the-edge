@@ -7,6 +7,7 @@
 //   node render.mjs growth-facility     just these
 //     [--out=dir] (default: out/) [--elevation=60] (camera degrees above the ground)
 //     [--frames=n] (override the model's frame count) [--channel=chrome]
+//     [--layer=name] (refresh a WebGL extra layer in an existing render)
 //     [--export] (also write the sheets and their util.sprite_load metadata into the mod, at the
 //     model's `export` path prefix)
 //
@@ -185,6 +186,22 @@ try {
   mkdirSync(out, { recursive: true });
   for (const name of models) {
     const started = Date.now();
+    if (opt.layer) {
+      const metaPath = join(out, `${name}.json`), jsPath = join(out, `${name}.meta.js`);
+      const meta = JSON.parse(readFileSync(metaPath, "utf8"));
+      const prefix = "window.SPRITE_META = ";
+      const preview = JSON.parse(readFileSync(jsPath, "utf8").trim().slice(prefix.length, -1));
+      if (!meta.sheets[opt.layer]) throw new Error(`No existing ${name}/${opt.layer} sheet to update`);
+      const { sheets, model } = await page.evaluate(([name, layer]) => window.renderSprite(name, { layer }), [name, opt.layer]);
+      const { dataURL, ...fields } = sheets[opt.layer];
+      meta.sheets[opt.layer] = preview.sheets[opt.layer] = fields;
+      writeFileSync(join(out, `${name}-${opt.layer}.png`), Buffer.from(dataURL.split(",")[1], "base64"));
+      writeFileSync(metaPath, JSON.stringify(meta, null, 2) + "\n");
+      writeFileSync(jsPath, `${prefix}${JSON.stringify(preview, null, 2)};\n`);
+      if ("export" in opt) exportSheets(name, model.exportPath, sheets);
+      console.log(`${name}: rendered only ${opt.layer} (${fields.frame_count} frames)`);
+      continue;
+    }
     if (await page.evaluate((model) => window.modelType(model), name) === "icon") {
       await renderIcon(page, name);
       console.log(`${name}: icon (${((Date.now() - started) / 1000).toFixed(1)} s)`);

@@ -1,0 +1,66 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Warp Drive and Growth Facility · Blender renders</title>
+<style>
+  :root { color-scheme: dark; font: 15px system-ui, sans-serif; background: #191c20; color: #e5e9ec; }
+  body { margin: 0 auto; max-width: 1440px; padding: 18px; }
+  h1 { font-size: 1.45rem; margin: 0 0 15px; }
+  main { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 410px), 1fr)); gap: 14px; align-items: start; }
+  article { background: #25292e; border: 1px solid #444a50; border-radius: 6px; overflow: hidden; }
+  h2 { font-size: 1.1rem; padding: 12px 14px; margin: 0; }
+  canvas { display: block; width: 100%; background: #34383c; }
+  p { color: #c3cbd2; margin: 10px 14px; }
+  iframe { display: block; width: 100%; border: 0; }
+</style>
+<h1>Blender building previews</h1>
+<p><a href="growth-specimens.html?harvest=1" style="color:#a7d6ef">Inspect the four Growth Facility harvest silhouettes →</a></p>
+<main></main>
+<script type="module">
+  const out = 'out/blender-revised/';
+  const memory = new URLSearchParams(location.search).has('memory');
+  if(memory) document.querySelector('h1').textContent='Lower-memory animation previews';
+  // Both jobs finish independently. Show the real first pass while a model is assembling
+  // its sheets, then replace only that card so the other model keeps its selected mode.
+  function card(name, title, mode, crop) {
+    const article = document.createElement('article');
+    article.innerHTML = `<h2>${title}</h2><canvas width="${crop[2]}" height="${crop[3]}"></canvas><p>First Cycles pass · animation sheets rendering</p>`;
+    document.querySelector('main').append(article);
+    const canvas = article.querySelector('canvas'), label = article.querySelector('p');
+    const image = new Image();
+    image.onload = () => canvas.getContext('2d').drawImage(image, ...crop, 0, 0, canvas.width, canvas.height);
+    // A replacement render may not have written its first PNG yet. Avoid reusing a
+    // cached hull from the preceding revision when it writes the same job filename.
+    const loadHull = () => { if (canvas.isConnected) image.src = `${out}${name}.blender/job-0.png?v=${Date.now()}`; };
+    image.onerror = () => setTimeout(loadHull, 8000);
+    if(memory) label.textContent='Loading animation…'; else loadHull();
+    const dir = memory ? (name==='growth-facility'?'out/lab-memory-48/':'out/memory-preview/') : out;
+    const url = `${dir}${name}-preview.html`;
+    async function attach() {
+      try {
+        if (!(await fetch(url, {method: 'HEAD', cache: 'no-store'})).ok) { setTimeout(attach, 8000); return; }
+      } catch { setTimeout(attach, 8000); return; }
+      const frame = document.createElement('iframe');
+      frame.title = `${title} animated preview`;
+      frame.onload = () => {
+        const doc = frame.contentDocument;
+        const style = doc.createElement('style');
+        style.textContent = `body{background:#25292e;color:#e5e9ec} header{display:flex;flex-wrap:wrap;gap:6px 12px;padding:8px 12px} header h1{display:none} main{display:block;padding:0} figure{margin:0} canvas{display:block;width:100%;height:auto} figcaption{padding:4px 12px}`;
+        doc.head.append(style);
+        const figures = [...doc.querySelectorAll('figure')];
+        const view = doc.createElement('label'), picker = doc.createElement('select');
+        picker.setAttribute('aria-label', 'View');
+        figures.forEach((fig, i) => { picker.add(new Option(fig.querySelector('figcaption').textContent, i)); fig.hidden = i !== 0; });
+        picker.onchange = () => figures.forEach((fig, i) => fig.hidden = i !== picker.selectedIndex);
+        view.append('View ', picker); doc.querySelector('header').append(view);
+        new ResizeObserver(() => { frame.style.height = `${doc.body.getBoundingClientRect().height + 2}px`; }).observe(doc.body);
+      };
+      frame.src = `${url}?variant=${mode}`;
+      canvas.remove(); label.replaceWith(frame);
+    }
+    attach();
+  }
+  card('warp-drive', 'Warp Drive', 'charging', [448, 320, 640, 760]);
+  card('growth-facility', 'Growth Facility', 'yumako', [320, 225, 640, 720]);
+  if(memory) card('stargate', 'Stargate', 'active', [0,0,640,720]);
+</script>

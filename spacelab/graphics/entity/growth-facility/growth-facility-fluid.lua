@@ -2,7 +2,7 @@
 return
 {
   width = 446,
-  height = 434,
-  shift = {0, -1.21875},
+  height = 427,
+  shift = {0, -1.1640625},
   line_length = 8,
 }

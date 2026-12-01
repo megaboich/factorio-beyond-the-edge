@@ -1,0 +1,65 @@
+<!doctype html>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Growth Facility · specimen silhouettes</title>
+<style>
+  :root{color-scheme:dark;font:15px system-ui;background:#1a1d20;color:#e3e7e8}body{max-width:1180px;margin:auto;padding:20px}h1{font-size:1.55rem;margin:0}p{color:#bdc6c8}header,section{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:15px 0}button,select{font:inherit;padding:.32em .6em}input{width:min(36vw,340px);vertical-align:middle}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(225px,1fr));gap:12px}article{background:#292e32;border:1px solid #444d52;border-radius:6px;overflow:hidden}h2,footer{margin:0;padding:10px 12px;font-size:1rem}footer{min-height:1.4em;font-size:.88rem}.stage{background:var(--broth);position:relative}.stage canvas{display:block;width:100%;height:auto}.small{position:absolute;bottom:8px;right:8px;border:1px solid #4446}.stage canvas.small{width:37px;height:37px}a{color:#a7d6ef}
+</style>
+<h1>Growth Facility · specimen silhouettes</h1>
+<p>One specimen per vat, enlarged and at approximate game scale (inset). All four share the same 64-frame timeline.</p>
+<header><button id="play">Pause</button><label>Frame <input type="range" id="frame" min="1" max="64" value="1"></label><output id="count"></output><label>Speed <select id="speed"><option value="1">Game speed</option><option value="2">2×</option><option value="0.5">½×</option></select></label></header>
+<section aria-label="Jump to a growth stage"><b>Inspect</b><button data-frame="1">Seed / egg</button><button data-frame="9">Roots</button><button data-frame="25">Full egg</button><button data-frame="32">Hatching</button><button data-frame="40">Hatchling</button><button data-frame="64">Mature · before harvest</button></section>
+<main></main><p><a id="compare" href="?harvest=1">Try the harvest silhouette study →</a> · <a href="buildings-showcase.html">Both buildings and all operating modes →</a></p>
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import model, { SPECIMENS, specimenMaterials } from './models/growth-facility.js';
+import { harvestFrame, harvestPose } from './harvest-study.js';
+const study = new URLSearchParams(location.search).has('harvest'), frames = 64;
+const growthFrames = study ? 48 : frames, replayStart = growthFrames - 4;
+if (study) {
+  document.title = document.querySelector('h1').textContent = 'Growth Facility · harvest silhouette study';
+  document.querySelector('p').textContent = 'One 64-frame cycle: 48 frames of growth, then 16 of harvest. The seed or egg left in the vat starts the next cycle.';
+  for (const button of document.querySelectorAll('[data-frame]')) {
+    button.dataset.frame = 1 + Math.round((Number(button.dataset.frame)-1)*(growthFrames-1)/(frames-1));
+  }
+  document.querySelector('#compare').href = 'growth-specimens.html';
+  document.querySelector('#compare').textContent = 'Compare the current growth loop';
+  document.querySelector('section').insertAdjacentHTML('beforeend','<button id="replay">Replay harvest</button><button data-frame="55">Separation</button><button data-frame="60">Collection</button><button data-frame="64">Remaining seed / egg</button>');
+}
+const stage = document.querySelector('main'), slider = document.querySelector('#frame'), play = document.querySelector('#play');
+const gl = new THREE.WebGLRenderer({alpha:true,antialias:true,preserveDrawingBuffer:true}); gl.setSize(300,300); gl.setClearColor(0,0);
+const camera = new THREE.OrthographicCamera(-0.49,0.49,0.49,-0.49,.01,20);
+const angle = THREE.MathUtils.degToRad(model.elevation); camera.top *= Math.sin(angle); camera.bottom *= Math.sin(angle); camera.updateProjectionMatrix();
+camera.position.set(0,5*Math.sin(angle)-0.13,5*Math.cos(angle));camera.lookAt(0,-0.13,0);
+const cards = Object.entries(SPECIMENS).map(([name,build],i)=> {
+  const article = document.createElement('article');article.style.setProperty('--broth',['#dbaf96','#d4b8ce','#dec58e','#bace9e'][i]);
+  article.innerHTML=`<h2>${['Yumako','Jellynut','Biter','Pentapod'][i]}</h2><div class="stage"><canvas width="300" height="300"></canvas><canvas class="small" width="37" height="37"></canvas></div><footer></footer>`;stage.append(article);
+  const scene = new THREE.Scene(), holder = new THREE.Group(), group = new THREE.Group();holder.scale.z=0.78;scene.add(holder);holder.add(group);
+  const materials = specimenMaterials(), update = build(group,47,materials);
+  update(0,0,0); // Keep the actual first-frame seed or closed shell as the harvest endpoint.
+  const harvest = study ? harvestPose(name,group,materials) : null;
+  // Use the real mesh alpha (including the opening shell) but collapse its lighting to ink.
+  const ink=new Map();group.traverse(m=>{if(!m.isMesh)return;const src=m.material;if(!ink.has(src))ink.set(src,new THREE.MeshBasicMaterial({color:0x20262a,side:src.side,transparent:src.transparent,depthWrite:src.depthWrite}));m.material=ink.get(src);});
+  return {scene,update,ink,harvest,group,canvases:[...article.querySelectorAll('canvas')],label:article.querySelector('footer')};
+});
+let index=study?replayStart:5, playing=true, last=performance.now();
+function draw(){
+  const step=index-growthFrames+1;
+  const retained=study && index===frames-1, collecting=step>0 && !retained;
+  const {stage:t,collect}=study?harvestFrame(index):{stage:index/frames,collect:0};
+  cards.forEach(({scene,update,ink,harvest,group,canvases,label},i)=>{
+    update(t,t,0);
+    const reset=collecting?harvest.draw(collect):null;
+    for(const [src,mat] of ink)mat.opacity=src.opacity;
+    gl.render(scene,camera); reset?.();
+    for(const c of canvases){const ctx=c.getContext('2d');ctx.clearRect(0,0,c.width,c.height);ctx.drawImage(gl.domElement,0,0,c.width,c.height);}
+    label.textContent=retained?(i<2?'Seed remains':'Egg remains'):collecting?harvest.labels[step<=5?0:step<=10?1:2]:t>=.90?'Mature':i<2?(t<.22?'Sprouting':t<.53?'Branch growth':i===0?'Fruit development':'Pod development'):(t<.42?'Egg growth':t<.59?'Shell opening':t<.65?'Hatchling':'Juvenile growth');
+  });slider.value=index+1;document.querySelector('#count').textContent=`${index+1} / ${frames}`;
+}
+function pauseAt(i){playing=false;play.textContent='Play';index=i;draw();}
+slider.oninput=()=>pauseAt(Number(slider.value)-1);for(const button of document.querySelectorAll('[data-frame]'))button.onclick=()=>pauseAt(Number(button.dataset.frame)-1);
+play.onclick=()=>{playing=!playing;last=performance.now();play.textContent=playing?'Pause':'Play';};
+const interval=1000*(model.frames*8/64)/model.fps;
+if(study)document.querySelector('#replay').onclick=()=>{index=replayStart;playing=true;last=performance.now();play.textContent='Pause';draw();};
+function tick(now){const step=interval/Number(document.querySelector('#speed').value);if(playing&&now-last>=step){const n=Math.floor((now-last)/step);index=(index+n)%frames;last+=n*step;draw();}requestAnimationFrame(tick);}draw();requestAnimationFrame(tick);
+</script>

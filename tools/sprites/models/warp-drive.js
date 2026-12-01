@@ -29,6 +29,7 @@ import { random, textured } from "../lib/textures.js";
 import { beam, part, tube } from "../lib/geometry.js";
 
 const TAU = Math.PI * 2;
+const ELEVATION = 50;
 // One building loop is LOOP frames; game speeds are in warp-drive/scripts/visuals.lua.
 const LOOP = 32;
 const ACTIVATION_FRAMES = 30;
@@ -62,6 +63,7 @@ const CORE_BOTTOM = 1.42;
 const CORE_TOP = 4.53;
 const CORE_MID = (CORE_BOTTOM + CORE_TOP) / 2;
 const PROJECTOR = 2.8; // corner projector offset on each axis
+const ROTOR_TEETH = 24;
 // The activation's shockwave fades at the building's 4-tile edge, where the game's rings take over
 // (warp-drive/scripts/shockwaves.lua).
 const SHOCK_REACH = 3.91;
@@ -121,7 +123,7 @@ function canvasTexture(width, height, fn, repeat = false) {
 export default {
   tiles: [8, 8],
   height: 7,
-  elevation: 50,
+  elevation: ELEVATION,
   frames: 1,
   loop: LOOP,
   // A LOOP-frame loop lasts 64 ticks in game: 30 frames per second.
@@ -164,19 +166,18 @@ export default {
     const rand = random(7);
 
     const m = {
-      deck: textured({ color: 0x4b4f54, panels: 3, rivets: true, grime: 0.55, rust: 0.12, scratches: 0.5, scale: 3, metalness: 0.55, roughness: 0.6, seed: 31 }),
-      cap: textured({ color: 0x5f656c, panels: 2, rivets: true, grime: 0.5, rust: 0.1, scratches: 0.4, scale: 1.4, metalness: 0.6, roughness: 0.5, seed: 33 }),
+      deck: textured({ color: 0x585651, panels: 2, rivets: true, grime: 0.48, rust: 0.19, scratches: 0.58, scale: 2.8, metalness: 0.45, roughness: 0.77, seed: 31 }),
+      cap: textured({ color: 0x676b68, panels: 2, rivets: true, grime: 0.32, rust: 0.14, scratches: 0.4, variation: 0.08, scale: 1.8, metalness: 0.52, roughness: 0.62, seed: 33 }),
       plate: textured({ color: 0x7c8085, panels: 2, rivets: true, grime: 0.5, rust: 0.15, scratches: 0.4, scale: 1.6, metalness: 0.5, roughness: 0.55, seed: 35 }),
       // Dark, matte titanium-tungsten for the structural ribs.
       rib: textured({ color: 0x2a2d32, panels: 1, rivets: true, grime: 0.4, scratches: 0.3, scale: 0.9, metalness: 0.35, roughness: 0.85, seed: 37 }),
       dark: textured({ color: 0x383c41, panels: 1, rivets: true, grime: 0.5, rust: 0.2, scale: 1.2, metalness: 0.6, roughness: 0.55, seed: 39 }),
       trim: textured({ color: 0x9aa0a6, grime: 0.35, scratches: 0.5, scale: 1, metalness: 0.75, roughness: 0.4, seed: 41 }),
-      hazard: textured({ color: 0x55585b, stripes: true, grime: 0.55, scale: 1.2, metalness: 0.3, roughness: 0.6, seed: 43 }),
+      bronze: textured({ color: 0x956a46, grime: 0.35, scratches: 0.28, scale: 0.8, metalness: 0.68, roughness: 0.58, seed: 43 }),
       grating: textured({ color: 0x46494d, holes: 20, grime: 0.5, rust: 0.1, scale: 1.4, metalness: 0.6, roughness: 0.5, seed: 45 }),
       // White insulated liquid-helium lines, lightly frosted.
       frost: textured({ color: 0xd7e0e6, panels: 1, grime: 0.3, scratches: 0.2, variation: 0.08, scale: 0.8, metalness: 0.15, roughness: 0.7, seed: 47 }),
       pipe: textured({ color: 0x7d8288, grime: 0.35, scratches: 0.4, rust: 0.08, scale: 0.8, metalness: 0.8, roughness: 0.35, seed: 49 }),
-      crystal: new THREE.MeshStandardMaterial({ color: 0x1a2f52, roughness: 0.15, metalness: 0.3, envMapIntensity: 2 }),
       cable: new THREE.MeshStandardMaterial({ color: 0x1d1f21, roughness: 0.7 })
     };
     const glass = (color, opacity, order) => {
@@ -248,12 +249,12 @@ export default {
       return mesh;
     };
     /** A camera-facing soft glow disc (the camera looks down at the model's elevation). */
-    const halo = (parent, radius, position) => part(parent, new THREE.CircleGeometry(radius, 32), energy({ alpha: radial }), position, [-THREE.MathUtils.degToRad(50), 0, 0]);
+    const halo = (parent, radius, position) => part(parent, new THREE.CircleGeometry(radius, 32), energy({ alpha: radial }), position, [-THREE.MathUtils.degToRad(ELEVATION), 0, 0]);
     /** A soft vertical light shell around the core axis. */
     const shell = (parent, radius, bottom, top, options = {}) =>
       part(parent, new THREE.CylinderGeometry(radius, radius, top - bottom, 48, 1, true), energy({ alpha: shellAlpha, ...options }), [0, (bottom + top) / 2, 0]);
 
-    // Deck: a chamfered square plate with hazard edging.
+    // Chamfered steel deck. The cut edges expose the plate; fasteners mark its perimeter.
     const h = HALF;
     const c = 0.71;
     const outline = new THREE.Shape();
@@ -261,20 +262,38 @@ export default {
     for (const [x, y] of [[h - c, -h], [h, -h + c], [h, h - c], [h - c, h], [-h + c, h], [-h, h - c], [-h, -h + c]]) outline.lineTo(x, y);
     outline.closePath();
     part(root, new THREE.ExtrudeGeometry(outline, { depth: BASE, bevelEnabled: false }).rotateX(-Math.PI / 2), m.deck);
-    for (const [x, z, w, d] of [[0, h - 0.16, 2 * (h - c) - 0.27, 0.18], [0, -h + 0.16, 2 * (h - c) - 0.27, 0.18], [h - 0.16, 0, 0.18, 2 * (h - c) - 0.27], [-h + 0.16, 0, 0.18, 2 * (h - c) - 0.27]]) {
-      part(root, new THREE.BoxGeometry(w, 0.03, d), m.hazard, [x, BASE + 0.015, z]);
-    }
+    for (const side of [-1, 1]) for (const offset of [-2.9, -1.5, 0, 1.5, 2.9])
+      for (const [x, z] of [[offset, side * (h - 0.16)], [side * (h - 0.16), offset]])
+        part(root, new THREE.CylinderGeometry(0.055, 0.065, 0.045, 6), m.trim, [x, BASE + 0.02, z]);
 
     // Children added between these marks form the round core; the deck, corner projectors,
     // conduits, and circuit terminal keep their grid positions.
     const round = [];
     let roundFrom = root.children.length;
 
-    // Dais: two round steps with a hazard band and a grating ring.
+    // Dais: two cast steps with a machined lip and a grating ring.
     part(root, new THREE.CylinderGeometry(2.76, 2.8, 0.16, 64), m.cap, [0, BASE + 0.08, 0]);
-    part(root, new THREE.CylinderGeometry(2.81, 2.81, 0.06, 64), m.hazard, [0, BASE + 0.12, 0]);
+    part(root, new THREE.CylinderGeometry(2.81, 2.81, 0.06, 64), m.pipe, [0, BASE + 0.12, 0]);
     part(root, new THREE.CylinderGeometry(2.31, 2.36, DAIS - BASE - 0.16, 64), m.plate, [0, (BASE + 0.16 + DAIS) / 2, 0]);
     part(root, new THREE.CylinderGeometry(2.27, 2.27, 0.02, 64), m.grating, [0, DAIS + 0.01, 0]);
+
+    // A bronze slewing ring rides between fixed steel races. Identical shoes let a whole
+    // tooth pitch play as a seamless loop: the rotor takes 24 building loops per revolution.
+    const raceY = BASE + 0.18;
+    for (const r of [2.41, 2.66]) part(root, new THREE.TorusGeometry(r, 0.036, 8, 96).rotateX(Math.PI / 2), m.pipe, [0,raceY,0]);
+    const rotor = new THREE.Group();
+    root.add(rotor);
+    state.rotor = rotor;
+    const shoe = interior(m.bronze.clone());
+    for (let k=0; k<ROTOR_TEETH; k++) {
+      const a = k * TAU / ROTOR_TEETH;
+      part(rotor, new THREE.BoxGeometry(0.40, 0.075, 0.16), shoe, [2.54*Math.sin(a),raceY+0.02,2.54*Math.cos(a)]).rotation.y = a;
+    }
+    for (let k=0; k<8; k++) {
+      const a = (k+0.5)*TAU/8, x = 2.54*Math.sin(a), z = 2.54*Math.cos(a);
+      part(root, new THREE.BoxGeometry(0.15,0.12,0.42), m.dark, [x,raceY+0.12,z]).rotation.y = a;
+      part(root, new THREE.CylinderGeometry(0.05,0.065,0.04,6), m.trim, [x,raceY+0.20,z]);
+    }
 
     // Lower injector cap with buttresses, and a lamp strip facing the camera.
     part(root, new THREE.CylinderGeometry(CAP_RADIUS + 0.07, CAP_RADIUS + 0.18, CAP_BOTTOM - DAIS, 64), m.cap, [0, (DAIS + CAP_BOTTOM) / 2, 0]);
@@ -313,37 +332,54 @@ export default {
       const a = Math.PI / RIBS + (i * TAU) / RIBS;
       part(root, new THREE.BoxGeometry(0.18, capTop - TUBE_TOP - 0.09, 0.2), m.rib, [Math.sin(a) * (CAP_RADIUS + 0.05), (TUBE_TOP + 0.18 + capTop) / 2, Math.cos(a) * (CAP_RADIUS + 0.05)]).rotation.y = a;
     }
-    part(root, new THREE.TorusGeometry(1.16, 0.04, 8, 64).rotateX(Math.PI / 2), m.hazard, [0, capTop + 0.08, 0]);
     for (let i = 0; i < 4; i++) {
-      const a = (i * TAU) / 4;
+      const a = (i + 0.5) * TAU / 4;
       const at = (r, y) => [Math.sin(a) * r, y, Math.cos(a) * r];
-      tube(root, [at(0.55, capTop + 0.4), at(0.8, capTop + 0.31), at(1.11, capTop + 0.14), at(1.33, capTop - 0.04)], 0.05, m.frost, 16);
+      const portY = TUBE_TOP + 0.4;
+      tube(root, [at(0.55, capTop + 0.4), at(0.8, capTop + 0.31), at(1.11, capTop + 0.16), at(CAP_RADIUS, capTop + 0.045), at(CAP_RADIUS, portY)], 0.065, m.frost, 20);
       part(root, new THREE.BoxGeometry(0.27, 0.11, 0.2), m.dark, at(1.02, capTop + 0.19)).rotation.y = a;
       // Heavy flanged ports on the diagonals, where the upper conduits leave the cap.
-      const d = a + Math.PI / 4;
-      const port = [Math.sin(d) * (CAP_RADIUS - 0.02), TUBE_TOP + 0.4, Math.cos(d) * (CAP_RADIUS - 0.02)];
-      part(root, new THREE.CylinderGeometry(0.21, 0.23, 0.2, 20), m.trim, port, [Math.PI / 2, d, 0]).rotation.order = "YXZ";
+      part(root, new THREE.CylinderGeometry(0.21, 0.23, 0.2, 20), m.trim, at(CAP_RADIUS, portY), [Math.PI / 2, a, 0]).rotation.order = "YXZ";
     }
     part(root, new THREE.CylinderGeometry(0.04, 0.04, 0.44, 8), m.pipe, [0, capTop + 0.89, 0]);
     lamp(root, new THREE.SphereGeometry(0.07, 16, 8), 0xff3020, [0, capTop + 1.14, 0], { cycles: 2, duty: 0.2, on: 4 });
 
     round.push([roundFrom, root.children.length]);
 
-    // Field projectors in the corners: a squat base, a coiled column, and an emitter crystal.
+    // Seat and neck intersect the globe at its poles; leave its equator exposed. Shade the
+    // emitted light over the curved surface too, so it doesn't turn into a flat disc in warp.
+    const globeY = BASE + 2.09, globeRadius = 0.36;
+    // Screen y is z - y*cot(elevation). Scaling both contributing axes by sin(elevation)
+    // cancels the 1/sin stretch of a ball's projected radius without changing its width.
+    const globeScale = Math.sin(THREE.MathUtils.degToRad(ELEVATION));
+    const ball = radius => new THREE.SphereGeometry(radius, 48, 32).scale(1, globeScale, globeScale);
+    const neckY = globeY + 0.80 * globeRadius * globeScale, glandTop = neckY + 0.10;
+    const seatTop = globeY - 0.72 * globeRadius * globeScale, seatBottom = BASE + 1.6;
+    const globeMaterial = new THREE.MeshStandardMaterial({color:0x51677b, metalness:0.38, roughness:0.23});
+    const globeLight = canvasTexture(96,64,(u,v) => {
+      const lon = TAU*u, lat = Math.PI*v;
+      const light = 0.10 + 0.90 * Math.max(0, Math.sin(lat)*(0.55*Math.cos(lon)+0.40*Math.sin(lon)) - 0.73*Math.cos(lat));
+      return [light,light,light];
+    });
     for (const [sx, sz] of DIAGONALS) {
       const x = sx * PROJECTOR;
       const z = sz * PROJECTOR;
       part(root, new THREE.BoxGeometry(1.02, 0.27, 1.02), m.cap, [x, BASE + 0.13, z]);
-      part(root, new THREE.BoxGeometry(1.07, 0.05, 1.07), m.hazard, [x, BASE + 0.24, z]);
+      for (const [dx, dz] of DIAGONALS) part(root, new THREE.CylinderGeometry(0.065, 0.075, 0.065, 6), m.trim, [x + dx * 0.38, BASE + 0.29, z + dz * 0.38]);
       part(root, new THREE.CylinderGeometry(0.3, 0.37, 1.33, 24), m.plate, [x, BASE + 0.27 + 0.67, z]);
-      for (const y of [0.8, 1.02, 1.24]) part(root, new THREE.TorusGeometry(0.33, 0.04, 8, 24).rotateX(Math.PI / 2), m.pipe, [x, BASE + y, z]);
-      part(root, new THREE.CylinderGeometry(0.44, 0.37, 0.2, 24), m.dark, [x, BASE + 1.7, z]);
-      part(root, new THREE.TorusGeometry(0.41, 0.04, 8, 24).rotateX(Math.PI / 2), m.trim, [x, BASE + 1.8, z]);
-      part(root, new THREE.OctahedronGeometry(0.27, 0).scale(1, 1.45, 1), m.crystal, [x, BASE + 2.13, z]);
+      const bands = [];
+      for (const y of [0.8, 1.02, 1.24]) {
+        part(root, new THREE.TorusGeometry(0.34, 0.044, 10, 40).rotateX(Math.PI / 2), m.pipe, [x, BASE + y, z]);
+        bands.push(part(root, new THREE.TorusGeometry(0.378, 0.013, 8, 48).rotateX(Math.PI / 2), energy(), [x, BASE + y, z]));
+      }
+      part(root, new THREE.CylinderGeometry(0.255, 0.33, seatTop - seatBottom, 40), m.cap, [x, (seatBottom + seatTop) / 2, z]);
+      part(root, ball(globeRadius), globeMaterial, [x, globeY, z]);
+      part(root, new THREE.CylinderGeometry(0.19, 0.22, 0.10, 24), m.bronze, [x, glandTop - 0.05, z]);
       lamp(root, new THREE.BoxGeometry(0.08, 0.05, 0.03), 0x7dff9a, [x, BASE + 0.13, z + 0.52], { cycles: 1, phase: (sx + sz + 2) * 0.12, duty: 0.8, on: 1.6, off: 0.4 });
-      const glowShell = part(root, new THREE.OctahedronGeometry(0.3, 0).scale(1, 1.45, 1), energy({ opacity: 0.55 }), [x, BASE + 2.13, z]);
-      const glowHalo = halo(root, 0.76, [x, BASE + 2.13, z]);
-      state.projectors.push({ shell: glowShell, halo: glowHalo, phase: rand() });
+      const glowShell = part(root, ball(globeRadius + 0.003), energy({map:globeLight}), [x, globeY, z]);
+      const glowHalo = halo(root, 0.63, [x, globeY, z]);
+      glowHalo.scale.y = globeScale; // camera-facing disc: local y is already screen-up
+      state.projectors.push({ shell: glowShell, halo: glowHalo, bands, phase: rand() });
     }
 
     // Conduits: glass pipes from both caps out to the projectors, each with a dark liner and an
@@ -358,7 +394,7 @@ export default {
       // ease from ROUND_DEPTH to full depth along the way.
       const ease = (points) => points.map(([x, y, z], i) => [x, y, z * (ROUND_DEPTH + (1 - ROUND_DEPTH) * (i / (points.length - 1)))]);
       const paths = [
-        ease([at(CAP_RADIUS + 0.02, TUBE_TOP + 0.4), at(2.27, TUBE_TOP + 0.31), at(3.16, TUBE_TOP - 0.62), at(corner - 0.04, BASE + 1.91)]),
+        [...ease([at(CAP_RADIUS + 0.02, TUBE_TOP + 0.4), at(2.27, TUBE_TOP + 0.31), at(3.4, TUBE_TOP - 0.62), at(corner, glandTop + 0.49)]), at(corner, glandTop - 0.04)],
         ease([at(CAP_RADIUS + 0.11, DAIS + 0.36), at(2.22, DAIS + 0.28), at(2.98, DAIS + 0.27), at(corner - 0.4, BASE + 0.53)])
       ];
       for (const [k, points] of paths.entries()) {
@@ -366,7 +402,7 @@ export default {
         tube(root, points, radius, conduitGlass, 40);
         tube(root, points, 0.035, m.cable, 40);
         state.conduits.push(tube(root, points, 0.065, conduitEnergy, 40));
-        for (const p of [points[0], points[points.length - 1]]) {
+        for (const p of (k === 0 ? [points[0]] : [points[0], points[points.length - 1]])) {
           part(root, new THREE.SphereGeometry(radius + 0.04, 16, 8), m.trim, p);
         }
       }
@@ -521,6 +557,7 @@ export default {
   animate(root, t) {
     const state = root.userData;
     const { variant, lamps, rings, effects: fx, node, conduitEnergy, projectors, pools } = state;
+    state.rotor.rotation.y = !variant || variant === "shadow" || variant === "standby" ? 0 : (TAU / ROTOR_TEETH) * (variant === "activation" ? t / ACTIVATION_SPAN : t);
     for (const lamp of lamps) {
       lamp.material.emissiveIntensity = ((t / 2) * lamp.cycles + lamp.phase) % 1 < lamp.duty ? lamp.on : lamp.off;
     }
@@ -656,10 +693,12 @@ export default {
     conduitEnergy.emissiveIntensity = conduit.level;
     conduitEnergy.emissiveMap.offset.x = conduit.shift ?? -t * conduit.cycles;
     for (const mesh of state.conduits) mesh.visible = conduit.level > 0;
-    for (const { shell, halo, phase } of projectors) {
+    for (const { shell, halo, bands, phase } of projectors) {
       const flicker = variant === "warp" ? 0.85 + 0.15 * Math.sin(TAU * (4 * t + phase)) : 1;
-      set(shell, projector.color, projector.level * flicker * 1.3, 0.55);
-      set(halo, projector.color, projector.level * flicker * 0.7, 1);
+      const color = conduit.level > 0 ? conduit.color : projector.color;
+      set(shell, color, projector.level * flicker * 1.35, 0.78);
+      set(halo, color, projector.level * flicker * 0.42, 1);
+      for (const band of bands) set(band, color, projector.level * flicker * 0.52, 0.72);
     }
     for (const mesh of pools) set(mesh, poolLevel.color, poolLevel.level, 1);
   }
