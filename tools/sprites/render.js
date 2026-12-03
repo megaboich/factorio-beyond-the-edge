@@ -270,7 +270,7 @@ window.renderSprite = async function (name, options = {}) {
         pose(f / frameCount);
         frames.push(crop(swap((m) => (m.userData.glow?.layer === glowName ? glowMaterial(m) : m.transparent ? null : black), captureGlow), W, H));
       }
-      const result = sheet(frames, W, H);
+      const result = sheet(frames, W, H, model.glowHalfRes);
       if (!result) throw new Error(`Empty layer: ${options.layer}`);
       renderer.dispose();
       return { sheets: { [options.layer]: result }, model: { exportPath: model.export } };
@@ -278,7 +278,7 @@ window.renderSprite = async function (name, options = {}) {
     const layer = model.layers?.find(l => l.name === options.layer);
     if (!layer || !(layer.glow || layer.webgl)) throw new Error(`Not a WebGL extra layer: ${options.layer}`);
     renderExtra(layer);
-    const result = sheet(layers[layer.name], W, H);
+    const result = sheet(layers[layer.name], W, H, layer.halfRes);
     if (!result) throw new Error(`Empty layer: ${layer.name}`);
     renderer.dispose();
     return { sheets: { [layer.name]: describeExtra(result, layer) }, model: { exportPath: model.export } };
@@ -378,8 +378,8 @@ window.renderSprite = async function (name, options = {}) {
 
   const sheets = {};
   for (const [layer, crops] of Object.entries(layers)) {
-    const result = sheet(crops, W, H);
     const extra = (model.layers ?? []).find((l) => l.name === layer);
+    const result = sheet(crops, W, H, extra ? extra.halfRes : layer.startsWith("glow-") && model.glowHalfRes);
     if (result && extra) describeExtra(result, extra);
     if (result && patches?.regions.some(r => r.name === layer)) describeExtra(result, {span: patches.span, preview: {building: true, order: 0}});
     if (result) sheets[layer] = result;
@@ -471,17 +471,25 @@ function crop(image, W, H) {
 }
 
 /** Lays cropped frames out as a Factorio sheet over their common bounds. */
-function sheet(crops, W, H) {
+function sheet(crops, W, H, halfRes = false) {
   const present = crops.filter(Boolean);
   if (!present.length) return null;
   const pad = 2;
   let x0 = Math.max(0, Math.min(...present.map((c) => c.x0)) - pad);
   let y0 = Math.max(0, Math.min(...present.map((c) => c.y0)) - pad);
-  const x1 = Math.min(W - 1, Math.max(...present.map((c) => c.x0 + c.image.width - 1)) + pad);
-  const y1 = Math.min(H - 1, Math.max(...present.map((c) => c.y0 + c.image.height - 1)) + pad);
+  let x1 = Math.min(W - 1, Math.max(...present.map((c) => c.x0 + c.image.width - 1)) + pad);
+  let y1 = Math.min(H - 1, Math.max(...present.map((c) => c.y0 + c.image.height - 1)) + pad);
+  if (halfRes) {
+    x0 = x0 & ~1;
+    y0 = y0 & ~1;
+    if ((x1 - x0 + 1) % 2) x1 = Math.min(W - 1, x1 + 1);
+    if ((y1 - y0 + 1) % 2) y1 = Math.min(H - 1, y1 + 1);
+  }
   const width = x1 - x0 + 1;
   const height = y1 - y0 + 1;
-  const lineLength = Math.max(1, Math.min(crops.length, MAX_LINE, Math.floor(MAX_SHEET / width)));
+  const outW = halfRes ? Math.floor(width / 2) : width;
+  const outH = halfRes ? Math.floor(height / 2) : height;
+  const lineLength = Math.max(1, Math.min(crops.length, MAX_LINE, Math.floor(MAX_SHEET / outW)));
   const rows = Math.ceil(crops.length / lineLength);
   const canvas = document.createElement("canvas");
   canvas.width = width * lineLength;
@@ -491,10 +499,20 @@ function sheet(crops, W, H) {
     if (!c) return;
     ctx.putImageData(c.image, (i % lineLength) * width + c.x0 - x0, Math.floor(i / lineLength) * height + c.y0 - y0);
   });
+  let outCanvas = canvas;
+  if (halfRes) {
+    outCanvas = document.createElement("canvas");
+    outCanvas.width = outW * lineLength;
+    outCanvas.height = outH * rows;
+    const octx = outCanvas.getContext("2d");
+    octx.imageSmoothingEnabled = true;
+    octx.imageSmoothingQuality = "high";
+    octx.drawImage(canvas, 0, 0, outCanvas.width, outCanvas.height);
+  }
   return {
-    dataURL: canvas.toDataURL("image/png"),
-    width,
-    height,
+    dataURL: outCanvas.toDataURL("image/png"),
+    width: outW,
+    height: outH,
     frame_count: crops.length,
     line_length: lineLength,
     // Factorio `shift` is in tiles: the offset from the entity centre to the frame centre.

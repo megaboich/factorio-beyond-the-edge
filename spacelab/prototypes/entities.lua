@@ -27,7 +27,7 @@ local frame_count = 16
 local function sprite_layer(name, options)
   options.frame_count = options.frame_count or frame_count
   options.animation_speed = options.animation_speed or animation_speed
-  options.scale = 0.5
+  options.scale = options.scale or 0.5
   return util.sprite_load(sprite_path .. name, options)
 end
 
@@ -82,7 +82,7 @@ for _, recipe in pairs(recipe_channels) do
 end
 table.insert(working_visualisations, {
   fadeout = true,
-  animation = sprite_layer("glow-mist", {animation_speed = animation_speed / 4, blend_mode = "additive", draw_as_glow = true})
+  animation = sprite_layer("glow-mist", {scale = 1, animation_speed = animation_speed / 4, blend_mode = "additive", draw_as_glow = true})
 })
 table.insert(working_visualisations, {
   -- Status lamps, consoles, grow lights, and the roof beacon.

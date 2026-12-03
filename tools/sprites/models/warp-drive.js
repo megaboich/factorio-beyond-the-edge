@@ -137,11 +137,11 @@ export default {
     { name: "lamps", tag: "lamp", glow: true, frames: LAMPS_FRAMES, span: 2, preview: {} },
     // One shared interior ring/rotor loop serves every state (frame 0 is stationary standby; warp plays it at 2x speed).
     { name: "interior", tag: "interior", variant: "charging", frames: LOOP, preview: {} },
-    { name: "glow-standby", tags: ["interior", "energy"], glow: true, variant: "standby", frames: LOOP, span: 2, preview: { variant: "standby" } },
-    { name: "glow-detecting", tags: ["interior", "energy"], glow: true, variant: "detecting", frames: LOOP, preview: { variant: "detecting" } },
-    { name: "glow-charging", tags: ["interior", "energy"], glow: true, variant: "charging", frames: LOOP, preview: { variant: "charging" } },
-    { name: "glow-activation", tags: ["interior", "energy"], glow: true, variant: "activation", frames: ACTIVATION_FRAMES, span: ACTIVATION_SPAN, preview: { variant: "activation" } },
-    { name: "glow-warp", tags: ["interior", "energy"], glow: true, variant: "warp", frames: LOOP, preview: { variant: "warp" } }
+    { name: "glow-standby", tags: ["interior", "energy"], glow: true, variant: "standby", frames: LOOP, span: 2, halfRes: true, preview: { variant: "standby" } },
+    { name: "glow-detecting", tags: ["interior", "energy"], glow: true, variant: "detecting", frames: LOOP, halfRes: true, preview: { variant: "detecting" } },
+    { name: "glow-charging", tags: ["interior", "energy"], glow: true, variant: "charging", frames: LOOP, halfRes: true, preview: { variant: "charging" } },
+    { name: "glow-activation", tags: ["interior", "energy"], glow: true, variant: "activation", frames: ACTIVATION_FRAMES, span: ACTIVATION_SPAN, halfRes: true, preview: { variant: "activation" } },
+    { name: "glow-warp", tags: ["interior", "energy"], glow: true, variant: "warp", frames: LOOP, halfRes: true, preview: { variant: "warp" } }
   ],
   references: [
     {

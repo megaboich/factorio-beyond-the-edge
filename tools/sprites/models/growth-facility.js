@@ -190,14 +190,14 @@ export default {
   variants: VARIANTS,
   variantColors: VARIANT_COLORS,
   layers: [
-    { name: "glow-mist", tag: "mist", glow: true, variant: "mist", frames: FRAMES, span: FOG_LOOPS, preview: { order: 1510 } },
+    { name: "glow-mist", tag: "mist", glow: true, variant: "mist", frames: FRAMES, span: FOG_LOOPS, halfRes: true, preview: { order: 1510 } },
     // Specimens are muted (30% less saturation and contrast) so they sit calmly in the fluid.
     ...VARIANTS.map((v) => ({
       // The recipe underlights and animated shell opacity are evaluated per pose by WebGL.
       name: `specimens-${v}`, tag: "specimen", variant: v, webgl: true, frames: SPECIMEN_FRAMES, span: SLOW, mute: 0.3, ...SILHOUETTE,
       preview: { variant: v, order: 1500 }
     })),
-    // litFromBelow is a custom GLSL shader; keep it with the moving cloud and bubble pass.
+    // litFromBelow is a custom GLSL shader; keep it at full resolution so beam/lid cutouts stay sharp.
     { name: "fluid", tag: "fluid", variant: "fluid", webgl: true, frames: FRAMES, span: 1, preview: { tint: "variant" } },
     { name: "glow-vat", tag: "vatglow", glow: true, variant: "vat", frames: 1, preview: { blend: "additive", tint: "variant" } }
   ],

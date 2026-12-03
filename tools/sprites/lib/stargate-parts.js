@@ -645,9 +645,13 @@ function veil(root) {
     transparent: true, depthWrite: false, side: THREE.DoubleSide, roughness: 1, metalness: 0
   });
   material.userData.tag = "veil";
+  const bakedMaterial = new THREE.MeshBasicMaterial({
+    map: texture, transparent: true, depthWrite: false, side: THREE.DoubleSide
+  });
+  bakedMaterial.userData.tag = "veil";
   const mesh = part(root, new THREE.CircleGeometry(RING.inner + 0.05, 96), material, [0, RING.cy, VEIL_Z + 0.02]);
   mesh.visible = false;
-  root.userData.veil = { canvas, texture, material, depth: veilDepth(root) };
+  root.userData.veil = { canvas, texture, material, bakedMaterial, mesh, depth: veilDepth(root) };
 }
 
 // The veil's cover colour, its deep pool, and the back veil's opacity.
@@ -849,8 +853,8 @@ function veilCover(x, y, { fill, spin }) {
 }
 
 function drawVeilShape(root, t, look) {
-  paintVeilCover(root, look);
-  const { canvas, texture, part } = root.userData.veil;
+  const { canvas, texture, part, baked } = root.userData.veil;
+  if (!baked) paintVeilCover(root, look);
   const ctx = canvas.getContext("2d");
   const image = ctx.createImageData(VEIL_SIZE, VEIL_SIZE);
   const { fill, spin, alpha, pulse, time } = look;
@@ -871,14 +875,30 @@ function drawVeilShape(root, t, look) {
       }
       // The light where the whirl closes over the middle.
       v += pulse * Math.exp(-r * r * 6);
-      v = Math.max(0, Math.min(1.2, v)) * veilShare(part, -y);
+      v = Math.max(0, Math.min(1.2, v)) * (baked ? 1 : veilShare(part, -y));
       const rim = Math.max(0, Math.min(1, (1 - r) * 40));
       const i = (py * VEIL_SIZE + px) * 4;
-      // Electric blue to aqua, the bright glints running to white.
-      image.data[i] = Math.min(255, 255 * (0.12 * v + 0.7 * Math.max(0, v - 0.7)));
-      image.data[i + 1] = Math.min(255, 255 * (0.62 * v + 0.45 * Math.max(0, v - 0.65)));
-      image.data[i + 2] = Math.min(255, 255 * (0.95 * v));
-      image.data[i + 3] = 255 * rim;
+      if (baked) {
+        // Composite the additive glow (scaled by 1.6 to match emissiveIntensity) over the dark
+        // teal cover (#06283c) into one normal-blended straight-alpha RGBA sprite.
+        const ac = rim * alpha * cover;
+        const gr = Math.min(255, 255 * 1.6 * (0.12 * v + 0.7 * Math.max(0, v - 0.7))) * rim;
+        const gg = Math.min(255, 255 * 1.6 * (0.62 * v + 0.45 * Math.max(0, v - 0.65))) * rim;
+        const gb = Math.min(255, 255 * 1.6 * (0.95 * v)) * rim;
+        const aOut = Math.min(1, ac + Math.max(gr, gg, gb) / 255);
+        if (aOut > 0) {
+          image.data[i] = Math.min(255, (6 * ac + gr) / aOut);
+          image.data[i + 1] = Math.min(255, (40 * ac + gg) / aOut);
+          image.data[i + 2] = Math.min(255, (60 * ac + gb) / aOut);
+          image.data[i + 3] = 255 * aOut;
+        }
+      } else {
+        // Electric blue to aqua, the bright glints running to white.
+        image.data[i] = Math.min(255, 255 * (0.12 * v + 0.7 * Math.max(0, v - 0.7)));
+        image.data[i + 1] = Math.min(255, 255 * (0.62 * v + 0.45 * Math.max(0, v - 0.65)));
+        image.data[i + 2] = Math.min(255, 255 * (0.95 * v));
+        image.data[i + 3] = 255 * rim;
+      }
     }
   }
   ctx.putImageData(image, 0, 0);

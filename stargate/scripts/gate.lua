@@ -567,9 +567,9 @@ local function show_body(record, red)
   end
 end
 
--- Plays the portal forming or collapsing once (prototypes/entities.lua, 8 ticks a frame), its back
--- part under every entity and its front part over them all, like the veil companions.
-local TRANSITIONS = {opening = {frames = 16, ticks = 128}, closing = {frames = 9, ticks = 72}}
+-- Plays the portal forming or collapsing once (prototypes/entities.lua: opening forward over 128
+-- ticks, closing as the same 15 frames in reverse over 72 ticks).
+local TRANSITIONS = {opening = {frames = 16, ticks = 128}, closing = {frames = 15, ticks = 72}}
 local function play_transition(record, name)
   for _, fx in pairs(record.veil_fx or {}) do
     if fx.valid then
@@ -578,17 +578,15 @@ local function play_transition(record, name)
   end
   local spec = TRANSITIONS[name]
   local speed = spec.frames / spec.ticks
-  record.veil_fx = {}
-  -- The back part under every entity and the front part over them all, as the open veil's companions.
-  for part, layer in pairs({[name] = "lower-object-above-shadow", [name .. "-high"] = "elevated-higher-object"}) do
-    record.veil_fx[#record.veil_fx + 1] = rendering.draw_animation({
-      animation = "bte-stargate-" .. part, target = record.entity, surface = record.entity.surface,
-      render_layer = layer, animation_speed = speed,
+  record.veil_fx = {
+    rendering.draw_animation({
+      animation = "bte-stargate-" .. name, target = record.entity, surface = record.entity.surface,
+      render_layer = "elevated-higher-object", animation_speed = speed,
       -- Starts on the first frame whatever the tick.
       animation_offset = (spec.frames - (game.tick * speed) % spec.frames) % spec.frames,
       time_to_live = spec.ticks
     })
-  end
+  }
 end
 
 -- The open portal's veil (prototypes/entities.lua): two companions on the ring's line, its back

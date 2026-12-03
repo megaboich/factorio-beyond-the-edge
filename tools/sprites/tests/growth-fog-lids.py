@@ -17,11 +17,11 @@ for row, count in enumerate([3, 4, 5, 4, 3]):
         z = (row - 2) * 1.49 * math.sqrt(3) / 2
         y = z - (0.6 + 1.36 * 1.02) / math.tan(math.radians(50))
         samples = []
-        # A patch on the lid, away from its central pipe; 12 sheet pixels = 6 game pixels.
+        # A patch on the lid, away from its central pipe; 6 half-res sheet pixels = 6 game pixels.
         for frame in range(16):
-            left = round(w / 2 + (x - dx) * 64) + 3 + frame % cols * w
-            top = round(h / 2 + (y - dy) * 64) - 5 + frame // cols * h
-            samples.append(sum(sum(alpha[j*w*cols+left:j*w*cols+left+12]) for j in range(top, top+12)) / 144)
+            left = round(w / 2 + (x - dx) * 32) + 2 + frame % cols * w
+            top = round(h / 2 + (y - dy) * 32) - 3 + frame // cols * h
+            samples.append(sum(sum(alpha[j*w*cols+left:j*w*cols+left+6]) for j in range(top, top+6)) / 36)
         ranges.append(max(samples) - min(samples))
 print('Fog brightness swing across the 19 lids (0–255):', [round(r) for r in ranges])
 assert statistics.median(ranges) >= 18 and min(ranges) >= 6, 'Fog looks stationary across the vat lids'

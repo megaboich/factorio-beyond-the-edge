@@ -6,8 +6,8 @@ import { build, drawPassage, drawSplash, drawVeil, drawVeilTransition, RING, TRA
 
 const topClip = [new THREE.Plane(new THREE.Vector3(0, 1, 0), -RING.cy)];
 const lowClip = [new THREE.Plane(new THREE.Vector3(0, -1, 0), RING.cy)];
-const VEIL_FRAMES = 48, OPENING_FRAMES = 15, CLOSING_FRAMES = 9, PASSAGE_FRAMES = 32, SPLASH_FRAMES = 16;
-const VEILS = ["back", "front", "back-opening", "front-opening", "back-closing", "front-closing"];
+const VEIL_FRAMES = 48, OPENING_FRAMES = 15, PASSAGE_FRAMES = 32, SPLASH_FRAMES = 16;
+const VEILS = ["back", "front"];
 const materials = new WeakMap();
 function tagged(source, tag, clip = null) {
   if (!materials.has(source)) materials.set(source, new Map());
@@ -40,7 +40,8 @@ function setBase(root, name) {
       mesh.visible = (TRACK_LANES[mode] ?? []).includes(track);
       if (pass === "base" || ramp) mesh.material = tagged(source, pass);
     } else if (source.userData.tag === "veil") {
-      mesh.visible = VEILS.includes(name) || name === "passage" || name === "splash";
+      mesh.visible = VEILS.includes(name) || name === "opening" || name === "passage" || name === "splash";
+      mesh.material = name === "opening" ? root.userData.veil.bakedMaterial : source;
     } else if (source.userData.tag?.startsWith("veil-")) {
       // The cover and forming wave have their own visibility below.
     } else {
@@ -52,7 +53,8 @@ function setBase(root, name) {
       else mesh.material = material;
     }
   });
-  root.userData.veil.part = VEILS.includes(name) ? name.split("-")[0] : null;
+  root.userData.veil.part = VEILS.includes(name) ? name : null;
+  root.userData.veil.baked = name === "opening";
   root.userData.veil.depth.visible = VEILS.includes(name);
 }
 
@@ -90,21 +92,16 @@ export default {
     // entity and a front one over them all, each its cover (normal blending; unlit, so WebGL in both
     // renderers) and its light (lib/stargate-parts.js veilFront).
     { name: "cover-veil-back", tag: "veil-depth", variant: "back", frames: 1, webgl: true, preview: { variant: "active", order: 998 } },
-    { name: "glow-veil-back", tag: "veil", glow: true, variant: "back", frames: VEIL_FRAMES, preview: { variant: "active", order: 999 } },
+    { name: "glow-veil-back", tag: "veil", glow: true, variant: "back", frames: VEIL_FRAMES, halfRes: true, preview: { variant: "active", order: 999 } },
     { name: "cover-veil-front", tag: "veil-depth", variant: "front", frames: 1, webgl: true, preview: { variant: "active", order: 1001 } },
-    { name: "glow-veil-front", tag: "veil", glow: true, variant: "front", frames: VEIL_FRAMES, preview: { variant: "active", order: 1002 } },
-    { name: "cover-opening-back", tag: "veil-depth", variant: "back-opening", frames: OPENING_FRAMES, webgl: true, preview: { variant: "opening", order: 998 } },
-    { name: "glow-opening-back", tag: "veil", glow: true, variant: "back-opening", frames: OPENING_FRAMES, preview: { variant: "opening", order: 999 } },
-    { name: "cover-opening-front", tag: "veil-depth", variant: "front-opening", frames: OPENING_FRAMES, webgl: true, preview: { variant: "opening", order: 1001 } },
-    { name: "glow-opening-front", tag: "veil", glow: true, variant: "front-opening", frames: OPENING_FRAMES, preview: { variant: "opening", order: 1002 } },
-    { name: "cover-closing-back", tag: "veil-depth", variant: "back-closing", frames: CLOSING_FRAMES, webgl: true, preview: { variant: "closing", order: 998 } },
-    { name: "glow-closing-back", tag: "veil", glow: true, variant: "back-closing", frames: CLOSING_FRAMES, preview: { variant: "closing", order: 999 } },
-    { name: "cover-closing-front", tag: "veil-depth", variant: "front-closing", frames: CLOSING_FRAMES, webgl: true, preview: { variant: "closing", order: 1001 } },
-    { name: "glow-closing-front", tag: "veil", glow: true, variant: "front-closing", frames: CLOSING_FRAMES, preview: { variant: "closing", order: 1002 } },
-    // One train carriage passing the veil, drawn by scripts/railway.lua at its lane, 16 frames at 4 ticks.
-    { name: "glow-splash", tag: "veil", glow: true, variant: "splash", frames: SPLASH_FRAMES, span: 0.5 },
-    // Drawn over the veil by script while someone passes through.
-    { name: "glow-passage", tag: "veil", glow: true, variant: "passage", frames: PASSAGE_FRAMES, span: 2, preview: { variant: "passage" } },
+    { name: "glow-veil-front", tag: "veil", glow: true, variant: "front", frames: VEIL_FRAMES, halfRes: true, preview: { variant: "active", order: 1002 } },
+    // Single half-resolution baked transition (cover + glow, whole veil): played forward when
+    // opening and reversed via frame_sequence when closing.
+    { name: "opening", tag: "veil", variant: "opening", frames: OPENING_FRAMES, webgl: true, halfRes: true, preview: { variant: "opening", order: 1000 } },
+    // One train carriage passing the veil, drawn by scripts/railway.lua at its lane, 16 frames at 4 ticks (half-res).
+    { name: "glow-splash", tag: "veil", glow: true, variant: "splash", frames: SPLASH_FRAMES, span: 0.5, halfRes: true },
+    // Drawn over the veil by script while someone passes through (half-res, drawn at scale 1).
+    { name: "glow-passage", tag: "veil", glow: true, variant: "passage", frames: PASSAGE_FRAMES, span: 2, halfRes: true, preview: { variant: "passage" } },
   ],
   export: "stargate/graphics/entity/stargate/stargate",
   // The gate's sounds in the preview: opening and closing as the veil comes and goes, and a trip
@@ -152,8 +149,7 @@ export default {
     const variant = String(root.userData.variant);
     if (variant === "passage") drawPassage(root, t / 2);
     else if (variant === "splash") drawSplash(root, t * 2);
-    else if (variant.endsWith("-opening")) drawVeilTransition(root, t * OPENING_FRAMES / (OPENING_FRAMES - 1), false);
-    else if (variant.endsWith("-closing")) drawVeilTransition(root, t * CLOSING_FRAMES / (CLOSING_FRAMES - 1), true);
+    else if (variant === "opening") drawVeilTransition(root, t * OPENING_FRAMES / (OPENING_FRAMES - 1), false);
     else drawVeil(root, t % 1);
   }
 };

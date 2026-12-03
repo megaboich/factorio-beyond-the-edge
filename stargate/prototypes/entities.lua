@@ -21,7 +21,7 @@ local gate_sprites = "__bte-stargate__/graphics/entity/stargate/stargate-"
 
 -- The building's centre is one tile south-east of its origin (see `footprint`), so its sprites are too.
 local function sprite(path, options)
-  options.scale = 0.5
+  options.scale = options.scale or 0.5
   options.priority = "high"
   options.shift = {1, 1}
   return util.sprite_load(path, options)
@@ -304,7 +304,7 @@ local function companion(name, render_layer, picture)
       local layers = {
         util.sprite_load(gate_sprites .. "cover-veil-" .. picture, util.merge({options, {frame_count = 1, frame_sequence = still}})),
         util.sprite_load(gate_sprites .. "glow-veil-" .. picture,
-          util.merge({options, {frame_count = VEIL_FRAMES, frame_sequence = sequence, blend_mode = "additive"}}))
+          util.merge({options, {scale = 1, frame_count = VEIL_FRAMES, frame_sequence = sequence, blend_mode = "additive"}}))
       }
       entity.animations[start + 1] = {layers = layers}
     end
@@ -376,31 +376,35 @@ data:extend({{
   show_recipe_icon_on_map = false
 }})
 
--- The portal forming and collapsing (models/stargate.js), played once by scripts/gate.lua as it opens
--- and closes, each in a back and a front part like the veil. Each frame lasts eight ticks; the opening
--- holds its last frame one more, to cover the wait for the veil companions (Gate.update, 3 ticks).
-local transitions = {}
-for _, spec in pairs({{"opening", 15, 1}, {"closing", 9, 0}}) do
-  local name, frames, hold = spec[1], spec[2], spec[3]
-  local sequence = {}
-  for frame = 1, frames + hold do
-    sequence[frame] = math.min(frame, frames)
-  end
-  -- The back and front parts, as the open veil's, each its cover and its light.
-  for part, suffix in pairs({back = "", front = "-high"}) do
-    local options = {frame_count = frames, frame_sequence = sequence, draw_as_glow = true}
-    transitions[#transitions + 1] = {type = "animation", name = "bte-stargate-" .. name .. suffix, layers = {
-      sprite(gate_sprites .. "cover-" .. name .. "-" .. part, util.table.deepcopy(options)),
-      sprite(gate_sprites .. "glow-" .. name .. "-" .. part, util.merge({options, {blend_mode = "additive"}}))
-    }}
-  end
+-- The portal forming and collapsing (models/stargate.js, half-res baked cover+glow), played once
+-- by scripts/gate.lua. Opening plays the 15 frames forward (holding the last frame one extra slot
+-- to cover the 3-tick wait for the veil companions); closing plays the same 15 frames in reverse.
+local OPENING_FRAMES = 15
+local opening_sequence, closing_sequence = {}, {}
+for frame = 1, OPENING_FRAMES + 1 do
+  opening_sequence[frame] = math.min(frame, OPENING_FRAMES)
 end
-data:extend(transitions)
+for frame = OPENING_FRAMES, 1, -1 do
+  closing_sequence[#closing_sequence + 1] = frame
+end
+local opening_anim = sprite(gate_sprites .. "opening", {
+  scale = 1,
+  frame_count = OPENING_FRAMES,
+  frame_sequence = opening_sequence,
+  draw_as_glow = true
+})
+opening_anim.type = "animation"
+opening_anim.name = "bte-stargate-opening"
+local closing_anim = table.deepcopy(opening_anim)
+closing_anim.name = "bte-stargate-closing"
+closing_anim.frame_sequence = closing_sequence
+data:extend({opening_anim, closing_anim})
 
--- The veil's reaction to a traveller: PASSAGE_FRAMES frames over TRANSIT_TICKS, drawn once over the
--- open gate by scripts/transfer.lua (models/stargate.js, glow-passage).
+-- The veil's reaction to a traveller: PASSAGE_FRAMES frames over TRANSIT_TICKS (half-res, drawn at
+-- scale 1), drawn once over the open gate by scripts/transfer.lua (models/stargate.js, glow-passage).
 local PASSAGE_FRAMES = 32
 local passage = sprite(gate_sprites .. "glow-passage", {
+  scale = 1,
   frame_count = PASSAGE_FRAMES,
   blend_mode = "additive",
   draw_as_glow = true
@@ -417,9 +421,10 @@ end
 data:extend({passage, arrival})
 
 -- One train carriage passing the veil (models/stargate.js, glow-splash): SPLASH_FRAMES frames at four
--- ticks each, drawn once at the carriage's lane by scripts/railway.lua as it vanishes or appears.
+-- ticks each (half-res, drawn at scale 1), drawn once at the carriage's lane by scripts/railway.lua.
 local SPLASH_FRAMES = 16
 local splash = sprite(gate_sprites .. "glow-splash", {
+  scale = 1,
   frame_count = SPLASH_FRAMES,
   blend_mode = "additive",
   draw_as_glow = true

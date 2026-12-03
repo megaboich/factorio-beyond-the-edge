@@ -320,17 +320,15 @@ def check_graphics(t):
         t.check("passage is an additive glow of 32 frames",
                 (passage.get("blend_mode"), passage.get("draw_as_glow"), passage.get("frame_count")), ("additive", True, 32))
         t.sprite_sheet("passage glow-passage.png", passage)
-    # Opening and closing, each a back and a front part like the veil, its cover and its light.
-    for name in ("opening", "closing"):
-        for suffix, part in (("", "back"), ("-high", "front")):
-            transition = t.raw.get("animation", {}).get(f"bte-stargate-{name}{suffix}")
-            t.check(f"{name}{suffix} animation exists", transition is not None, True)
-            if transition:
-                cover, glow = transition.get("layers", [{}, {}])
-                t.check(f"{name}{suffix} draws cover-{name}-{part} under glow-{name}-{part}",
-                        (cover.get("filename", "").endswith(f"stargate-cover-{name}-{part}.png"), glow.get("filename", "").endswith(f"stargate-glow-{name}-{part}.png")), (True, True))
-                t.check(f"{name}{suffix} blending", (cover.get("blend_mode", "normal"), glow.get("blend_mode")), ("normal", "additive"))
-                t.check(f"{name}{suffix} layers keep step", len(cover.get("frame_sequence", [])), len(glow.get("frame_sequence", [])))
+    # Opening and closing share one baked half-res sheet (closing plays opening in reverse).
+    for name, seq_len in (("opening", 16), ("closing", 15)):
+        transition = t.raw.get("animation", {}).get(f"bte-stargate-{name}")
+        t.check(f"{name} animation exists", transition is not None, True)
+        if transition:
+            t.check(f"{name} uses stargate-opening.png", transition.get("filename", "").endswith("stargate-opening.png"), True)
+            t.check(f"{name} blending and glow", (transition.get("blend_mode", "normal"), transition.get("draw_as_glow")), ("normal", True))
+            t.check(f"{name} sequence length", len(transition.get("frame_sequence", [])), seq_len)
+            t.sprite_sheet(f"{name} stargate-opening.png", transition)
     for name, icon in (("bte-stargate-construction-kit", "construction-kit"), ("bte-stargate", "stargate")):
         prototype = t.raw["item" if "kit" in name else "assembling-machine"].get(name)
         if prototype:

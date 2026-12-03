@@ -9,7 +9,7 @@ local sprite_path = "__bte-warp-drive__/graphics/entity/warp-drive/warp-drive-"
 
 local function sprite_layer(name, options)
   options = options or {}
-  options.scale = 0.5
+  options.scale = options.scale or 0.5
   return util.sprite_load(sprite_path .. name, options)
 end
 
@@ -58,6 +58,7 @@ end
 
 local function glow_layer(name, options)
   options = options or {}
+  options.scale = options.scale or 1
   options.blend_mode = "additive"
   options.draw_as_glow = true
   return sprite_layer(name, options)
@@ -144,8 +145,8 @@ local drive_animation = {
   render_layer = "higher-object-under",
   allow_copy_paste = false,
   continuous_animation = true,
-  -- Status lamps blinking over a 128-tick loop pair: 8 frames at 1/16 frame per tick.
-  animation = glow_layer("lamps", {frame_count = 8, animation_speed = 8 / 128})
+  -- Status lamps blinking over a 128-tick loop pair: 8 frames at 1/16 frame per tick (full-res so tiny LEDs stay crisp).
+  animation = glow_layer("lamps", {scale = 0.5, frame_count = 8, animation_speed = 8 / 128})
 }
 
 -- Exists only while warp holds, so the building hums with the field it maintains. Any entity
