@@ -169,12 +169,12 @@ For a **10,000 t** (10,000,000 kg) ship cruising at **250 km/s** (eligible for *
 
 ## Controls and circuit network
 
-Clicking the Warp Drive opens a status window with a live header and three tabs:
+Clicking the Warp Drive opens a status window with a live header, a mode-specific main panel on the left, and circuit controls with configurable telemetry outputs on the right:
 
-- **Header:** Live camera view of the core, active status or entry blocker, route progress, effective velocity and ETA, and primary manual controls (**Start/Stop tachyon detector** or **Engage/Disengage**). During warp, the platform name displays a cyan **WARP-\<level\>** badge on the space map.
-- **Warp:** Entry prerequisite checklist, reserve charge and outage cover time, current vs. achievable warp level, power readout, and engage/disengage circuit conditions.
-- **Tachyon Detector / Science Boost:** Current route density, final-route position curve, speed/power/relay multipliers, research ETA, and detector start/stop circuit conditions.
-- **Signals:** Connected Red and Green wire signal totals and configurable telemetry outputs.
+- **Header:** Live camera view of the core, an **Operating mode** switch (**Tachyon detector (science boost)** or **Warp drive**), the active mode's primary status line and progress bar, and the current route, destination, effective speed, and travel ETA. Switching modes changes the drive's actual behavior: in **Warp drive** mode the tachyon detector and science boost stay off, and in **Tachyon detector (science boost)** mode warp stays inactive. The switch is locked while charging or in warp, and before **Practical Warp Drive** is researched. During warp, the platform name displays a cyan **WARP-\<level\>** badge on the space map.
+- **Tachyon detector (science boost):** Manual start and stop buttons, current route density, final-route position curve, speed/power/relay multipliers, research boost and ETA, and detector start/stop circuit conditions.
+- **Warp drive:** Manual engage and disengage buttons, entry prerequisite checklist, reserve charge and outage cover time, power and acceleration readouts, and engage/disengage circuit conditions.
+- **Read Signals:** Configurable telemetry outputs shown in the right-hand panel below the current mode's circuit conditions.
 
 ### Circuit automation
 

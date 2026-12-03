@@ -99,6 +99,9 @@ local function build_platform(force, index, technology)
     force = force,
     raise_built = true
   })
+  if drive then
+    script.raise_script_revive({entity = drive, tags = {bte_warp_drive_mode = "detector"}})
+  end
   local source = platform.surface.create_entity({
     name = "electric-energy-interface",
     position = {0, 0},

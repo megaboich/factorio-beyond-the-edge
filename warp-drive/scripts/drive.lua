@@ -168,7 +168,14 @@ function Drive.normalize_record(record, entity, platform)
   for _, key in ipairs(CONDITION_KEYS) do
     record[key] = Drive.normalize_condition(record[key])
   end
-  record.detector_on = record.detector_on ~= false
+  if record.mode ~= "warp" and record.mode ~= "detector" then
+    local practical = entity.force.technologies[PRACTICAL_TECH]
+      and entity.force.technologies[PRACTICAL_TECH].researched
+    record.mode = practical and "warp" or "detector"
+  end
+  if record.detector_on == nil then
+    record.detector_on = record.mode == "detector"
+  end
   record.output_warp_enabled = record.output_warp_enabled ~= false
   record.output_warp_signal = record.output_warp_signal or WARP_LEVEL_SIGNAL
   record.output_distance_enabled = record.output_distance_enabled == true
@@ -435,6 +442,7 @@ end
 
 function Drive.serialize_settings(record)
   return {
+    bte_warp_drive_mode = record.mode,
     bte_warp_drive_activate = Drive.normalize_condition(record.activate),
     bte_warp_drive_deactivate = Drive.normalize_condition(record.deactivate),
     bte_warp_drive_detector_start = Drive.normalize_condition(record.detector_start),
@@ -479,8 +487,18 @@ function Drive.tag_blueprint(blueprint, mapping)
 end
 
 function Drive.apply_settings(record, tags)
-  if not record or not tags or tags.bte_warp_drive_activate == nil then
+  if not record or not tags then
     return false
+  end
+  local applied = false
+  if tags.bte_warp_drive_mode == "warp" or tags.bte_warp_drive_mode == "detector" then
+    if record.state ~= "warp" and record.state ~= "charging" then
+      record.mode = tags.bte_warp_drive_mode
+    end
+    applied = true
+  end
+  if tags.bte_warp_drive_activate == nil then
+    return applied
   end
   for _, key in ipairs(CONDITION_KEYS) do
     record[key] = Drive.normalize_condition(tags["bte_warp_drive_" .. key])

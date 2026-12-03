@@ -9,6 +9,7 @@ local RESEARCH_UPDATE_TICKS = 60
 
 Gui.configure({
   snapshot = Warp.snapshot,
+  set_mode = Warp.set_mode,
   engage = Warp.engage,
   disengage = Warp.disengage,
   start_detector = Warp.start_detector,
@@ -39,6 +40,10 @@ if script.active_mods["bte-warp-drive-runtime-test"] then
     stop_detector = function(platform_index)
       local record = Drive.get(platform_index)
       return record ~= nil and Warp.stop_detector(record)
+    end,
+    set_mode = function(platform_index, mode)
+      local record = Drive.get(platform_index)
+      return record ~= nil and Warp.set_mode(record, mode)
     end,
     sound_state = function(platform_index)
       local record = Drive.get(platform_index)

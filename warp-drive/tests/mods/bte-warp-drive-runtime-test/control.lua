@@ -142,6 +142,7 @@ local B_SIGNAL = {type = "virtual", name = "signal-B"}
 local function drive_tags(conditions)
   conditions = conditions or {}
   return {
+    bte_warp_drive_mode = conditions.mode or "warp",
     bte_warp_drive_activate = conditions.activate or {enabled = false},
     bte_warp_drive_deactivate = conditions.deactivate or {enabled = false},
     bte_warp_drive_detector_start = conditions.detector_start or {enabled = false},
@@ -461,7 +462,9 @@ script.on_nth_tick(10, function()
     end
     if player then
       local frame = player.gui.screen.bte_warp_drive_window
-      local tabs = find_gui_element(frame, "bte_warp_drive_tabs")
+      local mode_switch = find_gui_element(frame, "bte_warp_drive_mode_switch")
+      local warp_panel = find_gui_element(frame, "bte_warp_drive_warp_panel")
+      local detector_panel = find_gui_element(frame, "bte_warp_drive_detector_panel")
       local status_text = find_gui_element(frame, "bte_warp_drive_status_text")
       local route = find_gui_element(frame, "bte_warp_drive_route")
       local travel = find_gui_element(frame, "bte_warp_drive_travel")
@@ -471,8 +474,9 @@ script.on_nth_tick(10, function()
       local activate = find_gui_element(frame, "bte_warp_drive_detector_start_enabled")
       local deactivate = find_gui_element(frame, "bte_warp_drive_detector_stop_enabled")
       local warp_activate = find_gui_element(frame, "bte_warp_drive_activate_header")
-      local start = find_gui_element(frame, "bte_warp_drive_engage")
-      local stop = find_gui_element(frame, "bte_warp_drive_disengage")
+      local start = find_gui_element(frame, "bte_warp_drive_boost_start")
+      local stop = find_gui_element(frame, "bte_warp_drive_boost_stop")
+      local warp_controls = find_gui_element(frame, "bte_warp_drive_warp_controls")
       local boost_controls = find_gui_element(frame, "bte_warp_drive_boost_controls")
       local warp_output = find_gui_element(frame, "bte_warp_drive_output_warp_enabled")
       local distance_output = find_gui_element(frame, "bte_warp_drive_output_distance_enabled")
@@ -480,7 +484,9 @@ script.on_nth_tick(10, function()
       local speed_output = find_gui_element(frame, "bte_warp_drive_output_speed_enabled")
       local density_output = find_gui_element(frame,
         "bte_warp_drive_output_tachyon_density_enabled")
-      if not tabs or tabs.selected_tab_index ~= 2
+      if not mode_switch or mode_switch.switch_state ~= "left" or mode_switch.enabled
+        or not detector_panel or not detector_panel.visible
+        or not warp_panel or warp_panel.visible
         or not status_text or (status_text.caption[1] ~= "bte-warp-drive.header-detecting"
           and status_text.caption[1] ~= "bte-warp-drive.header-detector-no-power")
         or not route or route.caption[1] ~= "bte-warp-drive.location-transit-distance"
@@ -498,13 +504,14 @@ script.on_nth_tick(10, function()
         or deactivate.caption[1] ~= "bte-warp-drive.research-detector-stop-condition"
         or not start or start.enabled or start.caption[1] ~= "bte-warp-drive.start-detector"
         or not stop or not stop.enabled or stop.caption[1] ~= "bte-warp-drive.stop-detector"
-        or not boost_controls or boost_controls.visible
+        or not warp_controls or warp_controls.visible
+        or not boost_controls or not boost_controls.visible
         or not warp_output or warp_output.parent.visible
         or not distance_output or distance_output.parent.visible
         or not charge_output or charge_output.parent.visible
         or not speed_output or speed_output.parent.visible
         or not density_output or not density_output.parent.visible then
-        fail("research GUI did not open on the detector tab with research-mode controls")
+        fail("research GUI did not open in detector mode with research-mode controls")
       end
       local platform_record = Drive.get(platform.index)
       assert_research_gui_snapshot(frame, platform_record)
@@ -675,10 +682,10 @@ script.on_nth_tick(10, function()
         fail("confirmed circuit constant was not clamped and normalized")
       end
       Gui.handlers.on_display_changed({player_index = player.index})
-      local page = find_gui_element(settings_frame, "bte_warp_drive_warp_page")
-      local expected_height = math.max(240, math.min(440,
-        player.display_resolution.height / player.display_scale - 360))
-      if not page or page.style.maximal_height ~= expected_height then
+      local body = find_gui_element(settings_frame, "bte_warp_drive_body")
+      local expected_height = math.max(240, math.min(460,
+        player.display_resolution.height / player.display_scale - 340))
+      if not body or body.style.minimal_height ~= expected_height then
         fail("display change did not update GUI height")
       end
       local close = find_gui_element(settings_frame, "bte_warp_drive_close")
@@ -691,6 +698,11 @@ script.on_nth_tick(10, function()
       Gui.handlers.on_gui_closed({player_index = player.index, element = closed})
       if player.gui.screen.bte_warp_drive_window then
         fail("GUI-closed handler did not destroy the Warp Drive GUI")
+      end
+      player.opened = drive
+      Gui.handlers.on_player_changed_surface({player_index = player.index})
+      if player.gui.screen.bte_warp_drive_window then
+        fail("surface-change handler did not destroy the Warp Drive GUI")
       end
       player.opened = drive
       local stale = player.gui.screen.bte_warp_drive_window
@@ -853,8 +865,37 @@ script.on_nth_tick(10, function()
     platform.distance = 0.51
     platform.speed = 50 / 60
     platform.paused = false
+    -- Verify operating mode exclusivity: in detector mode warp cannot engage; switching to warp
+    -- mode stops the detector and allows engaging.
+    if not remote.call("bte-warp-drive-runtime-test", "set_mode", platform.index, "detector") then
+      fail("could not switch drive into detector mode")
+    end
+    if not remote.call("bte-warp-drive-runtime-test", "start_detector", platform.index) then
+      fail("could not start detector before mode switch check")
+    end
+    if remote.call("bte-warp-drive-runtime-test", "engage", platform.index) then
+      fail("Engage succeeded while the drive was in detector mode")
+    end
+    if not remote.call("bte-warp-drive-runtime-test", "set_mode", platform.index, "warp") then
+      fail("could not switch drive back into warp mode")
+    end
+    if charge[1].input_flow_limit ~= 0 then
+      fail("switching to warp mode did not clear detector power demand")
+    end
+    if not remote.call("bte-warp-drive-runtime-test", "set_mode", platform.index, "detector") then
+      fail("could not switch drive from warp to detector mode")
+    end
+    if sound_state(platform).detector_on then
+      fail("switching to detector mode left science boost already engaged")
+    end
+    if not remote.call("bte-warp-drive-runtime-test", "set_mode", platform.index, "warp") then
+      fail("could not switch drive back into warp mode")
+    end
     -- Engage starts charging at once; a full reserve then enters warp at the next update.
     engage(platform)
+    if remote.call("bte-warp-drive-runtime-test", "set_mode", platform.index, "detector") then
+      fail("mode switch succeeded while the drive was charging for warp")
+    end
     if sound_state(platform).state ~= "charging" then
       fail("Engage did not start charging immediately")
     end
@@ -980,13 +1021,11 @@ script.on_nth_tick(10, function()
           or engage_button.tooltip[1] ~= "bte-warp-drive.engage-blocked-warp"
           or not disengage_button or not disengage_button.enabled
           or disengage_button.caption[1] ~= "bte-warp-drive.disengage"
-          or caption("bte_warp_drive_tab_detector") ~= "bte-warp-drive.tab-boost"
+          or not visible("bte_warp_drive_warp_panel") or visible("bte_warp_drive_detector_panel")
           or visible("bte_warp_drive_warp_locked") or not visible("bte_warp_drive_requirements")
           or not visible("bte_warp_drive_field") or visible("bte_warp_drive_field_idle")
           or caption("bte_warp_drive_reserve") ~= "bte-warp-drive.charge-value"
-          or caption("bte_warp_drive_requirement_power") ~= "bte-warp-drive.field-power"
           or caption("bte_warp_drive_reserve_detail") ~= "bte-warp-drive.field-outage"
-          or caption("bte_warp_drive_warp_level") ~= "bte-warp-drive.field-warp-level"
           or caption("bte_warp_drive_requirement_acceleration") ~= "bte-warp-drive.ramp-accelerating"
           or not acceleration_icon or acceleration_icon.sprite ~= "utility/check_mark_green"
           or caption("bte_warp_drive_requirement_clearance") ~= "bte-warp-drive.requirement-clearance-clear"
@@ -997,10 +1036,9 @@ script.on_nth_tick(10, function()
           or caption("bte_warp_drive_deactivate_enabled") ~= "bte-warp-drive.deactivate-condition"
           or caption("bte_warp_drive_detector_start_enabled") ~= "bte-warp-drive.detector-start-condition"
           or not visible("bte_warp_drive_boost_controls")
-          or caption("bte_warp_drive_circuit_red_network") ~= "bte-warp-drive.circuit-network-disconnected"
           or not visible("bte_warp_drive_output_distance_enabled_row")
           or not density_signal or density_signal.elem_value.name ~= "signal-T" then
-          fail("practical GUI did not show warp in the header and the warp field on the Warp tab")
+          fail("practical GUI did not show warp in the header and the warp field in Warp mode")
         end
       end
     end
@@ -1170,7 +1208,11 @@ script.on_nth_tick(10, function()
     end
     storage.runtime_test.inactive_power_input = statistics
       and statistics.get_input_count(POWER_INTERFACE_NAME) or 0
-    -- The Tachyon Science Boost may be switched on at any time, but it waits out the lockout.
+    -- Switching to detector mode during lockout lets the Tachyon Science Boost arm and wait out
+    -- the lockout.
+    if not remote.call("bte-warp-drive-runtime-test", "set_mode", platform.index, "detector") then
+      fail("could not switch to detector mode during lockout")
+    end
     if not remote.call("bte-warp-drive-runtime-test", "start_detector", platform.index) then
       fail("Start boost was refused")
     end
@@ -1221,6 +1263,9 @@ script.on_nth_tick(10, function()
     end
     if not remote.call("bte-warp-drive-runtime-test", "stop_detector", platform.index) then
       fail("Stop boost was refused")
+    end
+    if not remote.call("bte-warp-drive-runtime-test", "set_mode", platform.index, "warp") then
+      fail("could not switch back to warp mode after lockout")
     end
     set_reserve_energy(platform, platform.weight * 100)
     engage(platform)
@@ -1486,22 +1531,6 @@ script.on_nth_tick(10, function()
       player.opened = drive
     end
   elseif phase == "circuit_and_revocation" and elapsed == 20 then
-    local player = game.players[1]
-    if player then
-      local frame = player.gui.screen.bte_warp_drive_window
-      local green_network = find_gui_element(frame, "bte_warp_drive_circuit_green_network")
-      local green_signals_frame = find_gui_element(frame, "bte_warp_drive_circuit_green_signals_frame")
-      local tooltip = green_network and green_network.tooltip
-      if type(green_network.caption) ~= "table"
-        or green_network.caption[1] ~= "bte-warp-drive.circuit-network-connected"
-        or #green_network.caption ~= 4
-        or not green_signals_frame or green_signals_frame.visible
-        or type(tooltip) ~= "table" or #tooltip ~= 2
-        or type(tooltip[2]) ~= "table"
-        or tooltip[2][1] ~= "bte-warp-drive.circuit-network-tooltip-heading" then
-        fail("empty circuit network reported a signal count")
-      end
-    end
     storage.circuit_section.set_slot(1, {
       value = {type = "virtual", name = "signal-A", quality = "normal"},
       min = 7
@@ -1513,6 +1542,7 @@ script.on_nth_tick(10, function()
     platform.distance = 0.01
     configure_conditions({detector_start = {enabled = true, first_signal = A_SIGNAL,
       comparator = ">", second_signal = B_SIGNAL}})
+    local player = game.players[1]
     if player then
       reopen_gui(player)
     end
@@ -1524,27 +1554,8 @@ script.on_nth_tick(10, function()
     if player then
       local state = find_gui_element(player.gui.screen.bte_warp_drive_window,
         "bte_warp_drive_detector_start_state")
-      local green_network = find_gui_element(player.gui.screen.bte_warp_drive_window,
-        "bte_warp_drive_circuit_green_network")
-      local green_signals_frame = find_gui_element(player.gui.screen.bte_warp_drive_window,
-        "bte_warp_drive_circuit_green_signals_frame")
-      local green_signals = find_gui_element(player.gui.screen.bte_warp_drive_window,
-        "bte_warp_drive_circuit_green_signals")
-      local tooltip = green_network and green_network.tooltip
-      local signal_text = tooltip and tooltip[#tooltip]
       if not state or state.sprite ~= "utility/status_working"
-        or type(state.tooltip) ~= "table" or state.tooltip[1] ~= "bte-warp-drive.condition-true"
-        or type(green_network.caption) ~= "table"
-        or green_network.caption[1] ~= "bte-warp-drive.circuit-network-connected-signals"
-        or green_network.caption[4] ~= 1 or green_network.caption[5] < 2
-        or not green_signals_frame or not green_signals_frame.visible
-        or not green_signals or #green_signals.children < 2
-        or type(tooltip) ~= "table" or tooltip[1] ~= ""
-        or type(tooltip[2]) ~= "table"
-        or tooltip[2][1] ~= "bte-warp-drive.circuit-network-tooltip-heading-signals"
-        or tooltip[2][5] < 2
-        or type(signal_text) ~= "string"
-        or not string.find(signal_text, "[virtual-signal=signal-A]", 1, true) then
+        or type(state.tooltip) ~= "table" or state.tooltip[1] ~= "bte-warp-drive.condition-true" then
         fail("signal-to-signal circuit condition A > B was not shown as satisfied")
       end
     end
@@ -1571,7 +1582,7 @@ script.on_nth_tick(10, function()
       local second = find_gui_element(frame, "bte_warp_drive_detector_stop_second_signal")
       local threshold = find_gui_element(frame, "bte_warp_drive_detector_stop_constant")
       local state = find_gui_element(frame, "bte_warp_drive_detector_stop_state")
-      local start = find_gui_element(frame, "bte_warp_drive_engage")
+      local start = find_gui_element(frame, "bte_warp_drive_boost_start")
       if first.elem_value.name ~= "signal-A" or comparator.selected_index ~= 2
         or second.elem_value ~= nil or not threshold.visible or threshold.text ~= "8"
         or not state or state.sprite ~= "utility/status_working"

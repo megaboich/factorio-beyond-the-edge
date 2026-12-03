@@ -846,22 +846,34 @@ local function reset_preparation(record, charge_buffer, reason)
   end
 end
 
+-- Effective operating mode of a drive: before Practical research the drive can only run as a
+-- tachyon detector; after it, the player chooses between "detector" (science boost) and "warp".
+local function effective_mode(record)
+  local entity = record and record.entity
+  if not entity or not entity.valid or not practical_researched(entity.force) then
+    return "detector"
+  end
+  return record.mode == "detector" and "detector" or "warp"
+end
+
 -- Not engaged: the reserve stays empty, and the power interface serves the Tachyon Science Boost
--- detector while it is switched on.
+-- detector only while the drive is in detector mode and switched on.
 local function update_idle(record, charge_buffer)
   reset_charge_sound(record)
   Drive.destroy_support(record)
   set_reserve(record, 0)
   record.support_power = 0
   record.support_demand_watts = nil
-  update_detector_latch(record)
-  if record.detector_on then
-    update_detector(record, charge_buffer)
-    record.state = record.detector_power_ratio > 0.01 and "detecting" or "idle"
-  else
-    stop_detector(record, charge_buffer)
-    record.state = "idle"
+  if effective_mode(record) == "detector" then
+    update_detector_latch(record)
+    if record.detector_on then
+      update_detector(record, charge_buffer)
+      record.state = record.detector_power_ratio > 0.01 and "detecting" or "idle"
+      return
+    end
   end
+  stop_detector(record, charge_buffer)
+  record.state = "idle"
 end
 
 -- Engaging pauses the detector. Its last sample is discarded, so detector energy delivered before
@@ -880,7 +892,7 @@ end
 local function update_idle_or_charging(record, platform, direction, charge_buffer)
   local deactivate = deactivate_requested(record)
   if record.state ~= "charging" then
-    if deactivate or not activate_requested(record)
+    if effective_mode(record) ~= "warp" or deactivate or not activate_requested(record)
         or not prerequisites_met(record, platform, direction) then
       update_idle(record, charge_buffer)
       return
@@ -1109,8 +1121,13 @@ function Warp.snapshot(record)
     engage_blocker = Warp.engage_blocker(record, platform)
     disengage_blocker = record.state ~= "warp" and record.state ~= "charging" and "idle" or nil
   end
+  local mode = effective_mode(record)
+  local mode_switch_blocker = not practical and "locked"
+    or ((record.state == "warp" or record.state == "charging") and "engaged" or nil)
   return {
     practical = practical,
+    mode = mode,
+    mode_switch_blocker = mode_switch_blocker,
     location = platform.space_location,
     route_from = route_from,
     route_to = route_to,
@@ -1162,6 +1179,8 @@ function Warp.engage_blocker(record, platform)
     return "warp"
   elseif record.state == "charging" then
     return "charging"
+  elseif effective_mode(record) ~= "warp" then
+    return "mode"
   elseif record.power_mode ~= "practical" then
     return "locked"
   elseif deactivate_requested(record) then
@@ -1178,9 +1197,42 @@ function Warp.engage_blocker(record, platform)
   return nil
 end
 
+--- Switches the drive's operating mode between "detector" and "warp". Blocked before Practical
+-- research (for "warp") and while charging or in warp. Returns whether the mode changed.
+function Warp.set_mode(record, mode)
+  local entity = record and record.entity
+  if not entity or not entity.valid or (mode ~= "warp" and mode ~= "detector") then
+    return false
+  end
+  if mode == "warp" and not practical_researched(entity.force) then
+    return false
+  end
+  if record.state == "warp" or record.state == "charging" then
+    return false
+  end
+  if record.mode == mode then
+    return false
+  end
+  record.mode = mode
+  record.detector_on = false
+  if mode == "warp" then
+    local power = Drive.ensure_power(record)
+    stop_detector(record, power)
+    if record.state == "detecting" then
+      record.state = "idle"
+      Visuals.update(record, 0)
+    end
+  else
+    -- Wake so an active start-boost circuit condition can engage the detector on the next update.
+    Drive.wake(record)
+  end
+  return true
+end
+
 --- The Start buttons: latch the detector on for the next update. Returns whether it changed.
 function Warp.start_detector(record)
-  if record.detector_on or condition_true(record, record.detector_stop) then
+  if effective_mode(record) ~= "detector" or record.detector_on
+      or condition_true(record, record.detector_stop) then
     return false
   end
   record.detector_on = true
