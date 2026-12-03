@@ -42,6 +42,9 @@ add_recipe({
   always_show_made_in = true
 })
 
+-- Process recipes set hide_from_signal_gui = false so they appear in circuit signal pickers
+-- (for example, Set recipe on Crushers, Cryogenic Plants, and Growth Facilities). When left unset,
+-- Factorio hides any recipe whose icon or base icon layer matches an existing item or fluid.
 add_recipe({
   type = "recipe",
   name = "bte-metallic-asteroid-crushing-stone-focused",
@@ -63,7 +66,8 @@ add_recipe({
   subgroup = "space-crushing",
   order = "z[bte]-a[metallic]-a[stone]",
   allow_productivity = true,
-  always_show_made_in = true
+  always_show_made_in = true,
+  hide_from_signal_gui = false
 })
 
 add_recipe({
@@ -85,7 +89,8 @@ add_recipe({
   subgroup = "space-crushing",
   order = "z[bte]-b[carbonic]-a[stone]",
   allow_productivity = true,
-  always_show_made_in = true
+  always_show_made_in = true,
+  hide_from_signal_gui = false
 })
 
 add_recipe({
@@ -107,7 +112,8 @@ add_recipe({
   subgroup = "space-crushing",
   order = "z[bte]-c[oxide]-a[stone]",
   allow_productivity = true,
-  always_show_made_in = true
+  always_show_made_in = true,
+  hide_from_signal_gui = false
 })
 
 add_recipe({
@@ -134,7 +140,8 @@ add_recipe({
   subgroup = "space-crushing",
   order = "z[bte]-a[metallic]-b[flurolite]",
   allow_productivity = true,
-  always_show_made_in = true
+  always_show_made_in = true,
+  hide_from_signal_gui = false
 })
 
 add_recipe({
@@ -159,7 +166,8 @@ add_recipe({
   subgroup = "space-crushing",
   order = "z[bte]-b[carbonic]-b[flurolite]",
   allow_productivity = true,
-  always_show_made_in = true
+  always_show_made_in = true,
+  hide_from_signal_gui = false
 })
 
 add_recipe({
@@ -184,7 +192,8 @@ add_recipe({
   subgroup = "space-crushing",
   order = "z[bte]-c[oxide]-b[flurolite]",
   allow_productivity = true,
-  always_show_made_in = true
+  always_show_made_in = true,
+  hide_from_signal_gui = false
 })
 
 add_recipe({
@@ -211,7 +220,8 @@ add_recipe({
   subgroup = "space-crushing",
   order = "z[bte]-d[promethium]-a[shattered-synthesis]",
   allow_productivity = true,
-  always_show_made_in = true
+  always_show_made_in = true,
+  hide_from_signal_gui = false
 })
 
 local yumako_ingredients = {item("nutrients", 25), fluid("water", 500), fluid("steam", 250), item("yumako-seed", 1), item("calcite", 5), item("carbon", 10)}
@@ -229,7 +239,8 @@ add_recipe({
   subgroup = "agriculture-processes",
   order = "z[bte]-a[yumako]",
   allow_productivity = true,
-  always_show_made_in = true
+  always_show_made_in = true,
+  hide_from_signal_gui = false
 })
 
 local jellynut_ingredients = {item("nutrients", 25), fluid("water", 500), fluid("steam", 250), item("jellynut-seed", 1), item("calcite", 5), item("carbon", 10)}
@@ -247,7 +258,8 @@ add_recipe({
   subgroup = "agriculture-processes",
   order = "z[bte]-b[jellynut]",
   allow_productivity = true,
-  always_show_made_in = true
+  always_show_made_in = true,
+  hide_from_signal_gui = false
 })
 
 local biter_egg_ingredients = {item("nutrients", 50), item("bioflux", 5), fluid("water", 500), fluid("steam", 250), item("biter-egg", 1), item("calcite", 5), item("carbon", 10)}
@@ -265,7 +277,8 @@ add_recipe({
   subgroup = "agriculture-processes",
   order = "z[bte]-c[biter-egg]",
   allow_productivity = true,
-  always_show_made_in = true
+  always_show_made_in = true,
+  hide_from_signal_gui = false
 })
 
 local pentapod_egg_ingredients = {item("nutrients", 50), item("bioflux", 5), fluid("water", 500), fluid("steam", 250), item("pentapod-egg", 1), item("calcite", 5), item("carbon", 10)}
@@ -283,7 +296,8 @@ add_recipe({
   subgroup = "agriculture-processes",
   order = "z[bte]-d[pentapod-egg]",
   allow_productivity = true,
-  always_show_made_in = true
+  always_show_made_in = true,
+  hide_from_signal_gui = false
 })
 
 local ammonia_results = {}
@@ -311,7 +325,8 @@ if ammonia_results[1] then
     subgroup = "space-processing",
     order = "z[bte]-a[ammonia-extraction]",
     allow_productivity = true,
-    always_show_made_in = true
+    always_show_made_in = true,
+    hide_from_signal_gui = false
   })
 end
 
@@ -334,7 +349,8 @@ add_recipe({
   subgroup = "space-processing",
   order = "z[bte]-b[lithium-focused]",
   allow_productivity = true,
-  always_show_made_in = true
+  always_show_made_in = true,
+  hide_from_signal_gui = false
 })
 
 add_recipe({
@@ -356,5 +372,6 @@ add_recipe({
   subgroup = "space-processing",
   order = "z[bte]-c[fluorine-focused]",
   allow_productivity = true,
-  always_show_made_in = true
+  always_show_made_in = true,
+  hide_from_signal_gui = false
 })

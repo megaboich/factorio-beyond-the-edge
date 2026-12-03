@@ -74,6 +74,15 @@ def check_recipes(t):
         t.check(f"recipe {name} preserves products in machine output",
                 recipe.get("preserve_products_in_machine_output"), True)
 
+    process_recipes = [
+        *STONE_FOCUSED, *FLUROLITE_FOCUSED, "bte-shattered-synthesis",
+        "bte-ammonia-extraction", "bte-lithium-focused-condensation",
+        "bte-fluorine-focused-condensation", *GROWTH_RECIPES,
+    ]
+    for name in process_recipes:
+        recipe = t.raw["recipe"].get(name, {})
+        t.check(f"recipe {name} shown in signal GUI", recipe.get("hide_from_signal_gui"), False)
+
 
 def check_growth_facility(t):
     machine = t.prototype("assembling-machine", "bte-growth-facility")
