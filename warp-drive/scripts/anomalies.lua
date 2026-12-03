@@ -1,23 +1,35 @@
--- Subspace anomalies: large pastel clouds drifting behind the ship while warp holds.
+-- Subspace anomalies: large pastel clouds drifting continuously past the ship while warp holds.
 --
--- They are background, independent of the lightning: LuaRendering animations on the "under-tiles"
--- layer, so the platform deck hides them and they show only in open space. Each anomaly draws two
--- cloud shapes from the warp-field anomaly sheet around one drifting centre. Every tick moves it
--- south at 1/20th of the subspace streak speed, scaled by the active warp level; every 10-tick
--- update swells or shrinks it, turns each shape, crossfades between the shapes so its form
--- changes, and shifts its hue, in steps too small to see, and it fades in and out over its life.
--- The whole field fades in at warp entry and out after exit.
+-- Every anomaly drifts continuously from bounds.top to bounds.bottom across one unified field.
+-- While north of `platform_top - FRONT_CLEARANCE` (covering the asteroid spawn line at
+-- `platform_top - 72`), it draws with normal alpha blending (`bte-warp-drive-anomaly-front`) on
+-- "explosion" (above asteroids, below "projectile" streaks and "smoke" shockwaves) so engine-
+-- spawned asteroids are veiled instead of backlit. As it crosses south toward the ship, its
+-- LuaRenderObject switches in place (same position, shape, scale, orientation, and colour) to
+-- additive `bte-warp-drive-anomaly` on "under-tiles" so it glides seamlessly beneath the deck.
 --
--- State lives in record.anomalies. Each render object also expires on its own shortly after its
--- anomaly would end, so objects outlive a removed drive by at most one anomaly lifetime.
+-- Each anomaly is one LuaRendering animation from the 6-shape warp-field anomaly sheet. Movement
+-- is staggered across odd and even ticks (30 Hz per cloud, flat per-tick cost) and posing is
+-- staggered across alternating 10-tick updates (3 Hz fade/hue, 1 Hz scale/spin) so large ships
+-- stay light on UPS. State lives in record.anomalies; each render object also expires on its own
+-- shortly after its anomaly would end.
 local Anomalies = {}
 
 local ANIMATION = "bte-warp-drive-anomaly"
+local FRONT_ANIMATION = "bte-warp-drive-anomaly-front"
 -- Frames of the anomaly sheet (tools/sprites/models/warp-field.js), each a separate shape.
 local SHAPES = 6
 local LAYER = "under-tiles"
+-- Above asteroids and objects, below subspace streaks ("projectile") and shockwaves ("smoke").
+local FRONT_LAYER = "explosion"
+-- Distance north of the platform's leading edge where drifting clouds switch from foreground
+-- ("explosion", normal blend) to background ("under-tiles", additive blend) before reaching the
+-- deck, while staying well south of the asteroid spawn line (~72 tiles north of platform_top).
+local FRONT_CLEARANCE = 34
+local EDGE_FADE = 18
+local FALLBACK_MARGIN = 128
 local TILES_PER_ANOMALY = 36 * 36
--- Each anomaly costs two render objects; very large ships stop here.
+-- Very large ships cap here.
 local MAX_ANOMALIES = 250
 local LIFE_MIN = 30 * 60
 local LIFE_MAX = 60 * 60
@@ -35,7 +47,7 @@ local SCALE_MAX = 11
 -- Turns per tick, at most one turn in about seven minutes.
 local SPIN = 1 / 25000
 local SATURATION = 0.45
-local BRIGHTNESS = 0.5
+local BRIGHTNESS = 0.55
 
 local function smoothstep(x)
   x = math.max(0, math.min(1, x))
@@ -50,7 +62,7 @@ end
 local TARGET = {0, 0}
 local COLOR = {0, 0, 0, 0}
 
--- A pastel colour of `hue` (0 to 1, wrapping), premultiplied by `alpha` for additive drawing.
+-- A pastel colour of `hue` (0 to 1, wrapping), premultiplied by `alpha`.
 local function pastel(hue, alpha)
   local h = (hue % 1) * 6
   local i = math.floor(h)
@@ -67,29 +79,44 @@ local function pastel(hue, alpha)
   return COLOR
 end
 
--- Flattens legacy `anomaly.layers` records from older saves so the hot per-tick loop indexes fields directly.
+-- Upgrades legacy dual-layer anomaly records from older saves by dropping the second layer.
 local function upgrade_anomaly(anomaly)
   local layers = anomaly.layers
   if layers then
     local l1, l2 = layers[1], layers[2]
-    anomaly.dx1, anomaly.dy1, anomaly.s1, anomaly.t1, anomaly.sp1, anomaly.obj1 =
-      l1.dx, l1.dy, l1.stretch, l1.turn, l1.spin, l1.object
-    anomaly.dx2, anomaly.dy2, anomaly.s2, anomaly.t2, anomaly.sp2, anomaly.obj2 =
-      l2.dx, l2.dy, l2.stretch, l2.turn, l2.spin, l2.object
+    anomaly.s1, anomaly.t1, anomaly.sp1, anomaly.obj1 = l1.stretch, l1.turn, l1.spin, l1.object
+    if l2 and l2.object and l2.object.valid then
+      l2.object.destroy()
+    end
     anomaly.layers = nil
+  elseif anomaly.obj2 then
+    if anomaly.obj2.valid then
+      anomaly.obj2.destroy()
+    end
+    anomaly.obj2 = nil
   end
 end
 
 local function destroy_anomaly(anomaly)
-  if anomaly.layers then
+  if anomaly.layers or anomaly.obj2 then
     upgrade_anomaly(anomaly)
   end
   if anomaly.obj1 and anomaly.obj1.valid then
     anomaly.obj1.destroy()
   end
-  if anomaly.obj2 and anomaly.obj2.valid then
-    anomaly.obj2.destroy()
+end
+
+local function split_line(bounds)
+  local platform_top = bounds.platform_top or (bounds.top + FALLBACK_MARGIN)
+  return math.max(bounds.top, math.min(bounds.bottom, platform_top - FRONT_CLEARANCE))
+end
+
+-- Smoothly fades clouds near the far outer top and bottom bounds so vertical wrapping is invisible.
+local function edge_fade(y, bounds)
+  if not bounds then
+    return 1
   end
+  return smoothstep((y - bounds.top) / EDGE_FADE) * smoothstep((bounds.bottom - y) / EDGE_FADE)
 end
 
 -- Draws one anomaly at a random place in `bounds`. The first fill starts each part-way through
@@ -101,14 +128,13 @@ local function spawn(surface, bounds, pre_aged)
   local speed = DRIFT * math.sqrt(math.random())
   local x = between(bounds.left, bounds.right)
   local y = between(bounds.top, bounds.bottom)
-  local first = math.random(SHAPES)
-  local second = (first + math.random(SHAPES - 1) - 1) % SHAPES + 1
-  local dx1, dy1 = between(-6, 6), between(-6, 6)
-  local dx2, dy2 = between(-6, 6), between(-6, 6)
+  local front = y <= split_line(bounds)
+  local shape = math.random(SHAPES)
   local ttl = life - age + FIELD_FADE_TICKS
   return {
     born = game.tick - age,
     life = life,
+    front = front,
     x = x,
     y = y,
     vx = speed * math.cos(angle),
@@ -117,28 +143,16 @@ local function spawn(surface, bounds, pre_aged)
     scale_to = between(SCALE_MIN, SCALE_MAX),
     hue_from = math.random(),
     hue_shift = between(-0.25, 0.25),
-    morph_phase = math.random() * 2 * math.pi,
-    -- Radians per tick: the two shapes trade places every 10 to 25 seconds.
-    morph_rate = math.pi / math.random(600, 1500),
-    dx1 = dx1, dy1 = dy1, s1 = between(0.75, 1.3), t1 = math.random(), sp1 = between(-SPIN, SPIN),
+    s1 = between(0.75, 1.3),
+    t1 = math.random(),
+    sp1 = between(-SPIN, SPIN),
     obj1 = rendering.draw_animation({
-      animation = ANIMATION,
+      animation = front and FRONT_ANIMATION or ANIMATION,
       animation_speed = 0,
-      animation_offset = first - 1,
+      animation_offset = shape - 1,
       surface = surface,
-      target = {x + dx1, y + dy1},
-      render_layer = LAYER,
-      tint = {0, 0, 0, 0},
-      time_to_live = ttl
-    }),
-    dx2 = dx2, dy2 = dy2, s2 = between(0.75, 1.3), t2 = math.random(), sp2 = between(-SPIN, SPIN),
-    obj2 = rendering.draw_animation({
-      animation = ANIMATION,
-      animation_speed = 0,
-      animation_offset = second - 1,
-      surface = surface,
-      target = {x + dx2, y + dy2},
-      render_layer = LAYER,
+      target = {x, y},
+      render_layer = front and FRONT_LAYER or LAYER,
       tint = {0, 0, 0, 0},
       time_to_live = ttl
     })
@@ -146,32 +160,25 @@ local function spawn(surface, bounds, pre_aged)
 end
 
 -- Scales, turns, recolours, and fades one anomaly for `now`. Positions are already updated by
--- Anomalies.tick; slow sub-degree spin and scale changes update every 30 ticks.
-local function pose(anomaly, field, now)
+-- Anomalies.tick; slow sub-degree spin and scale changes update every 60 ticks.
+local function pose(anomaly, field, now, bounds)
   local age = now - anomaly.born
   local progress = age / anomaly.life
-  local fade = smoothstep(progress / FADE) * smoothstep((1 - progress) / FADE) * field * BRIGHTNESS
+  local fade = smoothstep(progress / FADE) * smoothstep((1 - progress) / FADE)
+    * edge_fade(anomaly.y, bounds) * field * BRIGHTNESS
   local hue = anomaly.hue_from + anomaly.hue_shift * progress
-  local morph = 0.5 + 0.5 * math.cos(anomaly.morph_phase + anomaly.morph_rate * age)
-  local obj1, obj2 = anomaly.obj1, anomaly.obj2
-  if not anomaly.posed_at or now - anomaly.posed_at >= 30 then
+  local obj1 = anomaly.obj1
+  if not anomaly.posed_at or now - anomaly.posed_at >= 60 then
     anomaly.posed_at = now
     local scale = anomaly.scale_from + (anomaly.scale_to - anomaly.scale_from) * smoothstep(progress)
-    local s1, s2 = anomaly.s1, anomaly.s2
+    local s1 = anomaly.s1
     obj1.x_scale = scale * s1
     obj1.y_scale = scale / s1
     obj1.orientation = (anomaly.t1 + anomaly.sp1 * age) % 1
-    obj2.x_scale = scale * s2
-    obj2.y_scale = scale / s2
-    obj2.orientation = (anomaly.t2 + anomaly.sp2 * age) % 1
   end
-  -- Each shape keeps some presence, so the anomaly never thins to one half.
-  local a1 = fade * (0.3 + 0.7 * morph)
-  local a2 = fade * (1 - 0.7 * morph)
-  if not anomaly.a1 or math.abs(a1 - anomaly.a1) > 0.003 or math.abs(a2 - anomaly.a2) > 0.003 then
-    anomaly.a1, anomaly.a2 = a1, a2
-    obj1.color = pastel(hue, a1)
-    obj2.color = pastel(hue + 0.08, a2)
+  if not anomaly.a1 or math.abs(fade - anomaly.a1) > 0.003 then
+    anomaly.a1 = fade
+    obj1.color = pastel(hue, fade)
   end
 end
 
@@ -204,8 +211,9 @@ local function surface_viewed(surface, platform_index)
   return false
 end
 
---- Advances anomaly positions every tick so clouds glide smoothly southward at a speed proportional
--- to the active warp level, wrapping inside the off-screen effect margin.
+--- Advances anomaly positions southward at a speed proportional to the active warp level,
+-- staggered across odd and even ticks (30 Hz per cloud) to halve per-tick LuaRendering writes,
+-- and switches each cloud's render layer in place as it crosses ahead of the platform deck.
 function Anomalies.tick(record, force_sync)
   local anomalies = record.anomalies
   if not anomalies then
@@ -226,13 +234,18 @@ function Anomalies.tick(record, force_sync)
   local right = bounds and bounds.right or 0
   local top = bounds and bounds.top or 0
   local bottom = bounds and bounds.bottom or 0
+  local split_y = bounds and split_line(bounds) or top
   local width = right - left
   local height = bottom - top
-  local step = dt * math.max(1, record.warp_level or 1)
+  local level = math.max(1, record.warp_level or 1)
+  local staggered = (not force_sync) and dt == 1
+  local start = staggered and ((tick % 2) + 1) or 1
+  local stride = staggered and 2 or 1
+  local step = (staggered and 2 or dt) * level
   local target = TARGET
-  for index = 1, #anomalies do
+  for index = start, #anomalies, stride do
     local anomaly = anomalies[index]
-    if anomaly.layers then
+    if anomaly.layers or anomaly.obj2 then
       upgrade_anomaly(anomaly)
     end
     local vy = anomaly.vy
@@ -251,13 +264,14 @@ function Anomalies.tick(record, force_sync)
     anomaly.x, anomaly.y = x, y
     local obj1 = anomaly.obj1
     if obj1.valid then
-      target[1], target[2] = x + anomaly.dx1, y + anomaly.dy1
+      local want_front = y <= split_y
+      if want_front ~= anomaly.front then
+        anomaly.front = want_front
+        obj1.animation = want_front and FRONT_ANIMATION or ANIMATION
+        obj1.render_layer = want_front and FRONT_LAYER or LAYER
+      end
+      target[1], target[2] = x, y
       obj1.target = target
-    end
-    local obj2 = anomaly.obj2
-    if obj2.valid then
-      target[1], target[2] = x + anomaly.dx2, y + anomaly.dy2
-      obj2.target = target
     end
   end
 end
@@ -268,6 +282,7 @@ function Anomalies.update(record, surface, bounds, active)
   if bounds then
     record.anomaly_bounds = bounds
   end
+  local active_bounds = bounds or record.anomaly_bounds
   local field
   if active and bounds then
     record.anomaly_field_until = nil
@@ -294,10 +309,10 @@ function Anomalies.update(record, surface, bounds, active)
   end
   for index = #anomalies, 1, -1 do
     local anomaly = anomalies[index]
-    if anomaly.layers then
+    if anomaly.layers or anomaly.obj2 then
       upgrade_anomaly(anomaly)
     end
-    local valid = anomaly.obj1.valid and anomaly.obj2.valid
+    local valid = anomaly.obj1 and anomaly.obj1.valid
     if not valid or tick - anomaly.born >= anomaly.life then
       destroy_anomaly(anomaly)
       table.remove(anomalies, index)
@@ -313,14 +328,20 @@ function Anomalies.update(record, surface, bounds, active)
   end
   if surface_viewed(surface, record.platform_index) then
     Anomalies.tick(record, true)
-    for index = 1, #anomalies do
-      pose(anomalies[index], field, tick)
+    -- Stagger pose across alternating 10-tick updates (3 Hz per cloud), while always posing
+    -- newly spawned anomalies immediately so they appear scaled and tinted on their first frame.
+    local parity = (math.floor(tick / 10) % 2) + 1
+    for index = parity, spawned_from - 1, 2 do
+      pose(anomalies[index], field, tick, active_bounds)
+    end
+    for index = spawned_from, #anomalies do
+      pose(anomalies[index], field, tick, active_bounds)
     end
   else
     -- Pose newly created anomalies once so switching Remote View onto an in-flight platform shows
     -- scaled, tinted clouds on the very first frame.
     for index = spawned_from, #anomalies do
-      pose(anomalies[index], field, tick)
+      pose(anomalies[index], field, tick, active_bounds)
     end
   end
 end

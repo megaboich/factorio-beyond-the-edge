@@ -60,10 +60,14 @@ def check(t):
         t.check("Warp streak rows", sorted({p.get("y") for p in pictures}), [0, height, 2 * height, 3 * height])
         t.check("Warp streak flight", [streak.get("life_time"), streak.get("vertical_acceleration")], [120, 0])
 
-    # Background anomalies pick one of six shapes per layer.
+    # Background and front-row anomalies pick one of six shapes per layer.
     anomaly = t.prototype("animation", "bte-warp-drive-anomaly")
     if anomaly is not None:
         t.check("Warp anomaly shapes", anomaly["layers"][0].get("frame_count"), 6)
+    anomaly_front = t.prototype("animation", "bte-warp-drive-anomaly-front")
+    if anomaly_front is not None:
+        t.check("Warp front anomaly shapes", anomaly_front["layers"][0].get("frame_count"), 6)
+        t.check("Warp front anomaly blend mode", anomaly_front["layers"][0].get("blend_mode", "normal"), "normal")
 
     # Activation shockwaves are one ring sheet that scripts/shockwaves.lua scales and tints; the
     # trivial smoke it replaced is gone.

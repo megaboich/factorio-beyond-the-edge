@@ -311,6 +311,17 @@ local anomaly = {
   layers = {field_layer("anomaly", {frame_count = 6})}
 }
 
+-- Foreground anomalies for the front strip ahead of the platform: same six shapes with normal
+-- alpha blending so they veil newly engine-spawned asteroids instead of backlighting them.
+local anomaly_front = {
+  type = "animation",
+  name = "bte-warp-drive-anomaly-front",
+  layers = {util.sprite_load("__bte-warp-drive__/graphics/entity/warp-field/warp-field-anomaly", {
+    frame_count = 6,
+    scale = 0.5
+  })}
+}
+
 -- Subspace streaks: particles, so the engine moves them smoothly every tick. scripts/warp.lua
 -- spawns them heading south with their head (the sheet's south end) leading. Each variation is
 -- one of the four shapes (one row of eight frames that fades in, then holds, played once over the
@@ -348,7 +359,7 @@ local streak = {
   draw_shadow_when_on_ground = false
 }
 
-local field_effects = {warp_lightning, anomaly, streak}
+local field_effects = {warp_lightning, anomaly, anomaly_front, streak}
 
 -- The activation shockwave carried across the ship: one ring, 7 tiles in radius at scale 1, that
 -- scripts/shockwaves.lua draws with LuaRendering, tints, and grows and fades every tick.
