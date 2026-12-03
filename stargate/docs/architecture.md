@@ -53,7 +53,7 @@ To let characters walk freely across the concrete basin while blocking movement 
 
 ## 3D model notes
 
-All Stargate sprites (`construction-site`, `assembling-1..5`, `stargate`, `remnants`, icons, and map markers) are rendered from `tools/sprites/lib/stargate-parts.js` and `models/stargate*.js` (commands in [`AGENTS.md`](../../AGENTS.md#generated-assets); interactive layer/audio preview in `tools/sprites/stargate-showcase.html`). Vertical structures apply a subtle inward `lean()` above `y = 0` so side faces remain readable under orthographic projection, and concrete basin tiles sample vanilla `refined-concrete.png` via `FACTORIO_DATA`.
+All Stargate sprites (`construction-site`, `assembling-1..5`, `stargate`, `remnants`, icons, and map markers) are rendered from `tools/sprites/lib/stargate-parts.js` and `models/stargate*.js` (commands in [`docs/dev/generated-assets.md`](../../docs/dev/generated-assets.md); interactive layer/audio preview in `tools/sprites/stargate-showcase.html`). Vertical structures apply a subtle inward `lean()` above `y = 0` so side faces remain readable under orthographic projection, and concrete basin tiles sample vanilla `refined-concrete.png` via `FACTORIO_DATA`.
 
 ### Blender final renders
 

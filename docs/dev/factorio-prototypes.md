@@ -1,0 +1,58 @@
+# Factorio 2.1 Prototypes and Data Stage
+
+Cross-mod rules and engine traps for Factorio 2.1 `data.lua` and `data-final-fixes.lua` files. Each quirk records how it was established.
+
+## Recipe and Item Rules
+
+- **Recipe categories:** Recipes use `categories = {"..."}`, not the older `category` field.
+- **Probabilistic products:** Use `independent_probability`, not the older `probability` field.
+- **Productivity:** Set `allow_productivity = true` explicitly on production recipes intended to support productivity modules.
+- **Multi-output recipe icons:** Multi-output recipes need an explicit `icon`, `icons`, or `main_product`. Keep explicit layered `icons` for multi-output recipes and use `main_product` for ordinary single-output recipes.
+- **Signal panel visibility (`hide_from_signal_gui`):** When `hide_from_signal_gui` is unset, Factorio defaults it to `true` whenever a recipe's icon (or the first layer of `icons`) matches an existing item, fluid, or virtual signal. Process recipes that should appear in circuit signal pickers must set `hide_from_signal_gui = false` explicitly (established via `--dump-data` and in-game circuit signal panel verification on Space Lab).
+- **Item-like prototype types:** `type = "item"` ingredients and results may refer to item-like prototype types. Yumako, Jellynut, and Bioflux are `capsule` prototypes, so prototype guards must not check only `data.raw.item`.
+- **Science packs:** Science packs are `item` prototypes on this installation. Helper code checks `data.raw.item` before `data.raw.tool`.
+- **Sound definitions:** Use explicit sound definitions rather than undefined globals such as `sounds.machine_open` or `sounds.machine_close`.
+- **Runtime tinting:** Tinting is multiplicative. Strongly colored source sprites may not tint to the requested hue. Prefer neutral source art for colorized icons and glow masks.
+
+## Locale, Alerts, and Freezing
+
+- **Recycling recipe locale keys:** An auto-generated recycling recipe names its item through `entity-name.<item name>`. An item whose `place_result` has a different name still needs that key, or the recycling recipe displays "Unknown key" (found as a prototype-locale test failure).
+- **Localised string parameter limit:** A localised string takes at most 20 parameters. A tooltip listing many lines must nest each line in its own sub-list (`stargate/data-final-fixes.lua`).
+- **Frozen alerts and entity types:** The frozen icon is an alert icon placed by `alert_icon_shift` and hidden by `alert_icon_scale = 0`. `icon_draw_specification` moves only alt-mode icons. Only machine types freeze: chests, accumulators, electric energy interfaces, and simple entities never freeze, even when `heating_energy` is set (headless probe on Aquilo).
+
+## Prototype Organization and Validation
+
+- Keep prototype code in feature-sized files. Duplicate constants across data and runtime stages when sharing them would couple incompatible Factorio load phases.
+- Validate resolved `data.raw`. Source inspection alone does not catch prototype normalization or changes from other installed mods.
+
+### Manual `--dump-data` Inspection
+
+For fields that `./tests/run-prototype-tests.sh` does not cover, or to check interaction with other installed mods, dump with the standalone Factorio installation:
+
+```sh
+"/Applications/factorio.app/Contents/MacOS/factorio" \
+  --mod-directory "$HOME/Library/Application Support/factorio/mods" \
+  --dump-data
+```
+
+Fall back to the Steam binary when needed:
+
+```sh
+"$HOME/Library/Application Support/Steam/steamapps/common/Factorio/factorio.app/Contents/MacOS/factorio" \
+  --mod-directory "$HOME/Library/Application Support/factorio/mods" \
+  --dump-data
+```
+
+The dump is written to `~/Library/Application Support/factorio/script-output/data-raw-dump.json`. When inspecting manually:
+
+1. Build the changed mods with `./make.sh`.
+2. Confirm the log loads each changed mod's `data.lua` (and `data-final-fixes.lua` when present) at its current version and exits without error.
+3. Assert the exact resolved fields changed by the task that automated prototype tests do not cover, such as icons, module effects, productivity, fluid box details, sounds, and graphics.
+4. Note any unrelated user mods loaded from the shared mod directory because they can alter resolved prototypes.
+
+## Mod-Specific Prototype Constraints
+
+- **Space Lab:** Load science-pack surface overrides through `data-final-fixes.lua` so they run after other data-stage changes, and mutate existing vanilla recipes rather than adding duplicates. Each growth recipe owns one of the four `crafting_machine_tint` channels, so a new growth recipe needs a free channel ([`spacelab/docs/growth-facility.md`](../../spacelab/docs/growth-facility.md)).
+- **Warp Drive:** State overlay frame counts are duplicated in `warp-drive/prototypes/entities.lua` and `warp-drive/scripts/visuals.lua`, and the circuit wire points follow the 3D model's terminal. Change them together ([`warp-drive/docs/architecture.md`](../../warp-drive/docs/architecture.md)).
+- **Stargate:** The construction bill is written only in `stargate/prototypes/construction.lua` (mirrored by `stargate/README.md` and `stargate/tests/prototypes.py`), and every bulk amount is a whole number of stacks so a delivery cannot overshoot. The gate's 14x14 footprint is offset so its centre is its position plus `(1, 1)` (`CENTER`), and every sprite shift follows the boxes. The complete body and ramp draw under the back veil and travellers; only the upper arch and front veil draw above travellers. Each lamp belongs to one neutral glow mask tinted cyan or red. Power figures live in the `bte-stargate-power` mod-data ([`stargate/docs/architecture.md`](../../stargate/docs/architecture.md), [`docs/power.md`](../power.md)).
+- **Round geometry foreshortening:** Round parts of the Growth Facility and Warp Drive are squashed front to back by `ROUND_DEPTH = 0.78`; see [`docs/dev/generated-assets.md`](generated-assets.md#round-geometry-foreshortening).

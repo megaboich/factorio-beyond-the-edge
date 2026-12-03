@@ -1,5 +1,5 @@
 // Renders building, icon, and effect sprites from the Three.js models in models/ with headless
-// Chrome. AGENTS.md (Generated Assets) lists every model, its output, and its command.
+// Chrome. docs/dev/generated-assets.md lists every model, its output, and its command.
 //
 //   cd tools/sprites && npm install
 //   node render.mjs                     every model
