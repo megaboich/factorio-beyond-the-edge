@@ -31,9 +31,10 @@ import { beam, part, tube } from "../lib/geometry.js";
 const TAU = Math.PI * 2;
 const ELEVATION = 50;
 // One building loop is LOOP frames; game speeds are in warp-drive/scripts/visuals.lua.
-const LOOP = 32;
-const ACTIVATION_FRAMES = 30;
-// The activation lasts 90 ticks (1.5 s); a loop of LOOP frames lasts 64 ticks at 0.5 frames per tick.
+const LOOP = 16;
+const LAMPS_FRAMES = 8;
+const ACTIVATION_FRAMES = 15;
+// The activation lasts 90 ticks (1.5 s); a loop of LOOP frames lasts 64 ticks at 0.25 frames per tick.
 const ACTIVATION_SPAN = 90 / 64;
 const STATES = ["standby", "detecting", "charging", "activation", "warp"];
 // Ring turn per loop, in segments: charging at its base speed (the game plays it from half to double
@@ -126,23 +127,20 @@ export default {
   elevation: ELEVATION,
   frames: 1,
   loop: LOOP,
-  // A LOOP-frame loop lasts 64 ticks in game: 30 frames per second.
-  fps: 30,
+  // A LOOP-frame loop lasts 64 ticks in game: 15 frames per second.
+  fps: 15,
   export: "warp-drive/graphics/entity/warp-drive/warp-drive",
   variants: STATES,
   labels: { variant: "State", idle: "Placement preview" },
   shadowVariant: "shadow",
   layers: [
-    { name: "lamps", tag: "lamp", glow: true, frames: LOOP, span: 2, preview: {} },
-    { name: "interior-standby", tag: "interior", variant: "standby", frames: 1, preview: { variant: "standby" } },
+    { name: "lamps", tag: "lamp", glow: true, frames: LAMPS_FRAMES, span: 2, preview: {} },
+    // One shared interior ring/rotor loop serves every state (frame 0 is stationary standby; warp plays it at 2x speed).
+    { name: "interior", tag: "interior", variant: "charging", frames: LOOP, preview: {} },
     { name: "glow-standby", tags: ["interior", "energy"], glow: true, variant: "standby", frames: LOOP, span: 2, preview: { variant: "standby" } },
-    { name: "interior-detecting", tag: "interior", variant: "detecting", frames: LOOP, preview: { variant: "detecting" } },
     { name: "glow-detecting", tags: ["interior", "energy"], glow: true, variant: "detecting", frames: LOOP, preview: { variant: "detecting" } },
-    { name: "interior-charging", tag: "interior", variant: "charging", frames: LOOP, preview: { variant: "charging" } },
     { name: "glow-charging", tags: ["interior", "energy"], glow: true, variant: "charging", frames: LOOP, preview: { variant: "charging" } },
-    { name: "interior-activation", tag: "interior", variant: "activation", frames: ACTIVATION_FRAMES, span: ACTIVATION_SPAN, preview: { variant: "activation" } },
     { name: "glow-activation", tags: ["interior", "energy"], glow: true, variant: "activation", frames: ACTIVATION_FRAMES, span: ACTIVATION_SPAN, preview: { variant: "activation" } },
-    { name: "interior-warp", tag: "interior", variant: "warp", frames: LOOP, preview: { variant: "warp" } },
     { name: "glow-warp", tags: ["interior", "energy"], glow: true, variant: "warp", frames: LOOP, preview: { variant: "warp" } }
   ],
   references: [

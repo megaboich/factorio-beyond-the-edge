@@ -6,7 +6,7 @@ import { build, drawPassage, drawSplash, drawVeil, drawVeilTransition, RING, TRA
 
 const topClip = [new THREE.Plane(new THREE.Vector3(0, 1, 0), -RING.cy)];
 const lowClip = [new THREE.Plane(new THREE.Vector3(0, -1, 0), RING.cy)];
-const VEIL_FRAMES = 48, OPENING_FRAMES = 30, CLOSING_FRAMES = 18, PASSAGE_FRAMES = 32, SPLASH_FRAMES = 32;
+const VEIL_FRAMES = 48, OPENING_FRAMES = 15, CLOSING_FRAMES = 9, PASSAGE_FRAMES = 32, SPLASH_FRAMES = 16;
 const VEILS = ["back", "front", "back-opening", "front-opening", "back-closing", "front-closing"];
 const materials = new WeakMap();
 function tagged(source, tag, clip = null) {
@@ -54,7 +54,6 @@ function setBase(root, name) {
   });
   root.userData.veil.part = VEILS.includes(name) ? name.split("-")[0] : null;
   root.userData.veil.depth.visible = VEILS.includes(name);
-  root.userData.veil.wave.visible = name === "wave";
 }
 
 export default {
@@ -102,10 +101,7 @@ export default {
     { name: "glow-closing-back", tag: "veil", glow: true, variant: "back-closing", frames: CLOSING_FRAMES, preview: { variant: "closing", order: 999 } },
     { name: "cover-closing-front", tag: "veil-depth", variant: "front-closing", frames: CLOSING_FRAMES, webgl: true, preview: { variant: "closing", order: 1001 } },
     { name: "glow-closing-front", tag: "veil", glow: true, variant: "front-closing", frames: CLOSING_FRAMES, preview: { variant: "closing", order: 1002 } },
-    // One wave of the portal forming, whole and drawn over everything (scripts/gate.lua scales it
-    // up from the middle past the building as the opening's flash fades).
-    { name: "glow-wave", tag: "veil-wave", glow: true, unoccluded: true, variant: "wave", frames: 1 },
-    // One train carriage passing the veil, drawn by scripts/railway.lua at its lane, 32 frames at 2 ticks.
+    // One train carriage passing the veil, drawn by scripts/railway.lua at its lane, 16 frames at 4 ticks.
     { name: "glow-splash", tag: "veil", glow: true, variant: "splash", frames: SPLASH_FRAMES, span: 0.5 },
     // Drawn over the veil by script while someone passes through.
     { name: "glow-passage", tag: "veil", glow: true, variant: "passage", frames: PASSAGE_FRAMES, span: 2, preview: { variant: "passage" } },

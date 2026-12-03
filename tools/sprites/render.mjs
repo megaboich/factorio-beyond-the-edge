@@ -191,8 +191,8 @@ try {
       const meta = JSON.parse(readFileSync(metaPath, "utf8"));
       const prefix = "window.SPRITE_META = ";
       const preview = JSON.parse(readFileSync(jsPath, "utf8").trim().slice(prefix.length, -1));
-      if (!meta.sheets[opt.layer]) throw new Error(`No existing ${name}/${opt.layer} sheet to update`);
       const { sheets, model } = await page.evaluate(([name, layer]) => window.renderSprite(name, { layer }), [name, opt.layer]);
+      if (!sheets[opt.layer]) throw new Error(`No ${name}/${opt.layer} sheet produced`);
       const { dataURL, ...fields } = sheets[opt.layer];
       meta.sheets[opt.layer] = preview.sheets[opt.layer] = fields;
       writeFileSync(join(out, `${name}-${opt.layer}.png`), Buffer.from(dataURL.split(",")[1], "base64"));

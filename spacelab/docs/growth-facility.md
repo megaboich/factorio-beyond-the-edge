@@ -4,7 +4,7 @@ Technical reference for the <img src="../../docs/icons/bte-growth-facility.png" 
 
 ## Single-machine multi-specimen rendering
 
-In Factorio, an `assembling-machine` displays one shared `graphics_set` regardless of which recipe is selected, yet the Growth Facility visually grows four distinct biological species inside its nineteen transparent cloning vats—complete with recipe-specific nutrient broth colors, subsurface vat illumination, and `64`-frame organism growth cycles.
+In Factorio, an `assembling-machine` displays one shared `graphics_set` regardless of which recipe is selected, yet the Growth Facility visually grows four distinct biological species inside its nineteen transparent cloning vats—complete with recipe-specific nutrient broth colors, subsurface vat illumination, and `32`-frame organism growth cycles.
 
 To achieve this natively in the C++ renderer with zero runtime Lua overhead (`Space Lab` has no `control.lua`), each recipe claims one of Factorio's four `crafting_machine_tint` channels (`primary`, `secondary`, `tertiary`, and `quaternary`), setting its own channel to opaque white (`alpha = 1`) and the other three channels to fully transparent (`alpha = 0`):
 
@@ -21,16 +21,16 @@ Both `default_recipe_tint` and `recipe_not_set_tint` set all four channels to ze
 
 ## Layer stack and silhouette lighting
 
-Both plants begin with the same seed profile. Yumako sends out seven fine rootlets in sequence before the trunk grows. The 64-frame specimen cycle reserves 48 poses for growth and 16 for harvest. Fruit and pods detach before the stems withdraw; carapace plates or folded limbs separate before the animal is collected. The remaining seed or egg matches the first pose.
+Both plants begin with the same seed profile. Yumako sends out seven fine rootlets in sequence before the trunk grows. The `32`-frame specimen cycle reserves `24` poses for growth and `8` for harvest. Fruit and pods detach before the stems withdraw; carapace plates or folded limbs separate before the animal is collected. The remaining seed or egg matches the first pose.
 
 `working_visualisations` in `spacelab/prototypes/entities.lua` stacks four layer groups in strict back-to-front order so vat illumination backlights the growing organisms as crisp silhouettes rather than washing them out:
 
-1. **Base hull, shadow and fans:** The hull and shadow each store one frame, repeated for the 32-frame machine clock. Two small opaque overlays show the fans against their grilles, cropped from the lit scene to retain local shadows and reflections. Each fan has four identical blades: ten evenly spaced poses cover 90°, and playback repeats the sheet three times per mechanical loop. Lamp highlights animate separately over the unlit lamp housings.
-2. **Nutrient fluid (`fluid.png` × 4 channels):** `32`-frame liquid surface animation tinted by each recipe's broth color (`always_draw = true` so idle vats retain their contents, paused when not crafting).
-3. **Subsurface and surface vat glow (`glow-vat-bottom.png`, `glow-vat-top.png` × 4 channels):** Static additive glow passes tinted by broth color, rendered **behind** the specimens.
-4. **Growing specimens (`specimens-<recipe>.png` × 4 channels):** `64`-frame biological growth cycle running at `0.25×` the hull's frame rate, completing one full growth cycle over `8` mechanical loops.
-5. **Greenhouse fog (`glow-mist.png`):** A thin layer above the lids and below the roof ribs covers all five rows. Its density rises and falls at different times across the hall, so haze gathers and clears over individual vats without blowing from one wall to the other. One 32-frame fog cycle spans four building loops; the fog fades when production stops.
-6. **Status lamps and scene light (`glow-lights.png` + `flicker` light):** Additive console, grow-lamp, and roof-beacon highlights plus a radius-`18` colored ground light that fades smoothly when power or ingredients stop.
+1. **Base hull, shadow and fans:** The hull and shadow each store one frame, repeated for the `16`-frame machine clock. Two small opaque overlays show the fans against their grilles, cropped from the lit scene to retain local shadows and reflections. Each fan has four identical blades: ten evenly spaced poses cover 90°, and playback repeats the sheet three times per mechanical loop. Lamp highlights animate separately over the unlit lamp housings.
+2. **Nutrient fluid (`fluid.png` × 4 channels):** `16`-frame liquid surface animation tinted by each recipe's broth color (`always_draw = true` so idle vats retain their contents, paused when not crafting).
+3. **Subsurface and surface vat glow (`glow-vat.png` × 4 channels):** Static additive glow pass combining floor and surface illumination, tinted by broth color and rendered **behind** the specimens.
+4. **Growing specimens (`specimens-<recipe>.png` × 4 channels):** `32`-frame biological growth cycle running at `0.25×` the hull's frame rate, completing one full growth cycle over `8` mechanical loops.
+5. **Greenhouse fog (`glow-mist.png`):** A thin layer above the lids and below the roof ribs covers all five rows. Its density rises and falls at different times across the hall, so haze gathers and clears over individual vats without blowing from one wall to the other. One `16`-frame fog cycle spans four building loops; the fog fades when production stops.
+6. **Status lamps and scene light (`glow-lights.png` + `flicker` light):** `16`-frame additive console, grow-lamp, and roof-beacon highlights plus a radius-`18` colored ground light that fades smoothly when power or ingredients stop.
 
 Because all four `crafting_machine_tint` slots are occupied, adding a fifth distinct visual growth recipe would require either sharing a tint channel or introducing scripted `LuaRendering` overlays.
 

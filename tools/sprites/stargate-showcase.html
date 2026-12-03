@@ -187,26 +187,6 @@ function veilPart(part, look, t) {
   ctx.restore();
 }
 
-// The waves of the portal forming, as scripts/gate.lua draws them: as the opening's flash fades,
-// WAVES rings of glow-wave start in turn from the middle of the veil, each easing out over
-// WAVE_LIFE seconds past the ring to WAVE_SCALE (some 30% beyond the building) and fading.
-const WAVES = [1.55, 1.8, 2.05], WAVE_LIFE = 1.4, WAVE_SCALE = 1.95;
-function waves(since) {
-  const meta = metas.stargate.sheets["glow-wave"], img = images["stargate-glow-wave"];
-  if (!meta || !img) return;
-  ctx.save();
-  ctx.globalCompositeOperation = "lighter";
-  for (const start of WAVES) {
-    const p = (since - start) / WAVE_LIFE;
-    if (p <= 0 || p >= 1) continue;
-    const scale = 0.05 + (WAVE_SCALE - 0.05) * (1 - (1 - p) ** 2);
-    ctx.globalAlpha = Math.min(1, p / 0.08) * (1 - p) ** 1.6;
-    const w = meta.width * Z * scale, h = meta.height * Z * scale;
-    ctx.drawImage(img, 0, 0, meta.width, meta.height, px(meta.shift[0]) - w / 2, py(meta.shift[1]) - h / 2, w, h);
-  }
-  ctx.restore();
-}
-
 function bloom(x, y, h, radius, alpha, color = "160,230,255") {
   if (alpha <= 0) return;
   ctx.save();
@@ -320,9 +300,8 @@ function frame(dt) {
   if (train) for (const c of train.cars) carriage(c);
   if (complete) sheet(model, frozen ? "top-frozen" : "top", 0, {tint: night ? "night" : ""});
   lamps("glow-lights-high");
-  // The front veil, over every entity, then the waves, passage, and splashes over it.
+  // The front veil, over every entity, then passage and splashes over it.
   if (finished && !state.building) veilPart("front", look, veilTime);
-  if ((state.gate === "activating" || state.gate === "active") && state.activatedAt !== undefined) waves(now - state.activatedAt);
   // The game's passage animation over the veil while someone passes, reversed for the arrival.
   if (tr && tr.passage !== undefined && metas.stargate.sheets["glow-passage"]) {
     ctx.save(); ctx.globalCompositeOperation = "lighter";

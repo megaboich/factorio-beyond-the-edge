@@ -210,7 +210,7 @@ def check_buildings(t):
         # Never drawn: the gate draws its own track on a ramp in the ground picture.
         t.check("station rail is drawn under the ground", set(layers.values()), {"zero"})
     splash = t.raw.get("animation", {}).get("bte-stargate-splash")
-    t.check("each train carriage's splash exists, 32 frames", splash and splash.get("frame_count"), 32)
+    t.check("each train carriage's splash exists, 16 frames", splash and splash.get("frame_count"), 16)
     hidden = t.prototype("straight-rail", "bte-stargate-rail-hidden")
     if hidden:
         t.check("hidden rail is drawn under the ground", set(hidden.get("pictures", {}).get("render_layers", {}).values()), {"zero"})
@@ -331,15 +331,6 @@ def check_graphics(t):
                         (cover.get("filename", "").endswith(f"stargate-cover-{name}-{part}.png"), glow.get("filename", "").endswith(f"stargate-glow-{name}-{part}.png")), (True, True))
                 t.check(f"{name}{suffix} blending", (cover.get("blend_mode", "normal"), glow.get("blend_mode")), ("normal", "additive"))
                 t.check(f"{name}{suffix} layers keep step", len(cover.get("frame_sequence", [])), len(glow.get("frame_sequence", [])))
-    # The waves of the portal forming: a sprite without shift, scaled by script about the veil's centre.
-    wave = t.raw.get("sprite", {}).get("bte-stargate-wave")
-    t.check("wave sprite exists", wave is not None, True)
-    if wave:
-        t.check("wave is an additive glow", (wave.get("blend_mode"), wave.get("draw_as_glow")), ("additive", True))
-        t.check("wave has no shift", [round(v, 4) for v in wave.get("shift", [0, 0])], [0, 0])
-        offset = t.raw.get("mod-data", {}).get("bte-stargate-wave", {}).get("data", {}).get("offset")
-        t.check("wave centre goes to the script", [round(v, 4) for v in offset or []],
-                [round(v + 1, 4) for v in exported_shift(t, wave["filename"])])
     for name, icon in (("bte-stargate-construction-kit", "construction-kit"), ("bte-stargate", "stargate")):
         prototype = t.raw["item" if "kit" in name else "assembling-machine"].get(name)
         if prototype:

@@ -64,21 +64,25 @@ local function glow_layer(name, options)
 end
 
 -- One animation prototype per state overlay, drawn with LuaRendering.draw_animation, which sets
--- the playback speed itself. Frame counts match the model's layers: a static interior while the
--- rings are still on standby, 32-frame loops, and the 30-frame activation pulse.
+-- the playback speed itself. All states share the single 16-frame `interior` sheet (frame 0 for
+-- static standby; played faster in warp) paired with per-state additive glow sheets.
 local overlay_frames = {
-  standby = {interior = 1, glow = 32},
-  detecting = {interior = 32, glow = 32},
-  charging = {interior = 32, glow = 32},
-  activation = {interior = 30, glow = 30},
-  warp = {interior = 32, glow = 32}
+  standby = {interior = 1, glow = 16},
+  detecting = {interior = 16, glow = 16},
+  charging = {interior = 16, glow = 16},
+  activation = {interior = 16, glow = 15},
+  warp = {interior = 16, glow = 16}
 }
 local overlays = {}
 for state, frames in pairs(overlay_frames) do
+  local interior_opts = {frame_count = frames.interior}
+  if frames.interior == 1 then
+    interior_opts.line_length = 1
+  end
   overlays[#overlays + 1] = {
     type = "animation",
     name = "bte-warp-drive-" .. state .. "-interior",
-    layers = {sprite_layer("interior-" .. state, {frame_count = frames.interior})}
+    layers = {sprite_layer("interior", interior_opts)}
   }
   overlays[#overlays + 1] = {
     type = "animation",
@@ -140,8 +144,8 @@ local drive_animation = {
   render_layer = "higher-object-under",
   allow_copy_paste = false,
   continuous_animation = true,
-  -- Status lamps blinking over a 64-tick loop pair: 32 frames at a quarter frame per tick.
-  animation = glow_layer("lamps", {frame_count = 32, animation_speed = 0.25})
+  -- Status lamps blinking over a 128-tick loop pair: 8 frames at 1/16 frame per tick.
+  animation = glow_layer("lamps", {frame_count = 8, animation_speed = 8 / 128})
 }
 
 -- Exists only while warp holds, so the building hums with the field it maintains. Any entity
@@ -300,7 +304,7 @@ end
 -- Lightning's own cloud is a dim, neutral flash of the nebula sheet (eight frames of one cloud's
 -- life, played over the strike), so strikes do not blink colour. The colourful clouds are the
 -- background anomalies below, independent of the strikes.
-local lightning_cloud = field_layer("nebula", {frame_count = 8, scale = 1, tint = {0.22, 0.3, 0.38, 1}})
+local lightning_cloud = field_layer("nebula", {frame_count = 8, scale = 2, tint = {0.22, 0.3, 0.38, 1}})
 warp_lightning.graphics_set.cloud_background = lightning_cloud
 
 -- Background anomalies: six unrelated cloud shapes that scripts/anomalies.lua draws with

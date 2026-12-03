@@ -18,7 +18,7 @@ for row, count in enumerate([3, 4, 5, 4, 3]):
         y = z - (0.6 + 1.36 * 1.02) / math.tan(math.radians(50))
         samples = []
         # A patch on the lid, away from its central pipe; 12 sheet pixels = 6 game pixels.
-        for frame in range(32):
+        for frame in range(16):
             left = round(w / 2 + (x - dx) * 64) + 3 + frame % cols * w
             top = round(h / 2 + (y - dy) * 64) - 5 + frame // cols * h
             samples.append(sum(sum(alpha[j*w*cols+left:j*w*cols+left+12]) for j in range(top, top+12)) / 144)

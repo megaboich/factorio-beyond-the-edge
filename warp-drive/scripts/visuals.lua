@@ -6,22 +6,23 @@
 -- interior (normal blending) and one glow (additive) object per state. Each 10-tick update keeps
 -- them matching the record; the game destroys them with the controller.
 --
--- Sheets and frame counts come from tools/sprites/models/warp-drive.js, where one 32-frame loop
--- lasts 64 ticks (0.5 frames per tick).
+-- Sheets and frame counts come from tools/sprites/models/warp-drive.js, where one 16-frame loop
+-- lasts 64 ticks (0.25 frames per tick).
 local Visuals = {}
 
 local PREFIX = "bte-warp-drive-"
 local RENDER_LAYER = "higher-object-under"
-local LOOP_SPEED = 0.5
+local LOOP_SPEED = 0.25
 -- Frames and base speed of each state's overlays; a single-frame interior holds still. Tachyon
 -- detection is the charging animation in green.
 local STATES = {
-  standby = {frames = 32, speed = LOOP_SPEED / 2},
-  detecting = {frames = 32, speed = LOOP_SPEED},
-  charging = {frames = 32, speed = LOOP_SPEED},
-  -- The one-shot pulse matches warp-activation.ogg: 30 frames over 90 ticks.
-  activation = {frames = 30, speed = 30 / 90},
-  warp = {frames = 32, speed = LOOP_SPEED}
+  standby = {frames = 16, speed = LOOP_SPEED / 2},
+  detecting = {frames = 16, speed = LOOP_SPEED},
+  charging = {frames = 16, speed = LOOP_SPEED},
+  -- The one-shot pulse matches warp-activation.ogg: 15 glow frames over 90 ticks (shared 16-frame interior).
+  activation = {frames = 15, speed = 15 / 90, interior_frames = 16, interior_speed = 16 / 90},
+  -- Shared interior sheet plays at 2x speed in warp so rings counter-rotate twice as fast as charging.
+  warp = {frames = 16, speed = LOOP_SPEED, interior_speed = LOOP_SPEED * 2}
 }
 local ACTIVATION_TICKS = 90
 -- Charging and detecting run from half to double their base speed and brighten as the level rises.
@@ -117,8 +118,11 @@ function Visuals.update(record, level)
   if state ~= previous or not valid then
     destroy_objects(record)
     -- The activation starts on its first frame; loops start wherever the tick puts them.
+    local interior_speed = config.interior_speed or speed
+    local interior_frames = config.interior_frames or config.frames
     local offset = state == "activation" and offset_for(0, speed, config.frames) or 0
-    record.visual_interior = draw(record, state, "interior", speed, offset)
+    local interior_offset = state == "activation" and offset_for(0, interior_speed, interior_frames) or 0
+    record.visual_interior = draw(record, state, "interior", interior_speed, interior_offset)
     record.visual_glow = draw(record, state, "glow", speed, offset, glow_tint(glow_level))
     record.visual_state = state
     record.visual_speed = speed

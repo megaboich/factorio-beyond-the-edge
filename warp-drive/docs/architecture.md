@@ -9,7 +9,7 @@ No single Factorio entity prototype supports a selectable `8×8` hull, continuou
 | Prototype | Engine type | Lifetime | Role |
 | --- | --- | --- | --- |
 | `bte-warp-drive-controller` | `constant-combinator` | Permanent | Visible `8×8` hull and shadow (`pressure = 0` space-platform restriction), `3,000` health, mining target, circuit wire terminal, and custom GUI anchor. |
-| `bte-warp-drive-animation` | `electric-energy-interface` | Permanent | Zero-power `32`-frame additive status-lamp loop on `higher-object-under`. |
+| `bte-warp-drive-animation` | `electric-energy-interface` | Permanent | Zero-power `8`-frame additive status-lamp loop on `higher-object-under`. |
 | `bte-warp-drive-power-interface` | `electric-energy-interface` | Permanent | Secondary-priority consumer (`up to 60 GW`, `0 W` output) driven by the shared [power bank](../../docs/power.md) (`scripts/power_bank.lua`). |
 | `bte-warp-drive-circuit-output` | `constant-combinator` | Permanent | Emits configurable `W`, `D`, `C`, `S`, and `T` signals onto both wire colors via hidden `defines.wire_origin.script` links to the controller. |
 | `bte-warp-drive-field-hum` | `simple-entity-with-owner` | During warp | Plays the positional `warp-field-hum.ogg` working sound around the core while in subspace. |
@@ -18,23 +18,19 @@ At most one Warp Drive may exist per space platform (`storage.drives`, keyed by 
 
 ## Core state overlays
 
-While the controller draws the static hull and shadow, `scripts/visuals.lua` renders two `LuaRendering` animations (`bte-warp-drive-<state>-interior` and additive `bte-warp-drive-<state>-glow`) targeted at the controller on `higher-object-under`. Every `10`-tick drive update maps the drive record to one of five visual states:
+While the controller draws the static hull and shadow, `scripts/visuals.lua` renders two `LuaRendering` animations (`bte-warp-drive-<state>-interior`, sharing one `16`-frame `warp-drive-interior.png` sheet across all states, and additive `bte-warp-drive-<state>-glow`) targeted at the controller on `higher-object-under`. Every `10`-tick drive update maps the drive record to one of five visual states:
 
 | Drive record state | Visual state | Frame playback |
 | --- | --- | --- |
-| `detector-offline`, `idle`, `cooldown` | `standby` | Static `1`-frame interior; `32`-frame glow loop at `0.25` frames/tick. |
-| `detecting` | `detecting` | `32`-frame green tachyon loop; speed (`0.25 – 1.0` frames/tick) and glow intensity (`45% – 100%`) scale with delivered detector power. |
-| `charging` | `charging` | `32`-frame cyan/violet buildup; speed (`0.25 – 1.0` frames/tick) and glow intensity (`45% – 100%`) scale with capacitor charge percentage. |
-| `warp` (first `90` ticks) | `activation` | `30`-frame dimensional breach pulse over `90` ticks, synchronized to the `0.54 s` core flash in `warp-activation.ogg`. |
-| `warp` (steady) | `warp` | `32`-frame rotating containment rings and plasma glow at `0.5` frames/tick. |
+| `detector-offline`, `idle`, `cooldown` | `standby` | Static `1`-frame interior; `16`-frame glow loop at `0.125` frames/tick. |
+| `detecting` | `detecting` | `16`-frame green tachyon loop; speed (`0.125 – 0.5` frames/tick) and glow intensity (`45% – 100%`) scale with delivered detector power. |
+| `charging` | `charging` | `16`-frame cyan/violet buildup; speed (`0.125 – 0.5` frames/tick) and glow intensity (`45% – 100%`) scale with capacitor charge percentage. |
+| `warp` (first `90` ticks) | `activation` | `15`-frame dimensional breach pulse over `90` ticks, synchronized to the `0.54 s` core flash in `warp-activation.ogg`. |
+| `warp` (steady) | `warp` | `16`-frame rotating containment rings and plasma glow at `0.25` frames/tick. |
 
 Because Factorio computes animation frame index as `(tick * animation_speed + animation_offset) % frame_count`, changing `animation_speed` mid-loop recalculates `animation_offset` to preserve the current frame without visual popping, updating rendering properties only when speed or tint changes by more than `2%`.
 
 Each upper conduit shares a diagonal flange with its narrow roof feed and enters the globe on its corner projector through a collar. The state glow sheet shades the globe and three dimmer coil bands in the conduit’s plasma colour. The globe and halo compensate for the camera's square-ground projection so their on-screen profiles are circular. The base has two stationary steel races and fixed retaining brackets. Its 24 bronze shoes turn as one ring in the interior overlay: one shoe pitch per operating loop, stationary in standby. Repeating the same shoe at each position makes the last-to-first frame a normal step rather than a jump.
-
-### Deferred: lower-memory building animations
-
-The preview candidate halves the animated building sheets: 32 to 16 poses for the looping overlays, 30 to 15 for activation, with the first and last activation poses retained. Decoded RGBA frame pixels fall from about 232 to 117 MiB; this is a sheet estimate, not a game-memory measurement. Before adopting it, compare globe pulses and ring motion at game scale, keep the existing state durations, and update the prototype and runtime frame counts and playback speeds together. The candidate can be regenerated with `node memory-preview.mjs warp-drive` from `tools/sprites/`.
 
 ## Subspace field effects and asteroid clearing
 

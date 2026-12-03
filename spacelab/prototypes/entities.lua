@@ -18,11 +18,11 @@ for direction = 1, 4 do
 end
 local circuit_wire_max_distance = circuit_source.circuit_wire_max_distance
 
-local animation_speed = (0.5 / 4) / 2
+local animation_speed = (0.5 / 4) / 4
 -- Sheets rendered by tools/sprites (models/growth-facility.js). Each layer's .lua carries the
 -- width, height, shift, and line_length that util.sprite_load reads, as vanilla graphics do.
 local sprite_path = "__bte-spacelab__/graphics/entity/growth-facility/growth-facility-"
-local frame_count = 32
+local frame_count = 16
 
 local function sprite_layer(name, options)
   options.frame_count = options.frame_count or frame_count
@@ -34,9 +34,9 @@ end
 -- Each growth recipe owns one recipe tint channel, which it sets to white while the others are
 -- transparent (growth_recipe_tints in recipes.lua). Its specimens, fluid tint, and light use that
 -- channel, so only the running recipe shows. Contents stay drawn, frozen, while the machine idles.
--- Specimens grow through their life cycle over 8 building loops: 64 frames at a quarter of the
+-- Specimens grow through their life cycle over 8 building loops: 32 frames at a quarter of the
 -- building's frame rate. Fluid colours match VARIANT_COLORS in tools/sprites/models/growth-facility.js.
-local specimen_frames = 64
+local specimen_frames = 32
 local specimen_speed = animation_speed * specimen_frames / (8 * frame_count)
 local recipe_channels = {
   {name = "yumako", channel = "primary", fluid = {0.72, 0.38, 0.31}, light = {r = 0.85, g = 0.25, b = 0.15}},
@@ -53,7 +53,7 @@ local no_recipe_tint = {
 -- them out. This matches the order the model renders and previews them in.
 local working_visualisations = {}
 -- Four identical blades make a quarter-turn seamless. Ten poses played three
--- times per 32-frame mechanical loop retain the original 270-degree travel.
+-- times per 16-frame mechanical loop retain the original 270-degree travel.
 for _, side in ipairs({"left", "right"}) do
   table.insert(working_visualisations, {always_draw = true, animation = sprite_layer("fan-" .. side, {
     frame_count = 10, animation_speed = animation_speed * 30 / frame_count
@@ -66,16 +66,14 @@ for _, recipe in pairs(recipe_channels) do
     animation = sprite_layer("fluid", {tint = recipe.fluid, draw_as_glow = true})
   })
 end
-for _, glow in pairs({"bottom", "top"}) do
-  for _, recipe in pairs(recipe_channels) do
-    table.insert(working_visualisations, {
-      apply_recipe_tint = recipe.channel,
-      always_draw = true,
-      animation = sprite_layer("glow-vat-" .. glow, {
-        frame_count = 1, tint = recipe.fluid, blend_mode = "additive", draw_as_glow = true
-      })
+for _, recipe in pairs(recipe_channels) do
+  table.insert(working_visualisations, {
+    apply_recipe_tint = recipe.channel,
+    always_draw = true,
+    animation = sprite_layer("glow-vat", {
+      frame_count = 1, tint = recipe.fluid, blend_mode = "additive", draw_as_glow = true
     })
-  end
+  })
 end
 for _, recipe in pairs(recipe_channels) do
   local specimens = sprite_layer("specimens-" .. recipe.name, {frame_count = specimen_frames, draw_as_glow = true})

@@ -27,6 +27,8 @@ const RING = 7; // shockwave radius in tiles
 // The shockwave is an oval, squashed front to back like the drive's round core (warp-drive.js).
 const ROUND_DEPTH = 0.78;
 const NEBULA_FRAMES = 8;
+const NEBULA_SIZE = SIZE / 2;
+const NEBULA_TEXTURE = TEXTURE / 2;
 const ANOMALY_SHAPES = 6;
 const ANOMALY_SIZE = 8; // the anomaly plane, in tiles
 const ANOMALY_TEXTURE = 512;
@@ -188,8 +190,8 @@ export default {
     });
     const shockwave = plane(root, "shockwave", ring.texture);
 
-    const nebula = canvasTexture();
-    const cloud = plane(root, "nebula", nebula.texture);
+    const nebula = canvasTexture(NEBULA_TEXTURE);
+    const cloud = plane(root, "nebula", nebula.texture, NEBULA_SIZE);
 
     const anomaly = canvasTexture(ANOMALY_TEXTURE);
     const anomalyPlane = plane(root, "anomaly", anomaly.texture, ANOMALY_SIZE);

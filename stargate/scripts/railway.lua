@@ -568,10 +568,10 @@ local function receiving(target)
   return false
 end
 
--- One carriage meeting the veil at lane `dx` of `record`'s gate: the splash animation (32 frames, two
+-- One carriage meeting the veil at lane `dx` of `record`'s gate: the splash animation (16 frames, four
 -- ticks each, starting on its first frame whatever the tick), centred on the lane and covering the
 -- column of the veil the carriage fills on screen as it vanishes or appears, and a short sound there.
-local SPLASH_FRAMES = 32
+local SPLASH_FRAMES = 16
 local SPLASH_TICKS = 64
 local function splash(record, dx, sound)
   local gate = record.entity

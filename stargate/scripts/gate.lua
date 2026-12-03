@@ -567,64 +567,9 @@ local function show_body(record, red)
   end
 end
 
--- The waves of the portal forming (prototypes/entities.lua, bte-stargate-wave): one ring starting
--- each of WAVES ticks after the gate opens, as the opening's flash fades, eased out over WAVE_TICKS
--- from a speck at the veil's middle to WAVE_SCALE times the veil, some 30 % beyond the building, and
--- fading as it goes, or gone as the gate closes. Scaled every tick by Gate.update_waves while any
--- run; stargate-showcase.html plays the same.
-local WAVES, WAVE_TICKS, WAVE_SCALE = {93, 108, 123}, 84, 1.95
-
-local function start_waves(record)
-  storage.waves = storage.waves or {}
-  storage.waves[#storage.waves + 1] = {entity = record.entity, from = game.tick, objects = {}}
-end
-
-function Gate.waves_running()
-  return storage.waves ~= nil and next(storage.waves) ~= nil
-end
-
-function Gate.update_waves()
-  local tick = game.tick
-  local offset = prototypes.mod_data["bte-stargate-wave"].data.offset
-  for i = #storage.waves, 1, -1 do
-    local run = storage.waves[i]
-    -- A gate closing (disabled by script) ends its waves with it.
-    local live = run.entity.valid and not run.entity.disabled_by_script
-    local done = true
-    for n, start in pairs(WAVES) do
-      local p = (tick - run.from - start) / WAVE_TICKS
-      local object = run.objects[n]
-      if live and p >= 0 and p < 1 then
-        done = false
-        if not (object and object.valid) then
-          object = rendering.draw_sprite({sprite = "bte-stargate-wave", surface = run.entity.surface,
-            target = {entity = run.entity, offset = offset}, render_layer = "air-object"})
-          run.objects[n] = object
-        end
-        local scale = 0.05 + (WAVE_SCALE - 0.05) * (1 - (1 - p) ^ 2)
-        local alpha = math.min(1, p / 0.08) * (1 - p) ^ 1.6
-        object.x_scale, object.y_scale = scale, scale
-        -- Additive: premultiplied, so every channel fades.
-        object.color = {alpha, alpha, alpha, alpha}
-      else
-        if object and object.valid then
-          object.destroy()
-        end
-        run.objects[n] = nil
-        if live and p < 0 then
-          done = false
-        end
-      end
-    end
-    if done then
-      table.remove(storage.waves, i)
-    end
-  end
-end
-
--- Plays the portal forming or collapsing once (prototypes/entities.lua, 4 ticks a frame), its back
+-- Plays the portal forming or collapsing once (prototypes/entities.lua, 8 ticks a frame), its back
 -- part under every entity and its front part over them all, like the veil companions.
-local TRANSITIONS = {opening = {frames = 32, ticks = 128}, closing = {frames = 18, ticks = 72}}
+local TRANSITIONS = {opening = {frames = 16, ticks = 128}, closing = {frames = 9, ticks = 72}}
 local function play_transition(record, name)
   for _, fx in pairs(record.veil_fx or {}) do
     if fx.valid then
@@ -632,7 +577,7 @@ local function play_transition(record, name)
     end
   end
   local spec = TRANSITIONS[name]
-  local speed = 1 / 4
+  local speed = spec.frames / spec.ticks
   record.veil_fx = {}
   -- The back part under every entity and the front part over them all, as the open veil's companions.
   for part, layer in pairs({[name] = "lower-object-above-shadow", [name .. "-high"] = "elevated-higher-object"}) do
@@ -652,7 +597,6 @@ end
 local function show_veil(record, was_open)
   if record.open and not was_open then
     play_transition(record, "opening")
-    start_waves(record)
   elseif was_open and not record.open then
     play_transition(record, "closing")
   end

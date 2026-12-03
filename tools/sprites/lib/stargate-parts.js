@@ -647,44 +647,7 @@ function veil(root) {
   material.userData.tag = "veil";
   const mesh = part(root, new THREE.CircleGeometry(RING.inner + 0.05, 96), material, [0, RING.cy, VEIL_Z + 0.02]);
   mesh.visible = false;
-  root.userData.veil = { canvas, texture, material, depth: veilDepth(root), wave: veilWave(root) };
-}
-
-/**
- * One wave of the portal forming, a soft ring of light on the veil's plane as wide as the veil (tag
- * "veil-wave", shown only by its own layer). scripts/gate.lua draws it as the opening's flash fades,
- * several in turn, each scaled up from the middle past the ring and beyond the building and fading
- * as it goes, so this sprite is the wave at scale 1, centred on the veil.
- */
-function veilWave(root) {
-  const R = RING.inner + 0.05;
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = VEIL_SIZE;
-  const ctx = canvas.getContext("2d");
-  const image = ctx.createImageData(VEIL_SIZE, VEIL_SIZE);
-  for (let py = 0; py < VEIL_SIZE; py++) {
-    for (let px = 0; px < VEIL_SIZE; px++) {
-      const r = Math.hypot((px + 0.5) / VEIL_SIZE * 2 - 1, (py + 0.5) / VEIL_SIZE * 2 - 1);
-      // A crest just inside the rim with a soft trailing glow behind it, nothing at the edge itself.
-      const v = r > 1 ? 0 : Math.exp(-(((r - 0.9) / 0.035) ** 2)) + 0.35 * Math.exp(-(((r - 0.8) / 0.08) ** 2));
-      const i = (py * VEIL_SIZE + px) * 4;
-      image.data[i] = 255 * Math.min(1, 0.35 * v);
-      image.data[i + 1] = 255 * Math.min(1, 0.8 * v);
-      image.data[i + 2] = 255 * Math.min(1, v);
-      image.data[i + 3] = 255;
-    }
-  }
-  ctx.putImageData(image, 0, 0);
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  const material = new THREE.MeshStandardMaterial({
-    color: 0x000000, emissive: 0xffffff, emissiveIntensity: 1, emissiveMap: texture,
-    transparent: true, depthWrite: false, side: THREE.DoubleSide
-  });
-  material.userData.tag = "veil-wave";
-  const mesh = part(root, new THREE.CircleGeometry(R, 128), material, [0, RING.cy, VEIL_Z + 0.03]);
-  mesh.visible = false;
-  return mesh;
+  root.userData.veil = { canvas, texture, material, depth: veilDepth(root) };
 }
 
 // The veil's cover colour, its deep pool, and the back veil's opacity.

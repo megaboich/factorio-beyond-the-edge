@@ -543,7 +543,6 @@ local steps = {
     expect("the open gate shows its veil or its opening", veils >= 2 or drawn("bte-stargate-opening") == 1 and drawn("bte-stargate-opening-high") == 1, true)
     -- The opening stops as the veil companions take over, so the two never draw together.
     expect("the veil and the opening never overlap", veils >= 2 and drawn("bte-stargate-opening") > 0, false)
-    expect("at most three waves of the opening run", drawn("bte-stargate-wave") <= 3, true)
     -- Headless runs have no player, so check where the portal sends a character rather than moving one.
     -- A's centre is (1, 1) and its ring two tiles south; B's centre is (21, 1).
     local to = remote.call("bte-stargate-test", "destination", a.unit_number, 1, 3)
@@ -577,7 +576,6 @@ local steps = {
     local a = storage.a
     expect("a false condition closes the gate", remote.call("bte-stargate-test", "is_open", a.unit_number), false)
     expect("the closing gate plays its collapse", drawn("bte-stargate-closing") >= 1 and drawn("bte-stargate-closing-high") >= 1, true)
-    expect("the opening's waves have run out", drawn("bte-stargate-wave"), 0)
     expect("the closed gate's veil is gone", #surface().find_entities_filtered({name = "bte-stargate-veil", position = {a.position.x + 1, a.position.y + 3}, radius = 0.5}), 0)
     storage.closed_charge = remote.call("bte-stargate-test", "charge", a.unit_number)
   end},

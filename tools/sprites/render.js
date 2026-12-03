@@ -262,6 +262,19 @@ window.renderSprite = async function (name, options = {}) {
   const setVariant = (name) => model.setVariant?.(root, name);
   const layers = { main: [] };
   if (options.layer) {
+    const glowName = options.layer.startsWith("glow-") ? options.layer.slice(5) : null;
+    if (glowName && glows.has(glowName)) {
+      const frames = [];
+      setVariant(null);
+      for (let f = 0; f < frameCount; f++) {
+        pose(f / frameCount);
+        frames.push(crop(swap((m) => (m.userData.glow?.layer === glowName ? glowMaterial(m) : m.transparent ? null : black), captureGlow), W, H));
+      }
+      const result = sheet(frames, W, H);
+      if (!result) throw new Error(`Empty layer: ${options.layer}`);
+      renderer.dispose();
+      return { sheets: { [options.layer]: result }, model: { exportPath: model.export } };
+    }
     const layer = model.layers?.find(l => l.name === options.layer);
     if (!layer || !(layer.glow || layer.webgl)) throw new Error(`Not a WebGL extra layer: ${options.layer}`);
     renderExtra(layer);

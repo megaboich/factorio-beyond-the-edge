@@ -377,10 +377,10 @@ data:extend({{
 }})
 
 -- The portal forming and collapsing (models/stargate.js), played once by scripts/gate.lua as it opens
--- and closes, each in a back and a front part like the veil. Each frame lasts four ticks; the opening
--- holds its last frame two more, to cover the wait for the veil companions (Gate.update, 3 ticks).
+-- and closes, each in a back and a front part like the veil. Each frame lasts eight ticks; the opening
+-- holds its last frame one more, to cover the wait for the veil companions (Gate.update, 3 ticks).
 local transitions = {}
-for _, spec in pairs({{"opening", 30, 2}, {"closing", 18, 0}}) do
+for _, spec in pairs({{"opening", 15, 1}, {"closing", 9, 0}}) do
   local name, frames, hold = spec[1], spec[2], spec[3]
   local sequence = {}
   for frame = 1, frames + hold do
@@ -396,19 +396,6 @@ for _, spec in pairs({{"opening", 30, 2}, {"closing", 18, 0}}) do
   end
 end
 data:extend(transitions)
-
--- The waves of the portal forming (models/stargate.js, glow-wave): one ring of light the size of the
--- veil, which scripts/gate.lua draws several times as the opening's flash fades, each scaled up from
--- the middle past the building and fading. Its scale must not move its centre, so the sprite has no
--- shift; the veil's centre, relative to the gate's position, goes to the script as mod-data.
-local wave_sheet = require("__bte-stargate__/graphics/entity/stargate/stargate-glow-wave")
-data:extend({
-  util.sprite_load(gate_sprites .. "glow-wave", {
-    type = "sprite", name = "bte-stargate-wave", multiply_shift = 0,
-    blend_mode = "additive", draw_as_glow = true, scale = 0.5, priority = "high"
-  }),
-  {type = "mod-data", name = "bte-stargate-wave", data = {offset = {1 + wave_sheet.shift[1], 1 + wave_sheet.shift[2]}}}
-})
 
 -- The veil's reaction to a traveller: PASSAGE_FRAMES frames over TRANSIT_TICKS, drawn once over the
 -- open gate by scripts/transfer.lua (models/stargate.js, glow-passage).
@@ -429,9 +416,9 @@ for frame = PASSAGE_FRAMES, 1, -1 do
 end
 data:extend({passage, arrival})
 
--- One train carriage passing the veil (models/stargate.js, glow-splash): SPLASH_FRAMES frames at two
+-- One train carriage passing the veil (models/stargate.js, glow-splash): SPLASH_FRAMES frames at four
 -- ticks each, drawn once at the carriage's lane by scripts/railway.lua as it vanishes or appears.
-local SPLASH_FRAMES = 32
+local SPLASH_FRAMES = 16
 local splash = sprite(gate_sprites .. "glow-splash", {
   frame_count = SPLASH_FRAMES,
   blend_mode = "additive",

@@ -19,7 +19,7 @@ import { harvestFrame, harvestPose } from "../harvest-study.js";
 import { clouds, noise, random, textured } from "../lib/textures.js";
 import { beam, faceted, part, tube } from "../lib/geometry.js";
 
-const FRAMES = 32;
+const FRAMES = 16;
 const FOG_LOOPS = 4;
 // The hall is a hexagon with flat north and south walls and points east and west, so its bottom
 // edge reads horizontal on screen. The three fluid lanes (x = ±4, z = -2, 0, 2) meet the slanted
@@ -52,7 +52,7 @@ const BUBBLE_RISES = 2;
 const BUBBLES_PER_CAPSULE = 4;
 // A specimen's life cycle spans SLOW building loops, rendered in SPECIMEN_FRAMES frames.
 const SLOW = 8;
-const SPECIMEN_FRAMES = 64;
+const SPECIMEN_FRAMES = 32;
 // Each tank is lit from a source in its base: `gradient` makes the tinted fluid glow brightest at the
 // bottom and darken towards the surface and the glass, and `underlight` lights the specimens from
 // below in the recipe's colour. Three additive glow layers, which the game tints per recipe, add
@@ -184,8 +184,8 @@ export default {
     name: side < 0 ? "fan-left" : "fan-right", x: side * 3.5,
     y: 3.5 - (BASE + 0.6) / Math.tan(50 * Math.PI / 180), width: 52, height: 46
   }))},
-  // Matches the game: animation_speed (0.5 / 4) / 2 frames per tick at crafting speed 4, 60 ticks a second.
-  fps: 15,
+  // Matches the game: animation_speed (0.5 / 4) / 4 frames per tick at crafting speed 4, 60 ticks a second.
+  fps: 7.5,
   export: "spacelab/graphics/entity/growth-facility/growth-facility",
   variants: VARIANTS,
   variantColors: VARIANT_COLORS,
@@ -199,10 +199,7 @@ export default {
     })),
     // litFromBelow is a custom GLSL shader; keep it with the moving cloud and bubble pass.
     { name: "fluid", tag: "fluid", variant: "fluid", webgl: true, frames: FRAMES, span: 1, preview: { tint: "variant" } },
-    ...Object.keys(VAT_GLOWS).map((part) => ({
-      name: `glow-vat-${part}`, tag: "vatglow", glow: true, variant: `vat-${part}`, frames: 1,
-      preview: { blend: "additive", tint: "variant", slider: `${part[0].toUpperCase()}${part.slice(1)} glow`, gain: 1 }
-    }))
+    { name: "glow-vat", tag: "vatglow", glow: true, variant: "vat", frames: 1, preview: { blend: "additive", tint: "variant" } }
   ],
   // Space platforms are always in daylight.
   night: false,
@@ -598,7 +595,7 @@ export default {
       for (const [variant, specimen] of Object.entries(capsule.specimens)) specimen.group.visible = variant === name;
     }
     for (const bubble of state.bubbles) bubble.mesh.visible = name === "fluid";
-    for (const { part: glow, mesh } of state.vatGlows) mesh.visible = name === `vat-${glow}`;
+    for (const { mesh } of state.vatGlows) mesh.visible = name === "vat";
     // Specimens are lit from the tank floor in a pale version of their recipe's fluid colour.
     const color = VARIANT_COLORS[name];
     for (const light of state.underlights) {

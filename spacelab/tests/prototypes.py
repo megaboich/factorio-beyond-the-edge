@@ -131,26 +131,25 @@ def check_growth_facility_graphics(t, machine):
     """Original tools/sprites art: static hull and shadow, two cropped fans, lights, and per-recipe fluid, vat
     glows, and specimens, drawn in that order so the glows light the fluid but not the specimens.
 
-    Specimens grow over 8 building loops: 64 frames at a quarter of the building's frame rate.
+    Specimens grow over 8 building loops: 32 frames at a quarter of the building's frame rate.
     """
     graphics = machine.get("graphics_set", {})
     layers = graphics.get("animation", {}).get("layers", [])
     t.check("Growth Facility animation layers (frames, shadow)",
             [(layer.get("frame_count"), bool(layer.get("draw_as_shadow"))) for layer in layers],
             [(1, False), (1, True)])
-    t.check("Static hull and shadow retain the 32-frame machine clock", [l.get("repeat_count") for l in layers], [32, 32])
+    t.check("Static hull and shadow retain the 16-frame machine clock", [l.get("repeat_count") for l in layers], [16, 16])
     overlays = [v for v in graphics.get("working_visualisations", []) if "animation" in v]
     building_speed = layers[0].get("animation_speed") if layers else None
     t.check("Growth Facility overlays (sprite, tint channel, always drawn, blend, frames, speed vs building)",
             [(v["animation"].get("filename", "").rsplit("growth-facility-", 1)[-1], v.get("apply_recipe_tint"),
               bool(v.get("always_draw")), v["animation"].get("blend_mode", "normal"), v["animation"].get("frame_count"),
               v["animation"].get("animation_speed") / building_speed if building_speed else None) for v in overlays],
-            [(f"fan-{side}.png", None, True, "normal", 10, 30 / 32) for side in ("left", "right")]
-            + [("fluid.png", channel, True, "normal", 32, 1.0) for channel, _ in GROWTH_CHANNELS.values()]
-            + [(f"glow-vat-{glow}.png", channel, True, "additive", 1, 1.0)
-               for glow in ("bottom", "top") for channel, _ in GROWTH_CHANNELS.values()]
-            + [(f"{sprite}.png", channel, True, "normal", 64, 0.25) for channel, sprite in GROWTH_CHANNELS.values()]
-            + [("glow-mist.png", None, False, "additive", 32, 0.25), ("glow-lights.png", None, False, "additive", 32, 1.0)])
+            [(f"fan-{side}.png", None, True, "normal", 10, 30 / 16) for side in ("left", "right")]
+            + [("fluid.png", channel, True, "normal", 16, 1.0) for channel, _ in GROWTH_CHANNELS.values()]
+            + [("glow-vat.png", channel, True, "additive", 1, 1.0) for channel, _ in GROWTH_CHANNELS.values()]
+            + [(f"{sprite}.png", channel, True, "normal", 32, 0.25) for channel, sprite in GROWTH_CHANNELS.values()]
+            + [("glow-mist.png", None, False, "additive", 16, 0.25), ("glow-lights.png", None, False, "additive", 16, 1.0)])
     t.check("Growth Facility recipe lights use one channel each",
             sorted(v.get("apply_recipe_tint") for v in graphics.get("working_visualisations", [])
                    if "light" in v and v.get("apply_recipe_tint")), sorted(CHANNELS))
