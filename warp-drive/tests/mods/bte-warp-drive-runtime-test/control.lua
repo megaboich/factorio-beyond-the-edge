@@ -64,6 +64,15 @@ local function set_reserve_energy(platform, energy)
 end
 
 -- The drive-core overlay animations drawn on `entity`, sorted and comma-joined.
+-- The glow overlay's tint; charging and detecting share one neutral sheet, tinted blue or green.
+local function glow_color(entity)
+  for _, object in pairs(rendering.get_all_objects("bte-warp-drive")) do
+    if object.type == "animation" and object.target.entity == entity and object.animation:sub(-5) == "-glow" then
+      return object.color
+    end
+  end
+end
+
 local function overlay_names(entity)
   local names = {}
   for _, object in pairs(rendering.get_all_objects("bte-warp-drive")) do
@@ -796,6 +805,10 @@ script.on_nth_tick(10, function()
     if overlays ~= "bte-warp-drive-detecting-glow,bte-warp-drive-detecting-interior" then
       fail("powered tachyon detection did not show the detecting overlays: " .. overlays)
     end
+    local color = glow_color(drive)
+    if not color or color.g <= color.r or color.g <= color.b then
+      fail("tachyon detection glow is not tinted green")
+    end
     storage.power_source.power_production = 900e6 / 60
     storage.power_source.output_flow_limit = 900e6 / 60
     storage.power_source.electric_buffer_size = 900e6 / 60
@@ -913,7 +926,7 @@ script.on_nth_tick(10, function()
         "warp entry did not retain 20 % of the activation charge: energy=%s required=%s",
         reserve_energy(platform), required_charge))
     end
-    -- The activation shockwave, sent 30 ticks after entry, sweeps asteroids away; until it
+    -- The activation shockwave, sent 46 ticks after entry, sweeps asteroids away; until it
     -- reaches them they stay.
     if not storage.runtime_test.warp_asteroid.valid
       or #platform.find_asteroid_chunks_filtered({area = {{-1, -31}, {1, -29}}}) ~= 1 then
@@ -921,8 +934,13 @@ script.on_nth_tick(10, function()
     end
     check_lightning_placement(platform)
     local overlays = overlay_names(storage.drive)
-    if overlays ~= "bte-warp-drive-activation-glow,bte-warp-drive-activation-interior" then
-      fail("warp entry did not start the activation pulse overlays: " .. overlays)
+    if overlays ~= "bte-warp-drive-warp-glow,bte-warp-drive-warp-interior" then
+      fail("warp entry did not switch straight to the warp overlays: " .. overlays)
+    end
+    -- Warp entry fires all four corner spikes at the column at once (24-tick arcs).
+    local arcs = #platform.surface.find_entities_filtered({name = "bte-warp-drive-arc"})
+    if arcs < 4 then
+      fail("warp entry did not strike from all four spikes: " .. arcs .. " arcs")
     end
     if circuit_signal("signal-W") ~= 1 then
       fail("circuit output did not report active warp")
@@ -937,17 +955,17 @@ script.on_nth_tick(10, function()
     end
     local swept = storage.runtime_test.warp_asteroid
     if swept and not swept.valid then
-      -- Warp entry is at elapsed 10. The rings leave 30 ticks later at the building's 4-tile
+      -- Warp entry is at elapsed 10. The rings leave 46 ticks later at the building's 4-tile
       -- edge and grow 2.4 tiles per tick. The asteroid and chunk sit 40 tiles ahead of the
       -- drive, 51.3 tiles along the ring's oval (0.78 deep), so the front reaches them about 20
-      -- ticks after that, at elapsed 60.
-      if elapsed < 50 or elapsed > 70
+      -- ticks after that, at elapsed 76.
+      if elapsed < 66 or elapsed > 86
           or #platform.find_asteroid_chunks_filtered({area = {{-1, -31}, {1, -29}}}) ~= 0 then
         fail("the activation shockwave did not sweep the asteroid and chunk as it reached them: "
           .. "elapsed " .. elapsed)
       end
       storage.runtime_test.warp_asteroid = nil
-    elseif swept and elapsed > 70 then
+    elseif swept and elapsed > 86 then
       fail("the activation shockwave did not sweep the asteroid in its path")
     end
     -- After the sweep, asteroids spawned during warp must go on the next tick, not wait for the
@@ -963,7 +981,7 @@ script.on_nth_tick(10, function()
     if elapsed == 200 then
       local overlays = overlay_names(storage.drive)
       if overlays ~= "bte-warp-drive-warp-glow,bte-warp-drive-warp-interior" then
-        fail("activation overlays did not hand off to the warp overlays: " .. overlays)
+        fail("warp did not keep the warp overlays: " .. overlays)
       end
       if field_hums(platform) ~= 1 then
         fail("warp did not create exactly one positional field hum companion")

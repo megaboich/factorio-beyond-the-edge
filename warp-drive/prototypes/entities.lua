@@ -58,7 +58,6 @@ end
 
 local function glow_layer(name, options)
   options = options or {}
-  options.scale = options.scale or 1
   options.blend_mode = "additive"
   options.draw_as_glow = true
   return sprite_layer(name, options)
@@ -66,13 +65,14 @@ end
 
 -- One animation prototype per state overlay, drawn with LuaRendering.draw_animation, which sets
 -- the playback speed itself. All states share the single 16-frame `interior` sheet (frame 0 for
--- static standby; played faster in warp) paired with per-state additive glow sheets.
+-- static standby; played faster in warp) paired with full-resolution additive glow sheets.
+-- Charging and tachyon detection share the neutral `glow-charge` sheet, which
+-- scripts/visuals.lua tints pink-electric or green.
 local overlay_frames = {
-  standby = {interior = 1, glow = 16},
-  detecting = {interior = 16, glow = 16},
-  charging = {interior = 16, glow = 16},
-  activation = {interior = 16, glow = 15},
-  warp = {interior = 16, glow = 16}
+  standby = {interior = 1, glow = 16, sheet = "standby"},
+  detecting = {interior = 16, glow = 16, sheet = "charge"},
+  charging = {interior = 16, glow = 16, sheet = "charge"},
+  warp = {interior = 16, glow = 16, sheet = "warp"}
 }
 local overlays = {}
 for state, frames in pairs(overlay_frames) do
@@ -88,7 +88,7 @@ for state, frames in pairs(overlay_frames) do
   overlays[#overlays + 1] = {
     type = "animation",
     name = "bte-warp-drive-" .. state .. "-glow",
-    layers = {glow_layer("glow-" .. state, {frame_count = frames.glow})}
+    layers = {glow_layer("glow-" .. frames.sheet, {frame_count = frames.glow})}
   }
 end
 
@@ -416,3 +416,16 @@ data:extend({
   subspace_smoke
 })
 data:extend(field_effects)
+
+-- Warp discharge arcs: the Tesla turret's chain beam, without its damage, stun, or sound, which
+-- scripts/arcs.lua draws from the corner spikes to the field coils while in warp.
+local tesla_beam = data.raw["beam"]["chain-tesla-turret-beam-bounce"]
+if tesla_beam then
+  local arc = table.deepcopy(tesla_beam)
+  arc.name = "bte-warp-drive-arc"
+  arc.action = nil
+  arc.working_sound = nil
+  arc.random_target_offset = false
+  arc.hidden = true
+  data:extend({arc})
+end

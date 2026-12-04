@@ -25,7 +25,7 @@ Each `0.5 s` charge step (`24,000` samples with `libvorbis` preroll compensation
 
 ### Dimensional breach and vortex transition
 
-`warp-activation.ogg` is synchronized frame-for-frame with the `activation` core overlay (`0.54 s` flash):
+`warp-activation.ogg` was timed to the former `activation` core overlay's `0.54 s` flash. The drive now enters warp straight into the warp overlay, whose first shock ring reaches the building's edge at `0.77 s` (tick `46`), when the ship-wide shockwave starts:
 
 1. **Suction (`0.00 – 0.54 s`):** Continues the step-20 waveform while sweeping the capacitor whine upward by `1.6` octaves alongside rising air intake and reverse-hall pre-verb, dropping to near-silence for a split-second breath immediately before breach.
 2. **Dimensional breach (`0.54 s`):** Layers a `90 Hz → 30 Hz` sub-bass displacement thump, a stereo feedback-comb phasing roar (`0.4 ms → 9 ms` delay sweep), resonant howling wind bands, and a `55 Hz` detuned harmonic drone pulsing at the core's `1.875 Hz` cycle inside a Freeverb-style stereo hall.
@@ -52,4 +52,4 @@ python3 warp-drive/resources/audio/generate.py
 python3 warp-drive/resources/audio/generate.py --only warp-activation warp-deactivation
 ```
 
-Changing `ACTIVATION_DURATION` in `generate.py` requires matching `WARP_ACTIVATION_SOUND_TICKS` in `warp-drive/scripts/warp.lua`, and `ACTIVATION_BREACH` (`0.54 s`) must remain aligned with the activation flash frame in `tools/sprites/models/warp-drive.js`.
+Changing `ACTIVATION_DURATION` in `generate.py` requires matching `WARP_ACTIVATION_SOUND_TICKS` in `warp-drive/scripts/warp.lua`, and `ACTIVATION_BREACH` (`0.54 s`) should stay close to the warp shock ring's arrival (`SHOCK_ARRIVE` in `tools/sprites/models/warp-drive.js`) and the first ship-wide ring in `scripts/shockwaves.lua`.

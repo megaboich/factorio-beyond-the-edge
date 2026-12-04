@@ -27,13 +27,11 @@ The <img src="../docs/icons/bte-warp-drive.png" width="24" height="24" alt=""> *
 | **Warp capacitor capacity** | 100 J per kg of platform mass (100 MJ per 1,000 t) |
 | **Stack size / Rocket capacity** | 1 per stack / 1 per rocket (1,000 kg) |
 
-| Standby | Detecting tachyons | Charging |
-| --- | --- | --- |
-| ![Warp Drive on standby](docs/warp-drive-standby.gif) | ![Warp Drive detecting tachyons](docs/warp-drive-detecting.gif) | ![Warp Drive charging](docs/warp-drive-charging.gif) |
-| **Activation** | **Warp** | |
-| ![Warp Drive entering warp](docs/warp-drive-activation.gif) | ![Warp Drive at warp](docs/warp-drive-warp.gif) | |
+![Warp Drive at warp](docs/warp-drive-warp.gif)
 
-The core operates across five visual and electrical states:
+The drive is a tall glass core column on an octagonal steel plinth. Inside the column, five magnetic rings turn around a thin core of electric charge. Four discharge spikes stand at the corners. While detecting or charging, the rings counter-rotate around a pulsing plasma column, green for tachyon detection and pink-electric for charging, while electric arcs jump from the spikes to the column. On entering warp, all four spikes strike the column at once and a shock ring spreads out. In warp, waves cascade down the column around flickering filaments, electric arcs jump from the spikes to the column, and once a second a shock ring leaves the core.
+
+The core operates across five electrical states:
 
 - **Standby:** Switched off, idle between jumps, or waiting out the post-warp lockout; consumes **0 W**.
 - **Detecting tachyons:** Draws up to **1 GW** of surplus platform power to observe subspace tachyons—accelerating **Practical Warp Drive** research prior to unlock, or boosting general laboratory research afterward while warp is disengaged.

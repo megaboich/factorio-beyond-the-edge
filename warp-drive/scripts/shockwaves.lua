@@ -16,10 +16,12 @@ local Shockwaves = {}
 
 local ANIMATION = "bte-warp-drive-shockwave"
 local LAYER = "smoke"
--- Ticks after warp entry: the first with the core's flash at 0.54 s (scripts/visuals.lua).
+-- Ticks after warp entry: the first when the warp overlay's own shock ring reaches the building's
+-- edge (SHOCK_ARRIVE in tools/sprites/models/warp-drive.js; scripts/visuals.lua starts that
+-- overlay on its first frame at entry).
 local WAVES = {
-  {delay = 30, color = {0.35, 0.75, 1}, sweep = true},
-  {delay = 40, color = {0.6, 0.45, 1}}
+  {delay = 46, color = {0.35, 0.75, 1}, sweep = true},
+  {delay = 56, color = {0.6, 0.45, 1}}
 }
 -- The ring's radius in tiles at scale 1 (tools/sprites/models/warp-field.js), the building's edge
 -- where it starts, its growth in tiles per tick, and the share of its life spent fading out.

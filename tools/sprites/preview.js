@@ -3,7 +3,7 @@
 // Layers may span several building loops (`span`), so the clock counts building frames over the
 // longest span of the variant's own layers (or of the shared ones when it has none). A loop is the
 // main sheet's frame count unless the model sets `loop` (for a static main sheet under animated
-// layers). A layer's `preview.variant` shows it only for that variant (as the running recipe does
+// layers). A layer's `preview.variant` (a name or a list) shows it only for those variants (as the running recipe does
 // in game), `preview.tint: "variant"` multiplies it by the variant's colour, and
 // `preview.blend: "additive"` draws it as light, and `preview.building: true` marks a lit part of
 // the building (drawn by order, dark at night, shown with no recipe), such as a floor patch drawn
@@ -55,7 +55,7 @@
       layer,
       url: `${meta.name}-${layer}.png`,
       blend: layer === "shadow" ? "shadow" : layer.startsWith("glow-") || meta.sheets[layer].preview?.blend === "additive" ? "additive" : "normal",
-      variant: meta.sheets[layer].preview?.variant,
+      variants: [meta.sheets[layer].preview?.variant ?? []].flat(),
       tintByVariant: meta.sheets[layer].preview?.tint === "variant",
       slider: meta.sheets[layer].preview?.slider,
       gain: meta.sheets[layer].preview?.gain ?? 1,
@@ -66,8 +66,8 @@
     }));
   // A variant's own layers set its cycle (so a one-shot plays once); otherwise every shared layer.
   const periodOf = (name) => {
-    const own = generated.filter((layer) => layer.variant === name);
-    const layers = own.length ? own : generated.filter((layer) => !layer.variant);
+    const own = generated.filter((layer) => (layer.variants ?? []).includes(name));
+    const layers = own.length ? own : generated.filter((layer) => !layer.variants?.length);
     return Math.round(loop * Math.max(1, ...layers.map((layer) => layer.span || 1)));
   };
   const periods = Object.fromEntries([...variantNames, ""].map((name) => [name, periodOf(name)]));
@@ -263,7 +263,7 @@
         for (let y = (H / 2) % TILE; y < H; y += TILE) ctx.strokeRect(-1, y + 0.5, W + 2, 0);
       }
       const idle = !variant && variantNames.length > 0;
-      const shown = panel.layers.filter((layer) => (!layer.variant || layer.variant === variant) && !(idle && layer.needsRecipe));
+      const shown = panel.layers.filter((layer) => (!layer.variants?.length || layer.variants.includes(variant)) && !(idle && layer.needsRecipe));
       const at = idle && panel.layers === generated ? 0 : frame;
 
       if (panel.night) {

@@ -1,7 +1,7 @@
 -- Drive-core overlays: the state-dependent part of the Warp Drive's graphics.
 --
--- The controller draws the static hull and the animation companion its status lamps. The rings,
--- core, and energy effects inside and around the column change with the drive's state, which an
+-- The controller draws the static hull and the animation companion its status lamps. The field
+-- rings and the light from the core, rings, and spikes change with the drive's state, which an
 -- entity animation cannot follow, so they are LuaRendering animations on the controller: one
 -- interior (normal blending) and one glow (additive) object per state. Each 10-tick update keeps
 -- them matching the record; the game destroys them with the controller.
@@ -13,22 +13,21 @@ local Visuals = {}
 local PREFIX = "bte-warp-drive-"
 local RENDER_LAYER = "higher-object-under"
 local LOOP_SPEED = 0.25
--- Frames and base speed of each state's overlays; a single-frame interior holds still. Tachyon
--- detection is the charging animation in green.
+-- Frames and base speed of each state's overlays; a single-frame interior holds still. Charging
+-- and tachyon detection share one neutral glow sheet, tinted by `color`.
 local STATES = {
   standby = {frames = 16, speed = LOOP_SPEED / 2},
-  detecting = {frames = 16, speed = LOOP_SPEED},
-  charging = {frames = 16, speed = LOOP_SPEED},
-  -- The one-shot pulse matches warp-activation.ogg: 15 glow frames over 90 ticks (shared 16-frame interior).
-  activation = {frames = 15, speed = 15 / 90, interior_frames = 16, interior_speed = 16 / 90},
-  -- Shared interior sheet plays at 2x speed in warp so rings counter-rotate twice as fast as charging.
+  detecting = {frames = 16, speed = LOOP_SPEED, color = {0.35, 1, 0.5}},
+  charging = {frames = 16, speed = LOOP_SPEED, color = {1, 0.4, 0.95}}, -- pink-electric
+  -- Warp starts on its first frame at entry: its shock ring reaches the building's edge 46 ticks
+  -- in, when scripts/shockwaves.lua sends the ship-wide ring from there. The shared interior plays
+  -- at 2x speed, so the rings counter-rotate twice as fast as while charging.
   warp = {frames = 16, speed = LOOP_SPEED, interior_speed = LOOP_SPEED * 2}
 }
-local ACTIVATION_TICKS = 90
 -- Charging and detecting run from half to double their base speed and brighten as the level rises.
 local CHARGING_MIN_SPEED = 0.5
 local CHARGING_MAX_SPEED = 2
-local CHARGING_MIN_GLOW = 0.45
+local CHARGING_MIN_GLOW = 0.7
 -- Speed or brightness changes smaller than this are not worth reissuing.
 local CHANGE_TOLERANCE = 0.02
 
@@ -52,14 +51,11 @@ function Visuals.reset(record)
   record.visual_state = nil
   record.visual_speed = nil
   record.visual_glow_level = nil
-  record.visual_activation_until = nil
+  record.visual_activation_until = nil -- legacy field from the separate activation overlay
 end
 
 local function wanted_state(record)
   if record.state == "warp" then
-    if record.visual_activation_until and game.tick < record.visual_activation_until then
-      return "activation"
-    end
     return "warp"
   elseif record.state == "charging" or record.state == "detecting" then
     return record.state
@@ -86,8 +82,9 @@ local function draw(record, state, suffix, speed, offset, tint)
   })
 end
 
-local function glow_tint(level)
-  return {r = level, g = level, b = level, a = level}
+local function glow_tint(state, level)
+  local color = STATES[state].color or {1, 1, 1}
+  return {r = color[1] * level, g = color[2] * level, b = color[3] * level, a = level}
 end
 
 --- Brings the overlays in line with the record's state. `level` (0 to 1) is charging progress,
@@ -98,11 +95,6 @@ function Visuals.update(record, level)
     return
   end
   local previous = record.visual_state
-  if record.state == "warp" and (previous == "standby" or previous == "charging") then
-    record.visual_activation_until = game.tick + ACTIVATION_TICKS
-  elseif record.state ~= "warp" then
-    record.visual_activation_until = nil
-  end
   local state = wanted_state(record)
   local config = STATES[state]
   local speed = config.speed
@@ -117,13 +109,14 @@ function Visuals.update(record, level)
     and record.visual_glow and record.visual_glow.valid
   if state ~= previous or not valid then
     destroy_objects(record)
-    -- The activation starts on its first frame; loops start wherever the tick puts them.
+    -- Warp entry starts warp on its first frame, so its shock ring hands off to the ship-wide
+    -- one; other loops start wherever the tick puts them.
     local interior_speed = config.interior_speed or speed
-    local interior_frames = config.interior_frames or config.frames
-    local offset = state == "activation" and offset_for(0, speed, config.frames) or 0
-    local interior_offset = state == "activation" and offset_for(0, interior_speed, interior_frames) or 0
+    local entry = state == "warp" and previous ~= nil and previous ~= "warp"
+    local offset = entry and offset_for(0, speed, config.frames) or 0
+    local interior_offset = entry and offset_for(0, interior_speed, config.frames) or 0
     record.visual_interior = draw(record, state, "interior", interior_speed, interior_offset)
-    record.visual_glow = draw(record, state, "glow", speed, offset, glow_tint(glow_level))
+    record.visual_glow = draw(record, state, "glow", speed, offset, glow_tint(state, glow_level))
     record.visual_state = state
     record.visual_speed = speed
     record.visual_glow_level = glow_level
@@ -140,7 +133,7 @@ function Visuals.update(record, level)
     record.visual_speed = speed
   end
   if math.abs(glow_level - record.visual_glow_level) > CHANGE_TOLERANCE then
-    record.visual_glow.color = glow_tint(glow_level)
+    record.visual_glow.color = glow_tint(state, glow_level)
     record.visual_glow_level = glow_level
   end
 end

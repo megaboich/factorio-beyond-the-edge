@@ -47,13 +47,14 @@ const cache = new Map();
  * Paints a tileable worn surface and returns matching colour, roughness, and bump textures.
  * `panels` splits it into an n×n plate grid with dark seams and top-left-lit bevels, `rivets`
  * adds corner rivets, `stripes` paints worn hazard stripes, `holes` makes an n×n floor grating,
+ * `tread` raises an n×n diamond tread-plate pattern (alternating diagonal lozenges),
  * and `grime`, `rust`, and `scratches` (0–1) weather it.
  */
 export function surface(options) {
   const key = JSON.stringify(options);
   if (cache.has(key)) return cache.get(key);
   const {
-    size = 512, color = 0x808080, panels = 0, rivets = false, stripes = false, holes = 0,
+    size = 512, color = 0x808080, panels = 0, rivets = false, stripes = false, holes = 0, tread = 0,
     rust = 0, grime = 0.35, scratches = 0.3, variation = 0.16, roughness = 0.5, seed = 1
   } = options;
   const broad = noise(size, seed, 3, 5);
@@ -108,6 +109,19 @@ export function surface(options) {
               bump = 0.9;
             }
           }
+        }
+      }
+      if (tread) {
+        // Alternating diagonal lozenges, lit from the top left like the panel bevels.
+        const t = size / tread;
+        const u = (x % t) / t - 0.5, v = (y % t) / t - 0.5;
+        const flip = (Math.floor(x / t) + Math.floor(y / t)) % 2 ? 1 : -1;
+        const along = (u + flip * v) / Math.SQRT2, across = (u - flip * v) / Math.SQRT2;
+        const lozenge = Math.abs(along) / 0.34 + Math.abs(across) / 0.09;
+        if (lozenge < 1) {
+          shade *= across * flip < 0 ? 1.8 : 0.45;
+          bump = 0.5 + 0.35 * (1 - lozenge);
+          rough -= 0.1;
         }
       }
       if (holes) {

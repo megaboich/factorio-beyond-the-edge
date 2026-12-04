@@ -29,6 +29,8 @@
 //   result, for contents seen through a glowing liquid.
 //   Meshes whose material has `userData.cutsLayers` hide these layers wherever they are drawn,
 //   regardless of depth, for parts such as lids that tagged contents must never overlap.
+//   Transparent meshes normally hide nothing in these layers; `userData.occludesLayers` makes one
+//   hide them by depth like an opaque part (not glow layers), for thick glass such as conduits.
 //   With `glow: true` the layer instead captures the tagged meshes' emitted light like a glow-*
 //   layer (emissive colour, intensity, and emissive and alpha maps), for an additive overlay;
 //   `unoccluded: true` draws it whole, hidden by nothing, for light a script draws over everything.
@@ -338,7 +340,7 @@ window.renderSprite = async function (name, options = {}) {
       for (const amount of amounts) {
         const pass = mute(amount, swap((m) => (tagged(m)
           ? (muteOf(m) === amount ? void cutByMask(m) : m.transparent ? null : occluder)
-          : m.userData.cutsLayers ? stencilMask : m.transparent ? null : occluder),
+          : m.userData.cutsLayers ? stencilMask : m.transparent && !m.userData.occludesLayers ? null : occluder),
         () => (layer.webgl ? captureAlpha() : lit("alpha", captureAlpha))));
         image = image ? over(pass, image) : pass;
       }

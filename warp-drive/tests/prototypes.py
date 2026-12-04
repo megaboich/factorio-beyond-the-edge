@@ -88,7 +88,7 @@ def check(t):
 
 
 # Core overlays scripts/visuals.lua draws for each drive state.
-OVERLAY_STATES = ["standby", "detecting", "charging", "activation", "warp"]
+OVERLAY_STATES = ["standby", "detecting", "charging", "warp"]
 
 
 def check_graphics(t, controller):
@@ -105,6 +105,14 @@ def check_graphics(t, controller):
                 sprites.extend(overlay["layers"])
                 t.check(f"Warp Drive {state} {part} overlay blending",
                         overlay["layers"][0].get("blend_mode"), "additive" if part == "glow" else None)
+                if part == "glow":
+                    t.check(f"Warp Drive {state} glow is full resolution", overlay["layers"][0].get("scale"), 0.5)
+    t.absent("animation", "bte-warp-drive-activation-glow")
+    t.absent("animation", "bte-warp-drive-activation-interior")
+    t.check("Charging and tachyon detection share one glow sheet",
+            [(t.prototype("animation", f"bte-warp-drive-{s}-glow") or {"layers": [{"filename": ""}]})["layers"][0]["filename"].rsplit("/", 1)[-1]
+             for s in ("detecting", "charging")],
+            ["warp-drive-glow-charge.png"] * 2)
     for sprite in sprites:
         t.sprite_sheet(f"Warp Drive {sprite.get('filename', '?').rsplit('/', 1)[-1]}", sprite)
     t.check("Warp Drive graphics come only from its own warp-drive art",

@@ -1,4 +1,5 @@
 local Anomalies = require("scripts.anomalies")
+local Arcs = require("scripts.arcs")
 local Drive = require("scripts.drive")
 local PowerBank = require("scripts.power_bank")
 local Shockwaves = require("scripts.shockwaves")
@@ -714,6 +715,7 @@ local function enter_warp(record, platform)
   start_warp_sound(record)
   update_warp_effect_bounds(record, platform)
   Shockwaves.start(record, shockwave_reach(record, platform))
+  Arcs.burst(record)
   record.asteroid_sweep = true
   Drive.wake(record)
   render_warp_effect(record, platform)
@@ -1001,6 +1003,7 @@ function Warp.update(record)
   end
   Drive.set_name_tag(platform, record.state == "warp" and (record.warp_level or 1) or nil, record)
   Visuals.update(record, visual_level(record, platform))
+  Arcs.update(record)
   Anomalies.update(record, surface, record.lightning_bounds, record.state == "warp")
   return true, platform
 end

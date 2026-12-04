@@ -26,9 +26,12 @@ export function worldUV(geometry, scale) {
   return geometry;
 }
 
-/** Adds a mesh to `parent`, with world-scaled UVs when the material is textured. */
+/**
+ * Adds a mesh to `parent`, with world-scaled UVs when the material is textured, unless the
+ * material sets `userData.keepUV` to follow the geometry's own UVs (such as a wire wrap on a torus).
+ */
 export function part(parent, geometry, material, position = [0, 0, 0], rotation = null) {
-  if (material.map || material.bumpMap) worldUV(geometry, material.userData.uvScale ?? 2);
+  if ((material.map || material.bumpMap) && !material.userData.keepUV) worldUV(geometry, material.userData.uvScale ?? 2);
   const mesh = new THREE.Mesh(geometry, material);
   mesh.position.set(...position);
   if (rotation) mesh.rotation.set(...rotation);
