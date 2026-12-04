@@ -28,11 +28,7 @@ The <img src="../docs/icons/bte-growth-facility.png" width="24" height="24" alt=
 | **Fluid connections** | 3 west-to-east pass-through input lanes (1,000 capacity each) |
 | **Stack size / Rocket capacity** | 10 per stack / 1 per rocket (1,000 kg) |
 
-| Yumako cultivation | Jellynut cultivation |
-| --- | --- |
-| ![Growth Facility growing Yumako trees](docs/growth-facility-yumako.gif) | ![Growth Facility growing Jellystems](docs/growth-facility-jellynut.gif) |
-| **Biter egg incubation** | **Pentapod egg incubation** |
-| ![Growth Facility hatching Biters](docs/growth-facility-biter-egg.gif) | ![Growth Facility hatching Pentapods](docs/growth-facility-pentapod-egg.gif) |
+![Growth Facility hatching Biters](docs/growth-facility-biter-egg.gif)
 
 Crafting one **Growth Facility** takes **10 s** in a standard assembling machine or by hand:
 

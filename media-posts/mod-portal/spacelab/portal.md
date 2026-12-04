@@ -23,7 +23,7 @@ Paste everything below the line into the Description field (Markdown).
 
 Once your factory reaches the Solar System Edge, platforms still rely on planet-side rockets for stone, ammonia, lithium, Gleba crops, eggs and planetary science. Space Lab removes that tether and lets one platform run a complete late-game science chain on its own.
 
-![Growth Facility growing Yumako](https://raw.githubusercontent.com/megaboich/factorio-beyond-the-edge/main/spacelab/docs/growth-facility-yumako.gif)
+![Growth Facility incubating Biter Eggs](https://raw.githubusercontent.com/megaboich/factorio-beyond-the-edge/main/spacelab/docs/growth-facility-biter-egg.gif)
 
 ### What it adds
 

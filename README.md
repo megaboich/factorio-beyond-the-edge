@@ -22,7 +22,7 @@ All mods target **Factorio 2.1** with the **Space Age** expansion.
     <th width="50%">Demo video (1.7 min)</th>
   </tr>
   <tr>
-    <td align="center"><img src="spacelab/docs/growth-facility-pentapod-egg.gif" alt="Growth Facility incubating Pentapod Eggs" width="200"></td>
+    <td align="center"><img src="spacelab/docs/growth-facility-biter-egg.gif" alt="Growth Facility incubating Biter Eggs" width="200"></td>
     <td align="center"><a href="https://www.youtube.com/watch?v=JVCqwXjkNm8"><img src="https://img.youtube.com/vi/JVCqwXjkNm8/maxresdefault.jpg" alt="Space Lab demo on YouTube" height="194"></a></td>
   </tr>
 </table>

@@ -25,7 +25,7 @@ const opt = Object.fromEntries(args.filter((a) => a.startsWith("--")).map((a) =>
 }));
 const name = args.find((a) => !a.startsWith("--"));
 if (!name || !opt.out) {
-  console.error("usage: node gif.mjs <model> --out=<dir> [--scale=0.5] [--step=2] [--variants=a,b]");
+  console.error("usage: node gif.mjs <model> --out=<dir> [--scale=0.5] [--step=2] [--variants=a,b] [--server=<url>]");
   process.exit(2);
 }
 const out = resolve(opt.out);
@@ -33,14 +33,18 @@ const scale = Number(opt.scale ?? 0.5);
 const step = Number(opt.step ?? 2);
 
 // The preview loads its sheets over file://, which Chrome treats as cross-origin and would refuse to
-// export from a canvas without this flag.
+// export from a canvas without this flag. Recent Chrome builds no longer honour it, and the preview
+// never becomes ready; `--server=http://127.0.0.1:8765` loads it from a static server rooted at
+// tools/sprites instead (python3 -m http.server 8765 --bind 127.0.0.1).
 const browser = await chromium.launch({ channel: opt.channel ?? "chrome", headless: true, args: ["--allow-file-access-from-files"] });
 const work = mkdtempSync(join(tmpdir(), "bte-gif-"));
 try {
   const page = await browser.newPage({ viewport: { width: 2400, height: 1400 } });
   const url = opt.showcase
     ? `${pathToFileURL(join(HERE, `${name}-showcase.html`)).href}?out=${encodeURIComponent(opt.showcase)}&capture`
-    : `${pathToFileURL(join(HERE, "out", `${name}-preview.html`)).href}?frame=0`;
+    : opt.server
+      ? `${opt.server.replace(/\/$/, "")}/out/${name}-preview.html?frame=0`
+      : `${pathToFileURL(join(HERE, "out", `${name}-preview.html`)).href}?frame=0`;
   await page.goto(url);
   await page.waitForFunction(() => window.previewReady === true, null, { timeout: 60000 });
   const { variants, fps, periods, rect } = await page.evaluate(() => {
