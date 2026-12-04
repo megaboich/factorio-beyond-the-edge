@@ -30,7 +30,7 @@ $$
 
 ## Activation and outage reserve
 
-Initiating a Stargate portal or a Warp Drive subspace jump requires a **completely full** capacitor ($E = C$). Activation immediately expends **80%** of the stored energy ($\alpha = 0.8$), leaving **20%** in the bank as an initial operating buffer while grid power ramps up:
+Both machines require a **full** capacitor ($E = C$) and spend **80%** of capacity on activation. Warp Drive spends it immediately. Stargate draws it from the store over two seconds with no grid refill. The veil then forms for two seconds with only leakage replacement. Ignoring leakage, the operating reserve is:
 
 $$
 E_{\mathrm{initial}} = (1 - \alpha)\,C = 0.2\,C
@@ -69,7 +69,7 @@ With ample surplus power, charging an empty bank from 0% to 100% takes $\frac{1}
 
 ![Stargate power cycle](power/stargate-cycle.svg)
 
-*Stargate power cycle: charges closed at 1.05 GW, holds full at 50 MW with **Keep charged when disengaged**, opens at 15 s (dropping stored charge to 2 GJ), draws 1.25 GW while refilling, and settles to 1.05 GW once full.*
+*Stargate power cycle: the gate holds full at 50 MW until engagement at 15 s. Discharge ends at 17 s with about 2 GJ left. The portal opens for traffic at 19 s. The gate draws up to 1.25 GW while refilling and settles to 1.05 GW once full.*
 
 ![Warp Drive power cycle](power/warp-drive-cycle.svg)
 
@@ -93,7 +93,7 @@ $$
 Q \leftarrow \max\!\Big(\tfrac{1}{2}P_{\mathrm{in}},\ \min\!\big(P_{\mathrm{in}},\ Q - \max(s,\ 2\,(Q - P_{\mathrm{in}}))\big)\Big), \qquad s \leftarrow 10\ \mathrm{MW}
 $$
 
-Backing off by twice the bank's own shortfall compensates for the proportional loss experienced simultaneously by factory machines, restoring 100% factory satisfaction within one or two ticks. Upon activation, $s$ resets to **50 MW** so a newly opened portal or warp field climbs rapidly toward running load while buffered by its 20% reserve.
+Backing off by twice the bank's own shortfall compensates for the proportional loss experienced simultaneously by factory machines, restoring 100% factory satisfaction within one or two ticks. Upon warp activation, $s$ resets to **50 MW**. Stargate instead resumes the adaptive request when its veil settles.
 
 ![Three gates sharing spare power](power/shared-gates.svg)
 

@@ -92,8 +92,7 @@ return
  * records the passes, Blender renders them into out/<name>.blender/ (skipped when the scene and
  * blender.py are unchanged), and the page renders the model again with those images.
  */
-async function renderWithBlender(page, name) {
-  const options = { elevation: number(opt.elevation), frames: number(opt.frames) };
+async function renderWithBlender(page, name, options) {
   const { blenderJobs: scene } = await page.evaluate(([model, options]) => window.renderSprite(model, { ...options, blender: "collect" }), [name, options]);
   const work = join(out, `${name}.blender`);
   if (!work.startsWith(REPO + sep)) throw new Error("--blender needs --out inside the repository");
@@ -207,10 +206,30 @@ try {
       console.log(`${name}: icon (${((Date.now() - started) / 1000).toFixed(1)} s)`);
       continue;
     }
+    const options = { elevation: number(opt.elevation), frames: number(opt.frames) };
+    const reused = {};
+    if (!("refresh-effects" in opt)) {
+      const {prefix, layers} = await page.evaluate(async name => {
+        const m = (await import(`./models/${name}.js`)).default;
+        return {prefix: m.export, layers: (m.layers ?? []).filter(l => m.reuseEffects?.includes(l.name))};
+      }, name);
+      for (const layer of layers) {
+        const path = resolve(REPO, `${prefix}-${layer.name}`);
+        if (!existsSync(`${path}.lua`) || !existsSync(`${path}.png`)) continue;
+        const lua = readFileSync(`${path}.lua`, "utf8");
+        const field = key => Number(lua.match(new RegExp(`\\b${key} = (\\d+)`))[1]);
+        reused[layer.name] = {width: field("width"), height: field("height"), line_length: field("line_length"),
+          shift: lua.match(/shift = \{([^}]+)\}/)[1].split(",").map(Number), frame_count: layer.frames,
+          span: layer.span ?? 1, preview: {...(layer.glow ? {blend: "additive"} : {}), ...layer.preview},
+          dataURL: `data:image/png;base64,${readFileSync(`${path}.png`).toString("base64")}`};
+      }
+    }
+    options.reuse = Object.keys(reused);
     const { sheets, model } = "blender" in opt
-      ? await renderWithBlender(page, name)
+      ? await renderWithBlender(page, name, options)
       : await page.evaluate(([model, options]) => window.renderSprite(model, options),
-        [name, { elevation: number(opt.elevation), frames: number(opt.frames) }]);
+        [name, options]);
+    Object.assign(sheets, reused);
     // The model's `sounds` name files as reference paths (repo:..., factorio:...); the page gets copies.
     const sounds = model.sounds && {
       states: (model.sounds.states ?? []).map((s) => ({ ...s, enter: s.enter && copyReference(s.enter), leave: s.leave && copyReference(s.leave) })),
@@ -223,7 +242,8 @@ try {
     }
     writeFileSync(join(out, `${name}.json`), JSON.stringify(meta, null, 2) + "\n");
     // Models with `export: null` are previewed only.
-    if ("export" in opt && model.exportPath) exportSheets(name, model.exportPath, sheets);
+    if ("export" in opt && model.exportPath) exportSheets(name, model.exportPath,
+      Object.fromEntries(Object.entries(sheets).filter(([layer]) => !reused[layer])));
 
     // A reference `{model: "<name>"}` shows another model's last render beside this one, such as a
     // building's construction stages; render that model first.

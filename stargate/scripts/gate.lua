@@ -15,6 +15,7 @@ local PowerBank = require("scripts.power_bank")
 local Routes = require("scripts.routes")
 
 local Gate = {}
+local ChargeArcs = require("scripts.charge_arcs")
 
 local GATE = "bte-stargate"
 local EXPERIMENTAL_TECH = "bte-stargate-experimental-gates"
@@ -277,18 +278,23 @@ function Gate.remove_railway(record)
   Routes.invalidate()
 end
 
-local function remove_companions(record)
-  Gate.remove_railway(record)
-  if record.capacitor and record.capacitor.valid then
-    record.capacitor.destroy()
-  end
-  -- Render objects of earlier versions (lights_high) go too.
+local function stop_transition(record)
   for _, fx in pairs(record.veil_fx or {}) do
     if fx.valid then
       fx.destroy()
     end
   end
   record.veil_fx = nil
+end
+
+local function remove_companions(record)
+  ChargeArcs.stop(record)
+  Gate.remove_railway(record)
+  if record.capacitor and record.capacitor.valid then
+    record.capacitor.destroy()
+  end
+  stop_transition(record)
+  -- Render objects of earlier versions (lights_high) go too.
   for _, key in pairs({"body", "top", "veil", "veil_top", "veil_light", "lights", "lights_high", "map"}) do
     if record[key] and record[key].valid then
       record[key].destroy()
@@ -306,6 +312,12 @@ end
 -- once and its exponential leak is evaluated analytically on demand (decay_from), so inactive gates
 -- leave storage.active_gates on the next tick instead of ticking for an hour until empty.
 local DECAY_PER_TICK = 1 - PowerBank.LEAK_PER_SECOND / 60
+local VEIL_FORM_TICKS = 120
+
+-- open means passage is available. These deadlines survive saving mid-startup.
+function Gate.starting(record)
+  return record.discharge_until ~= nil or (not record.open and record.veil_from ~= nil)
+end
 
 local function sync_decay(store)
   local from = store.decay_from
@@ -351,9 +363,13 @@ local function collect(id, record, active)
   local load = record.open and spec.upkeep or 0
   local refill = record.open and spec.refill or spec.charge_rate
   local options = OPTIONS
+  local store = bank(record)
   options.capacity, options.load = cap, load
   options.max_draw = charging and PowerBank.max_draw(cap, load, refill) or 0
-  local store = bank(record)
+  -- The ignition pulse comes from storage alone. While the veil forms the grid
+  -- may cover leakage; normal upkeep and refilling begin when passage opens.
+  if record.discharge_until then options.max_draw = 0
+  elseif record.veil_from and not record.open then options.max_draw = PowerBank.leak(store.charge or 0) end
   if store.direct then
     -- The engine draws the steady need (PowerBank.enter_direct) and Gate.check_power watches it; a
     -- change of state, or opening spending the store, ends that.
@@ -381,7 +397,15 @@ local function collect(id, record, active)
   store.decay_from = nil
   record.capacitor_idle = nil
   local unit = capacitor(record)
-  PowerBank.tick(store, unit, options)
+  local requested = store.applied or 0
+  local delivered = PowerBank.tick(store, unit, options) * 60
+  -- The first open ticks draw on the reserve while the adaptive request climbs
+  -- from leakage to upkeep. A grid meeting those requests is not in brownout.
+  -- Judge the request that produced this delivery, not the next tick's request.
+  if record.upkeep_ramping and (delivered >= spec.upkeep * 0.999
+      or delivered < math.min(spec.upkeep, requested) * 0.999) then
+    record.upkeep_ramping = nil
+  end
   if PowerBank.ready_for_direct(store, options) then
     PowerBank.enter_direct(store, unit, PowerBank.direct_need(options), cap)
     active[id] = nil
@@ -488,7 +512,7 @@ end
 
 -- Whether an open gate's store is draining: the network gave less than the upkeep last tick.
 function Gate.short_of_power(record)
-  return record.open and (bank(record).received or 0) * 60 < power().upkeep * 0.999
+  return record.open and not record.upkeep_ramping and (bank(record).received or 0) * 60 < power().upkeep * 0.999
 end
 
 -- What the gate draws from the network, in watts, split by use: the open portal's upkeep, the
@@ -571,11 +595,7 @@ end
 -- ticks, closing as the same 15 frames in reverse over 72 ticks).
 local TRANSITIONS = {opening = {frames = 16, ticks = 128}, closing = {frames = 15, ticks = 72}}
 local function play_transition(record, name)
-  for _, fx in pairs(record.veil_fx or {}) do
-    if fx.valid then
-      fx.destroy()
-    end
-  end
+  stop_transition(record)
   local spec = TRANSITIONS[name]
   local speed = spec.frames / spec.ticks
   record.veil_fx = {
@@ -592,10 +612,11 @@ end
 -- The open portal's veil (prototypes/entities.lua): two companions on the ring's line, its back
 -- part under every entity and its front part over them all, present only while open, once
 -- the opening animation has played (record.veil_from); closing plays its collapse instead.
-local function show_veil(record, was_open)
-  if record.open and not was_open then
+local function show_veil(record, was_visible)
+  local visible = record.open or record.veil_from ~= nil
+  if visible and not was_visible then
     play_transition(record, "opening")
-  elseif was_open and not record.open then
+  elseif was_visible and not visible then
     play_transition(record, "closing")
   end
   for key, name in pairs(VEIL) do
@@ -612,12 +633,7 @@ local function show_veil(record, was_open)
       -- itself stops here, so the two never overlap.
       entity.graphics_variation = math.floor(game.tick * VEIL_FRAMES / VEIL_TICKS) % VEIL_FRAMES + 1
       record[key] = entity
-      for _, fx in pairs(record.veil_fx or {}) do
-        if fx.valid then
-          fx.destroy()
-        end
-      end
-      record.veil_fx = nil
+      stop_transition(record)
     elseif not record.open and entity then
       if entity.valid then
         entity.destroy()
@@ -625,13 +641,32 @@ local function show_veil(record, was_open)
       record[key] = nil
     end
   end
+end
+
+local function smoothstep(t) return t * t * (3 - 2 * t) end
+
+-- Crest as the aperture fills, then ease into the steady cyan pool.
+local function veil_intensity(settles_at, now)
+  if not settles_at then return VEIL_LIGHT.intensity end
+  local t = math.max(0, math.min(1, 1 - (settles_at - now) / VEIL_FORM_TICKS))
+  local crest, peak = 0.8, 0.70
+  if t <= crest then return peak * smoothstep(t / crest) end
+  return peak + (VEIL_LIGHT.intensity - peak) * smoothstep((t - crest) / (1 - crest))
+end
+
+local function veil_glow(record, now)
   local light = record.veil_light
-  if record.open and game.tick >= (record.veil_from or 0) and not (light and light.valid) then
+  if record.veil_from or record.open then
+    local intensity = veil_intensity(record.veil_from, now)
+    if light and light.valid then
+      light.intensity = intensity
+      return
+    end
     local c = center(record)
     record.veil_light = rendering.draw_light({sprite = VEIL_LIGHT.sprite, scale = VEIL_LIGHT.scale,
-      intensity = VEIL_LIGHT.intensity, color = VEIL_LIGHT.color, surface = record.entity.surface,
+      intensity = intensity, color = VEIL_LIGHT.color, surface = record.entity.surface,
       target = {c.x, c.y + RING_Z - VEIL_LIGHT_UP}})
-  elseif not record.open and light then
+  elseif light then
     if light.valid then
       light.destroy()
     end
@@ -660,64 +695,88 @@ local function show_map(record)
   end
 end
 
--- Opens or closes the portal from the switch, pairing, circuit condition, and charge, and keeps the
--- engine's state, the capacitor's draw, the lights, and the barriers in step.
---
--- With `quick` (the frequent update), the companions are only touched when what they show changes:
--- checking each one every few ticks cost more than the rest of the gate's script. They are
--- indestructible, and every other call, including configuration changes, checks them all.
-local SHOWN_RAILWAY = {single = 8, right = 16, left = 24}
-
-local function apply(record, quick, now)
-  if not quick then
-    capacitor(record)
-  end
-  now = now or game.tick
-  -- A gate without a partner opens too: it sends travellers to random destinations.
-  local was_ready = record.ready
-  -- Frozen where entities need heating (heating_energy, prototypes/entities.lua): the engine decides,
-  -- from the heat pipes around it. A frozen gate cannot open; it still receives.
-  local frozen = record.entity.frozen
-  record.frozen = frozen
-  local ready = record.enabled and Gate.circuit_allows(record) and not frozen
-  record.ready = ready
-  local was_open = record.open
-  local store = bank(record)
-  local spec = power()
+-- Advance at most one phase per refresh: closed, discharging, forming, open.
+local function advance_activation(record, store, spec, ready, now)
   local cap = spec.capacity
-  if record.open then
+  if record.discharge_until then
+    -- Debit elapsed ticks only: refreshes from the GUI, circuits or save repair
+    -- can occur on the same tick. Cancellation keeps the energy already spent.
+    local through = math.min(now, record.discharge_until)
+    store.charge = math.max(0, store.charge - (through - record.discharge_tick) * cap * PowerBank.ACTIVATION_SHARE / spec.discharge_ticks)
+    record.discharge_tick = through
+    if not ready or store.charge <= 1 or through == record.discharge_until then
+      if ready and store.charge > 1 then
+        record.veil_from = now + VEIL_FORM_TICKS
+      end
+      record.discharge_until, record.discharge_tick = nil, nil
+    end
+  elseif record.veil_from then
+    -- Older saves can have open=true while this animation is still running.
+    record.open = ready and (store.charge or 0) > 1 and now >= record.veil_from
+    if record.open or not ready or (store.charge or 0) <= 1 then record.veil_from = nil end
+  elseif record.open then
     record.open = ready and (store.charge or 0) > 1
   elseif ready and (store.charge or 0) >= cap * FULL then
-    -- Opening spends 80 % of the full store; the upkeep then runs from the rest.
-    record.open = PowerBank.activate(store, cap * FULL)
+    record.discharge_tick, record.discharge_until = now, now + spec.discharge_ticks
+    if record.next_arc_tick then record.next_arc_tick = math.min(record.next_arc_tick, now + 9) end
   end
-  if not quick or ready ~= was_ready or record.open ~= was_open then
+end
+
+local function update_arcs(record, store, spec, now)
+  local charge = store.charge or 0
+  if record.discharge_until then
+    ChargeArcs.discharge(record, now, record.discharge_until - now, spec.discharge_ticks)
+  elseif record.veil_from then
+    ChargeArcs.forming(record, now, VEIL_FORM_TICKS - (record.veil_from - now))
+  elseif record.ready and not record.open and charge > 0 and (store.received or 0) > PowerBank.leak(charge) / 60 then
+    ChargeArcs.update(record, now, charge / spec.capacity)
+  elseif record.last_arc_tick then
+    ChargeArcs.stop(record)
+  end
+end
+
+-- Sync companions only when the displayed state changes on frequent (quick)
+-- updates. The forming veil is the exception: its illumination changes with time.
+local SHOWN_RAILWAY = {single = 8, right = 16, left = 24}
+local function apply(record, quick, now)
+  if not quick then capacitor(record) end
+  now = now or game.tick
+  local was_ready, was_open = record.ready, record.open
+  local was_visible = was_open or record.veil_from ~= nil
+  local was_starting = Gate.starting(record)
+  local frozen = record.entity.frozen
+  local ready = record.enabled and Gate.circuit_allows(record) and not frozen
+  record.frozen, record.ready = frozen, ready
+  local store, spec = bank(record), power()
+  advance_activation(record, store, spec, ready, now)
+  update_arcs(record, store, spec, now)
+  if not quick or ready ~= was_ready or record.open ~= was_open or Gate.starting(record) ~= was_starting then
     wake(record)
   end
   if was_open ~= record.open or not quick then
     record.entity.disabled_by_script = not record.open
   end
-  if record.open and not was_open then
-    record.veil_from = now + 120
-  elseif not record.open then
-    record.veil_from = nil
-  end
+  if record.open and not was_open then record.upkeep_ramping = true
+  elseif not record.open then record.upkeep_ramping = nil end
   -- Red while a switched-on gate charges, or while an open one is short of power.
-  local red = record.enabled and not frozen and (record.open and (store.received or 0) * 60 < spec.upkeep * 0.999
-    or (not record.open and (store.charge or 0) < cap * FULL))
+  local red = record.enabled and not frozen and (Gate.short_of_power(record)
+    or (not record.open and not Gate.starting(record) and (store.charge or 0) < spec.capacity * FULL))
   -- Everything the companions show, packed as an integer so the 3-tick poll allocates no strings.
   local shown = (SHOWN_RAILWAY[record.railway] or 0) + (red and 4 or 0) + (record.open and 2 or 0)
-    + (record.open and now >= (record.veil_from or 0) and 1 or 0) + (frozen and 32 or 0)
+    + (record.veil_from and 1 or 0) + (frozen and 32 or 0)
   if quick and shown == record.shown and was_open == record.open then
+    if record.veil_from then veil_glow(record, now) end
     return
   end
   record.shown = shown
   show_body(record, red)
-  show_veil(record, was_open)
+  show_veil(record, was_visible)
+  veil_glow(record, now)
   show_map(record)
-  if was_open ~= record.open and (was_open or record.open) then
+  local visible = record.open or record.veil_from ~= nil
+  if visible ~= was_visible then
     local c = center(record)
-    record.surface.play_sound({path = record.open and "bte-stargate-open" or "bte-stargate-close", position = c})
+    record.surface.play_sound({path = visible and "bte-stargate-open" or "bte-stargate-close", position = c})
   end
   sync_barriers(record)
 end
@@ -972,7 +1031,7 @@ end
 -- Where a character at `position` beside an open, paired gate is sent, or nil outside the portal.
 function Gate.destination(record, position)
   local partner = partner_of(record)
-  if not (partner and in_portal(record, position)) then
+  if not (record.open and partner and in_portal(record, position)) then
     return nil
   end
   return Gate.arrival(partner)

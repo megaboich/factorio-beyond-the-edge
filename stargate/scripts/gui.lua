@@ -34,6 +34,9 @@ local function status(record)
   if record.entity.frozen then
     return {"bte-stargate-gui.status-frozen"}, "utility/status_not_working"
   end
+  if Gate.starting(record) then
+    return {record.discharge_until and "bte-stargate-gui.status-discharging" or "bte-stargate-gui.status-forming"}, "utility/status_yellow"
+  end
   if Gate.is_open(record) then
     if Gate.short_of_power(record) then
       return {"bte-stargate-gui.status-draining"}, "utility/status_yellow"

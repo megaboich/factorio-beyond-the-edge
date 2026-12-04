@@ -1,7 +1,7 @@
 // Stargate inventory icon: a simplified stand-in for the building, like the Growth Facility and Warp
 // Drive icons, since the full model's capacitor cans, fans, and grilles turn to noise at 32-64 px.
 // A chunky segmented ring with bright clamp lights and an open, glowing veil, between two plain
-// towers on a concrete deck with a hazard rim. Units are tiles; x east, y up, z south.
+// towers on a concrete deck with a steel rim. Units are tiles; x east, y up, z south.
 import * as THREE from "three";
 import { veilValue } from "../lib/stargate-parts.js";
 
@@ -53,7 +53,7 @@ export function buildIcon({ veil = true } = {}) {
   const dark = material(0x2a2d32, 0.55, 0.6);
   const panel = material(0x40454c, 0.6, 0.5);
   const trim = material(0xd0d5da, 0.3, 0.8);
-  const hazard = material(0xd9a423, 0.5, 0.3);
+  const amber = material(0x4a2716, 0.4, 0, { emissive: 0xff9238, emissiveIntensity: 1.25 });
   const lamp = material(0x0c2b33, 0.4, 0, { emissive: 0x2fd2ff, emissiveIntensity: 2.6 });
   const add = (geometry, mat, position = [0, 0, 0], rotation = [0, 0, 0]) => {
     const mesh = new THREE.Mesh(geometry, mat);
@@ -71,9 +71,9 @@ export function buildIcon({ veil = true } = {}) {
     return geometry;
   };
 
-  // Deck with a hazard rim.
+  // The grey sill leaves the amber chevrons distinct at inventory scale.
   add(new THREE.BoxGeometry(11, DECK, 5), deck, [0, DECK / 2, 0]);
-  add(new THREE.BoxGeometry(11.08, 0.1, 5.08), hazard, [0, DECK - 0.12, 0]);
+  add(new THREE.BoxGeometry(11.08, 0.1, 5.08), panel, [0, DECK - 0.12, 0]);
 
   // Towers either side: a dark body framed by light trim on every vertical edge and the cap, a
   // recessed front panel with grille slats, and light bars, so their outline reads at 32 px.
@@ -108,15 +108,24 @@ export function buildIcon({ veil = true } = {}) {
   for (let i = 0; i < CLAMPS; i++) {
     const a = Math.PI / 2 + i * TAU / CLAMPS;
     const group = new THREE.Group();
-    group.position.set(Math.cos(a) * (OUTER - 0.05), CY + Math.sin(a) * (OUTER - 0.05), 0);
+    const mid = (INNER + OUTER) / 2;
+    group.position.set(Math.cos(a) * mid, CY + Math.sin(a) * mid, 0);
     group.rotation.z = a - Math.PI / 2;
+    group.scale.set(0.72 * 0.85, 0.78 * 0.85, 1);
     root.add(group);
-    const clamp = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.45, DEPTH + 0.2), trim);
-    clamp.position.y = 0.1;
+    const clamp = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.52, DEPTH + 0.2), dark);
+    clamp.position.y = (OUTER + 0.03 - mid) / group.scale.y - 0.10;
     group.add(clamp);
-    const light = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.14, 0.05), lamp);
-    light.position.set(0, 0.05, (DEPTH + 0.2) / 2 + 0.02);
-    group.add(light);
+    const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.13, 0.32, 4, 1, false, Math.PI/4), amber);
+    glass.scale.set(1.35, 1, 0.3);
+    glass.position.set(0, 0.23, DEPTH / 2 + 0.13);
+    group.add(glass);
+    for (const side of [-1, 1]) {
+      const light = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.30, 0.06), amber);
+      light.position.set(side * 0.29, 0.04, DEPTH / 2 + 0.13);
+      light.rotation.z = -side * 0.44;
+      group.add(light);
+    }
   }
 
   if (!veil) return root;

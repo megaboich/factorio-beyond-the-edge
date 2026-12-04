@@ -41,7 +41,7 @@ const work = mkdtempSync(join(tmpdir(), "bte-gif-"));
 try {
   const page = await browser.newPage({ viewport: { width: 2400, height: 1400 } });
   const url = opt.showcase
-    ? `${pathToFileURL(join(HERE, `${name}-showcase.html`)).href}?out=${encodeURIComponent(opt.showcase)}&capture`
+    ? `${opt.server ? `${opt.server.replace(/\/$/, "")}/${name}-showcase.html` : pathToFileURL(join(HERE, `${name}-showcase.html`)).href}?out=${encodeURIComponent(opt.showcase)}&capture`
     : opt.server
       ? `${opt.server.replace(/\/$/, "")}/out/${name}-preview.html?frame=0`
       : `${pathToFileURL(join(HERE, "out", `${name}-preview.html`)).href}?frame=0`;

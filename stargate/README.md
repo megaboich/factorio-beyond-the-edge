@@ -57,6 +57,14 @@ Placing the kit establishes a **Stargate Construction Site** on any planetary su
 
 Once all 11 slots are full, the site consumes the materials and transitions into an **Assembling Stargate**. Over **60 s**, six progressive assembly stages erect the ring, support towers, machinery housings, and side capacitor banks inside perimeter hazard tape. When assembly finishes, the permanent **Stargate** replaces it, preserving force, quality, and health percentage.
 
+Nine amber chevrons mark the finished ring. Four steel-jacketed cables connect the side pylons to sockets between the chevrons. The capacitor banks and console carry the cyan or red power indicators.
+
+Harmless electrical arcs jump between chevrons as the bank fills. Each bolt makes a short crack at its source chevron. At full charge the gate spends **8 GJ over 2 s**. The flashes grow more frequent. In the last **0.75 s** of discharge, the top chevron and two lower chevrons light up as an equilateral triangle. Two more triangles join it at quarter-second intervals. On a double-track gate, each later triangle uses the nearest exposed chevron in place of its hidden corner.
+
+As the veil starts to form, the three triangles switch to the full star with a single zap. A standard gate shows nine bolts. A double-track gate shows ten: seven form the star, one joins the two bottom chevrons across the tracks, and two cross from the far-left and far-right chevrons to the opposite bottom chevrons.
+
+At night, a single bolt casts a soft blue glow around its midpoint. The triangles and full star light the ring as a whole. The star holds for the first **1 s** of veil formation. The bolts keep changing shape until they all cut out at once. The forming veil casts its own cyan light. It brightens as the aperture fills, then dims slightly to the steady glow of the open gate. Only the settled veil can send travellers or start a train transfer. Disengaging during the discharge cancels startup and leaves the unspent energy in the bank.
+
 **Note:** While still a Construction Site, mining returns the kit and any delivered materials. Once assembly begins, the structure is permanent: neither an assembling gate nor a finished gate can be mined or deconstructed, and destruction at any stage leaves only scorched remnants (fading after 15 minutes) with no material refund.
 
 ## Operation and portal travel
@@ -71,7 +79,7 @@ Selecting the finished gate opens its control panel:
 - **Paired gate:** Unlocked by **Controllable Stargate Jumps**. Links the gate reciprocally with any other gate owned by the same force on the same or another planet (breaking any prior pairing on either gate). Pairing cannot be changed while a train is actively passing through an affected gate, and destroying a gate leaves its former partner unpaired.
 - **Engage gate:** Switches the gate on or off.
 - **Engage when:** Appears when Red or Green circuit wire is connected to the terminal at the base of the west tower. Holds the gate closed whenever the circuit condition evaluates false.
-- **Keep charged when disengaged:** Maintains full capacitor charge (**50 MW** trickle) while disengaged or held closed by circuit logic so the portal opens immediately when re-enabled.
+- **Keep charged when disengaged:** Maintains full capacitor charge (**50 MW** trickle) while disengaged or held closed by circuit logic. Re-enabling a full gate starts its four-second activation sequence.
 
 Characters, cars, tanks, Spidertrons, and ground units can walk or drive across the central concrete apron and through a closed ring freely, colliding only with the side capacitor banks, towers, and corner cabinets. Only the **sending** gate requires power and heat; a receiving gate accepts incoming travellers and trains even while closed, unpowered, switched off, or frozen.
 
@@ -97,7 +105,7 @@ Each Stargate runs on a dedicated **10 GJ superconducting capacitor bank** rathe
 | --- | --- | --- |
 | **Disengaged (idle)** | Self-discharges at 0.5% per second (50 MW when full; drops to 37% in 200 s) | 0 W (50 MW if **Keep charged when disengaged** is ticked) |
 | **Charging (closed)** | Fills 0 → 10 GJ (~10 s on ample surplus power) | Up to 1.05 GW (1 GW charge + 50 MW leak) |
-| **Opening** | Requires a full 10 GJ store; expends 8 GJ (80%) to form the portal | Retains 2 GJ (2 s of standalone upkeep) |
+| **Opening** | A full 10 GJ store discharges 4 GW internally for 2 s, followed by 2 s of veil formation | About 2 GJ retained, less normal leakage |
 | **Open (refilling)** | Sustains 1 GW wormhole upkeep while refilling 8 GJ (~37 s) | Up to 1.25 GW (1 GW upkeep + 50 MW leak + 200 MW refill) |
 | **Open (full)** | Holds 10 GJ steady | 1.05 GW (1 GW upkeep + 50 MW leak) |
 
@@ -166,3 +174,4 @@ With [Cybersyn 2](https://mods.factorio.com/mod/cybersyn2) (0.6.1 or newer) inst
   - [Power bank mechanics](../docs/power.md) — Shared capacitor model, self-discharge, and surplus grid sharing.
   - [Remaining plan](PLAN.md) — Planned Homecoming Journey campaign hooks and future evaluations.
 - **Asset attribution:** All Stargate construction stages, finished ring and track sprites, remnants, map markers, GUI track diagrams, icons, and portal/train audio are original assets generated by scripts in this repository.
+  The electrical arcs use the Tesla turret's beam graphics from Space Age. Each bolt plays the base game's accumulator window closing sound.

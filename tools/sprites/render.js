@@ -265,7 +265,8 @@ window.renderSprite = async function (name, options = {}) {
   const layers = { main: [] };
   if (options.layer) {
     const glowName = options.layer.startsWith("glow-") ? options.layer.slice(5) : null;
-    if (glowName && glows.has(glowName)) {
+    const layer = model.layers?.find(l => l.name === options.layer);
+    if (!layer && glowName && glows.has(glowName)) {
       const frames = [];
       setVariant(null);
       for (let f = 0; f < frameCount; f++) {
@@ -277,7 +278,6 @@ window.renderSprite = async function (name, options = {}) {
       renderer.dispose();
       return { sheets: { [options.layer]: result }, model: { exportPath: model.export } };
     }
-    const layer = model.layers?.find(l => l.name === options.layer);
     if (!layer || !(layer.glow || layer.webgl)) throw new Error(`Not a WebGL extra layer: ${options.layer}`);
     renderExtra(layer);
     const result = sheet(layers[layer.name], W, H, layer.halfRes);
@@ -320,7 +320,9 @@ window.renderSprite = async function (name, options = {}) {
     }
   }
 
-  for (const layer of model.layers ?? []) renderExtra(layer);
+  for (const layer of model.layers ?? []) {
+    if (!options.reuse?.includes(layer.name)) renderExtra(layer);
+  }
   function renderExtra(layer) {
     setVariant(layer.variant ?? null);
     layers[layer.name] = [];

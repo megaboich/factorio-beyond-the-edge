@@ -23,6 +23,109 @@ local function surface()
   return game.surfaces.nauvis
 end
 
+-- Exercise the runtime selector with a beam sink: only the first source and
+-- final target matter, not the three random bends between them. Switch layouts
+-- and interrupt charging without giving either endpoint an extra firing turn.
+local arcs = require("__bte-stargate__/scripts/charge_arcs")
+local function check_arc_cooldown()
+  local first, last, segments, sounds, origin
+  local record = {cx = 0, cy = 0, entity = {surface = surface()}, surface = {play_sound = function(spec)
+    expect("bolt plays the amplified accumulator zap", spec.path, "bte-stargate-charge-zap")
+    sounds, origin = sounds + 1, serpent.line(spec.position)
+  end, create_entity = function(spec)
+    segments = segments + 1
+    first = first or serpent.line(spec.source_position)
+    last = serpent.line(spec.target_position)
+    return {valid = false}
+  end}}
+  -- Treat each peak bolt as undirected when counting partners and duplicates.
+  local original = record.surface.create_entity
+  for _, layout in ipairs({"off", "single", "left", "right"}) do
+    local source, neighbors, edges = nil, {}, {}
+    local positions, rail_links = {}, 0
+    record.railway = layout ~= "off" and layout or nil
+    record.surface.create_entity = function(spec)
+      if segments % 4 == 0 then
+        source = serpent.line(spec.source_position)
+        positions[source] = spec.source_position
+      end
+      if segments % 4 == 3 then
+        local target = serpent.line(spec.target_position)
+        local a, b = positions[source], spec.target_position
+        if a[2] > 2 and b[2] > 2 and a[1] * b[1] < 0 then rail_links = rail_links + 1 end
+        local key = source < target and source .. target or target .. source
+        expect("peak bolt has distinct tips", source ~= target, true)
+        expect("no duplicate peak bolt in either direction", edges[key], nil)
+        edges[key] = true
+        neighbors[source] = (neighbors[source] or 0) + 1
+        neighbors[target] = (neighbors[target] or 0) + 1
+      end
+      return original(spec)
+    end
+    segments, sounds = 0, 0
+    arcs.stop(record)
+    local n = (layout == "left" or layout == "right") and 7 or 9
+    local previous, degrees = {}, {}
+    for stage = 1, 3 do
+      arcs.discharge(record, stage * 15, 60 - stage * 15, 120)
+      for edge in pairs(previous) do expect("earlier triangles stay lit", edges[edge], true) end
+      expect("each stage adds three edges", table_size(edges), 3 * stage)
+      expect("triangle vertices use the available tips", table_size(neighbors), n == 7 and 2 * stage + 1 or 3 * stage)
+      for tip, degree in pairs(neighbors) do
+        local delta = degree - (degrees[tip] or 0)
+        expect("new edges form a closed triangle", delta == 0 or delta == 2, true)
+      end
+      previous, degrees = edges, neighbors
+      edges, neighbors, rail_links = {}, {}, 0
+    end
+    sounds = 0
+    arcs.forming(record, 60, 0)
+    for tip in pairs(degrees) do expect("triangle corners are exposed star tips", neighbors[tip] ~= nil, true) end
+    expect("distinct peak chevrons in " .. layout, table_size(neighbors), n)
+    expect("distinct peak chords", table_size(edges), n == 7 and 10 or 9)
+    if n == 7 then
+      expect("one chord spans the rail opening", rail_links, 1)
+      for _, side in ipairs({-1, 1}) do
+        local outer, foot
+        for tip in pairs(neighbors) do
+          local x, y = positions[tip][1] * side, positions[tip][2]
+          if not outer or x > positions[outer][1] * side then outer = tip end
+          if x < 0 and y > 2 then foot = tip end
+        end
+        expect("outer tip connects to opposite foot", edges[outer < foot and outer .. foot or foot .. outer], true)
+      end
+    else
+      for _, count in pairs(neighbors) do expect("two partners per chevron", count, 2) end
+    end
+    expect("one peak zap", sounds, 1)
+    local glow = record.charge_segments[#record.charge_segments]
+    expect("star has a live pooled light", glow.valid and glow.type, "light")
+    edges = {}
+    arcs.forming(record, 69, 9)
+    expect("redraw releases the previous star light", glow.valid, false)
+    expect("redraw does not replay the peak zap", sounds, 1)
+    glow = record.charge_segments[#record.charge_segments]
+    arcs.stop(record)
+    expect("cancelling releases the current star light", glow.valid, false)
+  end
+  record.surface.create_entity = original
+  local used = {}
+  for strike = 1, 150 do
+    first, last, segments, sounds = nil, nil, 0, 0
+    record.railway = ({"single", "right", "left"})[strike % 4]
+    if strike % 7 == 0 then arcs.stop(record) end
+    arcs.update(record, strike * 120, 0.9)
+    expect("charge does not stall while locks cool down", segments, 4)
+    expect("one snap per whole bolt", sounds, 1)
+    expect("snap comes from the source lock", origin, first)
+    for _, tip in ipairs({first, last}) do
+      expect("neither end of a strike was used in the last two flashes", strike - (used[tip] or -2) > 2, true)
+      used[tip] = strike
+    end
+  end
+  arcs.stop(record)
+end
+
 local function build_site(x)
   local site = surface().create_entity({name = SITE, position = {x, 0}, force = "player", raise_built = true})
   if not site then
@@ -480,14 +583,29 @@ local steps = {
     expect("controlled jumps starts closed to research", game.forces.player.technologies["bte-stargate-controlled-jumps"].enabled, false)
   end},
 
-  {80, function()
+  {9, function()
+    storage.opening_arc_probe = {early = 0, late = 0}
+    check_arc_cooldown()
+    expect("the powered gate arcs across its closed ring while charging",
+      surface().count_entities_filtered({type = "beam", area = {{-6,-6},{8,10}}}) > 0, true)
+    expect("the unpowered partner does not arc",
+      surface().count_entities_filtered({type = "beam", area = {{14,-6},{28,10}}}), 0)
+  end},
+  {71, function()
     local a = storage.a
-    expect("an unpaired experimental gate opens once charged", a.status, defines.entity_status.working)
+    expect("a full bank must finish discharging before travel", remote.call("bte-stargate-test", "is_open", a.unit_number), false)
+    local q = remote.call("bte-stargate-test", "charge", a.unit_number)
+    expect("the ignition cost is paid gradually", q > 0.4 and q < 0.9, true)
     -- An enemy wandering through an unpaired gate must not unlock the player force's research.
     storage.stray_biter = surface().create_entity({name = "small-biter", position = {1, 3}, force = "enemy"})
   end},
 
   {220, function()
+    local probe = storage.opening_arc_probe
+    expect("nine four-segment chords persist for the first second", probe.early, 60 * 36)
+    expect("no discharges after the first second of formation", probe.late, 0)
+    expect("the settled veil has no arcs", surface().count_entities_filtered({name = "bte-stargate-charge-arc"}), 0)
+    storage.opening_arc_probe = nil
     expect("an enemy jump does not open controlled jumps to research",
       game.forces.player.technologies["bte-stargate-controlled-jumps"].enabled, false)
     for _, biter in pairs(surface().find_entities_filtered({name = "small-biter"})) do
@@ -529,7 +647,7 @@ local steps = {
     expect("each gate has a capacitor", #surface().find_entities_filtered({name = "bte-stargate-capacitor"}), 2)
   end},
 
-  {150, function()
+  {300, function()
     local a, b = storage.a, storage.b
     expect("the charged gate is open", a.status, defines.entity_status.working)
     local capacitor = surface().find_entities_filtered({name = "bte-stargate-capacitor", position = {1, 1}})[1]
@@ -601,17 +719,20 @@ local steps = {
 
   {30, function()
     local a, b = storage.a, storage.b
-    expect("a true condition opens it again", a.status, defines.entity_status.working)
-    -- Opening spent 80 % of the full store; at most half a second of refill has come back since.
+    expect("re-enabling a precharged gate still delays transit", remote.call("bte-stargate-test", "is_open", a.unit_number), false)
     local charge = remote.call("bte-stargate-test", "charge", a.unit_number)
-    expect("opening spends 80 % of the store (" .. charge .. ")", charge > 0.15 and charge < 0.7, true)
+    expect("precharged gate spends about one quarter of its ignition cost in half a second (" .. charge .. ")", charge > 0.74 and charge < 0.86, true)
     -- A character stepping into the portal leaves the world, then arrives in front of B (y 4.9, just
     -- clear of its portal zone) and runs south five tiles.
     storage.traveller = surface().create_entity({name = "character", position = {1, 3}, force = "player"})
     expect("a character stands in the portal", storage.traveller ~= nil, true)
   end},
 
-  {10, function()
+  {160, function()
+    expect("waiting traveller stays on the apron during formation", storage.traveller.surface.name, "nauvis")
+    expect("forming veil plays before passage", drawn("bte-stargate-opening"), 1)
+  end},
+  {60, function()
     local traveller = storage.traveller
     expect("the traveller is in transit, out of the world", traveller.surface.name, "bte-stargate-limbo")
     expect("the veil plays its passage animation", drawn("bte-stargate-passage"), 1)
@@ -1391,7 +1512,12 @@ local steps = {
     storage.rail_watch.first_arrival_rear = nil
   end},
 
-  {700, function()
+  {75, function()
+    local waiting = storage.ra.find_entities_filtered({name = "locomotive", area = {{2, 0}, {4, 80}}})[1]
+    expect("even with the partner exit clear a train waits for veil formation",
+      waiting and waiting.train.state, defines.train_state.wait_signal)
+  end},
+  {625, function()
     local ra, rb = storage.ra, storage.rb
     local watch = storage.rail_watch
     storage.rail_watch = nil
@@ -1536,7 +1662,7 @@ local steps = {
     front.train.manual_mode = false
     storage.abort = {da = da, db = db, a = a, rear = rear, driver = driver}
   end},
-  {400, function()
+  {650, function()
     local abort = storage.abort
     storage.abort = nil
     expect("the gate died mid-transfer", abort.killed, true)
@@ -1585,7 +1711,7 @@ local steps = {
     ws.create_entity({name = "cargo-wagon", position = {27, 7}, direction = defines.direction.north, force = "player"})
     storage.walkway = {ws = ws, g_single_src = g_single_src, g_double_src = g_double_src}
   end},
-  {90, function()
+  {330, function()
     local w = storage.walkway
     w.walker = w.ws.create_entity({name = "character", position = {-23, 3}, force = "player"})
     w.tank = w.ws.create_entity({name = "tank", position = {-23, 27}, force = "player"})
@@ -1659,7 +1785,7 @@ local steps = {
     storage.debt = {fs = fs, fg1 = fg1, fg2 = fg2, merged = merged_force, ds = ds, dg = dg, anchor = nauvis_anchor}
   end},
 
-  {80, function()
+  {320, function()
     local debt = storage.debt
     expect("force merge carries the first jump over", debt.merged.technologies["bte-stargate-controlled-jumps"].enabled, true)
     -- Scripted force divergence between paired gates must unpair them cleanly on prune.
@@ -1721,7 +1847,7 @@ local steps = {
     debt.ca_s, debt.cb_s, debt.ca, debt.cb, debt.cc, debt.walls = ca_s, cb_s, ca, cb, cc, walls
   end},
 
-  {80, function()
+  {320, function()
     local debt = storage.debt
     debt.blocked_tank = debt.ca_s.create_entity({name = "tank", position = {1, 3}, force = "player"})
   end},
@@ -1993,6 +2119,28 @@ local steps = {
 }
 
 script.on_event(defines.events.on_tick, function()
+  local probe = storage.opening_arc_probe
+  if probe and probe.start and game.tick - probe.start < 190 then
+    expect("only the unpowered partner shows red from formation through settled upkeep", red_bodies(), 1)
+    local elapsed = game.tick - probe.start
+    if elapsed == 30 or elapsed == 96 or elapsed == 123 then
+      local intensity
+      for _, light in pairs(rendering.get_all_objects("bte-stargate")) do
+        if light.type == "light" and light.scale == 5 then intensity = light.intensity end
+      end
+      expect("veil glow builds, crests and settles at tick " .. elapsed, intensity ~= nil and
+        (elapsed == 30 and intensity > 0 and intensity < 0.3 or elapsed == 96 and intensity > 0.65
+          or elapsed == 123 and math.abs(intensity - 0.55) < 0.01), true)
+    end
+  end
+  if probe and drawn("bte-stargate-opening") > 0 then
+    probe.start = probe.start or game.tick
+    local elapsed = game.tick - probe.start
+    local window = elapsed < 60 and "early" or elapsed < 120 and "late"
+    if window then
+      probe[window] = probe[window] + surface().count_entities_filtered({name = "bte-stargate-charge-arc", area = {{-6,-6},{8,10}}})
+    end
+  end
   local fast = storage.fast
   if fast and fast.super then
     for _, item in ipairs(fast.super) do

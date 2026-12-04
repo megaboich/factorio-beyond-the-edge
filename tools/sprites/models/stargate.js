@@ -22,7 +22,7 @@ function tagged(source, tag, clip = null) {
 }
 function setBase(root, name) {
   root.userData.variant = name;
-  const [, pass, mode] = /^(base|lamps|ramp)-(single|double)$/.exec(name) ?? [];
+  const [, pass, mode] = /^(base|lamps|locks|ramp)-(single|double)$/.exec(name) ?? [];
   const ramp = pass === "ramp";
   const top = name === "top" || name === "top-frozen";
   const frozen = name === "frost" || name === "top-frozen";
@@ -45,11 +45,13 @@ function setBase(root, name) {
     } else if (source.userData.tag?.startsWith("veil-")) {
       // The cover and forming wave have their own visibility below.
     } else {
-      let material = source === root.userData.lights ? root.userData.darkLamp : source;
+      const lock = source === root.userData.amber || source === root.userData.sideAmber;
+      let material = lock || source === root.userData.lights ? root.userData.darkLamp : source;
       if (frozen) material = frostMaterial(material, floor ? FLOOR : MACHINE);
       if (top) mesh.material = tagged(material, name, topClip);
       else if (name === "frost" || pass === "base") mesh.material = tagged(material, frozen ? "frost" : "base");
       else if (lamps && source === root.userData.lights) mesh.material = tagged(root.userData.whiteLamp, name, name === "lamps-high" ? topClip : lowClip);
+      else if (lock && (pass === "locks" || name === "locks" || name === "locks-high")) mesh.material = tagged(source, name, name === "locks-high" ? topClip : lowClip);
       else mesh.material = material;
     }
   });
@@ -80,6 +82,11 @@ export default {
     ...["single", "double"].map(mode => ({name: `glow-lights-${mode}`, tag: `lamps-${mode}`,
       variant: `lamps-${mode}`, glow: true, frames: 1, preview: {variant: mode, tint: "variant"}})),
     { name: "glow-lights-high", tag: "lamps-high", variant: "lamps-high", glow: true, frames: 1, preview: {tint: "variant"} },
+    // Field locks are amber independently of power status. Ramp geometry occludes the
+    // lower locks on the track layouts; the upper locks are common to all three.
+    ...["", "-single", "-double", "-high"].map(suffix => ({name: `glow-locks${suffix}`, tag: `locks${suffix}`,
+      variant: `locks${suffix}`, frames: 1, glow: true, preview: {variant: ["-single", "-double"].includes(suffix)
+        ? suffix.slice(1) : ["active", "opening", "closing", "passage", "alarm"]}})),
     { name: "chevrons-left", tag: "chevrons", variant: "chevrons-left", frames: 1, preview: {variant: "left"} },
     { name: "chevrons-right", tag: "chevrons", variant: "chevrons-right", frames: 1, preview: {variant: "right"} },
     // Frozen: one complete icy deck for every layout. Draw just the visible rail pixels
@@ -104,6 +111,9 @@ export default {
     { name: "glow-passage", tag: "veil", glow: true, variant: "passage", frames: PASSAGE_FRAMES, span: 2, halfRes: true, preview: { variant: "passage" } },
   ],
   export: "stargate/graphics/entity/stargate/stargate",
+  // The portal surface is a separate asset. Hull-only renders retain its shipped
+  // crop and alignment, including the shared forward/reverse transition.
+  reuseEffects: ["cover-veil-back", "glow-veil-back", "cover-veil-front", "glow-veil-front", "opening", "glow-splash", "glow-passage"],
   // The gate's sounds in the preview: opening and closing as the veil comes and goes, and a trip
   // during the passage, leaving at its start and arriving (at the partner, in game) halfway.
   sounds: {
@@ -139,7 +149,7 @@ export default {
     const root = await build({ state: "complete", tracks: [...TRACK_LANES.single, ...TRACK_LANES.double] });
     const lamp = root.userData.lights;
     root.userData.darkLamp = new THREE.MeshStandardMaterial({color: 0x15191c, roughness: 1, metalness: 0, envMapIntensity: 0});
-    root.userData.whiteLamp = new THREE.MeshStandardMaterial({emissive: 0xffffff, emissiveIntensity: lamp.emissiveIntensity});
+    root.userData.whiteLamp = new THREE.MeshStandardMaterial({emissive: 0xffffff, emissiveIntensity: lamp.emissiveIntensity, emissiveMap: lamp.emissiveMap});
     setBase(root, null);
     return root;
   },

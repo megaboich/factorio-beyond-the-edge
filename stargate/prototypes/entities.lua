@@ -20,10 +20,13 @@ local assembling_sprites = "__bte-stargate__/graphics/entity/assembling/assembli
 local gate_sprites = "__bte-stargate__/graphics/entity/stargate/stargate-"
 
 -- The building's centre is one tile south-east of its origin (see `footprint`), so its sprites are too.
-local function sprite(path, options)
+-- Registration of the original portal sheets against the remodeled emitter lip,
+-- in tiles (six pixels at 64 px/tile). Rail and physical transit anchors stay fixed.
+local VEIL_DY = 6 / 64
+local function sprite(path, options, dy)
   options.scale = options.scale or 0.5
   options.priority = "high"
-  options.shift = {1, 1}
+  options.shift = {1, 1 + (dy or 0)}
   return util.sprite_load(path, options)
 end
 
@@ -280,19 +283,21 @@ local function companion(name, render_layer, picture)
           layers = {part("frost")}
           if suffix ~= "" then layers[2] = part("frozen-ramp" .. suffix) end
         else
-          layers = {part(layout[1]), lamps("glow-lights" .. suffix, state == 2)}
+          layers = {part(layout[1]), lamps("glow-lights" .. suffix, state == 2),
+            part("glow-locks" .. suffix, {blend_mode = "additive", draw_as_glow = true})}
         end
         if layout[2] then layers[#layers + 1] = part(layout[2]) end
         entity.pictures[#entity.pictures + 1] = {layers = layers}
       end
     end
   elseif picture == "top" then
-    entity.pictures = {{layers = {part("top"), lamps("glow-lights-high", false)}},
-      {layers = {part("top"), lamps("glow-lights-high", true)}}, {layers = {part("top-frozen")}}}
+    local locks = part("glow-locks-high", {blend_mode = "additive", draw_as_glow = true})
+    entity.pictures = {{layers = {part("top"), lamps("glow-lights-high", false), locks}},
+      {layers = {part("top"), lamps("glow-lights-high", true), locks}}, {layers = {part("top-frozen")}}}
   else
     -- Phase variations all reuse the same sheets. The first loop frame follows the opening.
     local speed = VEIL_FRAMES / VEIL_TICKS
-    local options = {scale = 0.5, priority = "high", shift = {0, -BODY}, animation_speed = speed, draw_as_glow = true}
+    local options = {scale = 0.5, priority = "high", shift = {0, -BODY + VEIL_DY}, animation_speed = speed, draw_as_glow = true}
     entity.random_variation_on_create = false
     entity.animations = {}
     for start = 0, VEIL_FRAMES - 1 do
@@ -392,7 +397,7 @@ local opening_anim = sprite(gate_sprites .. "opening", {
   frame_count = OPENING_FRAMES,
   frame_sequence = opening_sequence,
   draw_as_glow = true
-})
+}, VEIL_DY)
 opening_anim.type = "animation"
 opening_anim.name = "bte-stargate-opening"
 local closing_anim = table.deepcopy(opening_anim)
@@ -408,7 +413,7 @@ local passage = sprite(gate_sprites .. "glow-passage", {
   frame_count = PASSAGE_FRAMES,
   blend_mode = "additive",
   draw_as_glow = true
-})
+}, VEIL_DY)
 passage.type = "animation"
 passage.name = "bte-stargate-passage"
 -- The same ripples converging, for a traveller stepping out of the partner gate.
@@ -428,7 +433,7 @@ local splash = sprite(gate_sprites .. "glow-splash", {
   frame_count = SPLASH_FRAMES,
   blend_mode = "additive",
   draw_as_glow = true
-})
+}, VEIL_DY)
 splash.type = "animation"
 splash.name = "bte-stargate-splash"
 data:extend({splash})
@@ -466,9 +471,25 @@ data:extend({
     -- The gate's power, in joules and watts (docs/power.md): the store, which must be full to
     -- open; the open portal's upkeep; the most a closed gate charges at, and the most an open one
     -- refills at beyond its upkeep (each plus the leak).
-    data = {capacity = 10e9, upkeep = 1e9, charge_rate = 1e9, refill = 200e6}
+    data = {capacity = 10e9, upkeep = 1e9, charge_rate = 1e9, refill = 200e6, discharge_ticks = 120}
   }
 })
+
+-- Fixed endpoints on the two field locks. Only the Tesla beam's graphics are used.
+local charge_arc = table.deepcopy(data.raw.beam["chain-tesla-turret-beam-bounce"])
+charge_arc.name = "bte-stargate-charge-arc"
+charge_arc.action = nil
+charge_arc.working_sound = nil
+charge_arc.random_target_offset = false
+-- charge_arcs.lua lights the whole flash rather than repeating directional
+-- ground sprites at every joint in the jagged beam.
+charge_arc.graphics_set.ground = nil
+data:extend({charge_arc})
+
+-- Runtime playback can only attenuate, so give the bolt its own louder copy.
+local zap = table.deepcopy(data.raw.accumulator.accumulator.close_sound)
+zap.type, zap.name, zap.volume = "sound", "bte-stargate-charge-zap", 1.0
+data:extend({zap})
 
 -- Positional sounds, from resources/audio/generate.py.
 for _, name in pairs({"open", "close", "depart", "arrive", "car-in", "car-out"}) do

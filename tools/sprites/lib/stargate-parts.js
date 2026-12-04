@@ -23,7 +23,7 @@
 // The finished gate also holds the veil, the active portal's light (tag "veil", see veil() and drawVeil()).
 import * as THREE from "three";
 import { factorioTexture, textured } from "./textures.js";
-import { beam, part, tube } from "./geometry.js";
+import { beam, faceted, part, tube } from "./geometry.js";
 
 const TAU = Math.PI * 2;
 const DEG = Math.PI / 180;
@@ -43,7 +43,7 @@ const TRENCH_X = 5.75;
 export const RING = { cy: 2.8, inner: 4.6, mid: 5.05, outer: 5.5 };
 const RING_DEPTH = 1.0;
 const TOWER = { x: 6.3, width: 1.3, depth: 2.6, top: 4.4 };
-const CLAMPS = 12;
+const CLAMPS = 9;
 const CYAN = 0x2fd2ff;
 
 // Ring arcs are lists of [from, to] in degrees, counter-clockwise from east (90 is the top, 270 the
@@ -68,13 +68,64 @@ const STATES = {
 const CONCRETE = "base/graphics/terrain/concrete/concrete.png";
 const REFINED = "base/graphics/terrain/concrete/refined-concrete.png";
 
+// Diffused amber glass: a warm centre behind the lens, a darker gasket at its
+// edge and fine moulded ribs. Normalise over the actual lens outline so adding
+// falloff doesn't quietly undo the requested increase in average emitted light.
+function amberLens(bottomRatio) {
+  const n = 128, canvas = document.createElement('canvas');
+  canvas.width = canvas.height = n;
+  const ctx = canvas.getContext('2d'), image = ctx.createImageData(n,n);
+  const sum = [0,0,0]; let count = 0;
+  for (let y=0;y<n;y++) for (let x=0;x<n;x++) {
+    const v = 1-(y+.5)/n, halfWidth = bottomRatio+(1-bottomRatio)*v;
+    const u = (2*(x+.5)/n-1)/halfWidth;
+    const edge = Math.max(0, Math.min(1, (1-Math.abs(u))*5, v*11, (1-v)*11));
+    const core = Math.exp(-1.6*u*u-4.8*(v-.58)**2);
+    const rib = .96+.04*Math.cos(2*Math.PI*(9*v+.12*u*u));
+    const glow = (.23+.77*edge*(.40+.60*core))*rib;
+    const channels = [glow,glow*(.60+.40*core),glow*(.38+.62*core)];
+    const p = 4*(y*n+x);
+    for(let k=0;k<3;k++) { image.data[p+k] = Math.round(255*channels[k]); if(Math.abs(u)<=1) sum[k]+=image.data[p+k]/255; }
+    image.data[p+3]=255; if(Math.abs(u)<=1) count++;
+  }
+  ctx.putImageData(image,0,0);
+  const emissive = new THREE.Color(0xff9238).multiply(new THREE.Color(count/sum[0],count/sum[1],count/sum[2]));
+  return new THREE.MeshStandardMaterial({color:0x472416, emissive, emissiveMap:new THREE.CanvasTexture(canvas), emissiveIntensity:0.7*1.25, roughness:0.36});
+}
+
+// Linear intensity across a neon lens: a bright filament inside a broader glow,
+// rolling off toward the mounting lip. A neutral mask serves cyan and alarm red.
+function neonProfile() {
+  const n = 96, canvas = document.createElement('canvas');
+  canvas.width = canvas.height = n;
+  const ctx = canvas.getContext('2d'), pixels = ctx.createImageData(n,n);
+  for (let y=0;y<n;y++) for (let x=0;x<n;x++) {
+    const u = (2*x+1)/n-1, v = (2*y+1)/n-1;
+    const glow = (0.08 + 0.48*Math.exp(-2.2*v*v) + 0.44*Math.exp(-12*v*v)) * (1-0.65*u**6);
+    const i=4*(y*n+x);
+    pixels.data[i]=pixels.data[i+1]=pixels.data[i+2]=Math.round(255*glow);
+    pixels.data[i+3]=255;
+  }
+  ctx.putImageData(pixels,0,0);
+  return new THREE.CanvasTexture(canvas);
+}
+
 export async function materials() {
   return {
     concrete: await factorioTexture(REFINED, { crop: [0, 0, 512], scale: 9, tint: 0xb4b4b4 }),
     charred: await factorioTexture(REFINED, { crop: [0, 0, 512], scale: 9, tint: 0x6a645c }),
     raw: await factorioTexture(CONCRETE, { crop: [512, 0, 512], scale: 9, tint: 0x9a8f80 }),
     steel: textured({ color: 0x70777f, panels: 2, rivets: true, grime: 0.35, rust: 0.05, scratches: 0.35, scale: 1.5, metalness: 0.65, roughness: 0.45, seed: 75 }),
+    // ringSlab supplies polar UVs so the plate courses follow the machined rim.
+    ringSteel: Object.assign(textured({ color: 0x70777f, panels: 2, rivets: true, grime: 0.35, rust: 0.05, scratches: 0.35, metalness: 0.65, roughness: 0.45, seed: 75 }), {userData: {keepUV: true}}),
+    ringCore: textured({ color: 0x34373d, grime: 0.3, scratches: 0.4, scale: 1, metalness: 0.75, roughness: 0.4, seed: 79 }),
     plate: textured({ color: 0x5c636b, panels: 1, grime: 0.3, scratches: 0.3, scale: 1, metalness: 0.6, roughness: 0.5, seed: 77 }),
+    castDark: textured({ color: 0x35383d, panels: 1, rivets: true, grime: 0.5, rust: 0.16, scratches: 0.4, scale: 1.1, metalness: 0.68, roughness: 0.48, seed: 5 }),
+    silver: textured({ color: 0x8b939b, grime: 0.25, scratches: 0.35, scale: 0.9, metalness: 0.75, roughness: 0.35, seed: 109 }),
+    feedSteel: new THREE.MeshStandardMaterial({color:0x8798a6, metalness:0.72, roughness:0.38}),
+    chevronCap: textured({color:0x30363c, grime:0.20, scratches:0.34, variation:0.07, scale:0.9, metalness:0.50, roughness:0.55, seed:115}),
+    tread: textured({color: 0x5f5f5c, tread: 6, bump: 6, grime: 0.15, rust: 0.05, scratches: 0.4, variation: 0.03, scale: 0.8, metalness: 0.55, roughness: 0.6, seed: 57}),
+    amber: amberLens(0.19/0.45), sideAmber: amberLens(1),
     tungsten: textured({ color: 0x34373d, panels: 1, grime: 0.3, scratches: 0.4, scale: 1, metalness: 0.75, roughness: 0.4, seed: 79 }),
     grating: textured({ color: 0x3a3d40, holes: 12, grime: 0.4, rust: 0.05, scale: 1.2, metalness: 0.6, seed: 81 }),
     hazard: textured({ color: 0xc9a227, stripes: true, grime: 0.4, scratches: 0.4, scale: 1, metalness: 0.2, seed: 83 }),
@@ -175,13 +226,34 @@ function floor(root, material, options) {
   geometry.rotateX(-Math.PI / 2);
   const position = geometry.attributes.position;
   const height = options?.ruin ? ruinHeight : (x, z) => floorHeight(x, z, options);
-  for (let i = 0; i < position.count; i++) position.setY(i, height(position.getX(i), position.getZ(i)));
+  const straight = HALF - 1;
+  for (let i = 0; i < position.count; i++) {
+    let x = position.getX(i), z = position.getZ(i);
+    const u = Math.abs(x) - straight, v = Math.abs(z) - straight;
+    if (u > 0 && v > 0) {
+      const k = Math.max(u, v) / Math.hypot(u, v);
+      x = Math.sign(x) * (straight + k * u);
+      z = Math.sign(z) * (straight + k * v);
+    }
+    position.setXYZ(i, x, height(x, z), z);
+  }
   geometry.computeVertexNormals();
   part(root, options?.ruin ? brokenEdge(geometry) : geometry, material).userData.floor = true;
   // A kerb along the border, so the slab has an edge rather than a paper-thin rim. A ruin's is broken.
   if (options?.ruin) return;
-  for (const [w, d, x, z] of [[HALF * 2, 0.2, 0, -HALF + 0.1], [HALF * 2, 0.2, 0, HALF - 0.1], [0.2, HALF * 2, -HALF + 0.1, 0], [0.2, HALF * 2, HALF - 0.1, 0]]) {
-    part(root, new THREE.BoxGeometry(w, 0.3, d), material, [x, GROUND - 0.14, z]).userData.floor = true;
+  const radius = 1;
+  for (const [w, d, x, z] of [
+    [HALF * 2, 0.28, 0, -HALF + 0.14],
+    [HALF * 2, 0.28, 0, HALF - 0.14],
+    [0.28, HALF * 2, -HALF + 0.14, 0],
+    [0.28, HALF * 2, HALF - 0.14, 0]
+  ]) {
+    part(root, new THREE.BoxGeometry(w > 1 ? 2 * straight : w, 0.32, d > 1 ? 2 * straight : d), options.rim, [x, GROUND - 0.12, z]);
+  }
+  for (let q = 0; q < 4; q++) {
+    const a = q * Math.PI / 2, mid = a + Math.PI / 4;
+    const fillet = sector(radius - 0.28, radius, a, a + Math.PI / 2, 0.32, 24);
+    part(root, fillet.rotateX(-Math.PI / 2), options.rim, [Math.sign(Math.cos(mid)) * straight, GROUND - 0.12, -Math.sign(Math.sin(mid)) * straight]);
   }
 }
 
@@ -200,42 +272,171 @@ function ringPoint(degrees, radius, z = 0) {
   return new THREE.Vector3(Math.cos(a) * radius, RING.cy + Math.sin(a) * radius, RING_Z + z);
 }
 
-/**
- * The ring over `arcs`: 36 segments, each a steel outer casing with a grille panel on both faces,
- * around a dark tungsten core that projects a little at the inner edge. Finished, it gets clamp
- * housings with status lights and a glowing emitter line along the inner edge.
- */
-function ring(root, m, arcs, finished) {
+function trapezoid(wBot, wTop, h, depth, yOffset = 0) {
+  const shape = new THREE.Shape();
+  shape.moveTo(-wBot / 2, yOffset);
+  shape.lineTo(wBot / 2, yOffset);
+  shape.lineTo(wTop / 2, yOffset + h);
+  shape.lineTo(-wTop / 2, yOffset + h);
+  shape.closePath();
+  const g = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false });
+  g.translate(0, 0, -depth / 2);
+  return g;
+}
+
+function batteredBox(wBot, dBot, wTop, dTop, height) {
+  const g = new THREE.BoxGeometry(1, 1, 1);
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const top = p.getY(i) > 0;
+    p.setXYZ(
+      i,
+      Math.sign(p.getX(i)) * (top ? wTop : wBot) / 2,
+      top ? height / 2 : -height / 2,
+      Math.sign(p.getZ(i)) * (top ? dTop : dBot) / 2
+    );
+  }
+  g.computeVertexNormals();
+  return faceted(g);
+}
+
+// Two tile columns per ten-degree casting. Across its face the rows are arcs
+// of constant radius; around the shoulder the rows follow the axial depth.
+function ringSlab(r0, r1, a0, a1, depth) {
+  const g = sector(r0, r1, a0, a1, depth);
+  const {position: p, normal: n, uv} = g.attributes;
+  const mid = (a0 + a1) / 2;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), radius = Math.hypot(x, y);
+    const rel = Math.atan2(y, x) - mid;
+    const angle = mid + Math.atan2(Math.sin(rel), Math.cos(rel));
+    const face = Math.abs(n.getZ(i)) > 0.5;
+    const end = !face && Math.abs(x * n.getX(i) + y * n.getY(i)) < radius / 2;
+    uv.setXY(i, end ? (radius - r0) / 0.9 : angle / (10 * DEG),
+      face ? (radius - 5.03) / 0.78 : z / 1.04);
+  }
+  return g;
+}
+
+const LOCK_SCALE_Y = 0.78 * 0.85;
+const LOCK_RADIUS = RING.mid + 0.15 * 0.64 * LOCK_SCALE_Y;
+
+function ring(root, m, arcs, whole) {
   const count = 36;
   const step = TAU / count;
   for (let i = 0; i < count; i++) {
     const a0 = i * step;
-    if (!inAnyArc(((a0 + step / 2) / DEG) % 360, arcs)) continue;
-    const gap = 0.006;
-    part(root, sector(RING.mid, RING.outer, a0 + gap, a0 + step - gap, RING_DEPTH), m.steel, [0, RING.cy, RING_Z]);
-    part(root, sector(RING.inner, RING.mid, a0 + gap, a0 + step - gap, RING_DEPTH * 0.8), m.tungsten, [0, RING.cy, RING_Z]);
+    const aMid = a0 + step / 2;
+    if (!inAnyArc(aMid / DEG, arcs)) continue;
+    const gap = 0.007;
+
+    // Narrow steel rim around the recessed tungsten channel.
+    part(root, ringSlab(5.28, RING.outer + 0.04, a0 + gap, a0 + step - gap, RING_DEPTH + 0.04), m.ringSteel, [0, RING.cy, RING_Z]);
+    part(root, sector(4.78, 5.28, a0 + gap * 0.5, a0 + step - gap * 0.5, RING_DEPTH * 0.84), m.ringCore, [0, RING.cy, RING_Z]);
+
+    // Plain steel panels with a mechanical seam on both faces of the engineer's ring.
     for (const face of [-1, 1]) {
-      part(root, sector(RING.mid + 0.08, RING.outer - 0.08, a0 + 0.03, a0 + step - 0.03, 0.04), m.grating, [0, RING.cy, RING_Z + face * (RING_DEPTH / 2 + 0.01)]);
+      const fz = RING_Z + face * (RING_DEPTH * 0.42 + 0.015);
+      // Recessed brushed-steel dial plates, with a thin tungsten reveal along both edges.
+      part(root, ringSlab(4.84, 5.22, a0 + 0.012, a0 + step - 0.012, 0.035), m.ringSteel,
+        [0, RING.cy, fz]);
+      // Chamber frame rib at segment boundary
+      const rib = new THREE.Group();
+      rib.position.set(Math.cos(a0) * 5.03, RING.cy + Math.sin(a0) * 5.03, fz);
+      rib.rotation.z = a0 - Math.PI / 2;
+      root.add(rib);
+      part(rib, new THREE.BoxGeometry(0.045, 0.46, 0.04), m.plate);
+
+    }
+
+    // The inner collar frames the veil.
+    part(root, sector(RING.inner - 0.02, 4.78, a0 + gap, a0 + step - gap, RING_DEPTH * 0.94), m.ringCore, [0, RING.cy, RING_Z]);
+  }
+
+  if (whole) {
+    // Continuous inner horizon emitter glow ring on front and back faces
+    for (const face of [-1, 1]) {
+      const inner = RING.inner + 0.02, width = 0.07;
+      const lens = sector(inner, inner + width, 0, TAU, 0.03, 96);
+      const {position, uv} = lens.attributes;
+      for (let i=0;i<position.count;i++) uv.setXY(i, 0.5,
+        (Math.hypot(position.getX(i), position.getY(i)) - inner) / width);
+      part(root, lens, m.glow,
+        [0, RING.cy, RING_Z + face * (RING_DEPTH * 0.47 + 0.015)]);
     }
   }
-  if (!finished) return;
-  for (const face of [-1, 1]) {
-    part(root, sector(RING.inner + 0.04, RING.inner + 0.1, 0, TAU, 0.03, 96), m.glow, [0, RING.cy, RING_Z + face * (RING_DEPTH * 0.4 + 0.015)]);
+  for (let i = 0; i < CLAMPS; i++) {
+    const a = 90 + i * 360 / CLAMPS;
+    if (!inAnyArc(a, arcs)) continue;
+    const g = new THREE.Group();
+    g.position.copy(ringPoint(a, LOCK_RADIUS));
+    g.rotation.z = (a - 90) * DEG;
+    root.add(g);
+    fieldLock(g, m, i === 0);
   }
-  for (let i = 0; i < CLAMPS; i++) clamp(root, m, 90 + i * (360 / CLAMPS));
 }
 
-/** A clamp housing wrapped over the ring's outer edge, with a light bar on each face. */
-function clamp(root, m, degrees) {
-  const group = new THREE.Group();
-  const centre = ringPoint(degrees, RING.outer - 0.05);
-  group.position.copy(centre);
-  group.rotation.z = (degrees - 90) * DEG;
-  root.add(group);
-  part(group, new THREE.BoxGeometry(0.7, 0.36, RING_DEPTH + 0.16), m.plate, [0, 0.08, 0]);
-  part(group, new THREE.BoxGeometry(0.5, 0.06, RING_DEPTH + 0.2), m.tungsten, [0, 0.28, 0]);
+// Local Y points radially outwards. A detached lock uses the same casting in the wreck.
+function fieldLock(g, m, apex) {
+  // Keep the saddle wrapped around the ring's full depth, but leave more of the
+  // panel visible between the locks. The arc tip projection uses this Y scale.
+  g.scale.set(0.72 * 0.85, LOCK_SCALE_Y, 1);
+  // Seat the bottom of the dark cap on the outer steel skin, independently of
+  // the smaller face lights. The saddle overlaps the cap by 0.02 local units.
+  const topOut = (RING.outer + 0.04 - LOCK_RADIUS) / LOCK_SCALE_Y + 0.02;
+  const scaleW = apex ? 1.1 : 1;
+  part(g, trapezoid(0.68 * scaleW, 1.08 * scaleW, topOut - 0.15, RING_DEPTH + 0.22, 0.15), m.castDark);
+  // Crown brow cap above the outer rim
+  part(g, trapezoid(0.96 * scaleW, 0.76 * scaleW, 0.16, RING_DEPTH + 0.26, topOut - 0.02),
+    m.chevronCap);
+  // Tapered V-hood extending down across both front and back faces toward RING.inner
   for (const face of [-1, 1]) {
-    part(group, new THREE.BoxGeometry(0.42, 0.08, 0.03), m.glow, [0, 0.02, face * (RING_DEPTH / 2 + 0.095)]);
+    const fz = face * (RING_DEPTH / 2 + 0.08);
+    // Halve relief measured from the ring's steel face, not from its centreline.
+    const relief = new THREE.Group();
+    relief.scale.z = 0.5;
+    relief.position.z = face * (RING_DEPTH + 0.04) / 2 * (1 - relief.scale.z);
+    g.add(relief);
+    // Main V-frame plate tapering from wide outer shoulders down to inner V-point
+    part(relief, trapezoid(0.32 * scaleW, 1.04 * scaleW, 0.88, 0.12, -0.36), m.castDark, [0, 0, fz]);
+    // Clip the meeting point into a short cast nose with eased corners. The
+    // inner reveal follows it, so the two arms don't converge into a spike.
+    const dx = 0.39 * scaleW, dy = 0.76, len = Math.hypot(dx, dy);
+    const sin = dx / len, cos = dy / len, half = 0.135 / 2;
+    const lightLen = len * 0.46, lightY = len * (0.25 - 0.30 * 0.46);
+    const top = lightY + lightLen / 2, x = 0.208 * scaleW + top * sin, y = 0.06 + top * cos;
+    const join = 0.06 - 0.208 * scaleW * cos / sin;
+    const xo = x + half * cos, yo = y - half * sin, xi = x - half * cos, yi = y + half * sin;
+    const outline = new THREE.Shape();
+    const nose = 0.085 * scaleW, ease = 0.025 * scaleW, slope = cos / sin;
+    const bottom = join - half / sin + nose * slope;
+    const inner = 0.045 * scaleW, notch = join + half / sin + inner * slope;
+    outline.moveTo(-nose + ease, bottom);
+    outline.lineTo(nose - ease, bottom);
+    outline.quadraticCurveTo(nose, bottom, nose + ease, bottom + ease * slope);
+    for (const [px, py] of [[xo, yo], [xi, yi], [inner, notch], [-inner, notch], [-xi, yi], [-xo, yo], [-nose - ease, bottom + ease * slope]]) outline.lineTo(px, py);
+    outline.quadraticCurveTo(-nose, bottom, -nose + ease, bottom);
+    outline.closePath();
+    const sideOffset = -0.05 * (yi - bottom);
+    const wall = new THREE.ExtrudeGeometry(outline, {depth: 0.105, bevelEnabled: false});
+    part(relief, wall.translate(0, 0, -0.105 / 2), m.plate, [0, sideOffset, fz + face * 0.09]);
+    for (const sx of [-1, 1]) {
+      const arm = new THREE.Group();
+      arm.position.set(sx * 0.208 * scaleW, 0.06 + sideOffset, fz + face * 0.09);
+      arm.rotation.z = -sx * Math.atan2(0.39 * scaleW, 0.76);
+      relief.add(arm);
+      part(arm, new THREE.BoxGeometry(0.074, lightLen, 0.045), m.sideAmber ?? m.amber,
+        [sx * 0.04, lightY, face * 0.065]);
+    }
+    // A solid amber keystone in a raised dark bezel, separate from the shoulder lights.
+    const blockLift = 0.30 * 0.30;
+    part(relief, trapezoid(0.25 * scaleW, 0.54 * scaleW, 0.38, 0.095, 0.055 + blockLift), m.chevronCap,
+      [0, 0, fz + face * 0.10]);
+    const glass = trapezoid(0.19 * scaleW, 0.45 * scaleW, 0.30, 0.045, 0.10 + blockLift);
+    const {position, uv} = glass.attributes;
+    for (let i=0;i<position.count;i++) uv.setXY(i, .5+position.getX(i)/(.45*scaleW), (position.getY(i)-.10-blockLift)/.30);
+    part(relief, glass, m.amber,
+      [0, 0, fz + face * 0.165]);
   }
 }
 
@@ -260,111 +461,101 @@ function fan(root, m, position, normal, radius) {
   }
 }
 
-/**
- * The support towers at the ring's flanks, housing its electronics and cooling: a bare steel lattice
- * (level 1), clad in panels with grilles (2), then finished with fans, a roof cooling unit, clamp arms
- * gripping the ring, and status lights (3).
- */
-function towers(root, m, level) {
-  if (!level) return;
-  const { x: cx, width, depth, top } = TOWER;
-  const bottom = TRENCH;
-  const height = top - bottom;
+function flanks(root, m, spec) {
+  if (!spec.housing) return;
+  const depth = 2.7;
   for (const side of [-1, 1]) {
-    const x = side * cx;
-    if (level === 1) {
-      for (const dx of [-1, 1]) for (const dz of [-1, 1]) {
-        part(root, new THREE.BoxGeometry(0.14, height, 0.14), m.steel, [x + dx * (width / 2 - 0.07), bottom + height / 2, RING_Z + dz * (depth / 2 - 0.07)]);
-      }
-      for (let y = 0.6; y < top; y += 1.2) {
-        for (const dz of [-1, 1]) part(root, new THREE.BoxGeometry(width, 0.1, 0.1), m.steel, [x, y, RING_Z + dz * (depth / 2 - 0.07)]);
-        for (const dx of [-1, 1]) part(root, new THREE.BoxGeometry(0.1, 0.1, depth), m.steel, [x + dx * (width / 2 - 0.07), y, RING_Z]);
-      }
-      continue;
-    }
-    part(root, new THREE.BoxGeometry(width, height, depth), m.steel, [x, bottom + height / 2, RING_Z]);
-    part(root, new THREE.BoxGeometry(width + 0.1, 0.16, depth + 0.1), m.plate, [x, top + 0.08, RING_Z]);
-    // Grilles on the faces towards the camera and the opening.
-    for (let y = 0.7; y < top - 0.6; y += 1.15) {
-      part(root, new THREE.BoxGeometry(width - 0.3, 0.7, 0.04), m.grating, [x, y, RING_Z + depth / 2 + 0.02]);
-    }
-    part(root, new THREE.BoxGeometry(0.04, top - 1.6, depth - 0.5), m.grating, [x - side * (width / 2 + 0.02), (top + 0.4) / 2 + 0.4, RING_Z]);
-    if (level < 3) continue;
-    // Two ventilators on the south face, a roof cooling unit with fans facing up, and clamp arms.
-    for (const y of [1.1, 2.9]) fan(root, m, [x, y, RING_Z + depth / 2 + 0.06], [0, 0, 1], 0.45);
-    part(root, new THREE.BoxGeometry(width - 0.1, 0.4, depth - 0.3), m.plate, [x, top + 0.36, RING_Z]);
-    for (const dz of [-0.6, 0.6]) fan(root, m, [x, top + 0.58, RING_Z + dz], [0, 1, 0], 0.42);
-    for (const dz of [-0.35, 0.35]) {
-      part(root, new THREE.BoxGeometry(0.5, 0.5, 0.3), m.tungsten, [side * (RING.outer + 0.15), RING.cy, RING_Z + dz]);
-    }
-    for (const dz of [-1, 1]) {
-      part(root, new THREE.BoxGeometry(width - 0.5, 0.08, 0.03), m.glow, [x, top - 0.35, RING_Z + dz * (depth / 2 + 0.03)]);
-    }
-  }
-}
-
-/**
- * The machinery housing that fills the lower corner between a tower and the ring (`side` -1 west, 1
- * east): a steel casing whose inner edge follows the ring's outer curve from just below its axis
- * down into the trench, so ring and tower read as one machine. Finished (level 3), its front carries
- * an inset tungsten panel, conduits curving with the ring, hydraulic rams bracing the ring, a small
- * fan, a grille, and a status light.
- */
-function housing(root, m, side, level) {
-  const inner = TOWER.x - TOWER.width / 2 + 0.05;
-  const bottom = DECK - 0.4;
-  const R = RING.outer + 0.02;
-  const low = Math.asin((bottom - RING.cy) / R);
-  const high = Math.asin(1.0 / R);
-  const outline = (inset) => {
+    // The lower cradle follows the ring into its trench.
+    const inner = 5.72;
+    const bottom = DECK - 0.5;
+    const R = RING.outer + 0.04;
+    const low = Math.asin((bottom - RING.cy) / R);
+    const high = Math.asin((2.65 - RING.cy) / R);
     const shape = new THREE.Shape();
-    shape.moveTo(side * (inner - inset), RING.cy + 1.0 - inset);
-    shape.lineTo(side * (inner - inset), bottom + inset);
-    const steps = 16;
-    for (let i = 0; i <= steps; i++) {
-      const a = low + (high - low) * (i / steps);
-      shape.lineTo(side * Math.cos(a) * (R + inset), RING.cy + Math.sin(a) * (R + inset));
+    shape.moveTo(side * inner, 2.65);
+    shape.lineTo(side * inner, bottom);
+    for (let i = 0; i <= 18; i++) {
+      const a = low + (high - low) * (i / 18);
+      shape.lineTo(side * Math.cos(a) * R, RING.cy + Math.sin(a) * R);
     }
-    return shape;
-  };
-  const depth = TOWER.depth + 0.2;
-  const slab = (shape, d, material, z) => {
-    const geometry = new THREE.ExtrudeGeometry(shape, { depth: d, bevelEnabled: false });
-    geometry.translate(0, 0, -d / 2);
-    return part(root, geometry, material, [0, 0, z]);
-  };
-  slab(outline(0), depth, m.steel, RING_Z);
-  if (level < 3) return;
-  const front = RING_Z + depth / 2;
-  slab(outline(0.12), 0.08, m.plate, front + 0.04);
-  // Ribs across the casing's front, stepping down with the curve.
-  for (let y = DECK + 0.2; y < RING.cy + 0.9; y += 0.45) {
-    const circleX = Math.sqrt(Math.max(0, R * R - (y - RING.cy) ** 2));
-    const from = Math.max(circleX + 0.15, 0) ;
-    if (inner - 0.15 - from < 0.2) continue;
-    part(root, new THREE.BoxGeometry(inner - 0.15 - from, 0.06, 0.06), m.tungsten, [side * (from + inner - 0.15) / 2, y, front + 0.1]);
+    const geo = new THREE.ExtrudeGeometry(shape, { depth: depth + 0.16, bevelEnabled: false });
+    geo.translate(0, 0, -(depth + 0.16) / 2);
+    part(root, geo, m.plate, [0, 0, RING_Z]);
+
+    const front = RING_Z + depth / 2 + 0.08;
+    if (spec.towers === 3) {
+      // Plug each hose into the pylon face and turn back into a socket on the ring.
+      // The short straight entries set the bend direction through the strain reliefs.
+      const z = front - 0.05;
+      part(root, batteredBox(0.65, 0.28, 0.60, 0.28, 0.40), m.plate, [side * 6.18, 2.45, z]);
+      for (let k = 0; k < 2; k++) {
+        const x = side * (6.05 + 0.26 * k);
+        // Anchor on the ring plate halfway along each gap, clear of the lit V faces.
+        const deg = k === 0 ? (50 + 10) / 2 : (-30 - 70) / 2;
+        const end = ringPoint(side > 0 ? deg : 180 - deg, 5.34, 0.52);
+        const at = (dx, y, depth) => [side * dx, y, depth];
+        // Fan out in front of the cradle first. Only turn back toward the ring
+        // once inside the casing's curved edge, above the sloping concrete bed.
+        const bend = k === 0 ? [at(6.11,3.23,z+0.46), at(6.10,4.67,z+0.31), at(5.87,5.32,z+0.09), at(5.30,5.52,z-0.18)]
+          : [at(6.12,2.00,z+0.56), at(5.75,1.22,z+0.57), at(5.22,0.55,z+0.48),
+             at(4.59,-0.20,z+0.39), at(3.96,-0.87,z+0.18)];
+        const points = [[x,2.45,z+0.07],[x,2.45,z+0.37],...bend,
+          [end.x+side*0.13,end.y+0.10,end.z+0.57],[end.x,end.y,end.z+0.26],end.toArray()];
+        // A shallow helical groove in the steel jacket catches the light on bends.
+        // TubeGeometry samples by arc length, so the winding pitch stays constant.
+        const path = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p)));
+        const turns = Math.round(path.getLength() / 0.13);
+        const segments = turns * 10, sides = 16;
+        const jacket = new THREE.TubeGeometry(path, segments, 0.089, sides, false);
+        const pos = jacket.attributes.position, normal = jacket.attributes.normal;
+        for (let j = 0; j <= segments; j++) for (let s = 0; s <= sides; s++) {
+          const i = j * (sides + 1) + s;
+          const groove = -0.011 * (0.5 + 0.5 * Math.cos(TAU * (turns*j/segments - s/sides))) ** 2;
+          pos.setXYZ(i, pos.getX(i)+groove*normal.getX(i), pos.getY(i)+groove*normal.getY(i), pos.getZ(i)+groove*normal.getZ(i));
+        }
+        jacket.computeVertexNormals();
+        const cable = part(root, jacket, m.feedSteel);
+        for (const t of [0.20, 0.76]) {
+          const sleeve = part(root, new THREE.CylinderGeometry(0.103,0.103,0.14,16), m.silver, path.getPointAt(t).toArray());
+          sleeve.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),path.getTangentAt(t));
+        }
+        const verts = cable.geometry.attributes.position;
+        for (let i = 0; i < verts.count; i++) {
+          if (verts.getY(i) - floorHeight(verts.getX(i), verts.getZ(i)) < 0.14)
+            throw new Error('Chevron lead too close to the concrete');
+        }
+        for (const [px,py,pz] of [[x,2.45,z+0.14],end.toArray()]) {
+          for (const [dz,r,len,mat,n] of [[0.035,0.154,0.10,m.plate,6],[0.12,0.117,0.09,m.silver,12],[0.20,0.096,0.09,m.castDark,16]]) {
+            part(root,new THREE.CylinderGeometry(r,r,len,n),mat,[px,py,pz+dz],[Math.PI/2,0,0]);
+          }
+        }
+      }
+    }
+    if (!spec.towers) continue;
+    const cx = side * 6.28;
+    const baseH = 2.74 - TRENCH;
+    part(root, batteredBox(1.44, depth + 0.14, 1.24, depth - 0.06, baseH), m.castDark, [cx, TRENCH + baseH / 2, RING_Z]);
+    part(root, batteredBox(1.10, 0.14, 0.98, 0.14, 1.7), m.steel, [cx, 1.45, RING_Z + depth / 2 + 0.02]);
+    part(root, new THREE.BoxGeometry(0.76, 0.62, 0.06), m.grating, [cx, 1.25, RING_Z + depth / 2 + 0.08]);
+    part(root, new THREE.BoxGeometry(0.66, 0.08, 0.05), m.glow, [cx, 1.85, RING_Z + depth / 2 + 0.08]);
+    part(root, batteredBox(0.72, 0.44, 0.62, 0.36, 0.52), m.plate, [cx, GROUND + 0.26, RING_Z + depth / 2 + 0.28]);
+    // Machined equator flange right below y = 2.8
+    part(root, new THREE.BoxGeometry(1.38, 0.16, depth + 0.08), m.castDark, [cx, 2.70, RING_Z]);
+
+    // The head starts just above the render split, with the heat sink and cryostat on its roof.
+    part(root, batteredBox(1.22, depth - 0.14, 1.02, depth - 0.36, 1.35), m.steel, [cx, 2.84 + 0.675, RING_Z]);
+    part(root, new THREE.BoxGeometry(1.10, 0.12, depth - 0.28), m.castDark, [cx, 4.25, RING_Z]);
+    if (spec.towers < 3) continue;
+    // Finned radiator stack on the south half of the roof
+    for (let k = 0; k < 7; k++) {
+      part(root, new THREE.BoxGeometry(0.84, 0.42, 0.045), m.silver, [cx, 4.52, RING_Z + 0.15 + k * 0.15]);
+    }
+    // Frosted cryo expansion drum on the north half of the roof
+    part(root, new THREE.CylinderGeometry(0.28, 0.28, 0.62, 20), m.frost, [cx - side * 0.08, 4.62, RING_Z - 0.55]);
+    part(root, new THREE.SphereGeometry(0.28, 20, 10, 0, TAU, 0, Math.PI / 2), m.frost, [cx - side * 0.08, 4.93, RING_Z - 0.55]);
+    fan(root, m, [cx, 3.49, RING_Z + 1.26], [0, 0.081, 1], 0.4);
+    for (const h of [4.43, 4.82]) part(root, new THREE.CylinderGeometry(0.30, 0.30, 0.065, 20), m.plate, [cx - side * 0.08, h, RING_Z - 0.55]);
   }
-  const ringAt = (deg, r, z) => [side * Math.cos(deg * DEG) * r, RING.cy + Math.sin(deg * DEG) * r, z];
-  // Conduits following the ring's curve.
-  for (const [r, z] of [[R + 0.18, front + 0.12], [R + 0.32, front + 0.12], [R + 0.18, front - depth - 0.02]]) {
-    const points = [];
-    for (let deg = 10; deg >= -30; deg -= 2) points.push(ringAt(deg, r, z));
-    points.push([side * (inner - 0.1), points[points.length - 1][1] - 0.3, z]);
-    tube(root, points, 0.045, m.rubber, 32);
-  }
-  // Hydraulic rams from the casing to clamp points on the ring.
-  for (const deg of [4, -10, -24]) {
-    const from = new THREE.Vector3(side * (inner - 0.1), RING.cy + Math.sin(deg * DEG) * R - 0.5, front + 0.18);
-    const to = new THREE.Vector3(...ringAt(deg, RING.outer - 0.1, front + 0.18));
-    const mid = from.clone().lerp(to, 0.55);
-    beam(root, from, mid, 0.09, m.plate, 10);
-    beam(root, mid, to, 0.05, m.steel, 10);
-    part(root, new THREE.BoxGeometry(0.22, 0.22, 0.22), m.tungsten, [to.x, to.y, to.z]);
-  }
-  const panelX = side * (inner - 0.45);
-  fan(root, m, [panelX, DECK + 0.75, front + 0.14], [0, 0, 1], 0.3);
-  part(root, new THREE.BoxGeometry(0.5, 0.3, 0.03), m.grating, [panelX, DECK + 1.45, front + 0.11]);
-  part(root, new THREE.BoxGeometry(0.3, 0.06, 0.03), m.glow, [panelX, DECK + 1.8, front + 0.11]);
 }
 
 // Station-mode track (stargate/scripts/railway.lua): one lane on the centre line, or two either side.
@@ -511,104 +702,150 @@ function tracks(root, m, lanes) {
   if (lanes.some((x) => TRACK_LANES.double.includes(x))) chevrons(root, m);
 }
 
-/** Floor lights at the corners. */
-function markings(root, m, lit) {
-  if (!lit) return;
+function finishDeck(root, m) {
+  // Perimeter tie-down cleats along north and south edges
+  for (const sz of [-1, 1]) {
+    for (const x of [-4.2, -1.5, 1.5, 4.2]) {
+      part(root, new THREE.BoxGeometry(0.42, 0.06, 0.22), m.castDark, [x, GROUND + 0.03, sz * (HALF - 0.22)]);
+    }
+  }
+  // Corner bollards with status beacons
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-    const x = sx * (HALF - 0.4), z = sz * (HALF - 0.4);
-    part(root, new THREE.BoxGeometry(0.4, 0.18, 0.4), m.plate, [x, GROUND + 0.09, z]);
-    part(root, new THREE.BoxGeometry(0.28, 0.05, 0.28), m.glow, [x, GROUND + 0.2, z]);
+    const inset = 0.66;
+    const x = sx * (HALF - inset), z = sz * (HALF - inset);
+    part(root, batteredBox(0.66, 0.66, 0.48, 0.48, 0.26), m.castDark, [x, GROUND + 0.13, z]);
+    part(root, new THREE.BoxGeometry(0.50, 0.04, 0.50), m.steel, [x, GROUND + 0.27, z]);
+    part(root, new THREE.BoxGeometry(0.30, 0.06, 0.30), m.glow, [x, GROUND + 0.31, z]);
   }
 }
 
-/**
- * One superconducting capacitor can standing at (x, z) on `base`: a steel body with a tungsten foot
- * collar and cryostat ribs, a lit charge band, a ceramic insulator stack on top, and a terminal cap.
- */
-function capacitorCan(root, m, x, z, base, height) {
-  const r = 0.3;
-  part(root, new THREE.CylinderGeometry(r + 0.05, r + 0.08, 0.18, 16), m.tungsten, [x, base + 0.09, z]);
-  part(root, new THREE.CylinderGeometry(r, r, height, 16), m.steel, [x, base + height / 2, z]);
+function trench(root, m) {
+  // Deep pit floor grating & stabilizer cradle under the ring's bottom arc
+  part(root, new THREE.BoxGeometry(7.6, 0.12, 2.2), m.castDark, [0, TRENCH + 0.04, RING_Z]);
+  part(root, new THREE.BoxGeometry(7.2, 0.05, 1.9), m.grating, [0, TRENCH + 0.12, RING_Z]);
+  for (const x of [-2.8, -1.0, 1.0, 2.8]) {
+    part(root, new THREE.BoxGeometry(0.22, 0.28, 2.3), m.castDark, [x, TRENCH + 0.14, RING_Z]);
+  }
+  const lipZ = 4.42;
+  part(root, batteredBox(9.2, 0.48, 9.0, 0.32, 0.28), m.castDark, [0, DECK - 0.08, lipZ]);
+  // Grated cable channels run beside the tread plates.
+  for (const sx of [-1, 1]) {
+    part(root, new THREE.BoxGeometry(1.35, 0.05, 2.4), m.tread, [sx * 3.85, DECK + 0.04, 5.2]);
+    // Recessed glowing bus trench from front/side gear into the ring pit
+    part(root, new THREE.BoxGeometry(0.34, 0.06, 2.2), m.castDark, [sx * 3.35, DECK + 0.03, 5.2]);
+    part(root, new THREE.BoxGeometry(0.12, 0.04, 2.05), m.glow, [sx * 3.35, DECK + 0.06, 5.2]);
+    part(root, new THREE.BoxGeometry(0.28, 0.05, 2.08), m.grating, [sx * 3.35, DECK + 0.07, 5.2]);
+  }
+  // Separate bolted plates give the sill visible joints at normal game zoom.
+  for (let i = 0; i < 6; i++) {
+    const x = (i - 2.5) * 1.06;
+    part(root, new THREE.BoxGeometry(1.045, 0.08, 0.43), m.tread, [x, DECK + 0.06, lipZ + 0.08]);
+    for (const dx of [-0.42, 0.42]) part(root, new THREE.CylinderGeometry(0.037, 0.043, 0.026, 6), m.silver, [x + dx, DECK + 0.113, lipZ + 0.22]);
+  }
+  // Flush steel deck hatches in the center embarkation apron
+  for (const x of [-1.6, 1.6]) {
+    const y = floorHeight(x, 5.4);
+    part(root, new THREE.BoxGeometry(0.95, 0.04, 0.75), m.plate, [x, y + 0.02, 5.4]);
+    part(root, new THREE.BoxGeometry(0.82, 0.05, 0.62), m.grating, [x, y + 0.03, 5.4]);
+  }
+}
+
+function capacitorCan(parent, m, x, z, base, height) {
+  const r = 0.30;
+  // Squash round cans slightly front-to-back (0.84) like Warp Drive so they don't stretch tall
+  const round = (g) => g.scale(1, 1, 0.84);
+  part(parent, round(new THREE.CylinderGeometry(r + 0.05, r + 0.09, 0.18, 16)), m.castDark, [x, base + 0.09, z]);
+  part(parent, round(new THREE.CylinderGeometry(r, r, height, 16)), m.steel, [x, base + height / 2, z]);
   for (const f of [0.3, 0.55]) {
-    part(root, new THREE.CylinderGeometry(r + 0.025, r + 0.025, 0.05, 16), m.plate, [x, base + height * f, z]);
+    part(parent, round(new THREE.CylinderGeometry(r + 0.026, r + 0.026, 0.055, 16)), m.steel, [x, base + height * f, z]);
   }
-  part(root, new THREE.CylinderGeometry(r + 0.012, r + 0.012, 0.1, 16), m.glow, [x, base + height * 0.8, z]);
-  part(root, new THREE.CylinderGeometry(r * 0.75, r, 0.08, 16), m.plate, [x, base + height + 0.04, z]);
-  // The insulator: a stack of ceramic sheds under a steel terminal.
+  part(parent, round(new THREE.CylinderGeometry(r + 0.014, r + 0.014, 0.10, 16)),
+    m.glow, [x, base + height * 0.8, z]);
+  part(parent, round(new THREE.CylinderGeometry(r * 0.75, r, 0.08, 16)), m.steel, [x, base + height + 0.04, z]);
   for (let i = 0; i < 3; i++) {
-    part(root, new THREE.CylinderGeometry(0.15, 0.17, 0.06, 12), m.ceramic, [x, base + height + 0.12 + i * 0.09, z]);
+    part(parent, round(new THREE.CylinderGeometry(0.15, 0.17, 0.06, 12)), m.ceramic, [x, base + height + 0.12 + i * 0.09, z]);
   }
-  part(root, new THREE.CylinderGeometry(0.06, 0.06, 0.32, 8), m.ceramic, [x, base + height + 0.2, z]);
-  part(root, new THREE.CylinderGeometry(0.08, 0.08, 0.06, 8), m.steel, [x, base + height + 0.39, z]);
+  part(parent, new THREE.CylinderGeometry(0.08, 0.08, 0.12, 8), m.silver, [x, base + height + 0.38, z]);
   return base + height + 0.42;
 }
 
-/**
- * The gate's power bank (docs/power.md): superconducting capacitor cans in rows along the west and
- * east walls, behind the towers, and a lower rack in the front east corner. Each row stands on a
- * steel plinth over a grated cable trench, carries a copper-dark busbar along its terminals into
- * the tower, and has frosted coolant lines from a cryo cooler at its north end. The lanes and the
- * apron in front of the ring stay clear, so vehicles and walkers are not hidden.
- */
-function capacitors(root, m, banks, wired = true) {
-  const towerNorth = RING_Z - TOWER.depth / 2;
+function banksAndConsole(root, m, spec) {
+  const towerNorth = RING_Z - 1.35;
+  const busMat = m.castDark;
+  // Rear West & East Supercapacitor Banks
   for (const side of [-1, 1]) {
-    if (!banks.includes(side < 0 ? "west" : "east")) continue;
+    if (!spec.banks.includes(side < 0 ? "west" : "east")) continue;
     const bank = new THREE.Group();
     root.add(bank);
-    // The back bank: two rows of four cans between the north wall and the tower.
     const rows = [4.75, 6.05];
     const zs = [-5.0, -3.7, -2.4, -1.1];
     const plinthX = (rows[0] + rows[1]) / 2;
-    part(bank, new THREE.BoxGeometry(2.3, 0.22, 5.6), m.plate, [side * plinthX, GROUND + 0.11, -3.3]);
-    part(bank, new THREE.BoxGeometry(0.5, 0.04, 5.4), m.grating, [side * plinthX, GROUND + 0.24, -3.3]);
+    part(bank, batteredBox(2.42, 5.75, 2.26, 5.55, 0.24), m.castDark, [side * plinthX, GROUND + 0.12, -3.3]);
+    part(bank, new THREE.BoxGeometry(0.56, 0.05, 5.35), m.grating, [side * plinthX, GROUND + 0.25, -3.3]);
     for (const x of rows) {
       let top = 0;
-      for (const z of zs) top = capacitorCan(bank, m, side * x, z, GROUND + 0.22, 1.2);
-      // The busbar along the row's terminals, dropping into the tower's north face.
-      part(bank, new THREE.BoxGeometry(0.1, 0.07, zs[zs.length - 1] - zs[0] + 0.3), m.tungsten, [side * x, top + 0.01, (zs[0] + zs[zs.length - 1]) / 2]);
-      tube(bank, [[side * x, top, zs[zs.length - 1] + 0.1], [side * x, top + 0.05, towerNorth - 0.35], [side * x, top + 0.3, towerNorth - 0.05]], 0.055, m.tungsten, 16);
+      for (const z of zs) top = capacitorCan(bank, m, side * x, z, GROUND + 0.24, 1.18);
+      part(bank, new THREE.BoxGeometry(0.12, 0.08, zs[zs.length - 1] - zs[0] + 0.32), busMat,
+        [side * x, top + 0.01, (zs[0] + zs[zs.length - 1]) / 2]);
+      const tx = side * (x === rows[0] ? 6.03 : 6.39);
+      tube(bank, [[side*x,top,-1.05],[side*x,top,-0.87],[(side*x+tx)/2,top-0.18,-0.52],[tx,1.94,0.12],[tx,1.94,towerNorth+0.13]], 0.068, m.rubber, 32);
+      part(bank,new THREE.CylinderGeometry(0.13,0.13,0.26,8),m.steel,[tx,1.94,towerNorth],[Math.PI/2,0,0]);
     }
-    // A cross busbar tying the rows, and a cryo cooler at the north end with frosted coolant lines.
-    part(bank, new THREE.BoxGeometry(rows[1] - rows[0] + 0.1, 0.07, 0.1), m.tungsten, [side * plinthX, GROUND + 1.86, zs[0] - 0.05]);
-    const cooler = [side * plinthX, -6.1];
-    part(bank, new THREE.BoxGeometry(2.1, 0.6, 0.7), m.plate, [cooler[0], GROUND + 0.3, cooler[1]]);
-    fan(bank, m, [cooler[0], GROUND + 0.63, cooler[1]], [0, 1, 0], 0.3);
+    part(bank, new THREE.BoxGeometry(rows[1] - rows[0] + 0.14, 0.08, 0.12), busMat, [side * plinthX, GROUND + 1.86, zs[0] - 0.05]);
+
+    // Frosted coolant lines run from the north manifold to the tower.
+    const cooler = [side * plinthX, -6.12];
+    part(bank, batteredBox(2.2, 0.82, 1.98, 0.68, 0.62), m.plate, [cooler[0], GROUND + 0.31, cooler[1]]);
+    part(bank, new THREE.CylinderGeometry(0.32, 0.32, 0.06, 20).scale(1, 1, 0.82), m.grating, [cooler[0] - side * 0.42, GROUND + 0.64, cooler[1]]);
+    part(bank, new THREE.CylinderGeometry(0.26, 0.26, 0.42, 16).scale(1, 1, 0.82), m.frost, [cooler[0] + side * 0.52, GROUND + 0.78, cooler[1]]);
     for (const x of rows) {
       const lx = side * (x + (x === rows[0] ? 0.38 : -0.38));
-      tube(bank, [[lx, GROUND + 0.45, cooler[1] + 0.35], [lx, GROUND + 0.45, zs[0]], [lx, GROUND + 0.45, zs[zs.length - 1]], [lx, GROUND + 0.9, towerNorth - 0.1]], 0.07, m.frost, 24);
+      tube(bank, [[lx, GROUND + 0.46, cooler[1] + 0.35], [lx, GROUND + 0.46, zs[0]], [lx, GROUND + 0.46, zs[zs.length - 1]], [lx, GROUND + 0.9, towerNorth]], 0.07, m.frost, 24);
     }
-    part(bank, new THREE.BoxGeometry(0.5, 0.06, 0.03), m.glow, [cooler[0], GROUND + 0.45, cooler[1] + 0.36]);
-    // Let the plinth, feet and lower ribs cast a short shadow onto the apron. The full-height
-    // cans, terminal busbars and overhead leads would project long bars into the portal.
-    // Measure before lean() bakes the transforms; the per-mesh flag survives it.
+    part(bank, new THREE.BoxGeometry(0.55, 0.07, 0.04), m.glow, [cooler[0], GROUND + 0.46, cooler[1] + 0.38]);
+
     if (side < 0) {
       const bounds = new THREE.Box3();
-      bank.traverse(mesh => {
+      bank.traverse((mesh) => {
         if (mesh.isMesh && bounds.setFromObject(mesh).max.y > GROUND + 0.9) mesh.userData.noCastShadow = true;
       });
     }
   }
-  // The front east corner: a low rack of four cans, opposite the control cabinet.
-  if (!banks.includes("front")) return;
-  const x0 = 5.4, z0 = 5.0;
-  part(root, new THREE.BoxGeometry(1.5, 0.2, 2.6), m.plate, [x0, GROUND + 0.1, z0 + 0.65]);
-  for (const dx of [-0.38, 0.38]) for (const dz of [0, 1.3]) capacitorCan(root, m, x0 + dx, z0 + dz, GROUND + 0.2, 0.9);
-  part(root, new THREE.BoxGeometry(0.9, 0.07, 0.1), m.tungsten, [x0, GROUND + 1.52, z0]);
-  part(root, new THREE.BoxGeometry(0.9, 0.07, 0.1), m.tungsten, [x0, GROUND + 1.52, z0 + 1.3]);
-  // Its cable into the east tower, once the tower stands.
-  if (wired) tube(root, [[x0, GROUND + 1.52, z0 - 0.05], [x0 + 0.5, GROUND + 1.3, RING_Z + TOWER.depth / 2 + 0.2], [6.3, 1.6, RING_Z + TOWER.depth / 2]], 0.05, m.tungsten, 16);
-}
 
-/** A control cabinet at the front left, beside the west tower. */
-function services(root, m) {
-  const [x, z] = [-5.4, 6.1];
-  part(root, new THREE.BoxGeometry(1.4, 1.5, 0.8), m.plate, [x, GROUND + 0.75, z]);
-  part(root, new THREE.BoxGeometry(1.0, 0.5, 0.03), m.grating, [x, GROUND + 1.0, z + 0.41]);
-  part(root, new THREE.BoxGeometry(0.6, 0.06, 0.03), m.glow, [x, GROUND + 1.35, z + 0.41]);
-  fan(root, m, [x + 0.45, GROUND + 0.45, z + 0.42], [0, 0, 1], 0.2);
-  // A cable tray from the cabinet into the tower's foot.
-  part(root, new THREE.BoxGeometry(0.3, 0.12, z - 0.4 - (RING_Z + TOWER.depth / 2)), m.grating, [x, GROUND + 0.06, (z - 0.4 + RING_Z + TOWER.depth / 2) / 2]);
+  // Front east buffer rack, opposite the console.
+  const x0 = 5.4, z0 = 5.0;
+  part(root, batteredBox(1.68, 2.75, 1.52, 2.58, 0.24), m.castDark, [x0, GROUND + 0.12, z0 + 0.65]);
+  for (const dx of [-0.38, 0.38]) for (const dz of [0, 1.3]) capacitorCan(root, m, x0 + dx, z0 + dz, GROUND + 0.24, 0.88);
+  part(root, new THREE.BoxGeometry(0.92, 0.08, 0.11), busMat, [x0, GROUND + 1.54, z0]);
+  part(root, new THREE.BoxGeometry(0.92, 0.08, 0.11), busMat, [x0, GROUND + 1.54, z0 + 1.3]);
+  part(root, new THREE.BoxGeometry(0.10, 0.08, 1.4), busMat, [x0, GROUND + 1.54, z0 + 0.65]);
+  if (spec.towers) tube(root, [[x0, GROUND + 1.54, z0 - 0.05], [x0 + 0.48, GROUND + 1.25, RING_Z + 1.55], [6.25, 1.55, RING_Z + 1.35]], 0.06, busMat, 16);
+  // Front west dialing console.
+  const cx = -5.4, cz = 5.95;
+  part(root, batteredBox(1.66, 1.24, 1.50, 1.08, 0.22), m.castDark, [cx, GROUND + 0.11, cz]);
+  part(root, batteredBox(1.48, 0.98, 1.34, 0.82, 0.92), m.plate, [cx, GROUND + 0.68, cz - 0.06]);
+  part(root, new THREE.BoxGeometry(1.38, 0.10, 0.86), m.castDark, [cx, GROUND + 1.16, cz - 0.04], [0.30, 0, 0]);
+  // Screens follow the slope of the desk.
+  part(root, new THREE.BoxGeometry(0.52, 0.04, 0.42), m.glow, [cx - 0.22, GROUND + 1.22, cz - 0.04], [0.30, 0, 0]);
+  part(root, new THREE.BoxGeometry(0.24, 0.04, 0.28), m.glow, [cx + 0.22, GROUND + 1.22, cz - 0.08], [0.30, 0, 0]);
+  // Two breaker levers stand beside the screens.
+  for (const [lx, mat] of [[0.46, m.plate], [0.58, m.glow]]) {
+    part(root, new THREE.CylinderGeometry(0.022, 0.022, 0.22, 8), m.castDark, [cx + lx, GROUND + 1.28, cz + 0.08], [0.45, 0, 0]);
+    part(root, new THREE.SphereGeometry(0.042, 10, 8), mat, [cx + lx, GROUND + 1.38, cz + 0.13]);
+  }
+  // Front grille + status strip + compact subspace antenna mast on back corner
+  part(root, new THREE.BoxGeometry(0.96, 0.42, 0.05), m.grating, [cx, GROUND + 0.64, cz + 0.42]);
+  part(root, new THREE.BoxGeometry(0.68, 0.06, 0.05), m.glow, [cx, GROUND + 0.96, cz + 0.40]);
+  part(root, new THREE.CylinderGeometry(0.035, 0.05, 0.75, 8), m.steel, [cx - 0.56, GROUND + 1.48, cz - 0.34]);
+  part(root, new THREE.SphereGeometry(0.065, 12, 8), m.glow, [cx - 0.56, GROUND + 1.88, cz - 0.34]);
+  // Heavy cable tray + twin power hoses into the west flank cradle
+  const trayLen = (cz - 0.5) - (RING_Z + 1.38);
+  part(root, new THREE.BoxGeometry(0.46, 0.12, trayLen), m.castDark, [cx, GROUND + 0.06, (cz - 0.5 + RING_Z + 1.38) / 2]);
+  part(root, new THREE.BoxGeometry(0.38, 0.04, trayLen - 0.06), m.grating, [cx, GROUND + 0.13, (cz - 0.5 + RING_Z + 1.38) / 2]);
+  if (!spec.towers) return;
+  for (const dx of [-0.12, 0.12]) {
+    tube(root, [[cx + dx, GROUND + 0.35, cz - 0.48], [cx + dx - 0.25, GROUND + 0.22, RING_Z + 2.1], [-6.15, 0.95, RING_Z + 1.38]], 0.05, m.rubber, 16);
+  }
 }
 
 /** Yellow and black hazard tape on short posts round the platform's edge while the gate is built. */
@@ -1016,6 +1253,17 @@ function ruin(root, m) {
   const steel = burnt(m.steel, 0x5a5652), tungsten = burnt(m.tungsten, 0x3a3734), plate = burnt(m.plate, 0x5a544e);
   const grating = burnt(m.grating, 0x2c2a28), ceramic = burnt(m.ceramic, 0x4a4540);
   const at = (x, z, lift = 0) => [x, ruinHeight(x, z) + lift, z];
+  // Two locks torn from the ring, face-up in the rubble. The broken lenses reflect
+  // light but never emit it. Bent radiator vanes lie beside the west pylon stump.
+  for (const [x, z, yaw] of [[-3.1,-3.6,0.65],[3.3,4.7,-0.4]]) {
+    const lock = new THREE.Group();
+    fieldLock(lock, {castDark: tungsten, chevronCap: plate, plate: steel, amber: ceramic}, false);
+    lock.rotation.set(-1.25, 0.18, yaw);
+    lock.position.set(...at(x,z,0.38));
+    root.add(lock);
+  }
+  for (let k = 0; k < 6; k++) part(root, new THREE.BoxGeometry(0.82,0.35,0.05), steel,
+    at(-5.3,1.3+k*0.13,0.14), [0.2+k*0.08,-0.22,0.15]);
   // Soot: soft-edged blotches draped on the floor, darkest at the blast.
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 128;
@@ -1206,20 +1454,33 @@ export async function build({ state = "complete", tracks: lanes = null } = {}) {
   const ruined = state === "ruin";
   const lit = await materials();
   // Unfinished, the lamps are dark and export no glow layer.
-  const m = finished ? lit : { ...lit, glow: lit.rubber };
-  floor(root, ruined ? m.charred : m.concrete, { ruin: ruined });
-  ring(root, m, spec.ring, finished);
-  for (const side of [-1, 1]) if (spec.housing) housing(root, m, side, spec.housing);
-  towers(root, m, spec.towers);
+  const m = finished ? lit : { ...lit, glow: lit.rubber, amber: lit.rubber, sideAmber: lit.rubber };
+  floor(root, ruined ? m.charred : m.concrete, { ruin: ruined, rim: m.plate });
   if (ruined) ruin(root, m);
   else {
-    markings(root, m, finished);
-    services(root, m);
-    capacitors(root, m, spec.banks, spec.towers > 0);
+    trench(root, m);
+    ring(root, m, spec.ring, spec.towers === 3);
+    flanks(root, m, spec);
+    banksAndConsole(root, m, spec);
+    if (finished) finishDeck(root, m);
   }
   if (finished) {
     veil(root);
-    root.userData.lights = m.glow;
+    // Keep baked track marker studs on their original material. Give periodic
+    // capacitor bands the middle column of the lens so there's no end seam.
+    const neon = m.glow.clone();
+    neon.emissiveMap = neonProfile();
+    root.traverse(mesh => {
+      if (!mesh.isMesh || mesh.material !== m.glow) return;
+      mesh.material = neon;
+      if (mesh.geometry.type === 'CylinderGeometry') {
+        const uv = mesh.geometry.attributes.uv;
+        for (let i=0;i<uv.count;i++) uv.setX(i, 0.5);
+      }
+    });
+    root.userData.lights = neon;
+    root.userData.amber = m.amber;
+    root.userData.sideAmber = m.sideAmber;
   }
   else if (!ruined) tape(root, m);
   if (lanes) tracks(root, m, lanes);

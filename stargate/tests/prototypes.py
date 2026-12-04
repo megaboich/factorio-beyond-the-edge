@@ -150,6 +150,7 @@ def check_buildings(t):
         t.check("capacitor covers the gate", capacitor.get("collision_box"), [[-6.9, -6.9], [6.9, 6.9]])
         t.check("capacitor collides with nothing", capacitor.get("collision_mask", {}).get("layers"), {})
     power = t.prototype("mod-data", "bte-stargate-power")
+    t.check("gate discharges for two seconds before veil formation", power and power["data"]["discharge_ticks"], 120)
     t.check("a gate stores 10 GJ, upkeep 1 GW, charges at 1 GW, refills at 200 MW",
             power and [power.get("data", {}).get(k) for k in ("capacity", "upkeep", "charge_rate", "refill")], [10e9, 1e9, 1e9, 200e6])
     for name in ("bte-stargate-open", "bte-stargate-close", "bte-stargate-depart", "bte-stargate-arrive",
@@ -179,7 +180,7 @@ def check_buildings(t):
             sprites = variation["layers"]
             suffix = base.removeprefix("main") if label == "body" else ""
             if n % 3 < 2:
-                parts = [base, glow + suffix]
+                parts = [base, glow + suffix, "glow-locks" + (suffix if label == "body" else "-high")]
             elif label == "body":
                 parts = ["frost"] + (["frozen-ramp" + suffix] if suffix else [])
             else:
@@ -243,6 +244,9 @@ def check_graphics(t):
 
     The assembling gate has one picture per build stage, which the runtime switches between.
     """
+    arc = t.prototype("beam", "bte-stargate-charge-arc")
+    if arc:
+        t.check("charging arc is purely visual", (arc.get("action"), arc.get("working_sound")), (None, None))
     suffixes = ("glow-lights.png", "main.png", "frozen.png", "shadow.png")
 
     def layers(sprites):
@@ -297,7 +301,7 @@ def check_graphics(t):
             t.check(f"{name} {sheet} keeps step", len(sprite.get("frame_sequence", [])), 48)
             t.sprite_sheet(f"{name} {sheet}.png", sprite)
             t.check(f"{name} {sheet} shift puts the veil on the gate", [round(v, 4) for v in sprite["shift"]],
-                    (lambda shift: [round(shift[0], 4), round(shift[1] - 2, 4)])(exported_shift(t, sprite["filename"])))
+                    (lambda shift: [round(shift[0], 4), round(shift[1] - 2 + 6/64, 4)])(exported_shift(t, sprite["filename"])))
         t.check(f"{name} frames", veil.get("frame_count"), 48)
         t.check(f"{name} loops every 192 ticks", round(48 / veil.get("animation_speed", 1)), 192)
     for label, [picture] in pictures.items():

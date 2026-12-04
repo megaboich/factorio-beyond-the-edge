@@ -694,7 +694,7 @@ local function hand_over(train, record, linked, open)
       end
     end
     local current = transfer.stop and train.get_schedule().get_record({schedule_index = transfer.stop})
-    ok = current and record.station and current.station == record.station.backer_name
+    ok = (open or not record.ready) and current and record.station and current.station == record.station.backer_name
   end
   return ok and linked and "take" or "jam", transfer
 end
@@ -777,7 +777,9 @@ function Railway.check()
             -- through before the signal closed and, as at any vanilla signal, kept going: it goes,
             -- whatever has changed since. A train driven by hand goes while the gate is open, as if
             -- it ran a red signal; carriages that cannot come out are wrecked.
-            if linked and (automatic or open) then
+            -- A reserved automatic train may finish a departure after disengagement,
+            -- but that exception must never admit a train during an engaged gate's startup.
+            if linked and (open or (automatic and not record.ready)) then
               start(record, target, train, car)
               break
             elseif automatic then

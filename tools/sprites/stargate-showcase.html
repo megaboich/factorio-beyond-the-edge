@@ -150,8 +150,11 @@ function sheet(name, layer, frame = 0, opts = {}) {
   if (!meta || !img) return;
   const f = frame % meta.frame_count;
   const sx = (f % meta.line_length) * meta.width, sy = Math.floor(f / meta.line_length) * meta.height;
-  const w = meta.width * Z, h = meta.height * Z;
-  const x = px(meta.shift[0] + (opts.dx ?? 0)) - w / 2, y = py(meta.shift[1]) - h / 2;
+  // The soft portal sheets are stored at 32 px/tile; the deck and covers use 64.
+  const scale = /^(opening|glow-(veil-(back|front)|passage|splash))$/.test(layer) ? 2 : 1;
+  const w = meta.width * Z * scale, h = meta.height * Z * scale;
+  const veilDy = /^(opening|(?:cover|glow)-veil-(?:back|front)|glow-(?:passage|splash))$/.test(layer) ? 6 / 64 : 0;
+  const x = px(meta.shift[0] + (opts.dx ?? 0)) - w / 2, y = py(meta.shift[1] + veilDy) - h / 2;
   ctx.drawImage(img, sx, sy, meta.width, meta.height, x, y, w, h);
 }
 
@@ -174,6 +177,14 @@ function ground() {
 // `t` seconds into its loop, or forming or collapsing (look.transition), `look.since` seconds in;
 // 4 ticks (1/15 s) a frame.
 function veilPart(part, look, t) {
+  if (look.transition) {
+    if (part === "front") {
+      const progress = look.since / (look.transition === "closing" ? 1.2 : 2);
+      const index = Math.min(14, Math.floor(progress * 15));
+      sheet("stargate", "opening", look.transition === "closing" ? 14 - index : index);
+    }
+    return;
+  }
   if (!look.transition && look.alpha <= 0) return;
   const state = look.transition ?? "veil";
   const glow = metas.stargate.sheets[`glow-${state}-${part}`];
@@ -289,7 +300,8 @@ function frame(dt) {
   const lamps = layer => {
     if (!complete || frozen || !$("lights").checked) return;
     ctx.save(); ctx.globalCompositeOperation = "lighter";
-    sheet(model, layer, 0, {tint: $("red").checked ? "red" : "cyan"}); ctx.restore();
+    sheet(model, layer, 0, {tint: $("red").checked ? "red" : "cyan"});
+    sheet(model, layer.replace("lights", "locks")); ctx.restore();
   };
   lamps(rails ? `glow-lights-${rails}` : "glow-lights");
   if (complete) veilPart("back", look, veilTime);

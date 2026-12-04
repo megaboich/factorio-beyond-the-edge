@@ -60,18 +60,20 @@ def share(supply, factory, asks):
 # --- simulations -------------------------------------------------------------------------------
 
 def stargate_cycle():
-    """A gate on a network with 1.5 GW to spare: charges closed, opens when full at 15 s, stays open."""
+    """A precharged gate engages at 15 s, discharges for 2 s and forms its veil for 2 s."""
     capacity, upkeep, charge_rate, refill = 10e9, 1e9, 1e9, 200e6
-    bank, opened = Bank(), False
+    bank = Bank()
     rows = []
     for tick in range(int(75 * TPS)):
-        if not opened and bank.charge >= capacity * 0.999 and tick >= 15 * TPS:
-            bank.charge = capacity * (1 - ACTIVATION)
-            bank.step, bank.hold = MAX_STEP, 0
-            opened = True
+        opened = tick >= 19 * TPS
         load = upkeep if opened else 0
         allowance = refill if opened else charge_rate
-        ask = bank.ask(capacity, load, (load + capacity * LEAK + allowance))
+        ceiling = load + capacity * LEAK + allowance
+        if 15 * TPS <= tick < 17 * TPS:
+            load, ceiling = capacity * ACTIVATION / 2, 0
+        elif 17 * TPS <= tick < 19 * TPS:
+            ceiling = bank.charge * LEAK
+        ask = bank.ask(capacity, load, ceiling)
         _, (got,) = share(1.5e9 + 300e6, 300e6, [ask])
         bank.receive(capacity, load, got, tick)
         rows.append((tick / TPS, got / 1e6, bank.charge / capacity * 100, opened))
@@ -191,7 +193,7 @@ def main():
     rows = stargate_cycle()
     opened = next(t for t, _, _, o in rows if o)
     chart = Chart("Stargate: charge closed, open, refill while open (1.5 GW to spare)")
-    bands = [(0, opened, "closed: charging"), (opened, 75, "open: 1 GW upkeep from the store")]
+    bands = [(0, 15, "closed: charging"), (15, opened, "startup"), (opened, 75, "open: 1 GW upkeep from the store")]
     chart.panel(75, 1400, "Draw (MW)", [("draw from the network", [(t, d) for t, d, _, _ in rows], False)],
                 bands=bands, y_ticks=[0, 250, 500, 750, 1050, 1250], x_step=5)
     chart.panel(75, 100, "Store (%)", [("store charge", [(t, c) for t, _, c, _ in rows], False)],
