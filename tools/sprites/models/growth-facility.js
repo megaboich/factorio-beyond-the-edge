@@ -28,10 +28,14 @@ const R = 4.3; // east and west point distance
 const FLAT = 4.05; // north and south wall distance
 const Z_SCALE = FLAT / (R * Math.cos(Math.PI / 6));
 const HEX_START = Math.PI / 6; // first corner at 30° from south, so faces 5 and 2 are south and north
-const BASE = 0.1; // top of the ground plate
+const BASE = 0.1; // top of the ground plate / footing skirt
 const DECK = 0.6; // top of the plinth, where the capsules stand
 const EAVE = 2.40; // clears the overhead feed pipes at 2.30
-const APEX = 2.76; // half a tile above the vat hubs
+const APEX = 2.86; // clears the vat hubs with a tapered industrial crown
+// Outer glass walls incline inward by 11° from DECK to EAVE, giving a battered Factorio silhouette
+// and a noticeably smaller roof while clearing every outer vat and overhead pipe drop.
+const WALL_SLOPE = (11 * Math.PI) / 180;
+const WALL_INSET = (EAVE - DECK) * Math.tan(WALL_SLOPE);
 const LANES = [-2, 0, 2];
 // Capsules: a honeycomb of rows with 3, 4, 5, 4, and 3 capsules, as large as the hall allows while
 // the consoles and junction boxes still fit beside them. Capsule units: base radius 0.62.
@@ -80,7 +84,17 @@ const SIDE_X = Math.sqrt(3) / 2; // x component of the slanted wall's unit norma
 const ROW_Z = SPACING * SIDE_X;
 const HALL_Z = (ROWS.length - 1) / 2 * ROW_Z + VAT_RADIUS * ROUND_DEPTH + AISLE;
 const HALL_X = (Math.max(...ROWS) - 1) / 2 * SPACING + (VAT_RADIUS * Math.hypot(SIDE_X, ROUND_DEPTH / 2) + AISLE) / SIDE_X;
-const hallWallX = z => HALL_X - Math.abs(z) / Math.sqrt(3);
+// Bottom and top outlines of the 11°-inclined glass hall: slightly wider at the deck so the
+// inward-leaning glass and corner ribs still clear every outer vat and overhead pipe drop.
+const HALL_Z_BOT = HALL_Z + 0.15;
+const HALL_X_BOT = HALL_X + 0.10;
+const HALL_Z_TOP = HALL_Z_BOT - WALL_INSET;
+const HALL_X_TOP = HALL_X_BOT - WALL_INSET / SIDE_X;
+const hallWallXAt = (z, y = DECK) => {
+  const f = Math.max(0, Math.min(1, (y - DECK) / (EAVE - DECK)));
+  return (HALL_X_BOT + (HALL_X_TOP - HALL_X_BOT) * f) - Math.abs(z) / Math.sqrt(3);
+};
+const hallWallX = z => hallWallXAt(z, DECK);
 const FLUID_GLOW_BOTTOM = 4.5;
 const FLUID_GLOW_TOP = 0.2;
 const FLUID_GLOW_EDGE = 0.45;
@@ -102,8 +116,11 @@ const corner = (i, s = 1, y = 0) => {
   const theta = HEX_START + (i * Math.PI) / 3;
   return new THREE.Vector3(s * R * Math.sin(theta), y, s * R * Math.cos(theta) * Z_SCALE);
 };
+/** A flat-sided hex frustum (or open shell) matching the hall outline, tapering from `sBottom` to `sTop`. */
+const hexFrustum = (sBottom, sTop, height, open = false) =>
+  faceted(new THREE.CylinderGeometry(sTop * R, sBottom * R, height, 6, 1, open, HEX_START).scale(1, 1, Z_SCALE));
 /** A flat-sided hex prism (or open shell) matching the hall outline, `s` times its size. */
-const hexPrism = (s, height, open = false) => faceted(new THREE.CylinderGeometry(s * R, s * R, height, 6, 1, open, HEX_START).scale(1, 1, Z_SCALE));
+const hexPrism = (s, height, open = false) => hexFrustum(s, s, height, open);
 /** Distance east or west from the centre to the slanted wall at row `z`, `s` times the hall size. */
 const wallX = (z, s = 1) => s * R - (R * Math.abs(z)) / (2 * FLAT);
 /** Midpoint, outward normal, and outward-facing Y rotation of hex face `i`, between corners i and i + 1. */
@@ -222,14 +239,17 @@ export default {
     const rand = random(42);
 
     const m = {
-      base: textured({ color: 0x55595b, panels: 3, rivets: true, grime: 0.6, rust: 0.18, scratches: 0.5, scale: 3, metalness: 0.55, roughness: 0.6, seed: 13 }),
-      plating: textured({ color: 0x8d8f8a, panels: 2, rivets: true, grime: 0.55, rust: 0.2, scratches: 0.4, scale: 1.6, metalness: 0.45, roughness: 0.55, seed: 3 }),
-      dark: textured({ color: 0x43474c, panels: 1, rivets: true, grime: 0.55, rust: 0.25, scale: 1.2, metalness: 0.65, roughness: 0.5, seed: 5 }),
-      frame: textured({ color: 0x6a7077, grime: 0.45, scratches: 0.5, scale: 1, metalness: 0.7, roughness: 0.45, seed: 7 }),
-      stainless: textured({ color: 0xa2aaa9, grime: 0.19, scratches: 0.45, variation: 0.05, scale: 0.85, metalness: 0.72, roughness: 0.42, seed: 9 }),
-      grating: textured({ color: 0x4a4e52, holes: 20, grime: 0.55, rust: 0.1, scale: 1.4, metalness: 0.6, roughness: 0.5, seed: 11 }),
-      light: textured({ color: 0xa3a6a0, panels: 1, grime: 0.45, rust: 0.1, scale: 1, metalness: 0.45, roughness: 0.45, seed: 15 }),
-      pipe: textured({ color: 0x7d8288, grime: 0.35, scratches: 0.4, rust: 0.08, scale: 0.8, metalness: 0.8, roughness: 0.35, seed: 17 }),
+      base: textured({ color: 0x424445, panels: 2, rivets: true, grime: 0.65, rust: 0.28, scratches: 0.5, scale: 2.6, metalness: 0.55, roughness: 0.62, seed: 13 }),
+      plating: textured({ color: 0x7c7e74, panels: 2, rivets: true, grime: 0.6, rust: 0.26, scratches: 0.45, scale: 1.5, metalness: 0.42, roughness: 0.56, seed: 3 }),
+      dark: textured({ color: 0x3b3d40, panels: 1, rivets: true, grime: 0.6, rust: 0.25, scale: 1.2, metalness: 0.62, roughness: 0.52, seed: 5 }),
+      frame: textured({ color: 0x63686c, grime: 0.5, rust: 0.16, scratches: 0.55, scale: 1, metalness: 0.68, roughness: 0.46, seed: 7 }),
+      stainless: textured({ color: 0x9ea5a2, grime: 0.22, scratches: 0.45, variation: 0.05, scale: 0.85, metalness: 0.72, roughness: 0.4, seed: 9 }),
+      grating: textured({ color: 0x444749, holes: 20, grime: 0.6, rust: 0.16, scale: 1.4, metalness: 0.6, roughness: 0.52, seed: 11 }),
+      light: textured({ color: 0x9b9e93, panels: 1, rivets: true, grime: 0.52, rust: 0.22, scratches: 0.35, scale: 1.1, metalness: 0.35, roughness: 0.52, seed: 15 }),
+      pipe: textured({ color: 0x7a7874, grime: 0.4, scratches: 0.45, rust: 0.16, scale: 0.8, metalness: 0.78, roughness: 0.36, seed: 17 }),
+      brass: textured({ color: 0x8c6d52, grime: 0.45, scratches: 0.4, rust: 0.12, scale: 0.7, metalness: 0.72, roughness: 0.4, seed: 29 }),
+      olive: textured({ color: 0x5d6e54, panels: 1, rivets: true, grime: 0.55, rust: 0.22, scratches: 0.45, scale: 1.1, metalness: 0.32, roughness: 0.58, seed: 31 }),
+      valveRed: new THREE.MeshStandardMaterial({ color: 0xa83226, roughness: 0.45, metalness: 0.25 }),
       cable: new THREE.MeshStandardMaterial({ color: 0x1d1f21, roughness: 0.7 })
     };
     /** Glass with grimy smudges and faint pane seams; `order` keeps nested glass drawing back to front. */
@@ -250,13 +270,14 @@ export default {
 
     // Let haze form and lift locally across the whole hex, including the outer lids.
     // Smooth noise offsets the phase of each pocket: there is no shared wind direction.
+    // Clipped to the narrower eave-height hex so fog never leaks outside the inclined roof.
     const material = new THREE.MeshStandardMaterial({ emissive: 0xd5e9e9, transparent: true, depthWrite: false, opacity: 0.35 });
     material.userData.tag = "mist";
-    state.mist = part(root, new THREE.PlaneGeometry(2 * HALL_X, 2 * HALL_Z), material, [0, EAVE - 0.06, 0], [-Math.PI / 2, 0, 0]);
+    state.mist = part(root, new THREE.PlaneGeometry(2 * HALL_X_TOP, 2 * HALL_Z_TOP), material, [0, EAVE - 0.06, 0], [-Math.PI / 2, 0, 0]);
     const phaseNoise = noise(128, 307, 5, 2);
     state.fogTexture = a => gradientTexture((u, v) => {
-      const x = (2 * u - 1) * HALL_X, z = (2 * v - 1) * HALL_Z;
-      const edge = Math.min(1, Math.max(0, Math.min(HALL_Z - Math.abs(z), hallWallX(z) - Math.abs(x)) / 0.48));
+      const x = (2 * u - 1) * HALL_X_TOP, z = (2 * v - 1) * HALL_Z_TOP;
+      const edge = Math.min(1, Math.max(0, Math.min(HALL_Z_TOP - Math.abs(z), hallWallXAt(z, EAVE - 0.06) - Math.abs(x)) / 0.42));
       const n = phaseNoise[Math.floor(v * 128) * 128 + Math.floor(u * 128)];
       const curl = TAU * n + 0.95 * Math.sin(z * 1.8 + x * 0.7);
       const eddy = 0.5 + 0.32 * Math.sin(a + curl) + 0.18 * Math.sin(x * 2.5 - z * 1.3 - a + 2 * n);
@@ -327,74 +348,169 @@ export default {
       return part(parent, geometry, material, position);
     };
 
-    // A narrow exposed steel toe separates the plinth from its darker ground plate.
-    part(root, new THREE.BoxGeometry(8.7, BASE, 8.7), m.base, [0, BASE / 2, 0]);
-    part(root, hexPrism(1.0, 0.1), m.stainless, [0, BASE + 0.05, 0]);
-    part(root, hexPrism(0.99, DECK - BASE - 0.1), m.plating, [0, (BASE + 0.1 + DECK) / 2, 0]);
-    part(root, hexPrism(1.005, 0.07), m.dark, [0, DECK - 0.035, 0]);
-    part(root, hexPrism(0.96, 0.02), m.grating, [0, DECK + 0.01, 0]);
+    /** A small industrial red valve handwheel on a brass stem, oriented around Y. */
+    const valveWheel = (pos, rotY = 0, radius = 0.12) => {
+      const vg = new THREE.Group();
+      vg.position.set(...pos);
+      vg.rotation.y = rotY;
+      root.add(vg);
+      part(vg, new THREE.CylinderGeometry(0.025, 0.03, 0.12, 8), m.brass, [0, 0, -0.04], [Math.PI / 2, 0, 0]);
+      part(vg, new THREE.TorusGeometry(radius, 0.02, 8, 18), m.valveRed, [0, 0, 0.03]);
+      part(vg, new THREE.BoxGeometry(radius * 1.9, 0.022, 0.022), m.valveRed, [0, 0, 0.03]);
+      part(vg, new THREE.BoxGeometry(0.022, radius * 1.9, 0.022), m.valveRed, [0, 0, 0.03]);
+      part(vg, new THREE.CylinderGeometry(0.032, 0.032, 0.035, 10), m.brass, [0, 0, 0.03], [Math.PI / 2, 0, 0]);
+    };
 
-    // Plinth faces: vent grilles and status lamps on the flat south (5) and north (2) walls, a
-    // smaller grille on each slanted wall clear of its fluid connection.
+    // Sculpted battered hexagonal foundation & plinth (no bare flat square slab).
+    // Heavy cast-iron footing tapers inward into weathered plating and a dark beveled deck curb.
+    part(root, hexFrustum(1.055, 1.022, 0.14), m.base, [0, 0.07, 0]);
+    part(root, hexFrustum(1.025, 1.012, 0.045), m.dark, [0, 0.16, 0]);
+    part(root, hexFrustum(1.012, 0.968, DECK - 0.18), m.plating, [0, (0.18 + DECK) / 2, 0]);
+    part(root, hexFrustum(0.985, 0.962, 0.08), m.dark, [0, DECK - 0.03, 0]);
+    part(root, hexPrism(0.955, 0.02), m.grating, [0, DECK + 0.01, 0]);
+
+    // Six battered cast-iron corner buttresses bracing the plinth at each hex vertex.
+    for (let i = 0; i < 6; i++) {
+      const foot = corner(i, 1.045, 0.04);
+      const top = corner(i, 0.965, DECK + 0.01);
+      const dir = Math.atan2(foot.x, foot.z);
+      // Compact foot anchor pad tucked tightly against the footing ring.
+      const pad = part(root, new THREE.BoxGeometry(0.38, 0.11, 0.38), m.base, [foot.x * 0.99, 0.055, foot.z * 0.99]);
+      pad.rotation.y = dir;
+      // Sloped structural buttress rib climbing the battered plinth.
+      beam(root, foot.clone().setY(0.08), top, 0.12, m.dark, 6);
+      const cheek = part(root, new THREE.BoxGeometry(0.22, 0.34, 0.24), m.olive, [(foot.x + top.x) / 2, 0.27, (foot.z + top.z) / 2]);
+      cheek.rotation.set(0.2, dir, 0, "YXZ");
+    }
+
+    // Plinth faces: battered vent grilles and status lamps on the flat south (5) and north (2)
+    // walls; smaller recessed grilles on the slanted walls clear of fluid manifolds.
+    const PLINTH_TILT = Math.atan2((1.012 - 0.968) * FLAT, DECK - 0.18);
     for (const [i, offsets, lamps] of [[5, [-1.1, 0.0], true], [2, [-1.1, 0.0], true], [0, [1.25], false], [1, [1.25], false], [3, [1.25], false], [4, [1.25], false]]) {
       const { mid, rotation, normal } = face(i, 0.99);
       const out = (d) => mid.clone().addScaledVector(normal, d);
       const along = new THREE.Vector3(Math.cos(rotation), 0, -Math.sin(rotation));
       for (const offset of offsets) {
-        const p = out(0.025).addScaledVector(along, offset);
-        part(root, new THREE.BoxGeometry(0.8, 0.2, 0.05), m.grating, [p.x, 0.37, p.z]).rotation.y = rotation;
+        const p = out(0.03).addScaledVector(along, offset);
+        const grille = part(root, new THREE.BoxGeometry(0.8, 0.2, 0.05), m.grating, [p.x, 0.37, p.z]);
+        grille.rotation.set(-PLINTH_TILT, rotation, 0, "YXZ");
         const frameP = out(0.02).addScaledVector(along, offset);
-        part(root, new THREE.BoxGeometry(0.86, 0.26, 0.03), m.dark, [frameP.x, 0.37, frameP.z]).rotation.y = rotation;
+        const frameBox = part(root, new THREE.BoxGeometry(0.88, 0.27, 0.04), m.dark, [frameP.x, 0.37, frameP.z]);
+        frameBox.rotation.set(-PLINTH_TILT, rotation, 0, "YXZ");
       }
       if (!lamps) continue;
       for (let k = 0; k < 3; k++) {
-        const p = out(0.03).addScaledVector(along, 0.75 + k * 0.14);
-        lamp(root, new THREE.BoxGeometry(0.08, 0.06, 0.04), [0x7dff6a, 0xffb020, 0xff4030][k], [p.x, 0.37, p.z],
+        const p = out(0.04).addScaledVector(along, 0.75 + k * 0.14);
+        lamp(root, new THREE.BoxGeometry(0.08, 0.06, 0.04), [0x7dff6a, 0xffb020, 0xff4030][k], [p.x, 0.38, p.z],
           { cycles: 2, phase: (k / 3 + i * 0.17) % 1, duty: 0.3 }).rotation.y = rotation;
       }
     }
-    // Fluid connections: a stub from the slanted wall out to the footprint edge, flanged at both ends.
-    for (const side of [-1, 1]) {
-      for (const z of LANES) {
-        const wall = wallX(z, 0.99);
-        if (4.2 - wall > 0.05) {
-          beam(root, new THREE.Vector3(side * (wall - 0.05), 0.36, z), new THREE.Vector3(side * 4.2, 0.36, z), 0.12, m.pipe, 16);
-        }
-        part(root, new THREE.CylinderGeometry(0.17, 0.17, 0.1, 16), m.pipe, [side * (wall + 0.03), 0.36, z], [0, 0, Math.PI / 2]);
-        part(root, new THREE.CylinderGeometry(0.18, 0.18, 0.06, 16), m.dark, [side * 4.27, 0.36, z], [0, 0, Math.PI / 2]);
+
+    // Fluid connections: battered manifold housings, flanged pipe stubs out to the footprint edge,
+    // a hugging brass equalizer line linking the lanes, and a raised red shutoff valve on the center lane.
+    // Each side carries a battered manifold bench: a sloped extension of the plinth out to the
+    // footprint edge, so all three pipes leave one solid face level with the game's connection
+    // stubs instead of crossing open ground.
+    const BENCH_H = 0.56, BENCH_IN = 2.9, BENCH_OUT_BOT = 4.3, BENCH_OUT_TOP = 4.14;
+    const BENCH_Z_BOT = 2.5, BENCH_Z_TOP = 2.34;
+    const benchGeometry = (side, inset = 0) => {
+      const g = new THREE.BoxGeometry(1, 1, 1);
+      const p = g.attributes.position;
+      for (let k = 0; k < p.count; k++) {
+        const top = p.getY(k) > 0;
+        const outer = p.getX(k) * side > 0;
+        const x = outer ? (top ? BENCH_OUT_TOP : BENCH_OUT_BOT) - inset : BENCH_IN;
+        p.setXYZ(k, side * x, top ? BENCH_H : 0, Math.sign(p.getZ(k)) * ((top ? BENCH_Z_TOP : BENCH_Z_BOT) - inset));
       }
+      g.computeVertexNormals();
+      return g;
+    };
+    for (const side of [-1, 1]) {
+      part(root, benchGeometry(side), m.plating, [0, 0, 0]);
+      part(root, new THREE.BoxGeometry(BENCH_OUT_TOP - BENCH_IN - 0.06, 0.05, BENCH_Z_TOP * 2 - 0.06), m.dark,
+        [side * (BENCH_IN + BENCH_OUT_TOP - 0.06) / 2, BENCH_H + 0.02, 0]);
+      // Footing lip continuing the plinth's cast-iron base ring.
+      part(root, new THREE.BoxGeometry(0.2, 0.12, BENCH_Z_BOT * 2 + 0.1), m.base, [side * (BENCH_OUT_BOT - 0.04), 0.06, 0]);
+      for (const z of LANES) {
+        // No pipe stubs on the bench face: the game draws its own connection stubs there.
+        // Olive manifold hatch on the bench top above each pipe.
+        part(root, new THREE.BoxGeometry(0.4, 0.06, 0.46), m.olive, [side * (BENCH_OUT_TOP - 0.62), BENCH_H + 0.06, z]);
+      }
+      // Brass equalizer along the bench top linking the three lanes.
+      const eqX = side * (BENCH_OUT_TOP - 0.2);
+      beam(root, new THREE.Vector3(eqX, BENCH_H + 0.08, -2), new THREE.Vector3(eqX, BENCH_H + 0.08, 2), 0.046, m.brass, 10);
+      for (const z of LANES) part(root, new THREE.SphereGeometry(0.068, 12, 8), m.brass, [eqX, BENCH_H + 0.08, z]);
+      // Raised red shutoff valve between the centre and north lanes, clear of the connection tiles.
+      const vz = -1;
+      part(root, new THREE.CylinderGeometry(0.05, 0.07, 0.24, 12), m.brass, [eqX, BENCH_H + 0.2, vz]);
+      valveWheel([eqX, BENCH_H + 0.36, vz + 0.06], side * 0.35, 0.11);
     }
 
-    const end = hallWallX(HALL_Z);
-    const rim = [[end,HALL_Z], [HALL_X,0], [end,-HALL_Z], [-end,-HALL_Z], [-HALL_X,0], [-end,HALL_Z]];
-    const hallCorner = (i, y) => new THREE.Vector3(rim[i % 6][0], y, rim[i % 6][1]);
+    // 11°-inclined hexagonal glass hall: battered outer walls taper inward to a smaller roof,
+    // framed by chunky inclined cast-iron corner ribs, riveted knee gussets, a lower armored sill,
+    // mid-height transoms, and a stepped industrial apex cupola.
+    const endBot = HALL_X_BOT - HALL_Z_BOT / Math.sqrt(3);
+    const endTop = HALL_X_TOP - HALL_Z_TOP / Math.sqrt(3);
+    const rimBot = [[endBot, HALL_Z_BOT], [HALL_X_BOT, 0], [endBot, -HALL_Z_BOT], [-endBot, -HALL_Z_BOT], [-HALL_X_BOT, 0], [-endBot, HALL_Z_BOT]];
+    const rimTop = [[endTop, HALL_Z_TOP], [HALL_X_TOP, 0], [endTop, -HALL_Z_TOP], [-endTop, -HALL_Z_TOP], [-HALL_X_TOP, 0], [-endTop, HALL_Z_TOP]];
+    const hallCornerBot = (i, y = DECK) => new THREE.Vector3(rimBot[i % 6][0], y, rimBot[i % 6][1]);
+    const hallCornerTop = (i, y = EAVE) => new THREE.Vector3(rimTop[i % 6][0], y, rimTop[i % 6][1]);
+    const hallCornerAt = (i, f) => hallCornerBot(i, DECK).lerp(hallCornerTop(i, EAVE), f);
     const apex = new THREE.Vector3(0, APEX, 0);
-    const walls = [], roof = [];
+    const walls = [], roof = [], kickWall = [];
+    const KICK_F = 0.16; // lower armored sill (~0.29 tiles tall) at the base of the inclined glass
+    const TRANSOM_F = 0.42; // horizontal structural tie-bar across the inclined panes
     for (let i = 0; i < 6; i++) {
-      const c = hallCorner(i, DECK), d = hallCorner(i + 1, DECK);
-      const e = hallCorner(i, EAVE), f = hallCorner(i + 1, EAVE);
-      walls.push(c, d, f, c, f, e);
+      const c = hallCornerBot(i, DECK), d = hallCornerBot(i + 1, DECK);
+      const ck = hallCornerAt(i, KICK_F), dk = hallCornerAt(i + 1, KICK_F);
+      const ct = hallCornerAt(i, TRANSOM_F), dt = hallCornerAt(i + 1, TRANSOM_F);
+      const e = hallCornerTop(i, EAVE), f = hallCornerTop(i + 1, EAVE);
+      kickWall.push(c, d, dk, c, dk, ck);
+      walls.push(ck, dk, f, ck, f, e);
       roof.push(e, f, apex);
-      part(root, new THREE.BoxGeometry(0.13, EAVE - DECK, 0.13), m.frame, [c.x, (DECK + EAVE) / 2, c.z]);
-      beam(root, hallCorner(i, DECK + 0.05), hallCorner(i + 1, DECK + 0.05), 0.05, m.frame);
-      beam(root, e, f, 0.055, m.frame);
-      beam(root, e, apex, 0.04, m.frame);
+
+      // Heavy inclined corner rib + inner steel spine, anchored by a cast-iron base shoe and eave knee gusset.
+      beam(root, c, e, 0.09, m.dark, 6);
+      beam(root, c.clone().multiplyScalar(0.985).setY(DECK), e.clone().multiplyScalar(0.985).setY(EAVE), 0.048, m.frame, 6);
+      part(root, new THREE.CylinderGeometry(0.13, 0.19, 0.22, 6), m.dark, [c.x, DECK + 0.11, c.z]);
+      part(root, new THREE.CylinderGeometry(0.15, 0.17, 0.07, 6), m.olive, [c.x, DECK + 0.22, c.z]);
+      part(root, new THREE.CylinderGeometry(0.13, 0.15, 0.15, 6), m.dark, [e.x, EAVE - 0.01, e.z]);
+      // Knee gusset strut bracing the inclined wall rib to the roof rafter.
+      beam(root, hallCornerAt(i, 0.84), e.clone().lerp(apex, 0.13), 0.042, m.dark, 6);
+
+      // Base sill bar, mid-height transom, heavy eave ring beam, and roof rafter.
+      beam(root, ck, dk, 0.045, m.frame, 8);
+      beam(root, ct, dt, 0.032, m.frame, 8);
+      beam(root, e, f, 0.068, m.frame, 8);
+      beam(root, e, apex, 0.055, m.frame, 8);
+
+      // Intermediate inclined mullions on each face for Factorio greenhouse framing.
+      const mullions = (i === 2 || i === 5) ? [0.33, 0.67] : [0.5];
+      for (const u of mullions) {
+        const mb = ck.clone().lerp(dk, u);
+        const mt = e.clone().lerp(f, u);
+        beam(root, mb, mt, 0.03, m.dark, 6);
+      }
+
       // Grow-light strip just under each roof rib.
       const along = (t) => e.clone().lerp(apex, t).add(new THREE.Vector3(0, -0.08, 0));
       const strip = new THREE.MeshStandardMaterial({ color: 0x302028, emissive: 0xff9ad6, emissiveIntensity: 0.75, roughness: 0.4 });
       strip.userData.glow = { layer: "lights", scale: 0.5 };
-      beam(root, along(0.12), along(0.7), 0.02, strip, 6);
+      beam(root, along(0.12), along(0.68), 0.02, strip, 6);
     }
-    for (const [points, material] of [[walls, wallGlass], [roof, roofGlass]]) {
+    for (const [points, material] of [[kickWall, m.dark], [walls, wallGlass], [roof, roofGlass]]) {
       const geometry = new THREE.BufferGeometry().setFromPoints(points);
       geometry.computeVertexNormals();
       part(root, geometry, material);
     }
-    part(root, new THREE.CylinderGeometry(0.24, 0.28, 0.14, 6), m.dark, [0, APEX + 0.02, 0]);
-    lamp(root, new THREE.SphereGeometry(0.07, 16, 8), 0xff3020, [0, APEX + 0.14, 0], { cycles: 2, duty: 0.2, on: 4, scale: 0.7 });
+    // Stepped industrial apex cupola with olive collar, brass bezel, and blinking beacon.
+    part(root, new THREE.CylinderGeometry(0.42, 0.54, 0.11, 6), m.dark, [0, APEX - 0.02, 0]);
+    part(root, new THREE.CylinderGeometry(0.32, 0.40, 0.11, 6), m.olive, [0, APEX + 0.07, 0]);
+    part(root, new THREE.CylinderGeometry(0.22, 0.26, 0.07, 6), m.brass, [0, APEX + 0.14, 0]);
+    lamp(root, new THREE.SphereGeometry(0.07, 16, 8), 0xff3020, [0, APEX + 0.22, 0], { cycles: 2, duty: 0.2, on: 4, scale: 0.7 });
 
     // Growth capsules in honeycomb rows. Each row's cap hubs feed an overhead pipe that drops to the
-    // deck in the gap between the row's last capsule and the wall.
+    // deck in the gap between the row's last capsule and the inclined wall.
     const pipeY = DECK + CAPSULE_TOP * CAPSULE_SIZE + 0.05;
     let index = 0;
     ROWS.forEach((count, row) => {
@@ -405,7 +521,8 @@ export default {
         // Golden-ratio phases spread the capsules evenly over the growth cycle.
         capsule(x, z, (index++ * 0.618034) % 1);
       }
-      const drop = (half + VAT_RADIUS + hallWallX(z)) / 2;
+      const wallAtPipe = hallWallXAt(z, pipeY);
+      const drop = Math.min((half + VAT_RADIUS + wallAtPipe) / 2, wallAtPipe - 0.12);
       beam(root, new THREE.Vector3(-half, pipeY, z), new THREE.Vector3(half, pipeY, z), 0.045, m.pipe, 10);
       for (const side of [-1, 1]) {
         tube(root, [[side * half, pipeY, z], [side * (drop - 0.05), pipeY - 0.05, z], [side * drop, pipeY - 0.3, z], [side * drop, DECK + 0.05, z]], 0.045, m.pipe, 16);
@@ -431,28 +548,71 @@ export default {
       }
     }
 
-    // Corner equipment: nutrient tanks in the north corners, pumps with fans in the south corners.
+    // Asymmetrical industrial coolant/pump manifold on the east half of the south ledge, balancing
+    // the west circuit controller with Factorio pipework and a red shutoff valve.
+    {
+      const x = 1.12, z = 3.78;
+      part(root, new THREE.BoxGeometry(0.86, 0.26, 0.38), m.olive, [x, DECK + 0.13, z]);
+      part(root, new THREE.BoxGeometry(0.92, 0.06, 0.42), m.dark, [x, DECK + 0.28, z]);
+      part(root, oval(new THREE.CylinderGeometry(0.13, 0.14, 0.22, 16)), m.brass, [x - 0.2, DECK + 0.38, z - 0.02]);
+      part(root, oval(new THREE.CylinderGeometry(0.11, 0.12, 0.18, 16)), m.dark, [x + 0.2, DECK + 0.36, z - 0.02]);
+      tube(root, [[x - 0.2, DECK + 0.47, z - 0.02], [x - 0.2, DECK + 0.55, z - 0.24], [x - 0.2, DECK + 0.2, z - 0.36]], 0.045, m.brass, 12);
+      tube(root, [[x + 0.2, DECK + 0.44, z - 0.02], [x + 0.2, DECK + 0.50, z - 0.24], [x + 0.2, DECK + 0.2, z - 0.36]], 0.042, m.pipe, 12);
+      valveWheel([x + 0.02, DECK + 0.22, z + 0.22], 0, 0.10);
+    }
+
+    // Corner equipment: pressurized bio-nutrient tanks + auxiliary filter drums in the north corners,
+    // and the existing ventilated fan housings (upgraded with battered skids & hoses) in the south corners.
     for (const side of [-1, 1]) {
       const x = side * 3.5;
       const z = -3.5;
-      part(root, oval(new THREE.CylinderGeometry(0.62, 0.66, 0.12, 32)), m.dark, [x, BASE + 0.06, z]);
+      // Battered octagonal cast-iron pedestal skid + structural tie bridge into the main plinth.
+      part(root, oval(new THREE.CylinderGeometry(0.72, 0.84, 0.14, 8)), m.base, [x, 0.07, z]);
+      beam(root, new THREE.Vector3(x * 0.85, 0.08, z * 0.85), new THREE.Vector3(side * 2.55, 0.08, -2.55), 0.16, m.base, 6);
+      part(root, oval(new THREE.CylinderGeometry(0.60, 0.68, 0.14, 24)), m.dark, [x, BASE + 0.07, z]);
+      // Four stubby angled anchor feet around the tank base.
+      for (let f = 0; f < 4; f++) {
+        const a = Math.PI / 4 + (f * Math.PI) / 2;
+        const fx = x + Math.cos(a) * 0.56, fz = z + Math.sin(a) * 0.56 * ROUND_DEPTH;
+        part(root, new THREE.BoxGeometry(0.18, 0.20, 0.18), m.dark, [fx, BASE + 0.08, fz]).rotation.y = -a;
+      }
       part(root, oval(new THREE.CylinderGeometry(0.5, 0.5, 1.2, 32)), m.light, [x, BASE + 0.6, z]);
       part(root, oval(new THREE.SphereGeometry(0.5, 32, 12, 0, Math.PI * 2, 0, Math.PI / 2)), m.light, [x, BASE + 1.2, z]);
-      // Dark retaining strap on the light tank, with a steel buckle on its front face.
-      part(root, oval(new THREE.CylinderGeometry(0.515, 0.515, 0.12, 32)), m.dark, [x, BASE + 0.3, z]);
-      part(root, new THREE.BoxGeometry(0.13, 0.16, 0.04), m.stainless, [x, BASE + 0.3, z + 0.515 * ROUND_DEPTH]);
-      part(root, oval(new THREE.CylinderGeometry(0.52, 0.52, 0.06, 32)), m.dark, [x, BASE + 1.15, z]);
-      part(root, oval(new THREE.CylinderGeometry(0.1, 0.1, 0.16, 12)), m.pipe, [x, BASE + 1.72, z]);
+      // Dark retaining straps + machined steel buckle + warm brass top collar.
+      part(root, oval(new THREE.CylinderGeometry(0.52, 0.52, 0.13, 32)), m.dark, [x, BASE + 0.3, z]);
+      part(root, new THREE.BoxGeometry(0.14, 0.17, 0.05), m.stainless, [x, BASE + 0.3, z + 0.52 * ROUND_DEPTH]);
+      part(root, oval(new THREE.CylinderGeometry(0.525, 0.525, 0.08, 32)), m.olive, [x, BASE + 1.14, z]);
+      part(root, oval(new THREE.CylinderGeometry(0.16, 0.19, 0.10, 16)), m.brass, [x, BASE + 1.68, z]);
+      part(root, oval(new THREE.CylinderGeometry(0.1, 0.1, 0.16, 12)), m.pipe, [x, BASE + 1.78, z]);
       lamp(root, new THREE.BoxGeometry(0.1, 0.55, 0.04), 0x7dff9a, [x - side * 0.12, BASE + 0.75, z + 0.48 * ROUND_DEPTH],
         { cycles: 1, phase: side > 0 ? 0.5 : 0, duty: 0.85, on: 1.6, off: 0.8, scale: 0.6 });
-      beam(root, new THREE.Vector3(x * 0.9, 0.45, z * 0.9), new THREE.Vector3(side * 2.78, 0.45, -2.78), 0.08, m.pipe);
-      tube(root, [[x, BASE + 1.78, z], [x * 0.88, BASE + 1.9, z * 0.88], [side * 2.84, 0.5, -2.84]], 0.05, m.pipe, 20);
+      // Main flanged feed pipe, overhead arched brass pressure pipe, and draped dark rubber hose.
+      beam(root, new THREE.Vector3(x * 0.9, 0.45, z * 0.9), new THREE.Vector3(side * 2.75, 0.45, -2.75), 0.09, m.pipe, 12);
+      part(root, new THREE.CylinderGeometry(0.13, 0.13, 0.08, 12), m.brass, [side * 2.95, 0.45, -2.95], [0, Math.PI / 4 * side, Math.PI / 2]);
+      tube(root, [[x, BASE + 1.84, z], [x * 0.88, BASE + 1.98, z * 0.88], [side * 2.84, 0.52, -2.84]], 0.055, m.brass, 20);
+      tube(root, [[x - side * 0.35, BASE + 0.65, z + 0.25], [x - side * 0.55, BASE + 0.30, z + 0.55], [side * 2.75, 0.34, -2.65]], 0.042, m.cable, 16);
+      valveWheel([x + side * 0.36, BASE + 0.52, z + 0.34], side * 0.7, 0.12);
+
+      // Auxiliary olive filter canister tucked beside each north tank to fill out the corner cluster.
+      const ax = side * 2.48, az = -3.72;
+      part(root, oval(new THREE.CylinderGeometry(0.28, 0.34, 0.12, 12)), m.base, [ax, 0.06, az]);
+      part(root, oval(new THREE.CylinderGeometry(0.24, 0.25, 0.68, 20)), m.olive, [ax, BASE + 0.34, az]);
+      part(root, oval(new THREE.CylinderGeometry(0.26, 0.26, 0.08, 20)), m.dark, [ax, BASE + 0.68, az]);
+      tube(root, [[ax, BASE + 0.72, az], [ax, BASE + 0.86, az + 0.18], [ax + side * 0.18, 0.42, -3.28]], 0.04, m.brass, 14);
+      beam(root, new THREE.Vector3(ax, BASE + 0.38, az), new THREE.Vector3(x - side * 0.42, BASE + 0.38, z), 0.045, m.pipe, 10);
     }
+
+    // South corners: keep the existing ventilators intact (fan-left / fan-right mainPatches stay exact),
+    // with battered/sloped housings instead of vertical cubes, plus sloped junction boxes and flex hoses.
     for (const side of [-1, 1]) {
       const x = side * 3.5;
       const z = 3.5;
-      part(root, new THREE.BoxGeometry(0.85, 0.5, 0.85), m.dark, [x, BASE + 0.25, z]);
-      part(root, new THREE.BoxGeometry(0.9, 0.06, 0.9), m.frame, [x, BASE + 0.52, z]);
+      // Battered cast-iron base skirt & structural bridge tying the fan unit into the hex plinth.
+      part(root, faceted(new THREE.CylinderGeometry(0.73, 0.82, 0.12, 4, 1, false, Math.PI / 4)), m.base, [x, 0.06, z]);
+      beam(root, new THREE.Vector3(x * 0.86, 0.08, z * 0.86), new THREE.Vector3(side * 2.55, 0.08, 2.55), 0.16, m.base, 6);
+      // Sloped (~11° battered) ventilator housing tapering from 1.03 at base to 0.85 at the fan rim.
+      part(root, faceted(new THREE.CylinderGeometry(0.60, 0.73, 0.50, 4, 1, false, Math.PI / 4)), m.dark, [x, BASE + 0.25, z]);
+      part(root, faceted(new THREE.CylinderGeometry(0.62, 0.65, 0.06, 4, 1, false, Math.PI / 4)), m.frame, [x, BASE + 0.52, z]);
       part(root, oval(new THREE.CylinderGeometry(0.36, 0.36, 0.03, 24)), m.grating, [x, BASE + 0.56, z]);
       // The fan turns inside a squashed holder, so its blades sweep an oval like the ring.
       const holder = new THREE.Group();
@@ -470,8 +630,14 @@ export default {
       }
       state.fans.push({ fan, base: side * 0.4 });
       part(root, oval(new THREE.TorusGeometry(0.38, 0.025, 6, 32).rotateX(Math.PI / 2)), m.frame, [x, BASE + 0.6, z]);
-      lamp(root, new THREE.BoxGeometry(0.1, 0.06, 0.03), 0xffb020, [x, BASE + 0.32, z + 0.44], { cycles: 4, phase: side > 0 ? 0.25 : 0, duty: 0.5 });
-      beam(root, new THREE.Vector3(x * 0.88, 0.32, z * 0.88), new THREE.Vector3(side * 2.78, 0.32, 2.78), 0.08, m.pipe);
+      const fanLamp = lamp(root, new THREE.BoxGeometry(0.1, 0.06, 0.03), 0xffb020, [x, BASE + 0.30, z + 0.47], { cycles: 4, phase: side > 0 ? 0.25 : 0, duty: 0.5 });
+      fanLamp.rotation.x = -0.18;
+      // Flanged coolant duct + curved dark flex hose + sloped olive junction box tucked beside each fan.
+      beam(root, new THREE.Vector3(x * 0.88, 0.32, z * 0.88), new THREE.Vector3(side * 2.75, 0.32, 2.75), 0.09, m.pipe, 12);
+      part(root, new THREE.CylinderGeometry(0.13, 0.13, 0.07, 12), m.brass, [side * 2.98, 0.32, 2.98], [0, -Math.PI / 4 * side, Math.PI / 2]);
+      tube(root, [[x - side * 0.42, 0.36, z + 0.15], [side * 2.78, 0.48, 3.65], [side * 2.48, 0.34, 3.35]], 0.045, m.cable, 14);
+      part(root, faceted(new THREE.CylinderGeometry(0.28, 0.34, 0.34, 4, 1, false, Math.PI / 4)), m.olive, [side * 2.66, 0.21, 3.74]);
+      part(root, faceted(new THREE.CylinderGeometry(0.30, 0.32, 0.05, 4, 1, false, Math.PI / 4)), m.dark, [side * 2.66, 0.40, 3.74]);
     }
 
     // Specimens never rise above the fluid surface, so nothing pokes out of a tank or over its lid

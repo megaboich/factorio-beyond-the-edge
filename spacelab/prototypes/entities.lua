@@ -1,9 +1,10 @@
-local pipe_pictures = nil
-if data.raw["assembling-machine"] and data.raw["assembling-machine"]["assembling-machine-3"] then
-  local source_fluid_boxes = data.raw["assembling-machine"]["assembling-machine-3"].fluid_boxes
-  if source_fluid_boxes and source_fluid_boxes[1] then
-    pipe_pictures = table.deepcopy(source_fluid_boxes[1].pipe_picture)
-  end
+local pipe_pictures, pipe_pictures_frozen = nil, nil
+-- Neutral bronze-grey stubs from the Electromagnetic Plant, with no coloured mounting plate (the
+-- Assembling Machine 2 and 3 stubs carry blue and green plates), for all four rotations.
+local stub_source = data.raw["assembling-machine"]["electromagnetic-plant"]
+if stub_source and stub_source.fluid_boxes and stub_source.fluid_boxes[1] then
+  pipe_pictures = table.deepcopy(stub_source.fluid_boxes[1].pipe_picture)
+  pipe_pictures_frozen = table.deepcopy(stub_source.fluid_boxes[1].pipe_picture_frozen)
 end
 
 local circuit_source = data.raw["assembling-machine"]["cryogenic-plant"]
@@ -125,6 +126,7 @@ local growth_facility = {
     {
       production_type = "input",
       pipe_picture = pipe_pictures,
+      pipe_picture_frozen = pipe_pictures_frozen,
       pipe_covers = pipecoverspictures(),
       volume = 1000,
       pipe_connections = {
@@ -136,6 +138,7 @@ local growth_facility = {
     {
       production_type = "input",
       pipe_picture = pipe_pictures,
+      pipe_picture_frozen = pipe_pictures_frozen,
       pipe_covers = pipecoverspictures(),
       volume = 1000,
       pipe_connections = {
@@ -147,6 +150,7 @@ local growth_facility = {
     {
       production_type = "input",
       pipe_picture = pipe_pictures,
+      pipe_picture_frozen = pipe_pictures_frozen,
       pipe_covers = pipecoverspictures(),
       volume = 1000,
       pipe_connections = {
