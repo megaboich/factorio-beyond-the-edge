@@ -8,6 +8,7 @@ import icon, { veilTexture } from "./stargate-icon.js";
 export default {
   ...icon,
   elevation: 22,
+  tileProjection: false,
   sizes: [256],
   export: "stargate/graphics/technology/stargate.png",
   references: [

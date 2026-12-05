@@ -8,6 +8,7 @@ export default {
   // From the gate icon's low angle the sunken lower arc projects onto the front kerb.
   // Look down far enough to see the concrete apron between the steel and the tape.
   elevation: 46,
+  tileProjection: false,
   export: "stargate/graphics/icons/construction-kit.png",
 
   async build() {

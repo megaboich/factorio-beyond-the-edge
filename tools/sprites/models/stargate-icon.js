@@ -1,17 +1,6 @@
-// Stargate inventory icon: a simplified stand-in for the building, like the Growth Facility and Warp
-// Drive icons, since the full model's capacitor cans, fans, and grilles turn to noise at 32-64 px.
-// A chunky segmented ring with bright clamp lights and an open, glowing veil, between two plain
-// towers on a concrete deck with a steel rim. Units are tiles; x east, y up, z south.
+// Keep the placed gate's layout but draw its major shapes at inventory scale.
 import * as THREE from "three";
-import { veilValue } from "../lib/stargate-parts.js";
-
-const TAU = Math.PI * 2;
-const DECK = 0.5;
-const CY = 4.4; // ring centre height
-const INNER = 3.3;
-const OUTER = 4.5;
-const DEPTH = 1.1;
-const CLAMPS = 9;
+import { batteredBox, floor, RING, RING_Z, sector, veilValue } from "../lib/stargate-parts.js";
 
 /** One still of the building's open veil, coloured for an icon's self-lit, opaque surface. */
 export function veilTexture() {
@@ -43,105 +32,75 @@ export function veilTexture() {
   return texture;
 }
 
-/** The icon's model; `veil: false` leaves the ring empty, for the map's closed gate. */
 export function buildIcon({ veil = true } = {}) {
   const root = new THREE.Group();
-  const material = (color, roughness = 0.5, metalness = 0.5, extra = {}) =>
-    new THREE.MeshStandardMaterial({ color, roughness, metalness, ...extra });
-  const deck = material(0x55534f, 0.8, 0.1);
-  const steel = material(0x8a929b, 0.4, 0.7);
-  const dark = material(0x2a2d32, 0.55, 0.6);
-  const panel = material(0x40454c, 0.6, 0.5);
-  const trim = material(0xd0d5da, 0.3, 0.8);
-  const amber = material(0x4a2716, 0.4, 0, { emissive: 0xff9238, emissiveIntensity: 1.25 });
-  const lamp = material(0x0c2b33, 0.4, 0, { emissive: 0x2fd2ff, emissiveIntensity: 2.6 });
-  const add = (geometry, mat, position = [0, 0, 0], rotation = [0, 0, 0]) => {
-    const mesh = new THREE.Mesh(geometry, mat);
-    mesh.position.set(...position);
-    mesh.rotation.set(...rotation);
+  const metal = color => new THREE.MeshStandardMaterial({color, metalness: 0.32, roughness: 0.55});
+  const graphite = metal(0x252e38), steel = metal(0x8295a3), silver = metal(0xc2cdd1);
+  const cyan = new THREE.MeshBasicMaterial({color: 0x5cdbef});
+  const amber = new THREE.MeshBasicMaterial({color: 0xffa647});
+  function add(geometry, material, x, y, z) {
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.set(x, y, z);
     root.add(mesh);
     return mesh;
-  };
-  const sector = (r0, r1, a0, a1, depth) => {
-    const shape = new THREE.Shape();
-    shape.absarc(0, 0, r1, a0, a1, false);
-    shape.absarc(0, 0, r0, a1, a0, true);
-    const geometry = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: 8 });
-    geometry.translate(0, 0, -depth / 2);
-    return geometry;
-  };
+  }
+  const box = (x,y,z,w,h,d,m) => add(new THREE.BoxGeometry(w,h,d),m,x,y,z);
+  const drum = (x,y,z,r,h,m) => add(new THREE.CylinderGeometry(r,r,h,12),m,x,y,z);
+  floor(root, metal(0x697078), {rim: graphite});
 
-  // The grey sill leaves the amber chevrons distinct at inventory scale.
-  add(new THREE.BoxGeometry(11, DECK, 5), deck, [0, DECK / 2, 0]);
-  add(new THREE.BoxGeometry(11.08, 0.1, 5.08), panel, [0, DECK - 0.12, 0]);
-
-  // Towers either side: a dark body framed by light trim on every vertical edge and the cap, a
-  // recessed front panel with grille slats, and light bars, so their outline reads at 32 px.
+  // Mass the capacitor rows into three large cells per bank. Keep the fan,
+  // radiator and cryostat as the three identifying shapes on each pylon.
   for (const side of [-1, 1]) {
-    const x = side * 4.9, h = 6.2, w = 1.6, d = 2.4;
-    add(new THREE.BoxGeometry(w, h, d), dark, [x, DECK + h / 2, 0]);
-    for (const dx of [-1, 1]) for (const dz of [-1, 1]) {
-      add(new THREE.BoxGeometry(0.16, h, 0.16), trim, [x + dx * (w / 2 - 0.06), DECK + h / 2, dz * (d / 2 - 0.06)]);
+    const bank = side * 5.4, pylon = side * 6.2;
+    box(bank,0.36,-3.35,2.45,0.66,6,graphite);
+    for (const z of [-5.2,-3.4,-1.6]) {
+      box(bank,1.02,z,2,1,1.45,steel);
+      box(bank,1.56,z,1.5,0.13,0.3,cyan);
     }
-    add(new THREE.BoxGeometry(w + 0.2, 0.35, d + 0.2), steel, [x, DECK + h + 0.17, 0]);
-    add(new THREE.BoxGeometry(w + 0.24, 0.06, d + 0.24), trim, [x, DECK + h + 0.36, 0]);
-    add(new THREE.BoxGeometry(w - 0.4, h - 1.2, 0.05), panel, [x, DECK + h / 2, d / 2 + 0.01]);
-    for (let y = DECK + 2.3; y < DECK + 4.6; y += 0.35) {
-      add(new THREE.BoxGeometry(w - 0.6, 0.1, 0.05), steel, [x, y, d / 2 + 0.04]);
-    }
-    add(new THREE.BoxGeometry(1.0, 0.18, 0.05), lamp, [x, DECK + 5.3, d / 2 + 0.05]);
-    add(new THREE.BoxGeometry(1.0, 0.18, 0.05), lamp, [x, DECK + 1.4, d / 2 + 0.05]);
+    add(batteredBox(1.65,2.85,1.15,2.35,5.7),steel,pylon,1.35,RING_Z);
+    box(pylon,2.65,RING_Z,1.62,0.32,2.85,graphite);
+    drum(pylon,4.55,RING_Z-0.58,0.42,0.75,silver);
+    for (const z of [0.1,0.55,1]) box(pylon,4.4,RING_Z+z,1.05,0.48,0.22,graphite);
+    const fan = drum(pylon,3.48,RING_Z+1.28,0.48,0.18,graphite);
+    fan.rotation.x = Math.PI/2;
   }
+  box(-5.4,0.62,5.95,1.72,1.18,1.24,graphite);
+  box(-5.4,1.23,5.95,1.24,0.14,0.7,cyan);
+  box(5.4,0.28,5.65,1.8,0.5,2.8,graphite);
+  for (const z of [5,6.3]) drum(5.4,0.98,z,0.6,1.1,steel);
 
-  // The ring: light steel segments over a dark core, with dark gaps, a bright bevel along the
-  // outer edge, an inner emitter line, and lit clamps.
-  const segments = 18, step = TAU / segments;
-  for (let i = 0; i < segments; i++) {
-    const a0 = i * step + 0.03, a1 = (i + 1) * step - 0.03;
-    add(sector(INNER + 0.5, OUTER, a0, a1, DEPTH), steel, [0, CY, 0]);
-    add(sector(INNER + 0.7, OUTER - 0.25, a0 + 0.03, a1 - 0.03, 0.05), panel, [0, CY, DEPTH / 2 + 0.01]);
-    add(sector(INNER, INNER + 0.5, a0, a1, DEPTH * 0.85), dark, [0, CY, 0]);
+  // Nine broad armor plates on one dark backing give each chevron a clear edge.
+  const turn = 2 * Math.PI, step = turn / 9;
+  const arc = (inner, outer, a, b, depth, front, mat, segments = 8) =>
+    add(sector(inner,outer,a,b,depth,segments),mat,0,RING.cy,RING_Z+front);
+  arc(RING.inner-0.12,RING.outer+0.12,0,turn,1.1,0,graphite,64);
+  arc(RING.inner-0.10,RING.inner+0.04,0,turn,0.12,0.58,cyan,64);
+  for (let i = 0; i < 9; i++) {
+    const a = Math.PI/2 + i * step;
+    arc(RING.inner+0.14,RING.outer,a-step/2+0.025,a+step/2-0.025,1.22,0,steel);
+    const lock = box(RING.mid*Math.cos(a),RING.cy+RING.mid*Math.sin(a),RING_Z+0.64,0.88,0.83,0.28,graphite);
+    lock.rotation.z = a - Math.PI/2;
+    const face = new THREE.Shape();
+    face.moveTo(-0.37,0.24); face.lineTo(0,-0.30); face.lineTo(0.37,0.24); face.closePath();
+    const lens = new THREE.Mesh(new THREE.ShapeGeometry(face),amber);
+    lens.position.z = 0.16;
+    lock.add(lens);
   }
-  add(sector(OUTER - 0.09, OUTER + 0.03, 0, TAU, DEPTH + 0.06), trim, [0, CY, 0]);
-  add(sector(INNER + 0.46, INNER + 0.54, 0, TAU, DEPTH + 0.04), trim, [0, CY, 0]);
-  add(sector(INNER + 0.02, INNER + 0.14, 0, TAU, DEPTH * 0.9 + 0.04), lamp, [0, CY, 0]);
-  for (let i = 0; i < CLAMPS; i++) {
-    const a = Math.PI / 2 + i * TAU / CLAMPS;
-    const group = new THREE.Group();
-    const mid = (INNER + OUTER) / 2;
-    group.position.set(Math.cos(a) * mid, CY + Math.sin(a) * mid, 0);
-    group.rotation.z = a - Math.PI / 2;
-    group.scale.set(0.72 * 0.85, 0.78 * 0.85, 1);
-    root.add(group);
-    const clamp = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.52, DEPTH + 0.2), dark);
-    clamp.position.y = (OUTER + 0.03 - mid) / group.scale.y - 0.10;
-    group.add(clamp);
-    const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.13, 0.32, 4, 1, false, Math.PI/4), amber);
-    glass.scale.set(1.35, 1, 0.3);
-    glass.position.set(0, 0.23, DEPTH / 2 + 0.13);
-    group.add(glass);
-    for (const side of [-1, 1]) {
-      const light = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.30, 0.06), amber);
-      light.position.set(side * 0.29, 0.04, DEPTH / 2 + 0.13);
-      light.rotation.z = -side * 0.44;
-      group.add(light);
-    }
+  if (veil) {
+    add(new THREE.CircleGeometry(RING.inner,64), new THREE.MeshBasicMaterial({map: veilTexture(),
+      toneMapped: false}), 0,RING.cy,RING_Z+0.37);
+    const glow = new THREE.PointLight(0x2fd2ff, 14, 14, 1.4);
+    glow.position.set(0, RING.cy, 4.2);
+    root.add(glow);
   }
-
-  if (!veil) return root;
-  // The open veil, self-lit and opaque, with its light on the ring and deck.
-  add(new THREE.CircleGeometry(INNER + 0.02, 96),
-    new THREE.MeshBasicMaterial({ map: veilTexture(), toneMapped: false }), [0, CY, 0.05]);
-  const glow = new THREE.PointLight(0x2fd2ff, 18, 10, 1.4);
-  glow.position.set(0, CY, 1.6);
-  root.add(glow);
   return root;
 }
 
 export default {
   type: "icon",
-  // Nearly face-on, so the ring reads as a circle.
-  elevation: 26,
+  // Match the placed gate's view from the south, looking down onto the deck.
+  elevation: 50,
+  tileProjection: true,
   export: "stargate/graphics/icons/stargate.png",
   references: [
     "space-age/graphics/icons/fulgoran-ruin-attractor.png",

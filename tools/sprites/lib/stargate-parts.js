@@ -36,7 +36,7 @@ const TRENCH = -2.9;
 // The ring stands this far south of the platform's centre, so its height does not pile up over the
 // back of the building on screen. The low bed under the ring rises to the north rim over the full
 // rear apron; the shorter south slope keeps the ring's lowest point visible from the camera.
-const RING_Z = 2;
+export const RING_Z = 2;
 const TRENCH_Z = [RING_Z - 1.25, RING_Z + 2.5];
 const TRENCH_X = 5.75;
 // The ring's inner edge is 3.1 tiles from its axis at deck level, clearing both lanes (to x = +-3).
@@ -219,7 +219,7 @@ function brokenEdge(geometry) {
 }
 
 /** The floor as one height-field mesh, sampled finely enough that the trench walls stay crisp. */
-function floor(root, material, options) {
+export function floor(root, material, options) {
   const step = 0.125;
   const n = Math.round((HALF * 2) / step);
   const geometry = new THREE.PlaneGeometry(HALF * 2, HALF * 2, n, n);
@@ -258,7 +258,7 @@ function floor(root, material, options) {
 }
 
 /** An annular sector standing in the x-y plane, `depth` thick along z, centred on z = 0. */
-function sector(r0, r1, a0, a1, depth, curveSegments = 4) {
+export function sector(r0, r1, a0, a1, depth, curveSegments = 4) {
   const shape = new THREE.Shape();
   shape.absarc(0, 0, r1, a0, a1, false);
   shape.absarc(0, 0, r0, a1, a0, true);
@@ -284,7 +284,7 @@ function trapezoid(wBot, wTop, h, depth, yOffset = 0) {
   return g;
 }
 
-function batteredBox(wBot, dBot, wTop, dTop, height) {
+export function batteredBox(wBot, dBot, wTop, dTop, height) {
   const g = new THREE.BoxGeometry(1, 1, 1);
   const p = g.attributes.position;
   for (let i = 0; i < p.count; i++) {

@@ -581,10 +581,13 @@ window.renderIcon = async function (name, options = {}) {
       x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y);
     }
   });
-  const half = (Math.max(x1 - x0, y1 - y0) / 2) * 1.02;
+  // Placed sprites compensate for ground foreshortening so a tile stays square.
+  // Apply that same vertical framing when the icon should match the world sprite.
+  const yFactor = model.tileProjection ? Math.sin(elevation) : 1;
+  const half = (Math.max(x1 - x0, (y1 - y0) / yFactor) / 2) * 1.02;
   const cx = (x0 + x1) / 2;
   const cy = (y0 + y1) / 2;
-  Object.assign(camera, { left: cx - half, right: cx + half, top: cy + half, bottom: cy - half });
+  Object.assign(camera, { left: cx - half, right: cx + half, top: cy + half * yFactor, bottom: cy - half * yFactor });
   camera.updateProjectionMatrix();
 
   const strip = document.createElement("canvas");
