@@ -34,7 +34,7 @@ Reusable Factorio 2.1 rules, engine quirks, and tool workflows live in `docs/dev
 | [`docs/dev/factorio-prototypes.md`](docs/dev/factorio-prototypes.md) | Editing `data.lua`, `data-final-fixes.lua`, recipes, signals, locale keys, freezing alerts, or inspecting `--dump-data`. |
 | [`docs/dev/factorio-gui.md`](docs/dev/factorio-gui.md) | Building or modifying custom entity windows, relative GUIs, `camera` previews, scroll panes, or GUI tests. |
 | [`docs/dev/factorio-runtime.md`](docs/dev/factorio-runtime.md) | Working on `control.lua`, tick timing, `LuaRendering`, space platforms, trains, inventories, or save upgrades. |
-| [`docs/dev/testing-and-probes.md`](docs/dev/testing-and-probes.md) | Using `tests/factorio.sh`, taking `graphics` screenshots, replaying player saves, using Steam-only macOS overrides, or checking local Factorio API docs. |
+| [`docs/dev/testing-and-probes.md`](docs/dev/testing-and-probes.md) | Using `tests/factorio.sh`, taking `graphics` screenshots, filming the game, replaying player saves, using Steam-only macOS overrides, or checking local Factorio API docs. |
 | [`docs/dev/generated-assets.md`](docs/dev/generated-assets.md) | Regenerating sprites, icons, GIFs, audio, charts, or README icons (`ROUND_DEPTH`, Blender/WebGL, `npm` workaround). |
 
 ## Documentation Rules

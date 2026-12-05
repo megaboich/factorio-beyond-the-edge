@@ -19,6 +19,16 @@ Workflows for running Factorio headlessly, taking automated screenshots, replayi
 - Closing the game window manually ends the run with `"Closed during loading"`.
 - **Crop cache (`crop-cache.dat`):** Factorio's crop cache in the write-data directory keeps a sprite file's old bounds when the file changes under the same mod version. A re-rendered sheet that grew is drawn cut off at its old size, making the change look missing in game (Stargate station track, screenshots). Delete `crop-cache.dat` with the game closed after re-exporting sprites without a version bump. `tests/factorio.sh graphics` deletes it automatically before each run.
 
+## Filming the Game
+
+Found while filming the Stargate demo (`media-posts/video-demo/stargate/`), checked frame by frame in the recordings:
+
+- **Deterministic takes:** loading the same save with the same director mod plays out tick for tick the same, including other mods (LTN) and trains through Stargate gates. Headless `--benchmark` runs and windowed `--load-game` runs logged the same event ticks, so a headless run can plan a recording.
+- **Debug FPS counter:** `show-fps` under `[debug]` in `config.ini` (`both`, `always`, `debug`, `never`) draws the counter in recordings. A second `[debug]` section makes Factorio reject the whole file ("Bad file format; ignoring").
+- **GUI left in the picture:** `game_view_settings` hides the game's own GUI, but not mod buttons in `player.gui.top` and `player.gui.left` or chat messages. Set the children invisible and call `player.clear_console()` every tick.
+- **Fluid wagons:** `LuaTrain.cargo_wagons` is empty for a train of fluid wagons, and emptying its cargo does nothing. Use `fluid_wagons` with `clear_fluid_inside()` and `insert_fluid()`.
+- **Event ticks:** `defines.events.on_tick` `event.tick` counts from the start of the save's game, not from loading it. Count ticks in `storage` to time a script from load.
+
 ## Without `/Applications/factorio.app` (Steam-Only macOS)
 
 When only the Steam build is installed, export:

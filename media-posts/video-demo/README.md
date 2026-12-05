@@ -6,6 +6,7 @@ Sources, scripts, and notes for the mods' YouTube demo videos. Large media (reco
 | --- | --- | --- |
 | Warp Drive (3:28) | <https://www.youtube.com/watch?v=FKd6wIzOH2k> | `warp-drive/` |
 | Space Lab (1:42) | <https://www.youtube.com/watch?v=JVCqwXjkNm8> | `spacelab/` |
+| Stargate opening (0:31, in progress) | not published | `stargate/` |
 
 Each folder keeps the uploaded subtitles (`*.en.srt`), the YouTube title and description (`youtube-description.txt`), and the thumbnail (`thumbnail.jpg`).
 
@@ -49,6 +50,31 @@ The save is not in the repository. Both `record.sh` and `thumbnail.sh` load the 
 
 After a narration change, run `voice.py` then `mux.py pointer`; after a new recording, run `master.py`, `pointer.py`, `voice.py`, then `mux.py pointer`.
 
+## Stargate: clips filmed in separate takes, joined in sync
+
+The opening sequence follows one train from Nauvis to Vulcanus and back, as a split screen while it passes through the gates. The plan for the whole video is in [`../reddit-post/stargate-plan.md`](../reddit-post/stargate-plan.md). There is no voice; captions will be added later.
+
+Each clip is filmed in its own take from the author's save `Continents - Gates at night - record2.zip` (override with `SAVE=`), with the director mod in `stargate/director/`. Factorio is deterministic, so every take plays out the same, tick for tick. A clip on Nauvis and a clip on Vulcanus filmed in two takes can therefore run side by side in sync.
+
+At the start of each take the director:
+
+- sends the iron train (73717, 9 carriages) to the Nauvis gate, and later the copper train (73851), timed to come out on Vulcanus while the iron train goes back in;
+- removes vehicles standing on the tracks (a tank outside the Vulcanus gate was run over in every take);
+- sets daylight on both planets, empties the iron train's fluid wagons, and fills them again one second after it stops at its Vulcanus station (filling up takes over 20 s);
+- hides the GUI, mod buttons, alt-mode icons, and chat.
+
+It logs the trip's events (`sent`, `gone`, `arrived`, `stopped`, `loaded`, `back`, `back_gone`, `second_sent`) and every locomotive that goes into either gate. Clips start and stop at these events with an offset (`stargate/director/clips.lua`), and camera shots switch at them.
+
+1. **Plan** (`./record.sh plan`): a headless run that logs the event ticks. Copy them into `ticks` in `clips.lua` after any change that affects the world (the second train's dispatch tick, the fill-up, removed vehicles).
+2. **Record** (`./record.sh 1a`, `1b`, `1c`; set `LENGTH=65` for the long ones): runs the game windowed and records the clip to `../video-demo-output/stargate/<clip>.mov`, black outside the clip.
+   - **1a:** Nauvis, the train approaches and goes into the gate, then 3 quiet seconds.
+   - **1b:** Vulcanus, 3 quiet seconds, the train comes out, loads, and goes back in as the copper train comes out, then the third train.
+   - **1c:** the Nauvis gate during the second transfer.
+3. **Split screen** (`./split.py`, about 40 s): writes `opening.mp4`. It finds each clip in its recording from the black frames and lays all three on one timeline. A divider at x = D(t), eased over 1 s, slides Vulcanus in from the right as the train nears the gate, collapses Nauvis once the last carriage is through, and slides Nauvis back in for the second transfer. Each panel stays centred on its gate.
+4. **Plain cut** (`./cut.py`): joins the clips one after the other instead, as `preview.mp4`.
+
+Finished versions are kept with their recordings in `../video-demo-output/stargate/v1-opening/` (one split screen, with its director and `split.py`) and `v2-opening/` (both split screens).
+
 ## Reddit copies
 
 `./reddit.sh` renders both videos for Reddit into `../reddit-post/` (only the generated MP4s are git-ignored): 1920x1080 at 30 fps, about 12 Mbit/s, with the narration and the subtitles burned in. Reddit accepts no subtitle files, re-encodes to at most about 1080p30, and its own scaling and frame-rate conversion are poor, so upscaled or 60 fps uploads gain nothing there. See the [post text, images, and posting notes](../reddit-post/post.md).
@@ -63,3 +89,14 @@ After a narration change, run `voice.py` then `mux.py pointer`; after a new reco
 - `game.take_screenshot` taller than 1080 px renders in tiles that repeat the same picture; take 1920x1080 shots and crop.
 - Building windows cover 22-78% of a 1080p frame, so the director frames the chosen building 736 px left of centre, which is also where the fake pointer clicks.
 - YouTube drops all chapters if any chapter is shorter than 10 s.
+- Separate takes from the same save stay in sync tick for tick, so a departure and an arrival filmed apart can be cut together or shown side by side. Anything the director changes (a vehicle removed, wagons emptied, another train sent) moves later events, so run `./record.sh plan` again after such changes.
+- Time clips by logged game events, not by seconds of recording: the game loads at a different speed each time.
+- Recording a clip with a black frame on either side lets the edit find it exactly with ffmpeg's `blackdetect`.
+- `screencapture` records whatever is on top in its rectangle; the game window must be brought to the front first (`osascript`, System Events), or the recording shows the editor.
+- A new take cannot start until the last game has quit, because it locks the write directory.
+- A save's FPS counter (`show-fps=both` under `[debug]` in config.ini) shows in recordings; the director's copy of the config sets `show-fps=never`.
+- Mod buttons (Helmod, LTN Manager) are in `player.gui.top` and `gui.left`, outside `game_view_settings`; hide their children. LTN delivery messages appear in chat; `player.clear_console()` every tick keeps them off.
+- `show_entity_info` (alt mode) draws item icons over the wagons; leave it off for trains.
+- Holding the camera on a gate for 3 s before and after a train passes gives the veil's animations time to settle and the viewer time to see where they are; then glide onto the train over 2 s rather than snapping.
+- In a split screen, centre each panel on its subject (shift the source by half the divider position) rather than squeezing it. Factorio's top-down view crops well.
+- ffmpeg's `drawbox` works out its position once, so a moving divider line must be an overlay (overlay `x` is evaluated every frame). `crop` `x` is also evaluated every frame, but its width is fixed; pad the source so the crop never runs off it. `geq` masks work but are about seven times slower.
