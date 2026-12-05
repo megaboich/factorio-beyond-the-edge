@@ -171,6 +171,12 @@ Characters, vehicles, and units can still use a station gate. They emerge along 
 
 **Tip:** On the arrival side, place the first rail signal at least one longest-train length past the gate. The track between the gate and that signal then always has room for an arriving train. Place junctions and stations after it.
 
+The video below shows an arrival with too little free track. The wagons still in the gate when the train stops are destroyed.
+
+https://github.com/user-attachments/assets/327e9706-8cbd-4cf7-bd67-c6efa6742ae1
+
+
+
 ## Logistic train networks
 
 Station gates work with supported train dispatcher mods automatically. The only setup is pairing two station gates on different planets.
