@@ -48,13 +48,18 @@ def rect(x0, y0, x1, y1):
     return [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
 
 
+HEAD_SCALE = 1.75  # arrowheads, length and width, against the shaft
+
+
 def arrow(x, y_tail, y_head, half_width=3.0, head=7.0):
     """An arrow along a lane, as a polygon, pointing from y_tail to y_head."""
     sign = 1 if y_head > y_tail else -1
+    head *= HEAD_SCALE
+    flare = half_width * 2.4 * HEAD_SCALE
     neck = y_head - sign * head
     return [
         (x - half_width, y_tail), (x + half_width, y_tail), (x + half_width, neck),
-        (x + half_width * 2.4, neck), (x, y_head), (x - half_width * 2.4, neck), (x - half_width, neck),
+        (x + flare, neck), (x, y_head), (x - flare, neck), (x - half_width, neck),
     ]
 
 

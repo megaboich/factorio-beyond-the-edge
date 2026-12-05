@@ -28,8 +28,8 @@ local hidden = table.deepcopy(rail)
 hidden.name = "bte-stargate-rail-hidden"
 hidden.pictures.render_layers = {stone_path_lower = "zero", stone_path = "zero", tie = "zero", screw = "zero", metal = "zero"}
 
--- The station: invisible, with no collision box, since it stands inside the gate's machinery. The gate
--- window opens its train stop window (scripts/gui.lua).
+-- The station: invisible, with no collision box, since it stands inside the gate's machinery. Opening
+-- it opens the gate's window instead of its train stop window (scripts/gui.lua).
 local stop = table.deepcopy(data.raw["train-stop"]["train-stop"])
 stop.name = "bte-stargate-station"
 stop.localised_name = {"entity-name.bte-stargate-station"}

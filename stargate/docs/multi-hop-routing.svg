@@ -1,0 +1,146 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="520" viewBox="0 0 1100 520" role="img" aria-labelledby="t d">
+  <title id="t">Dispatcher route through two Stargate pairs</title>
+  <desc id="d">Three planets linked by two station gate pairs form one rail network. A dispatcher routes a train from a Nauvis depot through Fulgora to an Aquilo requester and back.</desc>
+  <defs>
+  <style>
+    .t { font-family: "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace; fill: #d6ecff; }
+    .title { font-size: 20px; font-weight: 700; }
+    .sub { font-size: 12.5px; fill: #8fb4d8; }
+    .lbl { font-size: 12.5px; font-weight: 700; }
+    .note { font-size: 11.5px; fill: #8fb4d8; }
+    .sm { font-size: 10.5px; fill: #8fb4d8; }
+  </style>
+    <marker id="a-ink" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#d6ecff"/></marker>
+    <marker id="a-cyan" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5fd3ff"/></marker>
+    <marker id="a-dep" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#60dc60"/></marker>
+    <marker id="a-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ffb030"/></marker>
+    <marker id="a-dim" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8fb4d8"/></marker>
+    <marker id="a-hid" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#b48cff"/></marker>
+    <marker id="a-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ff6a5a"/></marker>
+  </defs>
+  <rect width="1100" height="520" fill="#0d2847"/>
+  <line x1="0.0" y1="0.0" x2="0.0" y2="520.0" stroke="#1d4673" stroke-width="1"/>
+  <line x1="20.0" y1="0.0" x2="20.0" y2="520.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="40.0" y1="0.0" x2="40.0" y2="520.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="60.0" y1="0.0" x2="60.0" y2="520.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="80.0" y1="0.0" x2="80.0" y2="520.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="100.0" y1="0.0" x2="100.0" y2="520.0" stroke="#1d4673" stroke-width="1"/>
+  <line x1="120.0" y1="0.0" x2="120.0" y2="520.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="140.0" y1="0.0" x2="140.0" y2="520.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="160.0" y1="0.0" x2="160.0" y2="520.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="180.0" y1="0.0" x2="180.0" y2="520.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="200.0" y1="0.0" x2="200.0" y2="520.0" stroke="#1d4673" stroke-width="1"/>
+  <line x1="220.0" y1="0.0" x2="220.0" y2="520.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="240.0" y1="0.0" x2="240.0" y2="520.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="260.0" y1="0.0" x2="260.0" y2="520.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="280.0" y1="0.0" x2="280.0" y2="520.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="300.0" y1="0.0" x2="300.0" y2="520.0" stroke="#1d4673" stroke-width="1"/>
+  <line x1="320.0" y1="0.0" x2="320.0" y2="520.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="340.0" y1="0.0" x2="340.0" y2="520.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="360.0" y1="0.0" x2="360.0" y2="520.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="380.0" y1="0.0" x2="380.0" y2="520.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="400.0" y1="0.0" x2="400.0" y2="520.0" stroke="#1d4673" stroke-width="1"/>
+  <line x1="420.0" y1="0.0" x2="420.0" y2="520.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="440.0" y1="0.0" x2="440.0" y2="520.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="460.0" y1="0.0" x2="460.0" y2="520.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="480.0" y1="0.0" x2="480.0" y2="520.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="500.0" y1="0.0" x2="500.0" y2="520.0" stroke="#1d4673" stroke-width="1"/>
+  <line x1="520.0" y1="0.0" x2="520.0" y2="520.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="540.0" y1="0.0" x2="540.0" y2="520.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="560.0" y1="0.0" x2="560.0" y2="520.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="580.0" y1="0.0" x2="580.0" y2="520.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="600.0" y1="0.0" x2="600.0" y2="520.0" stroke="#1d4673" stroke-width="1"/>
+  <line x1="620.0" y1="0.0" x2="620.0" y2="520.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="640.0" y1="0.0" x2="640.0" y2="520.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="660.0" y1="0.0" x2="660.0" y2="520.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="680.0" y1="0.0" x2="680.0" y2="520.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="700.0" y1="0.0" x2="700.0" y2="520.0" stroke="#1d4673" stroke-width="1"/>
+  <line x1="720.0" y1="0.0" x2="720.0" y2="520.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="740.0" y1="0.0" x2="740.0" y2="520.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="760.0" y1="0.0" x2="760.0" y2="520.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="780.0" y1="0.0" x2="780.0" y2="520.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="800.0" y1="0.0" x2="800.0" y2="520.0" stroke="#1d4673" stroke-width="1"/>
+  <line x1="820.0" y1="0.0" x2="820.0" y2="520.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="840.0" y1="0.0" x2="840.0" y2="520.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="860.0" y1="0.0" x2="860.0" y2="520.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="880.0" y1="0.0" x2="880.0" y2="520.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="900.0" y1="0.0" x2="900.0" y2="520.0" stroke="#1d4673" stroke-width="1"/>
+  <line x1="920.0" y1="0.0" x2="920.0" y2="520.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="940.0" y1="0.0" x2="940.0" y2="520.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="960.0" y1="0.0" x2="960.0" y2="520.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="980.0" y1="0.0" x2="980.0" y2="520.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="1000.0" y1="0.0" x2="1000.0" y2="520.0" stroke="#1d4673" stroke-width="1"/>
+  <line x1="1020.0" y1="0.0" x2="1020.0" y2="520.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="1040.0" y1="0.0" x2="1040.0" y2="520.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="1060.0" y1="0.0" x2="1060.0" y2="520.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="1080.0" y1="0.0" x2="1080.0" y2="520.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="1100.0" y1="0.0" x2="1100.0" y2="520.0" stroke="#1d4673" stroke-width="1"/>
+  <line x1="0.0" y1="0.0" x2="1100.0" y2="0.0" stroke="#1d4673" stroke-width="1"/>
+  <line x1="0.0" y1="20.0" x2="1100.0" y2="20.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="0.0" y1="40.0" x2="1100.0" y2="40.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="0.0" y1="60.0" x2="1100.0" y2="60.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="0.0" y1="80.0" x2="1100.0" y2="80.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="0.0" y1="100.0" x2="1100.0" y2="100.0" stroke="#1d4673" stroke-width="1"/>
+  <line x1="0.0" y1="120.0" x2="1100.0" y2="120.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="0.0" y1="140.0" x2="1100.0" y2="140.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="0.0" y1="160.0" x2="1100.0" y2="160.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="0.0" y1="180.0" x2="1100.0" y2="180.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="0.0" y1="200.0" x2="1100.0" y2="200.0" stroke="#1d4673" stroke-width="1"/>
+  <line x1="0.0" y1="220.0" x2="1100.0" y2="220.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="0.0" y1="240.0" x2="1100.0" y2="240.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="0.0" y1="260.0" x2="1100.0" y2="260.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="0.0" y1="280.0" x2="1100.0" y2="280.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="0.0" y1="300.0" x2="1100.0" y2="300.0" stroke="#1d4673" stroke-width="1"/>
+  <line x1="0.0" y1="320.0" x2="1100.0" y2="320.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="0.0" y1="340.0" x2="1100.0" y2="340.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="0.0" y1="360.0" x2="1100.0" y2="360.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="0.0" y1="380.0" x2="1100.0" y2="380.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="0.0" y1="400.0" x2="1100.0" y2="400.0" stroke="#1d4673" stroke-width="1"/>
+  <line x1="0.0" y1="420.0" x2="1100.0" y2="420.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="0.0" y1="440.0" x2="1100.0" y2="440.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="0.0" y1="460.0" x2="1100.0" y2="460.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="0.0" y1="480.0" x2="1100.0" y2="480.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="0.0" y1="500.0" x2="1100.0" y2="500.0" stroke="#1d4673" stroke-width="1"/>
+  <line x1="0.0" y1="520.0" x2="1100.0" y2="520.0" stroke="#16385f" stroke-width="1"/>
+  <text class="t title" x="30.0" y="40.0" text-anchor="start">Multi-hop dispatcher route (LTN and Cybersyn 2)</text>
+  <text class="t sub" x="30.0" y="62.0" text-anchor="start">Source: scripts/routes.lua. Paired station gates join planets into one network.</text>
+  <rect x="40.0" y="100.0" width="300.0" height="260.0" rx="10" fill="#0d2847" stroke="#8fb4d8" stroke-width="1.5" stroke-dasharray="6 4"/>
+  <text class="t lbl" x="190.0" y="125.0" text-anchor="middle">Nauvis</text>
+  <rect x="400.0" y="100.0" width="300.0" height="260.0" rx="10" fill="#0d2847" stroke="#8fb4d8" stroke-width="1.5" stroke-dasharray="6 4"/>
+  <text class="t lbl" x="550.0" y="125.0" text-anchor="middle">Fulgora</text>
+  <rect x="760.0" y="100.0" width="300.0" height="260.0" rx="10" fill="#0d2847" stroke="#8fb4d8" stroke-width="1.5" stroke-dasharray="6 4"/>
+  <text class="t lbl" x="910.0" y="125.0" text-anchor="middle">Aquilo</text>
+  <circle cx="300.0" cy="230.0" r="18" fill="#0d2847" stroke="#5fd3ff" stroke-width="2.5"/>
+  <text class="t sm" x="300.0" y="234.0" text-anchor="middle" style="fill:#5fd3ff">N1</text>
+  <circle cx="440.0" cy="230.0" r="18" fill="#0d2847" stroke="#5fd3ff" stroke-width="2.5"/>
+  <text class="t sm" x="440.0" y="234.0" text-anchor="middle" style="fill:#5fd3ff">F1</text>
+  <circle cx="660.0" cy="230.0" r="18" fill="#0d2847" stroke="#5fd3ff" stroke-width="2.5"/>
+  <text class="t sm" x="660.0" y="234.0" text-anchor="middle" style="fill:#5fd3ff">F2</text>
+  <circle cx="800.0" cy="230.0" r="18" fill="#0d2847" stroke="#5fd3ff" stroke-width="2.5"/>
+  <text class="t sm" x="800.0" y="234.0" text-anchor="middle" style="fill:#5fd3ff">A1</text>
+  <line x1="318.0" y1="230.0" x2="422.0" y2="230.0" stroke="#5fd3ff" stroke-width="2" stroke-dasharray="3 4"/>
+  <line x1="678.0" y1="230.0" x2="782.0" y2="230.0" stroke="#5fd3ff" stroke-width="2" stroke-dasharray="3 4"/>
+  <text class="t sm" x="370.0" y="220.0" text-anchor="middle">pair</text>
+  <text class="t sm" x="730.0" y="220.0" text-anchor="middle">pair</text>
+  <rect x="50.0" y="174.0" width="100.0" height="32.0" rx="4" fill="#0d2847" stroke="#d6ecff" stroke-width="1.6"/>
+  <text class="t sm" x="100.0" y="194.0" text-anchor="middle" style="fill:#d6ecff">Depot</text>
+  <rect x="50.0" y="274.0" width="100.0" height="32.0" rx="4" fill="#0d2847" stroke="#60dc60" stroke-width="1.6"/>
+  <text class="t sm" x="100.0" y="294.0" text-anchor="middle" style="fill:#60dc60">Provider</text>
+  <rect x="500.0" y="284.0" width="100.0" height="32.0" rx="4" fill="#0d2847" stroke="#8fb4d8" stroke-width="1.6"/>
+  <text class="t sm" x="550.0" y="304.0" text-anchor="middle" style="fill:#8fb4d8">Track loop</text>
+  <rect x="870.0" y="214.0" width="100.0" height="32.0" rx="4" fill="#0d2847" stroke="#ffb030" stroke-width="1.6"/>
+  <text class="t sm" x="920.0" y="234.0" text-anchor="middle" style="fill:#ffb030">Requester</text>
+  <line x1="100.0" y1="206.0" x2="100.0" y2="272.0" stroke="#60dc60" stroke-width="2" marker-end="url(#a-dep)"/>
+  <polyline points="150.0,290.0 240.0,290.0 284.0,240.0" fill="none" stroke="#60dc60" stroke-width="2" marker-end="url(#a-dep)"/>
+  <text class="t sm" x="108.0" y="244.0" text-anchor="start">to load</text>
+  <polyline points="458.0,236.0 500.0,300.0" fill="none" stroke="#60dc60" stroke-width="2"/>
+  <polyline points="600.0,300.0 642.0,236.0" fill="none" stroke="#60dc60" stroke-width="2" marker-end="url(#a-dep)"/>
+  <polyline points="818.0,230.0 868.0,230.0" fill="none" stroke="#60dc60" stroke-width="2" marker-end="url(#a-dep)"/>
+  <text class="t lbl" x="370.0" y="270.0" text-anchor="middle" style="fill:#60dc60">hop 1</text>
+  <text class="t lbl" x="730.0" y="270.0" text-anchor="middle" style="fill:#60dc60">hop 2</text>
+  <text class="t note" x="40.0" y="400.0" text-anchor="start">Route choice: fewest gate hops first. Among equal hops, the train pathfinder picks the lowest track cost.</text>
+  <text class="t note" x="40.0" y="417.0" text-anchor="start">Links ignore gate power and frost: a dispatched train waits at a closed gate's red entry signal.</text>
+  <text class="t note" x="40.0" y="434.0" text-anchor="start">Each station gate needs a name no other train stop on its planet uses, or it is left out of routing.</text>
+  <text class="t note" x="40.0" y="451.0" text-anchor="start">LTN: gate hops are injected into the delivery schedule. Cybersyn 2: the train leaves its group while</text>
+  <text class="t note" x="40.0" y="468.0" text-anchor="start">it crosses gates and rejoins it after the last one. The train returns to its depot the same way.</text>
+</svg>

@@ -169,7 +169,7 @@ end)
 
 script.on_event({defines.events.on_cutscene_cancelled, defines.events.on_cutscene_finished}, Transfer.on_cutscene_cancelled)
 script.on_event(defines.events.on_gui_opened, Gui.on_opened)
--- A gate's station renamed in its train stop window renames the gate; any train-stop rename can
+-- A gate's station renamed (by a mod, or from an old save's train stop window) renames the gate; any train-stop rename can
 -- create or resolve a station-name collision with a gate.
 script.on_event(defines.events.on_entity_renamed, function(event_data)
   local entity = event_data.entity
@@ -294,8 +294,11 @@ if script.active_mods["bte-stargate-runtime-test"] or script.active_mods["bte-st
     station = function(id)
       return Railway.station(Gate.get(id))
     end,
-    can_enter = function(entity)
-      return Transfer.can_enter(entity)
+    can_enter = function(entity, id)
+      return Transfer.can_enter(entity, {entity = {unit_number = id}})
+    end,
+    mark_arrived = function(entity, id)
+      Transfer.mark_arrived(entity, Gate.get(id).entity)
     end,
     is_open = function(id)
       return Gate.is_open(Gate.get(id))

@@ -1,8 +1,8 @@
 -- The gate's window, which replaces the assembling machine's own GUI: status, name, partner, the
 -- on/off switch, station mode, and the circuit enable condition (the engine's own, edited through the
 -- control behaviour). One window per player; storage.open_gui[player_index] is the gate it shows.
--- A gate in station mode opens its station's train stop window instead, with this window attached to
--- its right as a relative GUI.
+-- A gate's station is a hidden train stop that trains never stop at, so its train stop window is never
+-- shown: opening the station (from the map or a train's schedule) opens this window instead.
 local Gate = require("scripts.gate")
 local Railway = require("scripts.railway")
 
@@ -18,7 +18,7 @@ local MODES = {false, "single", "right", "left"}
 local WIDTH = 380
 local FIELD_WIDTH = 260
 
--- The window, wherever it is shown: on its own, or beside the station's train stop window.
+-- The window. Saves from before it stopped attaching to the train stop window may still hold it there.
 local function window_of(player)
   return player.gui.screen[WINDOW] or player.gui.relative[WINDOW]
 end
@@ -153,24 +153,14 @@ local function close(player)
   storage.open_gui[player.index] = nil
 end
 
--- Builds the window; `beside` attaches it to the right of the gate's train stop window.
-local function open(player, record, beside)
+local function open(player, record)
   close(player)
   local entity = record.entity
-  local window
-  if beside then
-    window = player.gui.relative.add({type = "frame", name = WINDOW, direction = "vertical", anchor = {
-      gui = defines.relative_gui_type.train_stop_gui, position = defines.relative_gui_position.right, name = STATION
-    }})
-  else
-    window = player.gui.screen.add({type = "frame", name = WINDOW, direction = "vertical"})
-  end
+  local window = player.gui.screen.add({type = "frame", name = WINDOW, direction = "vertical"})
   local titlebar = window.add({type = "flow", direction = "horizontal"})
-  if not beside then
-    titlebar.drag_target = window
-  end
+  titlebar.drag_target = window
   titlebar.add({type = "label", caption = {"entity-name.bte-stargate"}, style = "frame_title", ignored_by_interaction = true})
-  local filler = titlebar.add({type = "empty-widget", style = beside and "empty_widget" or "draggable_space_header",
+  local filler = titlebar.add({type = "empty-widget", style = "draggable_space_header",
     ignored_by_interaction = true})
   filler.style.height = 24
   filler.style.horizontally_stretchable = true
@@ -204,19 +194,12 @@ local function open(player, record, beside)
     row.add({type = "empty-widget"}).style.horizontally_stretchable = true
     row.add({type = "label", name = "bte_stargate_power_" .. key, tooltip = tooltip})
   end
-  -- The window is as wide as the preview. Beside the train stop window it stretches to that window's
-  -- height, and the preview takes the extra.
+  -- The window is as wide as the preview.
   local preview = inner.add({type = "frame", style = "deep_frame_in_shallow_frame"})
   local camera = preview.add({type = "camera", position = {entity.position.x + 1, entity.position.y + 1},
     surface_index = entity.surface.index, zoom = 0.35})
   camera.style.width = WIDTH
   camera.style.minimal_height = 220
-  if beside then
-    window.style.vertically_stretchable = true
-    inner.style.vertically_stretchable = true
-    preview.style.vertically_stretchable = true
-    camera.style.vertically_stretchable = true
-  end
 
   -- One switch, as on a vanilla inserter: the circuit condition (bte_stargate_condition, in the
   -- grid below) shows only while a wire is connected (refresh()) and applies once it names a signal.
@@ -275,7 +258,7 @@ local function open(player, record, beside)
     }})
   modes.style.width = FIELD_WIDTH
   -- The chosen layout drawn from above, with which way trains run on each track. The window is
-  -- rebuilt when the mode changes (show()), so this needs no refresh.
+  -- rebuilt when the mode changes (open()), so this needs no refresh.
   if record.railway then
     local layout = inner.add({type = "flow", name = "bte_stargate_layout", direction = "horizontal"})
     layout.style.top_margin = 8
@@ -290,23 +273,9 @@ local function open(player, record, beside)
 
   fill_partners(partner, record)
   storage.open_gui[player.index] = entity.unit_number
-  if not beside then
-    window.force_auto_center()
-    player.opened = window
-  end
+  window.force_auto_center()
+  player.opened = window
   refresh(player, record)
-end
-
--- Shows the gate: its station's train stop window with this one beside it, or this one alone.
-local function show(player, record)
-  local station = Railway.station(record)
-  if station then
-    close(player)
-    player.opened = station
-    open(player, record, true)
-  else
-    open(player, record, false)
-  end
 end
 
 local function shown(player_index)
@@ -337,17 +306,9 @@ function Gui.on_opened(event)
     return
   end
   local player = game.get_player(event.player_index)
-  if entity.name == STATION then
-    -- Opened through the gate (show()), or by a mod or the game directly.
-    local record = Railway.gate_of(entity)
-    if record and storage.open_gui[player.index] ~= record.entity.unit_number then
-      open(player, record, true)
-    end
-    return
-  end
-  local record = Gate.get(entity.unit_number)
+  local record = entity.name == STATION and Railway.gate_of(entity) or Gate.get(entity.unit_number)
   if record then
-    show(player, record)
+    open(player, record)
   else
     player.opened = nil
   end
@@ -402,7 +363,7 @@ function Gui.on_selection_changed(event)
   elseif element.name == "bte_stargate_station" then
     local ok, reason = Railway.set_mode(record, MODES[element.selected_index] or nil)
     if ok then
-      show(player, record)
+      open(player, record)
     else
       player.create_local_flying_text({text = reason, create_at_cursor = true})
       player.play_sound({path = "utility/cannot_build"})

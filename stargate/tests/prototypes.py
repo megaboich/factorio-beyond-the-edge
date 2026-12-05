@@ -150,7 +150,7 @@ def check_buildings(t):
         t.check("capacitor covers the gate", capacitor.get("collision_box"), [[-6.9, -6.9], [6.9, 6.9]])
         t.check("capacitor collides with nothing", capacitor.get("collision_mask", {}).get("layers"), {})
     power = t.prototype("mod-data", "bte-stargate-power")
-    t.check("gate discharges for two seconds before veil formation", power and power["data"]["discharge_ticks"], 120)
+    t.check("gate discharges for one second before veil formation", power and power["data"]["discharge_ticks"], 60)
     t.check("a gate stores 10 GJ, upkeep 1 GW, charges at 1 GW, refills at 200 MW",
             power and [power.get("data", {}).get(k) for k in ("capacity", "upkeep", "charge_rate", "refill")], [10e9, 1e9, 1e9, 200e6])
     for name in ("bte-stargate-open", "bte-stargate-close", "bte-stargate-depart", "bte-stargate-arrive",
@@ -174,12 +174,19 @@ def check_buildings(t):
                    ("main-double", ["chevrons-left"])] if label == "body" else [("top", [])]
         glow = "glow-lights" if label == "body" else "glow-lights-high"
         variations = companion.get("pictures", [])
-        t.check(f"{label} has three states per layout", len(variations), 3 * len(layouts))
+        # Three lit states per layout, then one unlit variation per layout (no power reaches the gate),
+        # then one yellow starting-up variation per layout.
+        t.check(f"{label} has three states, an unlit and a starting picture per layout", len(variations), 5 * len(layouts))
+        lit = 3 * len(layouts)
         for n, variation in enumerate(variations):
-            base, arrows = layouts[n // 3]
+            starting = n >= lit + len(layouts)
+            unlit = lit <= n < lit + len(layouts)
+            base, arrows = layouts[n - lit - len(layouts)] if starting else layouts[n - lit] if unlit else layouts[n // 3]
             sprites = variation["layers"]
             suffix = base.removeprefix("main") if label == "body" else ""
-            if n % 3 < 2:
+            if unlit:
+                parts = [base]
+            elif starting or n % 3 < 2:
                 parts = [base, glow + suffix, "glow-locks" + (suffix if label == "body" else "-high")]
             elif label == "body":
                 parts = ["frost"] + (["frozen-ramp" + suffix] if suffix else [])
@@ -187,10 +194,11 @@ def check_buildings(t):
                 parts = ["top-frozen"]
             t.check(f"{label} variation {n + 1} sheets", [s["filename"].rsplit("stargate-", 1)[-1] for s in sprites],
                     [f"{name}.png" for name in parts + arrows])
-            if n % 3 < 2:
+            if starting or (not unlit and n % 3 < 2):
                 lamp = sprites[1]
                 t.check(f"{label} lamps glow", (lamp.get("blend_mode"), lamp.get("draw_as_glow")), ("additive", True))
-                t.check(f"{label} alarm changes tint", lamp.get("tint") != variations[(n // 3) * 3]["layers"][1].get("tint"), n % 3 == 1)
+                ready = variations[0 if starting else (n // 3) * 3]["layers"][1].get("tint")
+                t.check(f"{label} alarm and start-up change tint", lamp.get("tint") != ready, starting or n % 3 == 1)
             for sprite in sprites:
                 name = sprite["filename"].rsplit("/", 1)[-1]
                 t.sprite_sheet(f"{label} {name}", sprite)

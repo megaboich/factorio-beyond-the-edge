@@ -1,42 +1,88 @@
 # Stargate: Portal transit and random destinations
 
-Technical reference for how characters, crewed vehicles, and autonomous units cross between Stargates (`scripts/transfer.lua`) and how unpaired experimental gates select uncharted landing coordinates (`scripts/destinations.lua`). Train transit is covered separately in [railway.md](railway.md); gameplay rules are in the [Stargate manual](../README.md).
+This reference covers two runtime modules:
+
+- `scripts/transfer.lua`: how characters, crewed vehicles, and autonomous units cross between Stargates.
+- `scripts/destinations.lua`: how unpaired experimental gates pick uncharted landing coordinates.
+
+Train transit is covered in [railway.md](railway.md). Gameplay rules are in the [Stargate manual](../README.md).
 
 ## Entity transfer classes
 
-Factorio's runtime treats players, vehicles, and AI units differently during cross-surface movement, so `Transfer` (`3`-tick portal scan on open gates) dispatches three specialized paths:
+Factorio handles players, vehicles, and AI units differently when they move between surfaces. `Transfer` scans open gate portals every `3` ticks and uses one of three paths:
 
-- **Characters (`character`):** Placed onto a hidden `bte-stargate-limbo` surface during a two-stage camera cutscene (`128` departure ticks + `64` arrival ticks) before walking `5` tiles south of the destination ring.
-- **Vehicles (`car`, `spider-vehicle`):** Teleported whole across surfaces (`LuaControl.teleport` preserves seated drivers, passengers, fuel, inventories, and equipment grids). Unmanned vehicles wait `disabled_by_script` in limbo while any seated players watch the same gate cutscenes, then drive or walk `5` tiles south on arrival (clearing Spidertron autopilot queues).
-- **Units (`unit`, `spider-unit`):** Because Factorio's `teleport` API rejects cross-surface movement on AI unit types, biters, spitters, and pentapods are cloned into limbo (`disabled_by_script`), destroyed at the origin, cloned to the partner gate after the transit delay, and issued a southbound `go_to_location` command.
+- **Characters (`character`):**
+  - The character waits on the hidden `bte-stargate-limbo` surface during a two-stage camera cutscene (`128` departure ticks, then `64` arrival ticks).
+  - It then walks `5` tiles south of the destination ring.
+- **Vehicles (`car`, `spider-vehicle`):**
+  - The whole vehicle is teleported across surfaces. `LuaControl.teleport` keeps seated drivers, passengers, fuel, inventories, and equipment grids.
+  - The vehicle waits in limbo with `disabled_by_script` while seated players watch the same gate cutscenes.
+  - On arrival it drives or walks `5` tiles south. Spidertron autopilot queues are cleared.
+- **Units (`unit`, `spider-unit`):**
+  - Factorio's `teleport` rejects cross-surface moves for AI unit types, so biters, spitters, and pentapods are cloned instead.
+  - The clone goes into limbo (`disabled_by_script`) and the original is destroyed at the origin.
+  - After the transit delay, the unit is cloned to the partner gate and given a southbound `go_to_location` command.
 
-Before initiating any transfer, `Transfer` verifies that the traveller's prototype satisfies the destination surface's `surface_conditions` (refusing, for example, a combustion car into zero-pressure conditions). Every emerging entity is recorded in `storage.arrived` for `300` ticks (`5 s`) so wide bodies—such as a Spidertron settling its legs inside an open partner gate—never bounce immediately back through the portal.
+Before any transfer, `Transfer` checks that the traveller's prototype meets the destination surface's `surface_conditions`. For example, it refuses a combustion car into zero pressure.
+
+An arriving Spidertron is recorded in `storage.arrived` with the gate it came out of, for `60` ticks (`1 s`). Its body can come down inside the ring while its legs settle, which would send it straight back. Only that Spidertron at that gate is held. Other gates, other Spidertrons, characters, cars, tanks, and units are never held.
 
 ### Remote-controlled vehicles
 
-When a tank or Spidertron enters a portal under Space Age remote driving (`vehicle.get_driver()` returning a `LuaPlayer` rather than a `LuaEntity`), keeping the remote link active would drag the player's camera onto the black `bte-stargate-limbo` surface. `Transfer` therefore ejects the remote driver on entry and resets their view to the departure surface; because remote view does not accept `cutscene` controllers, held movement keys continue panning normally from the origin gate.
+Under Space Age remote driving, `vehicle.get_driver()` returns a `LuaPlayer` instead of a `LuaEntity`. If the remote link stayed active when a tank or Spidertron entered a portal, the player's camera would follow it onto the black `bte-stargate-limbo` surface.
+
+- `Transfer` ejects the remote driver on entry.
+- It resets the player's view to the departure surface.
+- Remote view does not accept `cutscene` controllers, so held movement keys keep panning normally from the origin gate.
 
 ## Character cutscene choreography
 
-A player character's trip spans three synchronized steps:
+![A character's jump as a timeline: 128 departure ticks, 64 arrival ticks, then the walk out](portal-transit.svg)
 
-1. **Departure (`128` ticks, `~2.1 s`):** The character moves to `bte-stargate-limbo` while a `cutscene` controller holds the player's camera on the origin gate (blocking `WASD` camera drift) as the `32`-frame additive `bte-stargate-passage` ripple and cyan flash play over the veil.
-2. **Arrival (`64` ticks, `~1.1 s`):** To move a cutscene camera onto another surface, the character is briefly teleported to the destination surface, a second `cutscene` controller is started on the arrival gate (or raw landing coordinates), and the character returns to limbo within the same tick while the reversed `bte-stargate-arrival` shimmer converges on the exit spot. Arrival audio (`bte-stargate-arrive`) waits a few ticks after the camera switch so Factorio's audio listener has settled on the new surface.
-3. **Run-out (`5` tiles south):** The character emerges in front of the arrival gate and walks south via per-tick `walking_state` updates under a tracking cutscene so held movement keys cannot cut the clearance walk short.
+A character's trip has three steps:
+
+1. **Departure (`128` ticks, about `2.1 s`):**
+   - The character moves to `bte-stargate-limbo`.
+   - A `cutscene` controller holds the camera on the origin gate and blocks `WASD` camera drift.
+   - The `32`-frame additive `bte-stargate-passage` ripple and a cyan flash play over the veil.
+2. **Arrival (`64` ticks, about `1.1 s`):**
+   - A cutscene camera cannot move to another surface directly. The character is briefly teleported to the destination surface, and a second `cutscene` controller starts on the arrival gate (or the raw landing coordinates).
+   - The character returns to limbo in the same tick.
+   - The reversed `bte-stargate-arrival` shimmer converges on the exit spot.
+   - Arrival audio (`bte-stargate-arrive`) plays a few ticks after the camera switch, once Factorio's audio listener has settled on the new surface.
+3. **Run-out (`5` tiles south):**
+   - The character appears in front of the arrival gate.
+   - It walks south through per-tick `walking_state` updates under a tracking cutscene, so held movement keys cannot cut the walk short.
 
 ### Cutscene safety invariants
 
-- **Skipping cutscenes:** `on_cutscene_cancelled` and `on_cutscene_finished` complete the remaining transit or run-out immediately so pressing the skip shortcut never strands a character.
-- **Cross-surface controller restoration:** Calling `exit_cutscene()` directly after a cross-surface jump would leave a bodiless camera without a character on its old surface. Every cutscene exit explicitly teleports the bodiless `LuaPlayer` to the character's target surface first and binds `set_controller({type = defines.controllers.character, character = ...})`.
-- **Re-entrancy guard:** Because `exit_cutscene()` fires `on_cutscene_cancelled` synchronously inside the call stack, scripted transitions set `storage.leaving_cutscene` so the cancellation handler ignores internal phase switches.
-- **Blocked or deleted surfaces:** If a paired gate's exit apron has zero valid placement positions within `24` tiles, landing falls back safely to the sending gate; if either surface is deleted while a traveller is in limbo, landing falls back to a valid planet surface.
+- **Skipping cutscenes:** `on_cutscene_cancelled` and `on_cutscene_finished` finish the remaining transit or run-out at once. The skip shortcut never strands a character.
+- **Cross-surface controller restoration:** Calling `exit_cutscene()` right after a cross-surface jump would leave a bodiless camera on the old surface. Every cutscene exit first teleports the bodiless `LuaPlayer` to the character's target surface, then calls `set_controller({type = defines.controllers.character, character = ...})`.
+- **Re-entrancy guard:** `exit_cutscene()` fires `on_cutscene_cancelled` synchronously inside the call. Scripted transitions set `storage.leaving_cutscene` so the cancellation handler ignores internal phase switches.
+- **Blocked or deleted surfaces:**
+  - If a paired gate's exit apron has no valid placement position within `24` tiles, the traveller lands at the sending gate.
+  - If either surface is deleted while a traveller is in limbo, the traveller lands on a valid planet surface.
 
 ## Unpaired random destinations and progression unlock
 
-When an open gate has no partner, `scripts/destinations.lua` selects an uncharted expedition target across planets the force has already visited:
+When an open gate has no partner, `scripts/destinations.lua` picks an uncharted target on a planet the force has already visited:
 
-1. **Visited planets:** A planet qualifies once the force has charted the chunk containing its spawn coordinate `(0, 0)` or already owns a Stargate on that surface (the departure planet itself is included in the random shuffle).
-2. **Solid-ground uncharted chunk search:** For each candidate planet in random order, `Destinations` scans outward from spawn for the nearest **uncharted** chunk (inspecting up to `32` candidate chunks out to a `256`-chunk radius) containing collision-free solid ground (`find_non_colliding_position` within `radius = 15` of chunk center; `spider-vehicle` additionally requires `"character"` walkability so legs have dry land), automatically skipping pure water, ammoniacal ocean, or lava chunks.
-3. **Unlocking Controllable Stargate Jumps:** Completing a jump through an unpaired gate with a player character (on foot or seated inside a vehicle—never triggered by wandering enemy units) calls `Gate.record_jump(force)`, enabling the `bte-stargate-controlled-jumps` technology (`enabled = false, visible_when_disabled = true` at start) for that force. Force merges propagate jump completion automatically.
+1. **Visited planets:** A planet qualifies once the force has charted the chunk at its spawn coordinate `(0, 0)` or owns a Stargate on that surface. The departure planet is included in the random shuffle.
+2. **Uncharted chunk search:**
+   - `Destinations` visits candidate planets in random order.
+   - On each, it scans outward from spawn for the nearest **uncharted** chunk with collision-free solid ground.
+   - It inspects up to `32` candidate chunks, out to a `256`-chunk radius.
+   - Ground is tested with `find_non_colliding_position` within `radius = 15` of the chunk center. A `spider-vehicle` also needs `"character"` walkability so its legs land on dry ground.
+   - Chunks of pure water, ammoniacal ocean, or lava are skipped.
+3. **Unlocking Controllable Stargate Jumps:**
+   - A player character finishing a jump through an unpaired gate, on foot or seated in a vehicle, calls `Gate.record_jump(force)`. Wandering enemy units never trigger it.
+   - This enables the `bte-stargate-controlled-jumps` technology for that force. It starts with `enabled = false, visible_when_disabled = true`.
+   - Force merges carry over jump completion automatically.
 
-Availability checks cache whether any destination exists (`60` ticks), fully charted planets (`600` ticks), and exhausted water-only scans (`60` ticks) so idle open unpaired gates incur negligible runtime cost.
+Availability checks cache three results so idle unpaired gates cost almost nothing:
+
+| Cached result | Lifetime |
+| --- | --- |
+| Whether any destination exists | `60` ticks |
+| Fully charted planets | `600` ticks |
+| Exhausted water-only scans | `60` ticks |

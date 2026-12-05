@@ -78,12 +78,6 @@ end
 local FULL = 0.999
 Gate.TRANSFER_TICKS = 3
 
-local NAMES = {
-  "Abydos", "Chulak", "Dakara", "Tollana", "Vorash", "Kheb", "Hala", "Orilla", "Langara", "Edora",
-  "Cimmeria", "Argos", "Hebridan", "Sahal", "Juna", "Netu", "Atlas", "Helios", "Vega", "Altair",
-  "Deneb", "Rigel", "Mira", "Lyra", "Orion", "Castor", "Pollux", "Sirius", "Antares", "Polaris"
-}
-
 -- What can travel: characters on foot, cars and tanks (car), spidertrons (spider-vehicle), and
 -- biters, spitters, and pentapods (unit, spider-unit) of any force.
 local TRAVELLERS = {"character", "car", "spider-vehicle", "unit", "spider-unit"}
@@ -150,8 +144,24 @@ local function wake(record)
   end
 end
 
-local function random_name()
-  return NAMES[math.random(#NAMES)] .. "-" .. math.random(100, 999)
+-- A new gate's name: its planet and the lowest number no gate or train stop on that surface uses
+-- ("Nauvis gate 1"), so station gates start with the unique names dispatchers need.
+local function default_name(surface)
+  local planet = (surface.name:gsub("[-_]", " "):gsub("^%l", string.upper))
+  local taken = {}
+  for _, record in pairs(storage.gates) do
+    if record.entity.valid and record.entity.surface == surface then
+      taken[record.name] = true
+    end
+  end
+  for _, stop in pairs(game.train_manager.get_train_stops({surface = surface})) do
+    taken[stop.backer_name] = true
+  end
+  local index = 1
+  while taken[planet .. " gate " .. index] do
+    index = index + 1
+  end
+  return planet .. " gate " .. index
 end
 
 function Gate.get(unit_number)
@@ -555,12 +565,15 @@ function Gate.circuit_allows(record)
   return not (behavior and behavior.circuit_enable_disable and behavior.disabled and Gate.wired(record))
 end
 
--- Ground layouts each have cyan, alarm and frozen variations (prototypes/entities.lua).
+-- Ground layouts each have cyan, alarm and frozen variations, then one unlit variation per layout
+-- and one yellow (starting up) variation per layout (prototypes/entities.lua). The top companion has
+-- the same five states.
 -- Open/close changes the veil alone; the wall under the fading surface never changes layer.
 local LAYOUT = {single = 1, right = 2, left = 3}
-local function show_body(record, red)
-  local state = record.frozen and 3 or red and 2 or 1
-  local variation = 3 * (LAYOUT[record.railway] or 0) + state
+local function show_body(record, red, dark, starting)
+  local layout = LAYOUT[record.railway] or 0
+  local state = record.frozen and 3 or dark and 4 or starting and 5 or red and 2 or 1
+  local variation = state == 4 and 13 + layout or state == 5 and 17 + layout or 3 * layout + state
   for key, name in pairs({body = BODY, top = TOP}) do
     local entity = record[key]
     -- Earlier versions kept a render object under `top`.
@@ -761,15 +774,23 @@ local function apply(record, quick, now)
   -- Red while a switched-on gate charges, or while an open one is short of power.
   local red = record.enabled and not frozen and (Gate.short_of_power(record)
     or (not record.open and not Gate.starting(record) and (store.charge or 0) < spec.capacity * FULL))
+  -- Unlit while no power reaches a closed gate: it stands off the grid, or it is charging and the
+  -- network delivered nothing on its last tick. Before its first tick (received nil) it is not judged.
+  local unit = record.capacitor
+  local offgrid = not (unit and unit.valid and unit.is_connected_to_electric_network())
+  record.offgrid = offgrid
+  local starting = not frozen and Gate.starting(record)
+  local dark = not frozen and not record.open and not starting
+    and (offgrid or (red and store.received == 0))
   -- Everything the companions show, packed as an integer so the 3-tick poll allocates no strings.
   local shown = (SHOWN_RAILWAY[record.railway] or 0) + (red and 4 or 0) + (record.open and 2 or 0)
-    + (record.veil_from and 1 or 0) + (frozen and 32 or 0)
+    + (record.veil_from and 1 or 0) + (frozen and 32 or 0) + (dark and 64 or 0) + (starting and 128 or 0)
   if quick and shown == record.shown and was_open == record.open then
     if record.veil_from then veil_glow(record, now) end
     return
   end
   record.shown = shown
-  show_body(record, red)
+  show_body(record, red, dark, starting)
   show_veil(record, was_visible)
   veil_glow(record, now)
   show_map(record)
@@ -788,7 +809,7 @@ function Gate.register(entity)
   if not (entity and entity.valid) or storage.gates[entity.unit_number] then
     return
   end
-  local record = {entity = entity, name = random_name(), enabled = true, open = false}
+  local record = {entity = entity, name = default_name(entity.surface), enabled = true, open = false}
   geometry(record)
   storage.gates[entity.unit_number] = record
   Destinations.clear_cache()
@@ -1051,8 +1072,11 @@ function Gate.update(enter)
     storage.flat_gate_art = true
   end
   for _, record in pairs(gates) do
-    -- A switched-off gate is looked at too when it freezes or thaws, for its pictures.
-    if record.entity.valid and (record.enabled or record.open or not record.shown or record.entity.frozen ~= record.frozen) then
+    -- A switched-off gate is looked at too when it freezes or thaws, or joins or leaves a network,
+    -- for its pictures.
+    local unit = record.capacitor
+    if record.entity.valid and (record.enabled or record.open or not record.shown or record.entity.frozen ~= record.frozen
+        or (unit and unit.valid and unit.is_connected_to_electric_network() == (record.offgrid or false))) then
       apply(record, true, now)
       if record.open and ((record.partner and gates[record.partner] ~= nil) or Destinations.any(record.entity.force)) then
         geometry(record)

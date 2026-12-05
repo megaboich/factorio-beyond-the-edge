@@ -1,6 +1,7 @@
 local Arcs = {}
 local FLASH_TICKS, REDRAW_TICKS = 10, 9
-local TRIANGLES, TRIANGLE_TICKS, STAR_TICKS = 3, 15, 60
+-- The triangles fill the whole discharge (3 x 20 = its 60 ticks), so they start at its first tick.
+local TRIANGLES, TRIANGLE_TICKS, STAR_TICKS = 3, 20, 60
 local ZAP = "bte-stargate-charge-zap"
 
 -- Project the V tips from stargate-parts.js, including lean() and the front face

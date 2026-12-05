@@ -11,7 +11,7 @@ Reusable UI patterns, lifecycle conventions, and engine quirks established in `w
 ## Opening Custom Windows
 
 - **Replacing a native entity GUI:** Listen to `defines.events.on_gui_opened`. Before intercepting, check `player.cursor_stack` (and wire or planner tools) so circuit wiring, copy-paste, and blueprint tools keep working. Destroy any stale custom window, build the replacement frame on `player.gui.screen`, and assign `player.opened = frame` so `Escape` and `E` close it natively.
-- **Attaching a relative GUI:** When an entity should keep a vanilla window (such as a train stop in Stargate station mode), open the vanilla entity and attach a frame to `player.gui.relative` with an `anchor` (`gui = defines.relative_gui_type.train_stop_gui`, `position = defines.relative_gui_position.right`, `name = STATION`). Look up the window across both `player.gui.screen` and `player.gui.relative` when refreshing or closing (`stargate/scripts/gui.lua`).
+- **Attaching a relative GUI:** When an entity should keep a vanilla window, open the vanilla entity and attach a frame to `player.gui.relative` with an `anchor` (for a train stop: `gui = defines.relative_gui_type.train_stop_gui`, `position = defines.relative_gui_position.right`, `name = <stop prototype>`). Look up the window across both `player.gui.screen` and `player.gui.relative` when refreshing or closing. Stargate station mode used this pattern until 0.1.0. It now opens only its own window, because trains never stop at the hidden station (`stargate/scripts/gui.lua`).
 
 ## Layout, Controls, and Styling
 

@@ -247,9 +247,11 @@ local function part(name, options)
   return util.sprite_load(gate_sprites .. name, options)
 end
 
+-- Status lamp tints: cyan ready, red alarm, and yellow while the gate starts up.
+local LAMP_TINTS = {cyan = {47, 210, 255}, red = {255, 42, 26}, yellow = {255, 196, 32}}
 local function lamps(name, alarm)
   return part(name, {blend_mode = "additive", draw_as_glow = true,
-    tint = alarm and {255, 42, 26} or {47, 210, 255}})
+    tint = LAMP_TINTS[alarm == true and "red" or alarm or "cyan"]})
 end
 
 local function companion(name, render_layer, picture)
@@ -290,10 +292,26 @@ local function companion(name, render_layer, picture)
         entity.pictures[#entity.pictures + 1] = {layers = layers}
       end
     end
+    -- Unlit (no power reaches the gate): the base sheets alone, whose lenses are already dark and
+    -- matte, as variations 13 to 16, one per layout, after the twelve above.
+    for _, layout in ipairs({{"main"}, {"main-single"}, {"main-double", "chevrons-right"}, {"main-double", "chevrons-left"}}) do
+      local layers = {part(layout[1])}
+      if layout[2] then layers[2] = part(layout[2]) end
+      entity.pictures[#entity.pictures + 1] = {layers = layers}
+    end
+    -- Starting up (discharge and veil formation): yellow lamps, as variations 17 to 20, one per layout.
+    for _, layout in ipairs({{"main"}, {"main-single"}, {"main-double", "chevrons-right"}, {"main-double", "chevrons-left"}}) do
+      local suffix = layout[1]:sub(5)
+      local layers = {part(layout[1]), lamps("glow-lights" .. suffix, "yellow"),
+        part("glow-locks" .. suffix, {blend_mode = "additive", draw_as_glow = true})}
+      if layout[2] then layers[#layers + 1] = part(layout[2]) end
+      entity.pictures[#entity.pictures + 1] = {layers = layers}
+    end
   elseif picture == "top" then
     local locks = part("glow-locks-high", {blend_mode = "additive", draw_as_glow = true})
     entity.pictures = {{layers = {part("top"), lamps("glow-lights-high", false), locks}},
-      {layers = {part("top"), lamps("glow-lights-high", true), locks}}, {layers = {part("top-frozen")}}}
+      {layers = {part("top"), lamps("glow-lights-high", true), locks}}, {layers = {part("top-frozen")}},
+      {layers = {part("top")}}, {layers = {part("top"), lamps("glow-lights-high", "yellow"), locks}}}
   else
     -- Phase variations all reuse the same sheets. The first loop frame follows the opening.
     local speed = VEIL_FRAMES / VEIL_TICKS
@@ -471,7 +489,7 @@ data:extend({
     -- The gate's power, in joules and watts (docs/power.md): the store, which must be full to
     -- open; the open portal's upkeep; the most a closed gate charges at, and the most an open one
     -- refills at beyond its upkeep (each plus the leak).
-    data = {capacity = 10e9, upkeep = 1e9, charge_rate = 1e9, refill = 200e6, discharge_ticks = 120}
+    data = {capacity = 10e9, upkeep = 1e9, charge_rate = 1e9, refill = 200e6, discharge_ticks = 60}
   }
 })
 

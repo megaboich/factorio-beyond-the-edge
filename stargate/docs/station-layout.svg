@@ -1,0 +1,234 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="860" viewBox="0 0 1180 860" role="img" aria-labelledby="t d">
+  <title id="t">Stargate station gate layout with hidden companions</title>
+  <desc id="d">Top-down blueprint of a right-hand double-track station gate: footprint, ring plane, visible and hidden rails, the hidden train stop, entry and exit signals, the entry control combinator, the portal zone, barriers, and the capture edge.</desc>
+  <defs>
+  <style>
+    .t { font-family: "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace; fill: #d6ecff; }
+    .title { font-size: 20px; font-weight: 700; }
+    .sub { font-size: 12.5px; fill: #8fb4d8; }
+    .lbl { font-size: 12.5px; font-weight: 700; }
+    .note { font-size: 11.5px; fill: #8fb4d8; }
+    .sm { font-size: 10.5px; fill: #8fb4d8; }
+  </style>
+    <marker id="a-ink" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#d6ecff"/></marker>
+    <marker id="a-cyan" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5fd3ff"/></marker>
+    <marker id="a-dep" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#60dc60"/></marker>
+    <marker id="a-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ffb030"/></marker>
+    <marker id="a-dim" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8fb4d8"/></marker>
+    <marker id="a-hid" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#b48cff"/></marker>
+    <marker id="a-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ff6a5a"/></marker>
+  </defs>
+  <rect width="1180" height="860" fill="#0d2847"/>
+  <line x1="0.0" y1="0.0" x2="0.0" y2="860.0" stroke="#1d4673" stroke-width="1"/>
+  <line x1="20.0" y1="0.0" x2="20.0" y2="860.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="40.0" y1="0.0" x2="40.0" y2="860.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="60.0" y1="0.0" x2="60.0" y2="860.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="80.0" y1="0.0" x2="80.0" y2="860.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="100.0" y1="0.0" x2="100.0" y2="860.0" stroke="#1d4673" stroke-width="1"/>
+  <line x1="120.0" y1="0.0" x2="120.0" y2="860.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="140.0" y1="0.0" x2="140.0" y2="860.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="160.0" y1="0.0" x2="160.0" y2="860.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="180.0" y1="0.0" x2="180.0" y2="860.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="200.0" y1="0.0" x2="200.0" y2="860.0" stroke="#1d4673" stroke-width="1"/>
+  <line x1="220.0" y1="0.0" x2="220.0" y2="860.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="240.0" y1="0.0" x2="240.0" y2="860.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="260.0" y1="0.0" x2="260.0" y2="860.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="280.0" y1="0.0" x2="280.0" y2="860.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="300.0" y1="0.0" x2="300.0" y2="860.0" stroke="#1d4673" stroke-width="1"/>
+  <line x1="320.0" y1="0.0" x2="320.0" y2="860.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="340.0" y1="0.0" x2="340.0" y2="860.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="360.0" y1="0.0" x2="360.0" y2="860.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="380.0" y1="0.0" x2="380.0" y2="860.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="400.0" y1="0.0" x2="400.0" y2="860.0" stroke="#1d4673" stroke-width="1"/>
+  <line x1="420.0" y1="0.0" x2="420.0" y2="860.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="440.0" y1="0.0" x2="440.0" y2="860.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="460.0" y1="0.0" x2="460.0" y2="860.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="480.0" y1="0.0" x2="480.0" y2="860.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="500.0" y1="0.0" x2="500.0" y2="860.0" stroke="#1d4673" stroke-width="1"/>
+  <line x1="520.0" y1="0.0" x2="520.0" y2="860.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="540.0" y1="0.0" x2="540.0" y2="860.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="560.0" y1="0.0" x2="560.0" y2="860.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="580.0" y1="0.0" x2="580.0" y2="860.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="600.0" y1="0.0" x2="600.0" y2="860.0" stroke="#1d4673" stroke-width="1"/>
+  <line x1="620.0" y1="0.0" x2="620.0" y2="860.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="640.0" y1="0.0" x2="640.0" y2="860.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="660.0" y1="0.0" x2="660.0" y2="860.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="680.0" y1="0.0" x2="680.0" y2="860.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="700.0" y1="0.0" x2="700.0" y2="860.0" stroke="#1d4673" stroke-width="1"/>
+  <line x1="720.0" y1="0.0" x2="720.0" y2="860.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="740.0" y1="0.0" x2="740.0" y2="860.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="760.0" y1="0.0" x2="760.0" y2="860.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="780.0" y1="0.0" x2="780.0" y2="860.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="800.0" y1="0.0" x2="800.0" y2="860.0" stroke="#1d4673" stroke-width="1"/>
+  <line x1="820.0" y1="0.0" x2="820.0" y2="860.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="840.0" y1="0.0" x2="840.0" y2="860.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="860.0" y1="0.0" x2="860.0" y2="860.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="880.0" y1="0.0" x2="880.0" y2="860.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="900.0" y1="0.0" x2="900.0" y2="860.0" stroke="#1d4673" stroke-width="1"/>
+  <line x1="920.0" y1="0.0" x2="920.0" y2="860.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="940.0" y1="0.0" x2="940.0" y2="860.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="960.0" y1="0.0" x2="960.0" y2="860.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="980.0" y1="0.0" x2="980.0" y2="860.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="1000.0" y1="0.0" x2="1000.0" y2="860.0" stroke="#1d4673" stroke-width="1"/>
+  <line x1="1020.0" y1="0.0" x2="1020.0" y2="860.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="1040.0" y1="0.0" x2="1040.0" y2="860.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="1060.0" y1="0.0" x2="1060.0" y2="860.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="1080.0" y1="0.0" x2="1080.0" y2="860.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="1100.0" y1="0.0" x2="1100.0" y2="860.0" stroke="#1d4673" stroke-width="1"/>
+  <line x1="1120.0" y1="0.0" x2="1120.0" y2="860.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="1140.0" y1="0.0" x2="1140.0" y2="860.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="1160.0" y1="0.0" x2="1160.0" y2="860.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="1180.0" y1="0.0" x2="1180.0" y2="860.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="0.0" y1="0.0" x2="1180.0" y2="0.0" stroke="#1d4673" stroke-width="1"/>
+  <line x1="0.0" y1="20.0" x2="1180.0" y2="20.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="0.0" y1="40.0" x2="1180.0" y2="40.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="0.0" y1="60.0" x2="1180.0" y2="60.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="0.0" y1="80.0" x2="1180.0" y2="80.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="0.0" y1="100.0" x2="1180.0" y2="100.0" stroke="#1d4673" stroke-width="1"/>
+  <line x1="0.0" y1="120.0" x2="1180.0" y2="120.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="0.0" y1="140.0" x2="1180.0" y2="140.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="0.0" y1="160.0" x2="1180.0" y2="160.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="0.0" y1="180.0" x2="1180.0" y2="180.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="0.0" y1="200.0" x2="1180.0" y2="200.0" stroke="#1d4673" stroke-width="1"/>
+  <line x1="0.0" y1="220.0" x2="1180.0" y2="220.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="0.0" y1="240.0" x2="1180.0" y2="240.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="0.0" y1="260.0" x2="1180.0" y2="260.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="0.0" y1="280.0" x2="1180.0" y2="280.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="0.0" y1="300.0" x2="1180.0" y2="300.0" stroke="#1d4673" stroke-width="1"/>
+  <line x1="0.0" y1="320.0" x2="1180.0" y2="320.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="0.0" y1="340.0" x2="1180.0" y2="340.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="0.0" y1="360.0" x2="1180.0" y2="360.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="0.0" y1="380.0" x2="1180.0" y2="380.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="0.0" y1="400.0" x2="1180.0" y2="400.0" stroke="#1d4673" stroke-width="1"/>
+  <line x1="0.0" y1="420.0" x2="1180.0" y2="420.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="0.0" y1="440.0" x2="1180.0" y2="440.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="0.0" y1="460.0" x2="1180.0" y2="460.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="0.0" y1="480.0" x2="1180.0" y2="480.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="0.0" y1="500.0" x2="1180.0" y2="500.0" stroke="#1d4673" stroke-width="1"/>
+  <line x1="0.0" y1="520.0" x2="1180.0" y2="520.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="0.0" y1="540.0" x2="1180.0" y2="540.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="0.0" y1="560.0" x2="1180.0" y2="560.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="0.0" y1="580.0" x2="1180.0" y2="580.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="0.0" y1="600.0" x2="1180.0" y2="600.0" stroke="#1d4673" stroke-width="1"/>
+  <line x1="0.0" y1="620.0" x2="1180.0" y2="620.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="0.0" y1="640.0" x2="1180.0" y2="640.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="0.0" y1="660.0" x2="1180.0" y2="660.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="0.0" y1="680.0" x2="1180.0" y2="680.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="0.0" y1="700.0" x2="1180.0" y2="700.0" stroke="#1d4673" stroke-width="1"/>
+  <line x1="0.0" y1="720.0" x2="1180.0" y2="720.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="0.0" y1="740.0" x2="1180.0" y2="740.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="0.0" y1="760.0" x2="1180.0" y2="760.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="0.0" y1="780.0" x2="1180.0" y2="780.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="0.0" y1="800.0" x2="1180.0" y2="800.0" stroke="#1d4673" stroke-width="1"/>
+  <line x1="0.0" y1="820.0" x2="1180.0" y2="820.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="0.0" y1="840.0" x2="1180.0" y2="840.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="0.0" y1="860.0" x2="1180.0" y2="860.0" stroke="#16385f" stroke-width="1"/>
+  <text class="t title" x="30.0" y="40.0" text-anchor="start">Station gate, right-hand double track (top-down, north up)</text>
+  <text class="t sub" x="30.0" y="62.0" text-anchor="start">Tile offsets from the gate's centre (entity.position + (1, 1)); one grid cell is half a tile. Source: scripts/railway.lua, scripts/gate.lua.</text>
+  <rect x="352.0" y="122.0" width="476.0" height="476.0" rx="0" fill="none" stroke="#d6ecff" stroke-width="2.5"/>
+  <rect x="352.0" y="122.0" width="136.0" height="476.0" rx="0" fill="#8fb4d8" stroke="#8fb4d8" stroke-width="1" stroke-dasharray="5 4" fill-opacity="0.08"/>
+  <rect x="692.0" y="122.0" width="136.0" height="476.0" rx="0" fill="#8fb4d8" stroke="#8fb4d8" stroke-width="1" stroke-dasharray="5 4" fill-opacity="0.08"/>
+  <line x1="352.0" y1="428.0" x2="828.0" y2="428.0" stroke="#5fd3ff" stroke-width="3"/>
+  <rect x="488.0" y="394.0" width="204.0" height="85.0" rx="0" fill="#5fd3ff" stroke="#5fd3ff" stroke-width="1.2" stroke-dasharray="6 4" fill-opacity="0.12"/>
+  <line x1="322.0" y1="598.0" x2="858.0" y2="598.0" stroke="#ff6a5a" stroke-width="2" stroke-dasharray="8 5"/>
+  <line x1="632.5" y1="394.0" x2="632.5" y2="598.0" stroke="#d6ecff" stroke-width="2"/>
+  <line x1="632.5" y1="122.0" x2="632.5" y2="394.0" stroke="#b48cff" stroke-width="2" stroke-dasharray="6 4"/>
+  <line x1="683.5" y1="394.0" x2="683.5" y2="598.0" stroke="#d6ecff" stroke-width="2"/>
+  <line x1="683.5" y1="122.0" x2="683.5" y2="394.0" stroke="#b48cff" stroke-width="2" stroke-dasharray="6 4"/>
+  <line x1="632.5" y1="598.0" x2="632.5" y2="717.0" stroke="#8fb4d8" stroke-width="1.5"/>
+  <line x1="683.5" y1="598.0" x2="683.5" y2="717.0" stroke="#8fb4d8" stroke-width="1.5"/>
+  <line x1="496.5" y1="394.0" x2="496.5" y2="598.0" stroke="#d6ecff" stroke-width="2"/>
+  <line x1="496.5" y1="122.0" x2="496.5" y2="394.0" stroke="#b48cff" stroke-width="2" stroke-dasharray="6 4"/>
+  <line x1="547.5" y1="394.0" x2="547.5" y2="598.0" stroke="#d6ecff" stroke-width="2"/>
+  <line x1="547.5" y1="122.0" x2="547.5" y2="394.0" stroke="#b48cff" stroke-width="2" stroke-dasharray="6 4"/>
+  <line x1="496.5" y1="598.0" x2="496.5" y2="717.0" stroke="#8fb4d8" stroke-width="1.5"/>
+  <line x1="547.5" y1="598.0" x2="547.5" y2="717.0" stroke="#8fb4d8" stroke-width="1.5"/>
+  <line x1="658.0" y1="710.2" x2="658.0" y2="190.0" stroke="#60dc60" stroke-width="3" marker-end="url(#a-dep)"/>
+  <line x1="522.0" y1="190.0" x2="522.0" y2="710.2" stroke="#ffb030" stroke-width="3" marker-end="url(#a-arr)"/>
+  <rect x="717.0" y="147.0" width="18.0" height="18.0" rx="0" fill="#0d2847" stroke="#b48cff" stroke-width="2"/>
+  <text class="t lbl" x="726.0" y="160.0" text-anchor="middle" style="fill:#b48cff">S</text>
+  <line x1="504.0" y1="190.0" x2="540.0" y2="190.0" stroke="#ffb030" stroke-width="2"/>
+  <circle cx="709.0" cy="581.0" r="8" fill="#0d2847" stroke="#60dc60" stroke-width="2.2"/>
+  <rect x="721.0" y="575.0" width="12.0" height="12.0" rx="0" fill="#0d2847" stroke="#b48cff" stroke-width="1.6"/>
+  <circle cx="471.0" cy="581.0" r="8" fill="#0d2847" stroke="#b48cff" stroke-width="2.2"/>
+  <circle cx="590.0" cy="492.6" r="5" fill="#5fd3ff" stroke="#5fd3ff" stroke-width="1"/>
+  <polyline points="726.0,156.0 836.0,116.0" fill="none" stroke="#b48cff" stroke-width="1.2"/>
+  <circle cx="726.0" cy="156.0" r="3" fill="#b48cff" stroke="#b48cff" stroke-width="1"/>
+  <text class="t lbl" x="850.0" y="120.0" text-anchor="start" style="fill:#b48cff">Hidden train stop (bte-stargate-station)</text>
+  <text class="t note" x="850.0" y="136.0" text-anchor="start">Named after the gate. Trains drive towards it</text>
+  <text class="t note" x="850.0" y="151.0" text-anchor="start">but never stop: they are captured at the edge.</text>
+  <text class="t note" x="850.0" y="166.0" text-anchor="start">Its window is never shown.</text>
+  <polyline points="658.0,258.0 836.0,196.0" fill="none" stroke="#b48cff" stroke-width="1.2"/>
+  <circle cx="658.0" cy="258.0" r="3" fill="#b48cff" stroke="#b48cff" stroke-width="1"/>
+  <text class="t lbl" x="850.0" y="200.0" text-anchor="start" style="fill:#b48cff">Hidden rails (bte-stargate-rail-hidden)</text>
+  <text class="t note" x="850.0" y="216.0" text-anchor="start">Four pieces behind the ring to the north edge.</text>
+  <text class="t note" x="850.0" y="231.0" text-anchor="start">Room for a carriage to pass behind the veil</text>
+  <text class="t note" x="850.0" y="246.0" text-anchor="start">and braking distance for the stop.</text>
+  <polyline points="828.0,428.0 836.0,281.0" fill="none" stroke="#5fd3ff" stroke-width="1.2"/>
+  <circle cx="828.0" cy="428.0" r="3" fill="#5fd3ff" stroke="#5fd3ff" stroke-width="1"/>
+  <text class="t lbl" x="850.0" y="285.0" text-anchor="start" style="fill:#5fd3ff">Ring plane (y +2)</text>
+  <text class="t note" x="850.0" y="301.0" text-anchor="start">A carriage is taken once its rear passes it.</text>
+  <polyline points="692.0,434.8 836.0,336.0" fill="none" stroke="#5fd3ff" stroke-width="1.2"/>
+  <circle cx="692.0" cy="434.8" r="3" fill="#5fd3ff" stroke="#5fd3ff" stroke-width="1"/>
+  <text class="t lbl" x="850.0" y="340.0" text-anchor="start" style="fill:#5fd3ff">Portal zone (|dx| &lt;= 3, y +1 to +3.5)</text>
+  <text class="t note" x="850.0" y="356.0" text-anchor="start">Characters, vehicles, and units jump here.</text>
+  <polyline points="658.0,496.0 836.0,391.0" fill="none" stroke="#60dc60" stroke-width="1.2"/>
+  <circle cx="658.0" cy="496.0" r="3" fill="#60dc60" stroke="#60dc60" stroke-width="1"/>
+  <text class="t lbl" x="850.0" y="395.0" text-anchor="start" style="fill:#60dc60">Departure lane (x +2, northbound)</text>
+  <text class="t note" x="850.0" y="411.0" text-anchor="start">Visible rails from the south edge to the ring.</text>
+  <polyline points="732.8,581.0 836.0,446.0" fill="none" stroke="#60dc60" stroke-width="1.2"/>
+  <circle cx="732.8" cy="581.0" r="3" fill="#60dc60" stroke="#60dc60" stroke-width="1"/>
+  <text class="t lbl" x="850.0" y="450.0" text-anchor="start" style="fill:#60dc60">Entry signal + control combinator</text>
+  <text class="t note" x="850.0" y="466.0" text-anchor="start">Red until Railway.check finds the gate open,</text>
+  <text class="t note" x="850.0" y="481.0" text-anchor="start">the partner free, and the partner's exit</text>
+  <text class="t note" x="850.0" y="496.0" text-anchor="start">block clear. Linked by a script wire.</text>
+  <polyline points="848.4,598.0 836.0,531.0" fill="none" stroke="#ff6a5a" stroke-width="1.2"/>
+  <circle cx="848.4" cy="598.0" r="3" fill="#ff6a5a" stroke="#ff6a5a" stroke-width="1"/>
+  <text class="t lbl" x="850.0" y="535.0" text-anchor="start" style="fill:#ff6a5a">Capture edge (EDGE = y +7)</text>
+  <text class="t note" x="850.0" y="551.0" text-anchor="start">A train is taken when its front crosses it.</text>
+  <polyline points="420.0,292.0 328.0,116.0" fill="none" stroke="#8fb4d8" stroke-width="1.2"/>
+  <circle cx="420.0" cy="292.0" r="3" fill="#8fb4d8" stroke="#8fb4d8" stroke-width="1"/>
+  <text class="t lbl" x="320.0" y="120.0" text-anchor="end" style="fill:#8fb4d8">Side machinery (barrier blocks)</text>
+  <text class="t note" x="320.0" y="136.0" text-anchor="end">Capacitors, towers, and cabinets beyond</text>
+  <text class="t note" x="320.0" y="151.0" text-anchor="end">|x| = 3. Only these block travellers.</text>
+  <polyline points="522.0,190.0 328.0,196.0" fill="none" stroke="#ffb030" stroke-width="1.2"/>
+  <circle cx="522.0" cy="190.0" r="3" fill="#ffb030" stroke="#ffb030" stroke-width="1"/>
+  <text class="t lbl" x="320.0" y="200.0" text-anchor="end" style="fill:#ffb030">Arrival pocket end (y -5)</text>
+  <text class="t note" x="320.0" y="216.0" text-anchor="end">Arriving carriages are created behind</text>
+  <text class="t note" x="320.0" y="231.0" text-anchor="end">the veil and roll out southbound.</text>
+  <polyline points="590.0,492.6 328.0,281.0" fill="none" stroke="#5fd3ff" stroke-width="1.2"/>
+  <circle cx="590.0" cy="492.6" r="3" fill="#5fd3ff" stroke="#5fd3ff" stroke-width="1"/>
+  <text class="t lbl" x="320.0" y="285.0" text-anchor="end" style="fill:#5fd3ff">Arrival spot (y +3.9)</text>
+  <text class="t note" x="320.0" y="301.0" text-anchor="end">Travellers on foot appear here</text>
+  <text class="t note" x="320.0" y="316.0" text-anchor="end">and walk 5 tiles south.</text>
+  <polyline points="522.0,666.0 328.0,356.0" fill="none" stroke="#ffb030" stroke-width="1.2"/>
+  <circle cx="522.0" cy="666.0" r="3" fill="#ffb030" stroke="#ffb030" stroke-width="1"/>
+  <text class="t lbl" x="320.0" y="360.0" text-anchor="end" style="fill:#ffb030">Arrival lane (x -2, southbound)</text>
+  <polyline points="471.0,581.0 328.0,406.0" fill="none" stroke="#b48cff" stroke-width="1.2"/>
+  <circle cx="471.0" cy="581.0" r="3" fill="#b48cff" stroke="#b48cff" stroke-width="1"/>
+  <text class="t lbl" x="320.0" y="410.0" text-anchor="end" style="fill:#b48cff">Exit signal (hidden, faces north)</text>
+  <text class="t note" x="320.0" y="426.0" text-anchor="end">Reports whether the block beyond</text>
+  <text class="t note" x="320.0" y="441.0" text-anchor="end">this gate's exit is clear. The partner's</text>
+  <text class="t note" x="320.0" y="456.0" text-anchor="end">entry signal reads it.</text>
+  <polyline points="420.0,564.0 328.0,491.0" fill="none" stroke="#8fb4d8" stroke-width="1.2"/>
+  <circle cx="420.0" cy="564.0" r="3" fill="#8fb4d8" stroke="#8fb4d8" stroke-width="1"/>
+  <text class="t lbl" x="320.0" y="495.0" text-anchor="end" style="fill:#8fb4d8">Capacitor bank (bte-stargate-capacitor)</text>
+  <text class="t note" x="320.0" y="511.0" text-anchor="end">Footprint-wide hidden electric interface;</text>
+  <text class="t note" x="320.0" y="526.0" text-anchor="end">draws up to 1.25 GW.</text>
+  <line x1="352.0" y1="761.2" x2="828.0" y2="761.2" stroke="#8fb4d8" stroke-width="1" marker-end="url(#a-dim)"/>
+  <line x1="828.0" y1="761.2" x2="352.0" y2="761.2" stroke="#8fb4d8" stroke-width="1" marker-end="url(#a-dim)"/>
+  <text class="t sm" x="590.0" y="755.2" text-anchor="middle">14 tiles: 4 side, 2 rail, 2 median, 2 rail, 4 side</text>
+  <rect x="30.0" y="780.0" width="14.0" height="14.0" rx="0" fill="#d6ecff" stroke="#d6ecff" stroke-width="1"/>
+  <text class="t note" x="50.0" y="791.0" text-anchor="start">visible rail</text>
+  <rect x="190.0" y="780.0" width="14.0" height="14.0" rx="0" fill="#b48cff" stroke="#b48cff" stroke-width="1"/>
+  <text class="t note" x="210.0" y="791.0" text-anchor="start">hidden entity</text>
+  <rect x="350.0" y="780.0" width="14.0" height="14.0" rx="0" fill="#60dc60" stroke="#60dc60" stroke-width="1"/>
+  <text class="t note" x="370.0" y="791.0" text-anchor="start">departure</text>
+  <rect x="510.0" y="780.0" width="14.0" height="14.0" rx="0" fill="#ffb030" stroke="#ffb030" stroke-width="1"/>
+  <text class="t note" x="530.0" y="791.0" text-anchor="start">arrival</text>
+  <rect x="670.0" y="780.0" width="14.0" height="14.0" rx="0" fill="#5fd3ff" stroke="#5fd3ff" stroke-width="1"/>
+  <text class="t note" x="690.0" y="791.0" text-anchor="start">portal</text>
+  <rect x="830.0" y="780.0" width="14.0" height="14.0" rx="0" fill="#ff6a5a" stroke="#ff6a5a" stroke-width="1"/>
+  <text class="t note" x="850.0" y="791.0" text-anchor="start">capture edge</text>
+  <text class="t note" x="30.0" y="830.0" text-anchor="start">The single-track layout uses one central lane (x 0) for both directions: the station at x +2, the entry signal at x +1.5, the exit signal at x -1.5.</text>
+</svg>

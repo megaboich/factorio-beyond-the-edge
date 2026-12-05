@@ -1,0 +1,145 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="420" viewBox="0 0 1100 420" role="img" aria-labelledby="t d">
+  <title id="t">A character's jump through a Stargate as a timeline</title>
+  <desc id="d">Timeline of a character's jump: portal scan, 128-tick departure cutscene in limbo, 64-tick arrival cutscene, then a 5-tile walk south out of the partner gate.</desc>
+  <defs>
+  <style>
+    .t { font-family: "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace; fill: #d6ecff; }
+    .title { font-size: 20px; font-weight: 700; }
+    .sub { font-size: 12.5px; fill: #8fb4d8; }
+    .lbl { font-size: 12.5px; font-weight: 700; }
+    .note { font-size: 11.5px; fill: #8fb4d8; }
+    .sm { font-size: 10.5px; fill: #8fb4d8; }
+  </style>
+    <marker id="a-ink" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#d6ecff"/></marker>
+    <marker id="a-cyan" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5fd3ff"/></marker>
+    <marker id="a-dep" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#60dc60"/></marker>
+    <marker id="a-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ffb030"/></marker>
+    <marker id="a-dim" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8fb4d8"/></marker>
+    <marker id="a-hid" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#b48cff"/></marker>
+    <marker id="a-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ff6a5a"/></marker>
+  </defs>
+  <rect width="1100" height="420" fill="#0d2847"/>
+  <line x1="0.0" y1="0.0" x2="0.0" y2="420.0" stroke="#1d4673" stroke-width="1"/>
+  <line x1="20.0" y1="0.0" x2="20.0" y2="420.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="40.0" y1="0.0" x2="40.0" y2="420.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="60.0" y1="0.0" x2="60.0" y2="420.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="80.0" y1="0.0" x2="80.0" y2="420.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="100.0" y1="0.0" x2="100.0" y2="420.0" stroke="#1d4673" stroke-width="1"/>
+  <line x1="120.0" y1="0.0" x2="120.0" y2="420.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="140.0" y1="0.0" x2="140.0" y2="420.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="160.0" y1="0.0" x2="160.0" y2="420.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="180.0" y1="0.0" x2="180.0" y2="420.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="200.0" y1="0.0" x2="200.0" y2="420.0" stroke="#1d4673" stroke-width="1"/>
+  <line x1="220.0" y1="0.0" x2="220.0" y2="420.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="240.0" y1="0.0" x2="240.0" y2="420.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="260.0" y1="0.0" x2="260.0" y2="420.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="280.0" y1="0.0" x2="280.0" y2="420.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="300.0" y1="0.0" x2="300.0" y2="420.0" stroke="#1d4673" stroke-width="1"/>
+  <line x1="320.0" y1="0.0" x2="320.0" y2="420.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="340.0" y1="0.0" x2="340.0" y2="420.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="360.0" y1="0.0" x2="360.0" y2="420.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="380.0" y1="0.0" x2="380.0" y2="420.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="400.0" y1="0.0" x2="400.0" y2="420.0" stroke="#1d4673" stroke-width="1"/>
+  <line x1="420.0" y1="0.0" x2="420.0" y2="420.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="440.0" y1="0.0" x2="440.0" y2="420.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="460.0" y1="0.0" x2="460.0" y2="420.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="480.0" y1="0.0" x2="480.0" y2="420.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="500.0" y1="0.0" x2="500.0" y2="420.0" stroke="#1d4673" stroke-width="1"/>
+  <line x1="520.0" y1="0.0" x2="520.0" y2="420.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="540.0" y1="0.0" x2="540.0" y2="420.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="560.0" y1="0.0" x2="560.0" y2="420.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="580.0" y1="0.0" x2="580.0" y2="420.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="600.0" y1="0.0" x2="600.0" y2="420.0" stroke="#1d4673" stroke-width="1"/>
+  <line x1="620.0" y1="0.0" x2="620.0" y2="420.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="640.0" y1="0.0" x2="640.0" y2="420.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="660.0" y1="0.0" x2="660.0" y2="420.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="680.0" y1="0.0" x2="680.0" y2="420.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="700.0" y1="0.0" x2="700.0" y2="420.0" stroke="#1d4673" stroke-width="1"/>
+  <line x1="720.0" y1="0.0" x2="720.0" y2="420.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="740.0" y1="0.0" x2="740.0" y2="420.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="760.0" y1="0.0" x2="760.0" y2="420.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="780.0" y1="0.0" x2="780.0" y2="420.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="800.0" y1="0.0" x2="800.0" y2="420.0" stroke="#1d4673" stroke-width="1"/>
+  <line x1="820.0" y1="0.0" x2="820.0" y2="420.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="840.0" y1="0.0" x2="840.0" y2="420.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="860.0" y1="0.0" x2="860.0" y2="420.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="880.0" y1="0.0" x2="880.0" y2="420.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="900.0" y1="0.0" x2="900.0" y2="420.0" stroke="#1d4673" stroke-width="1"/>
+  <line x1="920.0" y1="0.0" x2="920.0" y2="420.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="940.0" y1="0.0" x2="940.0" y2="420.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="960.0" y1="0.0" x2="960.0" y2="420.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="980.0" y1="0.0" x2="980.0" y2="420.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="1000.0" y1="0.0" x2="1000.0" y2="420.0" stroke="#1d4673" stroke-width="1"/>
+  <line x1="1020.0" y1="0.0" x2="1020.0" y2="420.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="1040.0" y1="0.0" x2="1040.0" y2="420.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="1060.0" y1="0.0" x2="1060.0" y2="420.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="1080.0" y1="0.0" x2="1080.0" y2="420.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="1100.0" y1="0.0" x2="1100.0" y2="420.0" stroke="#1d4673" stroke-width="1"/>
+  <line x1="0.0" y1="0.0" x2="1100.0" y2="0.0" stroke="#1d4673" stroke-width="1"/>
+  <line x1="0.0" y1="20.0" x2="1100.0" y2="20.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="0.0" y1="40.0" x2="1100.0" y2="40.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="0.0" y1="60.0" x2="1100.0" y2="60.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="0.0" y1="80.0" x2="1100.0" y2="80.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="0.0" y1="100.0" x2="1100.0" y2="100.0" stroke="#1d4673" stroke-width="1"/>
+  <line x1="0.0" y1="120.0" x2="1100.0" y2="120.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="0.0" y1="140.0" x2="1100.0" y2="140.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="0.0" y1="160.0" x2="1100.0" y2="160.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="0.0" y1="180.0" x2="1100.0" y2="180.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="0.0" y1="200.0" x2="1100.0" y2="200.0" stroke="#1d4673" stroke-width="1"/>
+  <line x1="0.0" y1="220.0" x2="1100.0" y2="220.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="0.0" y1="240.0" x2="1100.0" y2="240.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="0.0" y1="260.0" x2="1100.0" y2="260.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="0.0" y1="280.0" x2="1100.0" y2="280.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="0.0" y1="300.0" x2="1100.0" y2="300.0" stroke="#1d4673" stroke-width="1"/>
+  <line x1="0.0" y1="320.0" x2="1100.0" y2="320.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="0.0" y1="340.0" x2="1100.0" y2="340.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="0.0" y1="360.0" x2="1100.0" y2="360.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="0.0" y1="380.0" x2="1100.0" y2="380.0" stroke="#16385f" stroke-width="1"/>
+  <line x1="0.0" y1="400.0" x2="1100.0" y2="400.0" stroke="#1d4673" stroke-width="1"/>
+  <line x1="0.0" y1="420.0" x2="1100.0" y2="420.0" stroke="#16385f" stroke-width="1"/>
+  <text class="t title" x="30.0" y="40.0" text-anchor="start">A character's jump (timeline in ticks)</text>
+  <text class="t sub" x="30.0" y="62.0" text-anchor="start">Source: scripts/transfer.lua and scripts/gate.lua. 60 ticks = 1 s.</text>
+  <text class="t lbl" x="106.0" y="125.0" text-anchor="end">Origin</text>
+  <line x1="120.0" y1="120.0" x2="1080.0" y2="120.0" stroke="#1d4673" stroke-width="1"/>
+  <text class="t lbl" x="106.0" y="195.0" text-anchor="end">Limbo</text>
+  <line x1="120.0" y1="190.0" x2="1080.0" y2="190.0" stroke="#1d4673" stroke-width="1"/>
+  <text class="t lbl" x="106.0" y="265.0" text-anchor="end">Partner</text>
+  <line x1="120.0" y1="260.0" x2="1080.0" y2="260.0" stroke="#1d4673" stroke-width="1"/>
+  <line x1="120.0" y1="95.0" x2="120.0" y2="300.0" stroke="#8fb4d8" stroke-width="0.6" stroke-dasharray="2 5"/>
+  <text class="t sm" x="120.0" y="320.0" text-anchor="middle">0</text>
+  <line x1="216.0" y1="95.0" x2="216.0" y2="300.0" stroke="#8fb4d8" stroke-width="0.6" stroke-dasharray="2 5"/>
+  <text class="t sm" x="216.0" y="320.0" text-anchor="middle">30</text>
+  <line x1="312.0" y1="95.0" x2="312.0" y2="300.0" stroke="#8fb4d8" stroke-width="0.6" stroke-dasharray="2 5"/>
+  <text class="t sm" x="312.0" y="320.0" text-anchor="middle">60</text>
+  <line x1="408.0" y1="95.0" x2="408.0" y2="300.0" stroke="#8fb4d8" stroke-width="0.6" stroke-dasharray="2 5"/>
+  <text class="t sm" x="408.0" y="320.0" text-anchor="middle">90</text>
+  <line x1="504.0" y1="95.0" x2="504.0" y2="300.0" stroke="#8fb4d8" stroke-width="0.6" stroke-dasharray="2 5"/>
+  <text class="t sm" x="504.0" y="320.0" text-anchor="middle">120</text>
+  <line x1="600.0" y1="95.0" x2="600.0" y2="300.0" stroke="#8fb4d8" stroke-width="0.6" stroke-dasharray="2 5"/>
+  <text class="t sm" x="600.0" y="320.0" text-anchor="middle">150</text>
+  <line x1="696.0" y1="95.0" x2="696.0" y2="300.0" stroke="#8fb4d8" stroke-width="0.6" stroke-dasharray="2 5"/>
+  <text class="t sm" x="696.0" y="320.0" text-anchor="middle">180</text>
+  <line x1="792.0" y1="95.0" x2="792.0" y2="300.0" stroke="#8fb4d8" stroke-width="0.6" stroke-dasharray="2 5"/>
+  <text class="t sm" x="792.0" y="320.0" text-anchor="middle">210</text>
+  <line x1="888.0" y1="95.0" x2="888.0" y2="300.0" stroke="#8fb4d8" stroke-width="0.6" stroke-dasharray="2 5"/>
+  <text class="t sm" x="888.0" y="320.0" text-anchor="middle">240</text>
+  <line x1="984.0" y1="95.0" x2="984.0" y2="300.0" stroke="#8fb4d8" stroke-width="0.6" stroke-dasharray="2 5"/>
+  <text class="t sm" x="984.0" y="320.0" text-anchor="middle">270</text>
+  <line x1="1080.0" y1="95.0" x2="1080.0" y2="300.0" stroke="#8fb4d8" stroke-width="0.6" stroke-dasharray="2 5"/>
+  <text class="t sm" x="1080.0" y="320.0" text-anchor="middle">300</text>
+  <line x1="120.0" y1="120.0" x2="120.0" y2="120.0" stroke="#5fd3ff" stroke-width="1.5"/>
+  <text class="t sm" x="120.0" y="150.0" text-anchor="start">scan every 3 ticks</text>
+  <rect x="120.0" y="176.0" width="409.6" height="28.0" rx="4" fill="#5fd3ff" stroke="#5fd3ff" stroke-width="1.5" fill-opacity="0.18"/>
+  <text class="t lbl" x="128.0" y="195.0" text-anchor="start" style="fill:#5fd3ff">Departure: 128 ticks</text>
+  <text class="t sm" x="128.0" y="220.0" text-anchor="start">camera held on the origin gate; passage ripple plays</text>
+  <rect x="529.6" y="246.0" width="204.8" height="28.0" rx="4" fill="#ffb030" stroke="#ffb030" stroke-width="1.5" fill-opacity="0.18"/>
+  <text class="t lbl" x="537.6" y="265.0" text-anchor="start" style="fill:#ffb030">Arrival: 64</text>
+  <text class="t sm" x="537.6" y="290.0" text-anchor="start">camera on partner; shimmer</text>
+  <rect x="734.4" y="246.0" width="320.0" height="28.0" rx="4" fill="#60dc60" stroke="#60dc60" stroke-width="1.5" fill-opacity="0.18"/>
+  <text class="t lbl" x="742.4" y="265.0" text-anchor="start" style="fill:#60dc60">Walk 5 tiles south</text>
+  <text class="t sm" x="742.4" y="290.0" text-anchor="start">under a tracking cutscene (gives up after 150)</text>
+  <circle cx="539.2" cy="240.0" r="4" fill="#d6ecff" stroke="#d6ecff" stroke-width="1.5"/>
+  <text class="t sm" x="552.0" y="236.0" text-anchor="start">arrival sound +3 ticks</text>
+  <text class="t note" x="30.0" y="368.0" text-anchor="start">Vehicles take the same path with their crew. Units are cloned into limbo instead of</text>
+  <text class="t note" x="30.0" y="383.0" text-anchor="start">teleported. Cancelling the cutscene finishes the transit at once.</text>
+</svg>

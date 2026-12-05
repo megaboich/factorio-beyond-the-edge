@@ -18,6 +18,18 @@ SHARE = {supply = 400e6, load = 300e6, gates = 3}
 SHARE_TICKS = 900
 -- The factory beside the direct-mode gates.
 DIRECT_LOAD = 300e6
+-- How long the factory is judged once direct gates are found short of power. The step that checks
+-- waits 90 ticks after the cut, and the shortage is found within 60, so the window always fits.
+-- The factory dips for about five ticks while the gates back off (seen: 0.91, 0.59, 0.73, 0.89,
+-- 0.94, then full), so it is judged by when it recovers and by the energy lost, not by an average
+-- that would depend on the window's length.
+DIRECT_JUDGE_TICKS = 30
+DIRECT_RECOVER_TICKS = 10
+-- At most this many ticks of the factory's full draw may be lost in the dip (about 0.94 seen).
+DIRECT_MAX_LOST_TICKS = 1.5
+
+-- How much longer than its ticks a step with a `ready` check may wait for it.
+STEP_GRACE_TICKS = 900
 
 local function surface()
   return game.surfaces.nauvis
@@ -140,6 +152,28 @@ local function red_bodies()
   local count = 0
   for _, body in pairs(game.surfaces.nauvis.find_entities_filtered({name = "bte-stargate-body"})) do
     if body.graphics_variation == 2 then
+      count = count + 1
+    end
+  end
+  return count
+end
+
+-- How many gate bodies stand unlit, with no power reaching them (graphics variations 13 to 16).
+local function dark_bodies()
+  local count = 0
+  for _, body in pairs(game.surfaces.nauvis.find_entities_filtered({name = "bte-stargate-body"})) do
+    if body.graphics_variation >= 13 and body.graphics_variation <= 16 then
+      count = count + 1
+    end
+  end
+  return count
+end
+
+-- How many gate bodies show yellow starting-up lamps (graphics variations 17 to 20).
+local function yellow_bodies()
+  local count = 0
+  for _, body in pairs(game.surfaces.nauvis.find_entities_filtered({name = "bte-stargate-body"})) do
+    if body.graphics_variation >= 17 then
       count = count + 1
     end
   end
@@ -502,7 +536,7 @@ local steps = {
     expect("gate cannot be mined", gates[1].prototype.mineable_properties.minable, false)
     expect("health fraction carries over", math.abs(gates[1].get_health_ratio() - 0.5) < 0.01, true)
     expect("progress bar removed", drawn("rectangle"), 0)
-    expect("the finished gate draws its status lights, red until charged", red_bodies(), 1)
+    expect("the finished gate off the grid stands unlit", dark_bodies() .. " dark, " .. red_bodies() .. " red", "1 dark, 0 red")
     gates[1].die()
     expect("a destroyed gate leaves no kit", ground_count("bte-stargate-construction-kit"), 0)
   end},
@@ -541,12 +575,15 @@ local steps = {
     storage.a, storage.b = a, b
     local names = remote.call("bte-stargate-test", "state", a.unit_number)
     expect("a new gate gets a name", type(names.name) == "string" and #names.name > 0, true)
+    local b_name = remote.call("bte-stargate-test", "state", b.unit_number).name
+    expect("it is named after its planet (" .. names.name .. ")", names.name:match("^Nauvis gate %d+$") ~= nil, true)
+    expect("gates on one planet get different numbers", b_name ~= names.name and b_name:match("^Nauvis gate %d+$") ~= nil, true)
     expect("an unpaired gate is disabled by script", a.disabled_by_script, true)
     local function barriers(gate, name)
       local c = {x = gate.position.x + 1, y = gate.position.y + 1}
       return #surface().find_entities_filtered({name = name, area = {{c.x - 7, c.y - 7}, {c.x + 7, c.y + 7}}})
     end
-    expect("an uncharged gate shows red lights", red_bodies(), 2)
+    expect("uncharged gates off the grid stand unlit", dark_bodies() .. " dark, " .. red_bodies() .. " red", "2 dark, 0 red")
     -- A's centre is (1, 1) and its ring's plane y 3. Only the machinery is blocked.
     expect("blocks cover the west and east machinery", barriers(a, "bte-stargate-side-block"), 2)
     expect("a block covers the control cabinet", barriers(a, "bte-stargate-cabinet-block"), 1)
@@ -591,11 +628,14 @@ local steps = {
     expect("the unpowered partner does not arc",
       surface().count_entities_filtered({type = "beam", area = {{14,-6},{28,10}}}), 0)
   end},
-  {71, function()
+  {41, function()
     local a = storage.a
     expect("a full bank must finish discharging before travel", remote.call("bte-stargate-test", "is_open", a.unit_number), false)
     local q = remote.call("bte-stargate-test", "charge", a.unit_number)
-    expect("the ignition cost is paid gradually", q > 0.4 and q < 0.9, true)
+    expect("the ignition cost is paid gradually (" .. q .. ")", q > 0.4 and q < 0.9, true)
+    expect("a discharging gate shows yellow lamps", yellow_bodies(), 1)
+  end},
+  {30, function()
     -- An enemy wandering through an unpaired gate must not unlock the player force's research.
     storage.stray_biter = surface().create_entity({name = "small-biter", position = {1, 3}, force = "enemy"})
   end},
@@ -612,6 +652,11 @@ local steps = {
       biter.destroy()
     end
     storage.pioneer = surface().create_entity({name = "character", position = {1, 3}, force = "player"})
+  end, ready = function()
+    -- The stray biter must be out of limbo before it is cleared away: one still in transit would
+    -- arrive later and be counted with the next case's biter.
+    local limbo = game.get_surface("bte-stargate-limbo")
+    return not limbo or limbo.count_entities_filtered({type = {"unit", "spider-unit"}}) == 0
   end},
 
   {100, function()
@@ -643,7 +688,8 @@ local steps = {
     expect("pair() succeeds once unlocked", remote.call("bte-stargate-test", "pair", a.unit_number, b.unit_number), true)
     expect("pairing is mutual", remote.call("bte-stargate-test", "state", b.unit_number).partner, a.unit_number)
     expect("a paired gate stays closed until charged", a.disabled_by_script, true)
-    expect("paired gates short of charge show red lights", red_bodies(), 2)
+    expect("a powered gate short of charge shows red lights, its partner off the grid stands unlit",
+      dark_bodies() .. " dark, " .. red_bodies() .. " red", "1 dark, 1 red")
     expect("each gate has a capacitor", #surface().find_entities_filtered({name = "bte-stargate-capacitor"}), 2)
   end},
 
@@ -721,14 +767,14 @@ local steps = {
     local a, b = storage.a, storage.b
     expect("re-enabling a precharged gate still delays transit", remote.call("bte-stargate-test", "is_open", a.unit_number), false)
     local charge = remote.call("bte-stargate-test", "charge", a.unit_number)
-    expect("precharged gate spends about one quarter of its ignition cost in half a second (" .. charge .. ")", charge > 0.74 and charge < 0.86, true)
+    expect("precharged gate spends about half its ignition cost in half a second (" .. charge .. ")", charge > 0.55 and charge < 0.75, true)
     -- A character stepping into the portal leaves the world, then arrives in front of B (y 4.9, just
     -- clear of its portal zone) and runs south five tiles.
     storage.traveller = surface().create_entity({name = "character", position = {1, 3}, force = "player"})
     expect("a character stands in the portal", storage.traveller ~= nil, true)
   end},
 
-  {160, function()
+  {100, function()
     expect("waiting traveller stays on the apron during formation", storage.traveller.surface.name, "nauvis")
     expect("forming veil plays before passage", drawn("bte-stargate-opening"), 1)
   end},
@@ -782,20 +828,45 @@ local steps = {
     end
   end},
 
-  {190, function()
+  {30, function()
     local car = storage.car
-    expect("the car arrives on the partner's surface", car.surface.name, "nauvis")
     local p = car.position
     -- B's ring is at y 3; the car's box (1 tile from its centre) arrives clear of the zone's front, 4.5.
     expect("the car arrives in front of the partner (" .. serpent.line(p) .. ")", math.abs(p.x - 21) < 2 and p.y > 5.4 and p.y < 12, true)
     expect("the car faces south", car.orientation, 0.5)
     expect("the car is active again", car.active, true)
     expect("the car keeps its fuel", car.get_item_count("coal"), 7)
+    storage.car_arrival = p.y
+  end, ready = function()
+    -- Checked on the tick the car comes out: the gate may still be opening when it is placed,
+    -- depending on the tick this part of the suite starts on.
+    return storage.car.surface.name == "nauvis" and storage.car.position.x > 10
+  end},
+
+  {1, function()
+    local stuck = {}
+    for _, e in pairs(game.get_surface("bte-stargate-limbo").find_entities_filtered({type = {"car", "unit", "spider-unit"}})) do
+      stuck[#stuck + 1] = e.name .. "@" .. serpent.line(e.position)
+    end
+    expect("limbo is empty (" .. table.concat(stuck, " ") .. ")", #stuck, 0)
     local near_b = {{15, 3}, {27, 16}}
     expect("the biter arrives in front of the partner", surface().count_entities_filtered({name = "small-biter", area = near_b}), 1)
     expect("the strafer arrives in front of the partner", surface().count_entities_filtered({name = "small-strafer-pentapod", area = near_b}), 1)
-    expect("limbo is empty", game.get_surface("bte-stargate-limbo").count_entities_filtered({type = {"car", "unit", "spider-unit"}}), 0)
-    storage.car_arrival = p.y
+    -- Units are not held after arriving, so left alone they can wander back into an open gate.
+    for _, unit in pairs(surface().find_entities_filtered({type = {"unit", "spider-unit"}})) do
+      unit.destroy()
+    end
+  end, ready = function()
+    -- Each enemy is frozen on the tick it stands in front of the partner: free, it could fight, die
+    -- (a strafer leaves wrigglers), or walk back into an open gate, depending on timing.
+    local near_b = {{15, 3}, {27, 16}}
+    storage.unit_arrived = storage.unit_arrived or {}
+    for _, unit in pairs(surface().find_entities_filtered({name = {"small-biter", "small-strafer-pentapod"}, area = near_b})) do
+      unit.disabled_by_script = true
+      storage.unit_arrived[unit.name] = true
+    end
+    return game.get_surface("bte-stargate-limbo").count_entities_filtered({type = {"car", "unit", "spider-unit"}}) == 0
+      and storage.unit_arrived["small-biter"] and storage.unit_arrived["small-strafer-pentapod"]
   end},
 
   {60, function()
@@ -838,7 +909,18 @@ local steps = {
     local goal = spider.autopilot_destinations[1]
     expect("the spidertron walks five tiles south (" .. serpent.line(goal) .. ")",
       goal ~= nil and math.abs(goal.y - spider.position.y) <= 5.01 and goal.y > spider.position.y + 3, true)
-    expect("an arrival is not sent straight back through its gate", remote.call("bte-stargate-test", "can_enter", spider), false)
+    -- The hold after arriving covers only that spidertron at that gate, for one second.
+    local c_id = storage.c.unit_number
+    local held = storage.c.surface.create_entity({name = "spidertron", position = {20, 20}, force = "player"})
+    remote.call("bte-stargate-test", "mark_arrived", held, c_id)
+    remote.call("bte-stargate-test", "mark_arrived", tank, c_id)
+    expect("an arriving spidertron is not sent straight back through its gate", remote.call("bte-stargate-test", "can_enter", held, c_id), false)
+    expect("it may enter another gate", remote.call("bte-stargate-test", "can_enter", held, storage.a.unit_number), true)
+    local other = storage.c.surface.create_entity({name = "spidertron", position = {30, 20}, force = "player"})
+    expect("another spidertron may enter that gate", remote.call("bte-stargate-test", "can_enter", other, c_id), true)
+    other.destroy()
+    expect("other vehicles are never held", remote.call("bte-stargate-test", "can_enter", tank, c_id), true)
+    storage.held_spider, storage.held_gate = held, c_id
     for _, entity in pairs({tank, spider, storage.driver, storage.passenger, storage.pilot}) do
       entity.destroy()
     end
@@ -950,7 +1032,7 @@ local steps = {
     local idle = s.create_entity({name = GATE, position = {24, 0}, force = "player", raise_built = true})
     remote.call("bte-stargate-test", "set_charge", idle.unit_number, 0.15e9)
     remote.call("bte-stargate-test", "set_enabled", idle.unit_number, false)
-    storage.direct = {gates = {a, b, ga}, idle = idle, source = source, gsource = gsource, load = load, fed = 0, n = 0}
+    storage.direct = {gates = {a, b, ga}, idle = idle, source = source, gsource = gsource, load = load, lost = 0, n = 0}
   end},
   {600, function()
     local direct = storage.direct
@@ -972,7 +1054,7 @@ local steps = {
     -- The factory and the gates' upkeep (about 66 MW with the test's figures) on 330 MW.
     direct.source.power_production, direct.source.electric_buffer_size = 330e6 / 60, 330e6 / 60
     direct.gsource.power_production, direct.gsource.electric_buffer_size = 10e6 / 60, 10e6 / 60
-    direct.cut = true
+    direct.cut, direct.cut_tick = true, game.tick
   end},
   {90, function()
     local direct = storage.direct
@@ -982,8 +1064,11 @@ local steps = {
       expect("its shortfall comes out of the store", bank.charge < 0.3e9 * 0.999, true)
     end
     expect("gates short of power rejoin the per-tick active set", remote.call("bte-stargate-test", "active_gates"), #direct.gates)
-    local fed = direct.fed / direct.n
-    expect("the factory keeps its power once the gates back off (" .. fed .. ")", fed > 0.98, true)
+    expect("the factory is judged over the whole window", direct.n, DIRECT_JUDGE_TICKS)
+    expect("the factory is fully fed again soon after the gates back off (short until +" .. tostring(direct.last_short) .. ")",
+      (direct.last_short or 0) < DIRECT_RECOVER_TICKS, true)
+    expect("the factory loses little while the gates back off (" .. direct.lost .. " ticks of its draw)",
+      direct.lost < DIRECT_MAX_LOST_TICKS, true)
     for _, gate in pairs(direct.gates) do
       gate.destroy()
     end
@@ -1268,8 +1353,10 @@ local steps = {
       .. tostring(arrived and #arrived.train.carriages) .. " remnants " .. fast.fb.count_entities_filtered({name = "cargo-wagon-remnants"}))
     expect("with too little room the locomotive comes out and survives", arrived ~= nil and not fast.loco.valid, true)
     expect("and the rear is wrecked", fast.fb.count_entities_filtered({name = "cargo-wagon-remnants"}) >= 1, true)
+    -- From the ring on: a surviving wagon can stand with its rear just out of the ring (y 3 to 9),
+    -- depending on the tick the push stopped, and would hold the next train at the entry signal.
     for _, e in pairs(fast.fb.find_entities_filtered({type = {"locomotive", "cargo-wagon", "rail-signal", "cargo-wagon-remnants", "locomotive-remnants"},
-        area = {{-10, 9}, {10, 60}}})) do
+        area = {{-10, -8}, {10, 60}}})) do
       e.destroy()
     end
     -- Broken track 16 tiles beyond the partner: the train has no path, and is pushed out to the
@@ -1283,7 +1370,7 @@ local steps = {
     local fast = storage.fast
     local arrived = fast.fb.find_entities_filtered({type = "locomotive"})[1]
     log("STARGATE_TEST_INFO: broken track: loco " .. tostring(arrived and serpent.line(arrived.position)) .. " cars "
-      .. tostring(arrived and #arrived.train.carriages))
+      .. tostring(arrived and #arrived.train.carriages) .. " sent " .. tostring(fast.loco.valid and serpent.line({fast.loco.surface.name, fast.loco.position, fast.loco.train.state})))
     expect("with the track broken beyond the partner the locomotive is pushed out and survives",
       arrived ~= nil and arrived.position.y > 12 and not fast.loco.valid, true)
     -- Supersonic trains (5 tiles/tick, strong brakes, empty gate wait condition) with a curve
@@ -1411,7 +1498,7 @@ local steps = {
       return surface.find_entities_filtered({name = "bte-stargate-body", area = {{-8, -8}, {10, 10}}})[1].graphics_variation
     end
     expect("two-track station shows the right chevrons, alarm lamps", layout(ra), 8)
-    expect("left layout has its own chevrons", math.floor((layout(rb) - 1) / 3), 3)
+    expect("left layout has its own chevrons, unlit off the grid", layout(rb), 16)
     expect("four hidden pieces per lane reach the north edge", #ra.find_entities_filtered({name = "bte-stargate-rail-hidden"}), 8)
     local station = remote.call("bte-stargate-test", "station", g1.unit_number)
     expect("the station is named after the gate", station.backer_name, remote.call("bte-stargate-test", "state", g1.unit_number).name)
@@ -1499,6 +1586,10 @@ local steps = {
     expect("each entry signal has its switch, wired to it",
       #storage.rb.find_entities_filtered({name = "bte-stargate-entry-control"})[1].get_wire_connector(defines.wire_connector_id.circuit_red).connections, 1)
     storage.rail_blocker = storage.rb.create_entity({name = "cargo-wagon", position = {3, 40}, direction = defines.direction.north, force = "player"})
+  end, ready = function()
+    -- The automatic train has come to a stop at the closed gate's entry signal.
+    local waiting = storage.ra.find_entities_filtered({name = "locomotive", area = {{2, 0}, {4, 80}}})[1]
+    return waiting ~= nil and waiting.train.state == defines.train_state.wait_signal
   end},
 
   {120, function()
@@ -2114,6 +2205,29 @@ local steps = {
     expect("mined site returns its delivery", bag.get_item_count("tungsten-plate"), 100)
     bag.destroy()
     expect("mining builds nothing", #entities(ASSEMBLING) + #entities(GATE), 0)
+    -- Checked here, long after the spidertron was held, so no earlier step's timing moves.
+    expect("a spidertron's hold ends after one second", remote.call("bte-stargate-test", "can_enter", storage.held_spider, storage.held_gate), true)
+    storage.held_spider.destroy()
+    -- A gate on a network with no generation receives nothing and stands unlit; with generation it
+    -- charges with red lights.
+    local dead = game.create_surface("bte-test-dead-grid")
+    dead.generate_with_lab_tiles = true
+    dead.request_to_generate_chunks({0, 0}, 2)
+    dead.force_generate_chunk_requests()
+    storage.dead_gate = dead.create_entity({name = GATE, position = {0, 0}, force = "player", raise_built = true})
+    dead.create_entity({name = "substation", position = {-10, -6}, force = "player"})
+  end},
+  {10, function()
+    local dead = game.surfaces["bte-test-dead-grid"]
+    local function body() return dead.find_entities_filtered({name = "bte-stargate-body"})[1].graphics_variation end
+    expect("a gate on a network with no generation stands unlit", body(), 13)
+    local source = dead.create_entity({name = "bte-stargate-test-power", position = {-12, -6}, force = "player"})
+    source.power_production, source.electric_buffer_size, source.energy = 1e9, 1e10, 1e10
+  end},
+  {10, function()
+    local dead = game.surfaces["bte-test-dead-grid"]
+    expect("once power arrives it charges with red lights",
+      dead.find_entities_filtered({name = "bte-stargate-body"})[1].graphics_variation, 2)
     log("STARGATE_TEST_PASS: filters, exact slots, completion, staged build, replacement, grid snapping, gate pairing, power, circuit, transfer, vehicle and enemy transfer, train transfer, and mining paths completed")
   end}
 }
@@ -2121,14 +2235,22 @@ local steps = {
 script.on_event(defines.events.on_tick, function()
   local probe = storage.opening_arc_probe
   if probe and probe.start and game.tick - probe.start < 190 then
-    expect("only the unpowered partner shows red from formation through settled upkeep", red_bodies(), 1)
+    expect("the open gate shows no red from formation through settled upkeep, its partner off the grid stands unlit",
+      dark_bodies() .. " dark, " .. red_bodies() .. " red", "1 dark, 0 red")
     local elapsed = game.tick - probe.start
+    -- Yellow while the veil forms; aqua once it settles (the gate is polled every 3 ticks).
+    if elapsed < 115 then
+      expect("a starting gate shows yellow lamps at tick " .. elapsed, yellow_bodies(), 1)
+    elseif elapsed > 126 then
+      expect("a settled gate shows aqua lamps at tick " .. elapsed, yellow_bodies(), 0)
+    end
     if elapsed == 30 or elapsed == 96 or elapsed == 123 then
       local intensity
       for _, light in pairs(rendering.get_all_objects("bte-stargate")) do
-        if light.type == "light" and light.scale == 5 then intensity = light.intensity end
+        -- The veil's own light, not a traveller's passage light (also scale 5).
+        if light.type == "light" and light.scale == 5 and math.abs(light.color.r - 0.2) < 0.01 then intensity = light.intensity end
       end
-      expect("veil glow builds, crests and settles at tick " .. elapsed, intensity ~= nil and
+      expect("veil glow builds, crests and settles at tick " .. elapsed .. " (" .. tostring(intensity) .. ")", intensity ~= nil and
         (elapsed == 30 and intensity > 0 and intensity < 0.3 or elapsed == 96 and intensity > 0.65
           or elapsed == 123 and math.abs(intensity - 0.55) < 0.01), true)
     end
@@ -2280,12 +2402,21 @@ script.on_event(defines.events.on_tick, function()
     end
   end
   local direct = storage.direct
-  -- Up to a second can pass before the check finds the shortage; the factory is judged from then on,
-  -- including the few ticks the adaptive request takes to back off.
+  -- Up to a second can pass before the once-a-second check finds the shortage (when depends on the
+  -- tick this case starts on). The factory is judged over a fixed DIRECT_JUDGE_TICKS from then,
+  -- including the few ticks the adaptive request takes to back off, so the result does not depend
+  -- on how earlier steps shift the start.
   if direct and direct.cut and not remote.call("bte-stargate-test", "bank", direct.gates[1].unit_number).direct
     and not remote.call("bte-stargate-test", "bank", direct.gates[2].unit_number).direct then
-    direct.fed = direct.fed + direct.load.energy / direct.load.electric_buffer_size
-    direct.n = direct.n + 1
+    direct.found = direct.found or game.tick
+    if game.tick - direct.found < DIRECT_JUDGE_TICKS then
+      local fed = direct.load.energy / direct.load.electric_buffer_size
+      direct.lost = direct.lost + (1 - fed)
+      if fed < 0.999 then
+        direct.last_short = game.tick - direct.found
+      end
+      direct.n = direct.n + 1
+    end
   end
   for _, entity in pairs(surface().find_entities_filtered({name = ASSEMBLING})) do
     storage.stages_seen = storage.stages_seen or {}
@@ -2294,6 +2425,13 @@ script.on_event(defines.events.on_tick, function()
   storage.step = storage.step or 1
   storage.next_tick = storage.next_tick or game.tick + steps[1][1]
   local step = steps[storage.step]
+  -- A step runs once its ticks have passed and, if it has a `ready` check, once that holds (or
+  -- STEP_GRACE_TICKS later, when its own expectations report what is wrong). Waiting for the state a
+  -- step checks keeps it independent of how long earlier steps took.
+  if step and game.tick >= storage.next_tick and step.ready and not step.ready()
+      and game.tick < storage.next_tick + STEP_GRACE_TICKS then
+    return
+  end
   if step and game.tick >= storage.next_tick then
     storage.phase = "step " .. storage.step
     step[2]()

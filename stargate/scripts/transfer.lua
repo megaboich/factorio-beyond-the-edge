@@ -45,8 +45,9 @@ local EXIT_DISTANCE = 5
 local DRIVE_SPEED = 0.15
 -- Gives up the run out after this long, should something block it.
 local EXIT_TICKS = 150
--- How long an arrival is not sent back through the gate it came out of (Transfer.can_enter).
-local ARRIVED_TICKS = 300
+-- How long an arriving spidertron is not sent back through the gate it came out of
+-- (Transfer.can_enter): its body can come down inside the ring while its legs settle.
+local ARRIVED_TICKS = 60
 -- Cutscenes wait this much longer than the script needs, so they never end on their own first.
 local SLACK = 300
 -- The camera centres on the veil's middle while the traveller is away.
@@ -240,23 +241,38 @@ local function allowed(entity, surface)
   return true
 end
 
--- Whether `entity` may be sent: not while it is still leaving the gate it arrived at.
-function Transfer.can_enter(entity)
+-- Whether `entity` may be sent through `record`'s gate: not a spidertron still leaving that gate
+-- after arriving there. Other travellers, other gates, and other spidertrons are never held.
+-- Entries saved before the hold named its gate were plain ticks; they are treated as expired.
+function Transfer.can_enter(entity, record)
   local arrived = storage.arrived
-  local until_tick = arrived and entity.unit_number and arrived[entity.unit_number]
-  if not until_tick then
+  local hold = arrived and entity.unit_number and arrived[entity.unit_number]
+  if not hold then
     return true
   end
-  if game.tick < until_tick then
-    return false
+  if type(hold) == "table" and game.tick < hold.until_tick then
+    return hold.gate ~= record.entity.unit_number
   end
   arrived[entity.unit_number] = nil
   return true
 end
 
+-- Holds an arriving spidertron at `gate` (the entity it came out of) for ARRIVED_TICKS.
+function Transfer.mark_arrived(entity, gate)
+  storage.arrived = storage.arrived or {}
+  for unit_number, hold in pairs(storage.arrived) do
+    if type(hold) ~= "table" or hold.until_tick <= game.tick then
+      storage.arrived[unit_number] = nil
+    end
+  end
+  if entity.type == "spider-vehicle" and entity.unit_number then
+    storage.arrived[entity.unit_number] = {gate = gate.unit_number, until_tick = game.tick + ARRIVED_TICKS}
+  end
+end
+
 function Transfer.start(entity, record)
   Transfer.init_storage()
-  if not Transfer.can_enter(entity) then
+  if not Transfer.can_enter(entity, record) then
     return
   end
   local partner = Gate.partner(record)
@@ -471,17 +487,7 @@ local function finish(id, transfer)
     leave_all(transfer.watchers)
     return
   end
-  -- A spidertron's body can come down inside the partner's portal while its legs settle, which sent
-  -- it straight back through an open partner; whatever arrives is left alone until it has run out.
-  storage.arrived = storage.arrived or {}
-  for unit_number, until_tick in pairs(storage.arrived) do
-    if until_tick <= game.tick then
-      storage.arrived[unit_number] = nil
-    end
-  end
-  if entity.unit_number then
-    storage.arrived[entity.unit_number] = game.tick + ARRIVED_TICKS
-  end
+  Transfer.mark_arrived(entity, gate)
   local exit = run_out(entity)
   if #watchers > 0 then
     -- Back to the characters, now at the far gate, then straight into cutscenes that follow the traveller.
