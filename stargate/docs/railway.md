@@ -63,12 +63,22 @@ A train is accepted when its front crosses `EDGE` into an eligible gate:
 
 While rolling stock still emerges from the partner gate, `move_out()` drives the arrival consist in one of three states:
 
-- **Script-driven:** Manual trains, and consists led by unpowered wagons or rear-facing locomotives, roll straight south at transfer speed until complete. Manual or schedule state is restored once clear.
+- **Script-driven:** Manual trains roll straight south at transfer speed until complete. Manual mode is restored once clear.
 - **Self-steering automatic (`steer()`):**
-  - When the first south-facing locomotive emerges, the gate restores its full schedule, train group, interrupts, and temporary stops. It drops surface-specific `rail` targets from the old planet and skips or removes the departure gate's own stop.
+  - An automatic train whose first carriage out is not a south-facing locomotive (a pushed train, or wagons first) gets a tug at its front (see [The tug](#the-tug)). From the first carriage on, it then counts as led by a south-facing locomotive.
+  - When the arrived part has a south-facing locomotive, the gate restores its full schedule, train group, interrupts, and temporary stops. It drops surface-specific `rail` targets from the old planet and skips or removes the departure gate's own stop.
   - The train switches to `automatic` at transfer speed, so Factorio's native pathfinder steers it onto switches right outside the gate.
   - Coupling each trailing wagon resets the train to `manual` at schedule index `1`. `drive_itself()` therefore re-applies the active stop index and the `saved.removed` schedule changes after every coupling. It also matches the departing feed speed to the accelerating head.
 - **Forced push-out (`transfer.pushing`):** An emerging automatic train may start braking before its tail clears the portal (for a red signal, nearby station, or broken rail). Stopping inside the ring would cause a portal pile-up. Instead, `move_out()` switches it to `manual` and pushes it straight on until the final carriage clears the veil or hits an obstruction. It then hands the train back to `automatic`, which re-paths from where it stopped.
+
+### The tug
+
+The tug, `bte-stargate-tug`, is an invisible locomotive. It is copied from Space Exploration's space elevator tug: a blank picture, a zero-width collision box, `connection_distance = 0`, `joint_distance = 0.1`, and a `void` energy source. It takes almost no rail and needs no fuel. It cannot be selected, mined, or blueprinted. It is used in two places:
+
+- **Arrival (`transfer.tug`):** coupled in front of an automatic arriving part with no south-facing locomotive. The part follows its schedule from its first carriage, so it takes the right branch at a junction just outside the gate. Before, it was driven straight on by hand until its locomotive came out. The tug is removed when the transfer ends, or when the part is taken into another gate (`hand_over()`).
+- **Departure (`transfer.rear_tug`):** coupled behind the rear carriage on the tick the departing train's last north-facing locomotive goes in. The wagons left behind get a locomotive facing in before the tick is drawn. It is not coupled earlier, because coupling gives the train a new id. LTN and Cybersyn 2 lost every delivery whose train changed id before its first carriage was through (their test suites). See [Curved-approach rendering quirk](#curved-approach-rendering-quirk). It is skipped while the train still comes out of another gate, because the next carriage must couple at its rear. It is removed when it reaches the ring.
+
+The departure tug is placed along the line from the rear carriage's neighbour. On a curve that is close enough: the game puts it on the nearest rail and couples it (measured with a headless probe). If it cannot be placed, the transfer goes on without it. A configuration change removes any tug that belongs to no transfer.
 
 ### Chained transfers across tight loops
 
@@ -89,13 +99,11 @@ Once accepted at `EDGE`, a train cannot back out.
 
 ## Curved-approach rendering quirk
 
-Case: a single-headed train (locomotive in front, wagons behind) approaches southbound and curves **east (a left-hand U-turn)** into the northbound entrance. When the leading locomotive uncouples, the engine makes the **rear** wagon the `front_stock` of the wagon-only remainder, which flips its signed `speed` negative. On that tick the renderer draws the remaining wagons shifted along the curve by up to two tiles. Each carriage's `LuaEntity.position` still advances smoothly, and the consist arrives whole.
+Case: a single-headed train (locomotive in front, wagons behind) approaches southbound and curves **east (a left-hand U-turn)** into the northbound entrance. When the leading locomotive uncouples from a wagon-only remainder, the engine makes the **rear** wagon its `front_stock`, which flips its signed `speed` negative. On that tick the renderer draws the remaining wagons shifted along the curve by up to two tiles. Vanilla Factorio does the same when a moving wagon string splits.
 
-Headless screenshot-profile testing (`testing.md`) showed that vanilla Factorio has the same sprite jump when a moving wagon string splits without Stargate installed. Factorio has no API to choose `front_stock`. Any of these avoids the jump:
+Factorio has no API to choose `front_stock`, but it keeps the front of a train that still has a locomotive. The departure tug provides one, so the remainder's front and speed sign no longer change.
 
-- a straight approach track;
-- a curve from the right (westward turn);
-- a rear locomotive on the train.
+A headless probe established this on the left-hand curve. Three wagons were pulled north at `0.3` tiles a tick and their locomotive was uncoupled and destroyed. Without a tug the remainder's speed went from `0.161` to `-0.160`. With a tug coupled at the rear on the same tick, it stayed positive (`0.120`). On a straight track neither case flipped.
 
 ## Comparison with RiftRail and Space Exploration's space elevator
 
@@ -110,7 +118,7 @@ Both other columns come from reading each mod's source (see [Provenance](#proven
 | **Entry trigger** | Train destroys a `1 HP` collider entity on the portal rail | Train destroys a collider entity (`se-space-elevator-train-collider`); `on_entity_died` starts the transfer | `3`-tick block check detects front stock crossing `EDGE`; no damage or death events |
 | **Waiting behavior** | Train parks at the portal stop; dispatcher scripts inject circuit wait conditions | If the elevator is unbuilt, short of power, the exit area is occupied, or the train carries banned items, a temporary record with a 9,999,999 s wait holds the train at the elevator's rail. A retry runs every `4` ticks | Train waits in `automatic` mode before a script-wired vanilla `rail-signal` |
 | **Exit blockage** | Transfer stalls indefinitely across both surfaces | The exit area must be clear before the first carriage. Mid-transfer, the rear is paused while the front waits at a signal. If a clone fails, or the elevator loses power or cable parts, the train is split and both halves go to manual mode | Partner exit block verified before the green signal; carriages not yet out are wrecked if the exit is blocked mid-transfer |
-| **Arrival steering** | Spawns a temporary invisible helper locomotive when wagons lead | Places a small "tug" locomotive behind the arriving carriages until a forward-facing locomotive has come through. Speeds of both halves are matched, up to `1` tile a tick | Script-driven until the first forward locomotive emerges, then native `automatic` mode |
+| **Arrival steering** | Spawns a temporary invisible helper locomotive when wagons lead | Places a small "tug" locomotive behind the arriving carriages until a forward-facing locomotive has come through. Speeds of both halves are matched, up to `1` tile a tick | Native `automatic` mode from the first carriage. A tug (copied from Space Exploration's) leads a part with no forward locomotive, and another keeps the wagons still going in from losing their front |
 | **Schedules** | Handled in its `schedule.lua` (not compared in detail) | Saved at the start and restored at the end. Interrupts are removed during the transfer. Known issue in its source: a train in two elevators at once loses its interrupts | Saved at capture and restored on arrival, with interrupts and train group kept |
 | **Running cost** | Not compared | `10 GJ` buffer, needs `25%` to start a train, and draws about `10 MW` while idle. Each cargo stack moved up costs `2 MJ` and wears cable parts. Moving down returns `1 MJ`. Costs scale from `25%` to `100%` with the planet's radius | `10 GJ` bank: `8 GJ` to open and `1 GW` while open, whatever passes through ([power.md](../../docs/power.md)) |
 | **Portal topology** | Directional one-way portals; circuit-selected multi-exit routing | One elevator joins one surface to its orbit; trains go up and down | Two-way station gates (`Single`, `Double RHD`, `Double LHD`) shared with foot and vehicle travel |
@@ -120,4 +128,4 @@ Both other columns come from reading each mod's source (see [Provenance](#proven
 
 - **Upstream reference:** [RiftRail](https://github.com/VariousTrick/RiftRail) ([Mod Portal](https://mods.factorio.com/mod/RiftRail)), MIT License, copyright 2026 VariousTrick. Studied at version `0.14.3` for Factorio 2.1, commits `f9cc5effbf14d426baeff45a741019c36721690c` and `6f8279fada47eba8bf5f9b33d9749f24d753726a`, across `teleport.lua`, `teleport_factory.lua`, `teleport_math.lua`, `schedule.lua`, and `compat/`.
 - **Code ownership:** Studied only for the cross-surface carriage-cloning sequence and engine edge cases. No RiftRail code is copied. Any future borrowed code must keep its MIT notice here.
-- **Space Exploration:** [Space Exploration](https://mods.factorio.com/mod/space-exploration) by Earendel ([wiki](https://spaceexploration.miraheze.org)), Limited Distribution Only Licence. `scripts/space-elevator.lua` was read at version `0.7.64` for the comparison above. No code is copied: its licence does not allow redistribution.
+- **Space Exploration:** [Space Exploration](https://mods.factorio.com/mod/space-exploration) by Earendel ([wiki](https://spaceexploration.miraheze.org)), Limited Distribution Only Licence. `scripts/space-elevator.lua` was read at version `0.7.64` for the comparison above. The tug copies the idea and prototype values of its `se-space-elevator-tug`. No code is copied: its licence does not allow redistribution.

@@ -24,6 +24,9 @@ local STATION = "bte-stargate-station"
 local EXIT_SIGNAL = "bte-stargate-exit-signal"
 local ENTRY_SIGNAL = "bte-stargate-entry-signal"
 local ENTRY_CONTROL = "bte-stargate-entry-control"
+-- An invisible locomotive (prototypes/rails.lua) put at the front of an arriving part that has no
+-- locomotive facing out, so that it can follow its schedule from its first carriage.
+local TUG = "bte-stargate-tug"
 -- The entry signal closes while its control sends this signal.
 local CLOSE_SIGNAL = {type = "virtual", name = "signal-red"}
 -- Signals sit beside a lane's rail end: west of it facing north guards southbound trains, east of it
@@ -380,6 +383,22 @@ function Railway.rebuild()
     end
   end
   Railway.maintain()
+  -- Tugs live only as long as their transfer; any other is left over (a deleted surface, an error).
+  local kept = {}
+  for _, transfer in pairs(storage.rail_transfers) do
+    for _, tug in pairs({transfer.tug, transfer.rear_tug}) do
+      if tug.valid then
+        kept[tug.unit_number] = true
+      end
+    end
+  end
+  for _, surface in pairs(game.surfaces) do
+    for _, tug in pairs(surface.find_entities_filtered({name = TUG})) do
+      if not kept[tug.unit_number] then
+        tug.destroy()
+      end
+    end
+  end
 end
 
 -- Which way a positive speed moves `train` along a north-south track: 1 south, -1 north. Positive
@@ -668,7 +687,7 @@ local function release_held()
 end
 
 -- Defined with the transfer below.
-local restore_schedule
+local restore_schedule, drop_tug
 
 -- What `record`'s gate does with `train` when it is still coming out of another gate and its head
 -- has reached this one: nil if it is not, "take" if the gate takes it as it would the same train
@@ -753,13 +772,16 @@ function Railway.check()
         local open = linked and record.open == true or Gate.is_open(record)
         local surface = record.surface or record.entity.surface
         for _, car in pairs(surface.find_entities_filtered(filter)) do
-          local train = car.train
+          local train = car.name ~= TUG and car.train
           local over, chain
           if train and car.bounding_box.left_top.y <= edge_y and not in_transfer(train) then
             over, chain = hand_over(train, record, linked, open)
           end
           local automatic = train and (not train.manual_mode or held_trains()[train.id])
           if over == "take" then
+            -- Its tug would be sent first; the next gate's transfer steers it from here.
+            drop_tug(chain)
+            train = car.train
             start(record, target, train, car, chain)
             break
           elseif over == "jam" then
@@ -1025,8 +1047,102 @@ local function keep_speed(train, speed)
   end)
 end
 
+-- Couples a tug facing out to the front of the arrived part `train`, whose rear end is `last`.
+-- Returns the train it makes, or nil if there is no room (then it is driven out by hand as before).
+local function add_tug(transfer, train, last)
+  local head = train.front_stock == last and train.back_stock or train.front_stock
+  local position = head.position
+  local tug = head.surface.create_entity({name = TUG, force = head.force, direction = defines.direction.south,
+    position = {position.x, position.y + half_length(head.name) + half_length(TUG)}})
+  if not tug then
+    return nil
+  end
+  if not tug.connect_rolling_stock(defines.rail_direction.back) then
+    tug.connect_rolling_stock(defines.rail_direction.front)
+  end
+  if tug.train ~= last.train then
+    tug.destroy()
+    return nil
+  end
+  transfer.tug = tug
+  return tug.train
+end
+
+-- Removes the transfer's arrival tug, if any.
+-- The train left behind is a new one with no schedule (LTN and Cybersyn 2 tests), so an
+-- automatic part that has had its schedule back gets it again.
+function drop_tug(transfer)
+  local tug = transfer.tug
+  transfer.tug = nil
+  if tug and tug.valid then
+    local next = tug.get_connected_rolling_stock(defines.rail_direction.back)
+      or tug.get_connected_rolling_stock(defines.rail_direction.front)
+    tug.destroy()
+    if next and next.valid and next.train and transfer.stop then
+      restore_schedule(next.train, transfer.saved)
+    end
+  end
+end
+
+-- Removes the transfer's departure tug, if any.
+local function drop_rear_tug(transfer)
+  local tug = transfer.rear_tug
+  transfer.rear_tug = nil
+  if tug and tug.valid then
+    tug.destroy()
+  end
+end
+
+-- Whether sending `front` leaves the rest of the departing `train` with no locomotive facing in:
+-- it is the last one.
+local function last_puller(transfer, record, train, front)
+  if transfer.rear_tug or front.type ~= "locomotive" or #train.carriages < 2 or arrival(train) then
+    return false
+  end
+  local movers = in_sign(train, record) > 0 and train.locomotives.front_movers or train.locomotives.back_movers
+  return #movers == 1 and movers[1] == front
+end
+
+-- Couples a tug facing in behind the rear carriage of the wagons left going in, `rest` at their
+-- front, on the tick their locomotive went. Without one the game may set their front at their rear,
+-- which on a left-hand curve drew them up to two tiles off for a tick (docs/railway.md); a
+-- locomotive coupled on the same tick sets it back (measured). Not earlier: coupling gives the train
+-- a new id, and LTN and Cybersyn 2 lose a delivery whose train changes id before its first carriage
+-- is through (their tests). Not while the train still comes out of another gate (last_puller()):
+-- its rear is in that gate's ring, where the next carriage must couple.
+local function add_rear_tug(transfer, rest)
+  local train = rest.train
+  local rear = train.front_stock == rest and train.back_stock or train.front_stock
+  local next = rear.get_connected_rolling_stock(defines.rail_direction.front)
+  if not next or next.train ~= train then
+    next = rear.get_connected_rolling_stock(defines.rail_direction.back)
+  end
+  if not next or rear == rest then
+    return
+  end
+  -- Along the line from its neighbour, which holds closely enough on a curve: the tug is placed on
+  -- the nearest rail and couples by itself (measured).
+  local p, q = rear.position, next.position
+  local dx, dy = p.x - q.x, p.y - q.y
+  local d = math.sqrt(dx * dx + dy * dy)
+  if d < 0.1 then
+    return
+  end
+  local gap = half_length(rear.name) + half_length(TUG)
+  local direction = math.floor(math.atan2(-dx, dy) / (2 * math.pi) * 16 + 0.5) % 16
+  local tug = rear.surface.create_entity({name = TUG, force = rear.force, direction = direction,
+    position = {p.x + dx / d * gap, p.y + dy / d * gap}})
+  if tug and tug.train ~= rest.train then
+    tug.destroy()
+    tug = nil
+  end
+  transfer.rear_tug = tug
+end
+
 -- Once an automatic train's arrived part has a locomotive facing out, gives it its schedule back
--- so that it can drive itself; transfer.stop, its current stop, marks that from then on.
+-- so that it can drive itself; transfer.stop, its current stop, marks that from then on. A part
+-- that has none gets a tug first: driven out by hand, it would take the default branch at a
+-- junction just beyond the gate.
 local function steer(transfer)
   local last = transfer.last
   local train = last and last.valid and last.train
@@ -1035,7 +1151,10 @@ local function steer(transfer)
   end
   local movers = out_sign(train, last) > 0 and train.locomotives.front_movers or train.locomotives.back_movers
   if #movers == 0 then
-    return
+    train = not transfer.tug and add_tug(transfer, train, last)
+    if not train then
+      return
+    end
   end
   -- Restoring the schedule leaves a fresh clone standing; the carriages behind would then wait at
   -- the ring for it and the whole train crawl (seen in game).
@@ -1118,6 +1237,7 @@ end
 
 local function finish_arrived(transfer)
   local last = transfer.last
+  drop_tug(transfer)
   if not (last and last.valid and last.train) then
     return
   end
@@ -1144,6 +1264,7 @@ local function finish_arrived(transfer)
 end
 
 local function finish(index, transfer)
+  drop_rear_tug(transfer)
   table.remove(storage.rail_transfers, index)
   prune_guards()
   finish_arrived(transfer)
@@ -1160,7 +1281,12 @@ end
 -- A transfer whose gate or partner is gone stops: the carriages outside the dead gate's rails stay
 -- there with their schedule, and those already through keep the copy.
 local function abort(index, transfer)
-  restore_sender(transfer.car, transfer.saved)
+  local car = transfer.car
+  if car and car.valid and car.name == TUG then
+    car = car.get_connected_rolling_stock(defines.rail_direction.front) or car.get_connected_rolling_stock(defines.rail_direction.back)
+  end
+  drop_rear_tug(transfer)
+  restore_sender(car, transfer.saved)
   finish(index, transfer)
 end
 
@@ -1183,7 +1309,7 @@ function Railway.gate_removed(id, record)
   local function survivor(car)
     if car and car.valid and car.train then
       for _, member in pairs(car.train.carriages) do
-        if member.valid and not doomed[member.unit_number] then
+        if member.valid and not doomed[member.unit_number] and member.name ~= TUG then
           return member
         end
       end
@@ -1223,6 +1349,7 @@ function Railway.gate_removed(id, record)
     prune_guards()
   end
   for _, entry in pairs(aborted) do
+    drop_rear_tug(entry.transfer)
     restore_sender(entry.sender, entry.transfer.saved)
     entry.transfer.last = entry.arrived
     finish_arrived(entry.transfer)
@@ -1298,6 +1425,13 @@ function Railway.update()
           transfer.car, transfer.led = leading(train, record), true
         end
         local front = transfer.car
+        if front.name == TUG then
+          -- Everything it kept company has gone in.
+          drop_rear_tug(transfer)
+          transfer.car = nil
+          goto continue
+        end
+        local puller = last_puller(transfer, record, train, front)
         local box = front.bounding_box
         local front_y, rear = box.left_top.y, box.right_bottom.y
         local c = center(record)
@@ -1342,6 +1476,9 @@ function Railway.update()
             crash(transfer, target, front)
             transfer.failed, gone = nil, true
           end
+          if gone and puller and rest and rest.valid then
+            add_rear_tug(transfer, rest)
+          end
           if gone then
             transfer.car = rest
             train = rest and rest.valid and rest.train
@@ -1367,6 +1504,7 @@ function Railway.update()
         end
       end
     end
+    ::continue::
   end
 end
 

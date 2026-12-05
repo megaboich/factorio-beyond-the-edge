@@ -1245,10 +1245,12 @@ local steps = {
       fb.create_entity({name = "straight-rail", position = {3, y}, direction = defines.direction.north, force = "player"})
     end
     fb.create_entity({name = "train-stop", position = {1, 391}, direction = defines.direction.south, force = "player"}).backer_name = "bte-test-fast-far"
-    local function train(y, destination, wagons, cargo, fuel)
-      local loco = fa.create_entity({name = "locomotive", position = {3, y}, direction = defines.direction.north, force = "player"})
+    -- `pushed`: the locomotive at the rear, so the train comes out of the partner wagons first.
+    local function train(y, destination, wagons, cargo, fuel, pushed)
+      local loco_y = pushed and y + 7 * (wagons or 2) or y
+      local loco = fa.create_entity({name = "locomotive", position = {3, loco_y}, direction = defines.direction.north, force = "player"})
       for k = 1, wagons or 2 do
-        local wagon = fa.create_entity({name = "cargo-wagon", position = {3, y + 7 * k}, direction = defines.direction.north, force = "player"})
+        local wagon = fa.create_entity({name = "cargo-wagon", position = {3, y + 7 * (pushed and k - 1 or k)}, direction = defines.direction.north, force = "player"})
         if cargo then
           wagon.insert({name = cargo, count = 10000})
         end
@@ -1336,6 +1338,30 @@ local steps = {
       .. tostring(arrived and arrived.train.state) .. " cars " .. tostring(arrived and #arrived.train.carriages))
     expect("an arriving train takes the branch its path needs", arrived and arrived.position.x < 0
       and arrived.train.state == defines.train_state.wait_station and #arrived.train.carriages, 3)
+    expect("the wagons left going in keep a locomotive facing in, a tug", fast.rear_tug == true and not fast.bare, true)
+    for _, car in pairs(fast.fb.find_entities_filtered({type = {"locomotive", "cargo-wagon"}})) do
+      car.destroy()
+    end
+    -- The same branch for a train pushed by its rear locomotive: its six wagons come out first, and
+    -- reach the branch before the locomotive is through.
+    fast.entry, fast.top, fast.auto, fast.loco = nil, 0, nil, fast.train(370, "bte-test-fast-t1", 6, nil, nil, true)
+  end},
+  {1200, function()
+    local fast = storage.fast
+    local cars = fast.fb.find_entities_filtered({type = {"locomotive", "cargo-wagon"}})
+    local arrived = fast.fb.find_entities_filtered({name = "locomotive"})[1]
+    local lead
+    for _, car in pairs(arrived and arrived.train.carriages or {}) do
+      if not lead or car.position.y > lead.position.y then
+        lead = car
+      end
+    end
+    log("STARGATE_TEST_INFO: pushed branch: " .. #cars .. " cars, loco " .. tostring(arrived and serpent.line(arrived.position))
+      .. " state " .. tostring(arrived and arrived.train.state))
+    expect("a train pushed out wagons first takes the branch its path needs", arrived and lead and lead.position.x < 0
+      and arrived.train.state == defines.train_state.wait_station and #arrived.train.carriages, 7)
+    expect("no tug is left behind", fast.fb.count_entities_filtered({name = "bte-stargate-tug"})
+      + fast.fa.count_entities_filtered({name = "bte-stargate-tug"}), 0)
     for _, car in pairs(fast.fb.find_entities_filtered({type = {"locomotive", "cargo-wagon"}})) do
       car.destroy()
     end
@@ -2307,6 +2333,17 @@ script.on_event(defines.events.on_tick, function()
         remote.call("bte-stargate-test", "set_enabled", fast[gate].unit_number, false)
       end
       fast.mid_closed = true
+    end
+    -- Wagons still going in once their locomotive has gone: they must keep one facing in, the tug.
+    if remote.call("bte-stargate-test", "rail_transfers") > 0 then
+      for _, wagon in pairs(fast.fa.find_entities_filtered({type = "cargo-wagon", area = {{0, -10}, {6, 30}}})) do
+        local locos = wagon.train.locomotives
+        if #locos.front_movers + #locos.back_movers == 0 then
+          fast.bare = true
+        elseif fast.fa.count_entities_filtered({name = "bte-stargate-tug"}) > 0 then
+          fast.rear_tug = true
+        end
+      end
     end
     for _, loco in pairs(fast.fb.find_entities_filtered({type = "locomotive"})) do
       fast.top = math.max(fast.top, math.abs(loco.train.speed))

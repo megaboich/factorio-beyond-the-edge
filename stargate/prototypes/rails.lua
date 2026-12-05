@@ -105,5 +105,37 @@ control.activity_led_sprites = util.empty_sprite()
 control.activity_led_light = nil
 control.draw_circuit_wires = false
 
+-- The tug (scripts/railway.lua): an invisible locomotive coupled to a train part that has no
+-- locomotive facing the way it goes, so the game keeps its front and can steer it. Almost no
+-- length on the rail (as Space Exploration's space elevator tug), no fuel, and never sent through.
+local empty = {filename = "__core__/graphics/empty.png", width = 1, height = 1, direction_count = 1}
+local tug = {
+  type = "locomotive",
+  name = "bte-stargate-tug",
+  localised_name = {"entity-name.locomotive"},
+  icon = data.raw.locomotive.locomotive.icon,
+  flags = {"placeable-neutral", "not-blueprintable", "not-deconstructable", "not-upgradable", "no-copy-paste",
+    "not-in-kill-statistics", "not-on-map", "not-repairable", "hide-alt-info", "not-selectable-in-game"},
+  hidden = true,
+  selectable_in_game = false,
+  collision_box = {{0, -0.25}, {0, 0.25}},
+  collision_mask = {layers = {train = true}},
+  connection_distance = 0,
+  joint_distance = 0.1,
+  max_health = 1000,
+  weight = 1000,
+  max_speed = 2,
+  max_power = "10MW",
+  reversing_power_modifier = 1,
+  braking_force = 10,
+  friction_force = 0.5,
+  air_resistance = 0,
+  energy_per_hit_point = 1,
+  energy_source = {type = "void"},
+  pictures = {rotated = empty},
+  vertical_selection_shift = -0.5,
+  allow_manual_color = false
+}
+
 data:extend({rail, hidden, stop, hidden_signal("rail-signal", "bte-stargate-exit-signal"),
-  hidden_signal("rail-signal", "bte-stargate-entry-signal", true), control})
+  hidden_signal("rail-signal", "bte-stargate-entry-signal", true), control, tug})

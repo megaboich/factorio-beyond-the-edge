@@ -16,6 +16,8 @@ Date: 2026-11-12
     - The gate's power bank is visible: capacitor banks with charge lights along its west and east walls.
     - A closed gate that no power reaches (off the grid, or on a network with no generation) stays unlit, with grey lamps and dark chevrons.
     - Status lamps turn yellow during activation and veil formation, then cyan once the gate is open.
+    - An automatic train coming out wagons first, pushed by a rear locomotive, now follows its path from its first carriage, so it takes the right branch at a junction just beyond the gate.
+    - Wagons still going into a gate after their locomotive no longer jump along a curve as they lose it.
     - Activation is shorter: the 8 GJ discharge takes 1 s, and the chevron triangles start at its first moment.
     - Added the Stargate construction kit, which holds the scarce high-end parts of a gate and some structural material.
     - Added the 14x14 Stargate construction site, which takes exactly the bulk materials, a whole number of stacks each.

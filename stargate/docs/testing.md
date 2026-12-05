@@ -76,6 +76,8 @@ To check, insert an empty step (`{N, function() end},`) at the start of `steps` 
 - A train of up to nine carriages, automatic or driven by hand at top speed, arrives whole and coupled when the sending gate, the receiving gate, or both switch off as it starts through or partway. Every carriage appears behind the partner's veil. This failed when the part already out drove away faster than the rest was fed in (a seven-carriage train from a save, whose last two wagons came out loose).
 - An arriving train drives itself while still arriving and stops at a red signal beyond the partner.
 - It takes a branch right after the partner when its path needs one.
+- A train pushed by its rear locomotive, coming out six wagons first, takes that branch too, led by a tug. No tug is left afterwards.
+- The wagons still going in after their locomotive keep a locomotive facing in (the departure tug).
 - A red signal and a standing wagon just beyond the partner, too close for the train: the locomotive comes out and survives, and the rear is wrecked.
 - Track broken beyond the partner (no path): the train is pushed out to the rails' end.
 - A train with a locomotive at each end, scheduled back through a single-track partner, turns there. It is taken again at once as it reaches the ring instead of standing there with no path.

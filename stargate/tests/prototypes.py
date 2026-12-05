@@ -229,6 +229,15 @@ def check_buildings(t):
         t.check("station collides with nothing", station.get("collision_mask", {}).get("layers"), {})
         t.check("station cannot be mined", "minable" in station, False)
         t.check("station is not blueprintable", "not-blueprintable" in station.get("flags", []), True)
+    # The tug (scripts/railway.lua): an invisible locomotive with almost no length and no fuel.
+    tug = t.prototype("locomotive", "bte-stargate-tug")
+    if tug:
+        t.check("tug is hidden", tug.get("hidden"), True)
+        t.check("tug cannot be mined", "minable" in tug, False)
+        t.check("tug is not blueprintable", "not-blueprintable" in tug.get("flags", []), True)
+        t.check("tug is not selectable", tug.get("selectable_in_game"), False)
+        t.check("tug needs no fuel", tug.get("energy_source", {}).get("type"), "void")
+        t.check("tug takes almost no rail", (tug.get("connection_distance"), tug.get("joint_distance")), (0, 0.1))
     portal = t.raw.get("recipe", {}).get("bte-stargate-portal")
     t.check("portal recipe exists", portal is not None, True)
     if portal:
