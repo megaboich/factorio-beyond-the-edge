@@ -2,7 +2,7 @@
 # kind: title, chapter, caption, tag (a place name in a top corner), arrow.
 # place: bottom, right (beside a centred window), top-left, top-right; arrow: x,y of its tip in 1080p
 # pixels. In captions, "STEP 1|Place the site" puts a small orange label above the line.
-# Captions follow the reading rules in stargate-media-strategy.md: about 40 characters, at most about
+# Captions follow the reading rules in ../media-strategy.md: about 40 characters, at most about
 # 12 a second, one at a time, never across a cut.
 #
 # start  end    kind     place      text

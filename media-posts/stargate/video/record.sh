@@ -6,7 +6,7 @@
 #   ./record.sh 1a       records clip 1a in a game window to video-demo-output/stargate/1a.mov
 #
 # Clips 2 and 3 need their own saves (SAVE=): "Continents-gates-video-build.zip" and
-# "Continents-gates-video-3-start.zip", which clip 2's take writes (video-demo/README.md).
+# "Continents-gates-video-3-start.zip", which clip 2's take writes (README.md).
 #
 # Accept the Steam custom-arguments prompt when it appears, and keep the game's sound on.
 # Uses your installed mods and their settings; the save defaults to "Continents - Gates at night -
@@ -19,7 +19,7 @@ F="${FACTORIO_BIN:-$HOME/Library/Application Support/Steam/steamapps/common/Fact
 USER_DATA="$HOME/Library/Application Support/factorio"
 SAVE="${SAVE:-$USER_DATA/saves/Continents - Gates at night - record2.zip}"
 RUN="$OUT/run"; MODS="$RUN/mods"; LOG="$RUN/factorio.log"; BIN="$OUT/bin"
-TOOLS="$HERE/../spacelab/tools"
+TOOLS="$HERE/../../tools"
 
 rm -rf "$RUN"; mkdir -p "$MODS/bte-video-director" "$RUN/write"
 cp "$USER_DATA/mods/"*.zip "$USER_DATA/mods/mod-list.json" "$USER_DATA/mods/mod-settings.dat" "$MODS/"

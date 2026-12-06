@@ -1,21 +1,21 @@
 # Media Posts
 
-Publishing copy, campaign images, and demo-video sources for Beyond the Edge. This directory is outside every mod root and is never packaged with a mod.
+Publishing copy, images, and demo-video sources for Beyond the Edge. This directory is outside every mod root and is never packaged with a mod.
 
-| Directory | Contents |
+| Path | Contents |
 | --- | --- |
-| [forum-post/](forum-post/post.md) | Factorio forum post in BBCode, screenshot previews, and video thumbnails |
-| [reddit-post/](reddit-post/post.md) | Reddit post text, screenshots, and ignored video uploads |
-| [mod-portal/](mod-portal/README.md) | Mod Portal descriptions, gallery images, and thumbnail/gallery generator |
-| [video-demo/](video-demo/README.md) | YouTube descriptions, narration, subtitles, recording helpers, and editing scripts |
-| `video-demo-output/` | Git-ignored recordings, masters, audio, and intermediate generated video assets; created when needed |
+| [warp-drive/](warp-drive/video/README.md), [spacelab/](spacelab/video/README.md), [stargate/](stargate/video/README.md) | Per mod: `video/` (demo-video scripts, subtitles, YouTube description, and thumbnail) and `mod-portal/` (portal copy and gallery). Stargate also keeps its [media strategy](stargate/media-strategy.md). |
+| [posts/](posts/) | Announcement posts, one dated folder per release, such as [2026-11-warp-drive-and-space-lab](posts/2026-11-warp-drive-and-space-lab/README.md). |
+| [forum-post/](forum-post/README.md) | Images the published forum post loads from GitHub. Do not move them. |
+| [tools/](tools/) | Shared scripts: `make-mod-portal-assets.sh` and the Swift window helpers used by the recording scripts. |
+| [video-workflow.md](video-workflow.md) | Published videos, shared video tools, and lessons learned. |
+| [mod-portal.md](mod-portal.md) | How to publish a release on the Mod Portal. |
+| `video-demo-output/` | Git-ignored recordings, masters, audio, and intermediate video assets, one folder per mod; created when needed. |
 
 Run the portal asset generator from the repository root:
 
 ```sh
-./media-posts/mod-portal/make-assets.sh
+./media-posts/tools/make-mod-portal-assets.sh
 ```
 
-It reads `media-posts/video-demo-output/`, writes galleries under `media-posts/mod-portal/`, and still writes packaged thumbnails to the actual `spacelab/` and `warp-drive/` mod roots. Video scripts resolve their inputs and outputs relative to their own location; see the [video workflow](video-demo/README.md).
-
-The forum source uses raw GitHub image URLs under `media-posts/`. After publishing this directory move, update those URLs in the already-published forum post too: GitHub does not redirect raw image links from the former root-level folders. Editing the local source does not update a live post.
+It reads `media-posts/video-demo-output/`, writes galleries to `media-posts/<mod>/mod-portal/gallery/`, and writes the packaged thumbnails to the `spacelab/` and `warp-drive/` mod roots. Video scripts resolve their inputs and outputs relative to their own location; see the [video workflow](video-workflow.md).

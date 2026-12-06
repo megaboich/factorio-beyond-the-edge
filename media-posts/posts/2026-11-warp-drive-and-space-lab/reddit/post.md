@@ -4,7 +4,7 @@ Posted on r/factorio (https://www.reddit.com/r/factorio/comments/1xs3eze/the_sha
 
 ## How to post
 
-- Reddit takes no subtitle files and plays at most about 1080p30, so the videos are 1080p30 copies with burned-in subtitles, made by `../video-demo/reddit.sh` (`media-posts/video-demo/reddit.sh` from the repository root; the generated MP4s are git-ignored, about 300 MB and 150 MB).
+- Reddit takes no subtitle files and plays at most about 1080p30, so the videos are 1080p30 copies with burned-in subtitles, made by `reddit.sh` in this folder ( the generated MP4s are git-ignored, about 300 MB and 150 MB).
 - Videos and images can be placed inline only in a Text post in the rich text editor, and only where the subreddit allows media in text posts.
 - The rich text editor does not convert pasted Markdown; it keeps it as raw text, which showed up as one long unwrapped code-like block. Either paste the body in Markdown mode and then switch back to rich text to insert media, or format it with the editor's toolbar.
 - For this revised version, keep the AI disclosure first. Insert `warp-drive-demo-reddit.mp4` and images 1-2 in the Warp Drive section, and `spacelab-demo-reddit.mp4` and images 3-4 in the Space Lab section. Follow with the combined platform goal, brief implementation notes and links. Review the speed table after switching editors, since it may need to be recreated with the rich text table tool.

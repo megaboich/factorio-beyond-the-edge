@@ -2,7 +2,7 @@
 
 The final captions, titles, and overlays of `stage2/journey-1440p.mp4` (4:39). Times are minutes:seconds in the video. This table mirrors [`overlays.txt`](overlays.txt), which `stage2.py` renders; edit that file, then this table. The closing titles are in [`credits.txt`](credits.txt).
 
-Captions follow the reading rules in the [media strategy](../../stargate-media-strategy.md#no-voice-captions-only). A few run past 40 characters or a little faster than 12 characters a second, where the picture left no more room. A slash marks a line break, and a colon after a small label (such as "STEP 1") marks the orange label above the line.
+Captions follow the reading rules in the [media strategy](../media-strategy.md#no-voice-captions-only). A few run past 40 characters or a little faster than 12 characters a second, where the picture left no more room. A slash marks a line break, and a colon after a small label (such as "STEP 1") marks the orange label above the line.
 
 | Time | Kind | Place | Text |
 | --- | --- | --- | --- |

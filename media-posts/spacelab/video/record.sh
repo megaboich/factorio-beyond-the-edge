@@ -14,7 +14,7 @@ RUN="$OUT/run"; MODS="$RUN/mods"; LOG="$RUN/factorio.log"; BIN="$OUT/bin"
 # Helpers: window bounds (to record only the game area) and mouse warp (to hide the pointer).
 mkdir -p "$BIN"
 for t in winbounds movemouse; do
-  [[ "$BIN/$t" -nt "$HERE/tools/$t.swift" ]] || swiftc -O "$HERE/tools/$t.swift" -o "$BIN/$t"
+  [[ "$BIN/$t" -nt "$HERE/../../tools/$t.swift" ]] || swiftc -O "$HERE/../../tools/$t.swift" -o "$BIN/$t"
 done
 
 # Your installed mods and their settings, plus the director. Without mod-settings.dat every mod

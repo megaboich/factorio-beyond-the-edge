@@ -22,7 +22,7 @@ Workflows for running Factorio headlessly, taking automated screenshots, replayi
 
 ## Filming the Game
 
-Found while filming the Stargate demo (`media-posts/video-demo/stargate/`), checked frame by frame in the recordings:
+Found while filming the Stargate demo (`media-posts/stargate/video/`), checked frame by frame in the recordings:
 
 - **Deterministic takes:** loading the same save with the same director mod plays out tick for tick the same, including other mods (LTN) and trains through Stargate gates. Headless `--benchmark` runs and windowed `--load-game` runs logged the same event ticks, so a headless run can plan a recording.
 - **Debug FPS counter:** `show-fps` under `[debug]` in `config.ini` (`both`, `always`, `debug`, `never`) draws the counter in recordings. A second `[debug]` section makes Factorio reject the whole file ("Bad file format; ignoring").
