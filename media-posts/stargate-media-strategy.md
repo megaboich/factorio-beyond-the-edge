@@ -91,17 +91,20 @@ No GUI, mod buttons, chat messages, FPS counter, or item icons over the wagons. 
 
 ## The video
 
-Status: the opening is done. The other fragments wait for a prepared save.
+Status: all clips are recorded and joined into one 4:39 edit (stage 1, `stage1/journey.mov`), with the speed-ups and transitions settled. Next is stage 2: captions, overlays, and the 1440p render. The script, cut list, and time map are in [`video-demo/README.md`](video-demo/README.md).
 
 | Part | Content | Status |
 | --- | --- | --- |
 | 1. A trip both ways (31 s) | The iron train goes from Nauvis to Vulcanus in a split screen, loads, and goes back in while the copper train comes out. | Done (`opening.mp4`) |
-| 2. How a gate is made | The kit placed, the site filled, the gate assembling and activating. The engineer walking through. Pairing two gates and switching to station mode. | Planned |
-| 3. A real rail network | A train taking a junction while still arriving. A train pushed wagons first. A train through several gates in one run. LTN or Cybersyn 2 deliveries. | Planned |
+| 2. How a gate is made (73 s) | The kit placed, robots filling the site, the gate assembling, unpowered, then powered by a big pole and charging. Pairing it with Gleba and walking through. | Done (`v1-build/build.mp4`) |
+| 2b. A journey (38 s) | From Gleba back to Nauvis by car, then by Spidertron to Fulgora beside a train that waits at the gate's red signal until the far side clears. | Done (`v3-journey/journey.mp4`) |
+| 2c. By train to Aquilo (31 s) | The Spidertron through to Fulgora, the character boarding a waiting train, and the train through to Aquilo, across Fulgora at night. End of the chapter. | Done (`v2-ride/ride.mp4`) |
+| 2d. An LTN delivery (3:25 uncut) | On Aquilo the character ticks "requester" on an LTN combinator. The dispatched train is followed through four gates, loading on Vulcanus and unloading on Aquilo, back to its depot. | Done (`v1-ltn/ltn.mp4`); sped up in the stage 1 edit |
+| 3. A real rail network | Covered by parts 2b to 2d: a train waiting at a gate's red signal, many trains through gates, and an LTN delivery through four gates. No separate clip. | Dropped |
 | 4. The one rule | Too little track on the far side: the wagons still in the gate are destroyed (`train-collisions.mp4`). | Clip exists |
-| 5. The end | A quiet gate with trains passing, then the mod name. | Planned |
+| 5. The end (33 s) | The character crosses Aquilo to the charging gate, waits facing the camera while it opens, and walks through to Fulgora. Ten seconds for closing captions. | Done (`v1-end/end.mp4`) |
 
-Left out, because it belongs in the README: recipes, power bank figures, technology costs, unpaired random jumps, wildlife and enemy transfer, and Spidertrons.
+Left out, because it belongs in the README: recipes, power bank figures, technology costs, unpaired random jumps, and wildlife and enemy transfer.
 
 ## The Reddit post
 

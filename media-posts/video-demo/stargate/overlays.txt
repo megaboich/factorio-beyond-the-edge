@@ -1,0 +1,65 @@
+# Stage 2 overlays for stage1/journey.mov (stage2.py). Times are seconds in that file.
+# kind: title, chapter, caption, tag (a place name in a top corner), arrow.
+# place: bottom, right (beside a centred window), top-left, top-right; arrow: x,y of its tip in 1080p
+# pixels. In captions, "STEP 1|Place the site" puts a small orange label above the line.
+# Captions follow the reading rules in stargate-media-strategy.md: about 40 characters, at most about
+# 12 a second, one at a time, never across a cut.
+#
+# start  end    kind     place      text
+1.0      5.0    title    bottom     Stargate|A mod for Factorio: Space Age
+3.8      8.0    tag      top-left   Nauvis
+3.8      8.0    tag      top-right  Vulcanus
+5.3      9.3    caption  bottom     An iron train goes through to Vulcanus
+10.0     14.0   caption  bottom     A short stop at its station
+15.0     18.8   caption  bottom     Then back through the gate to Nauvis
+20.0     29.9   tag      top-left   Nauvis
+20.0     29.9   tag      top-right  Vulcanus
+21.8     27.4   caption  bottom     Two tracks: trains pass both ways at once
+31.1     34.9   chapter  center     Building a gate
+35.2     38.6   caption  right      STEP 1|Place the construction site
+38.8     42.0   caption  right      STEP 2|Robots bring the materials
+42.0     45.0   caption  bottom     STEP 3|The gate assembles
+48.0     52.6   caption  bottom     Its window shows the status: no power
+54.8     58.6   caption  bottom     Connect it to the power network
+61.4     65.6   caption  bottom     Fully charged, the gate opens
+70.2     76.6   caption  bottom     Choose the destination: a paired gate
+70.5     76.4   arrow    1112,753   
+78.8     82.2   caption  bottom     Then walk through
+82.6     87.0   tag      top-left   Gleba
+83.0     86.8   caption  bottom     Out on Gleba, at the paired gate
+87.2     89.6   caption  bottom     Now by car
+89.8     94.3   caption  bottom     One gate, both ways: the car rides back to Nauvis
+95.0     97.8   caption  bottom     Arriving back on Nauvis
+97.9     100.4  caption  bottom     Next: the Spidertron
+100.5    102.9  caption  bottom     A different gate this time
+103.0    107.0  caption  bottom     The gate on the other side signals // whether its tracks are clear
+107.1    109.6  caption  bottom     Until then, the train waits at a red signal
+109.7    112.4  caption  bottom     The train goes through. Let's follow
+113.0    117.0  tag      top-left   Fulgora
+113.0    116.6  caption  bottom     At night, the gates light up their surroundings
+116.8    120.3  caption  bottom     Boarding a train to another gate
+122.0    126.2  caption  bottom     Gates need no signals of your own near them
+127.5    131.9  caption  bottom     Just leave room for the whole train past the gate
+137.9    141.9  tag      top-left   Aquilo
+142.5    146.4  caption  bottom     A stone request stop on Aquilo, run by LTN
+146.6    150.8  caption  bottom     LTN writes the schedules and sends the trains
+150.9    154.7  caption  bottom     Switch the requester on to dispatch a train
+151.1    154.5  arrow    662,604,right
+156.0    159.6  caption  bottom     A train leaves the LTN depot on Nauvis
+159.8    162.0  caption  bottom     A long trip ahead
+164.6    169.4  caption  bottom     One train, four planets, one automatic schedule
+169.7    172.8  caption  bottom     Loading stone on Vulcanus
+173.0    176.8  caption  bottom     Then all the way to Aquilo
+178.0    182.0  caption  bottom     No gate pairs Vulcanus with Aquilo…
+182.2    187.4  caption  bottom     …so the train changes gates on Nauvis and Fulgora
+188.0    192.2  caption  bottom     Stargate plans the route through the gates
+193.0    197.6  caption  bottom     Routes with the fewest gate jumps are preferred
+202.2    206.0  caption  bottom     Arriving on Aquilo
+208.4    211.4  caption  bottom     Unloading
+212.0    216.0  caption  bottom     Now back to its LTN depot
+221.0    225.0  caption  bottom     Gates work with Cybersyn 2 as well
+226.0    230.6  caption  bottom     Every gate needs 1 GW to keep its portal open
+232.0    235.6  caption  bottom     Works without Space Age, too
+242.6    245.4  caption  bottom     Delivery complete|6 gate jumps, 4 planets
+250.0    278.2  scrim    right      
+250.5    278.2  credits  right      credits.txt

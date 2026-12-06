@@ -206,9 +206,10 @@ script.on_event(defines.events.on_forces_merging, function(event_data)
   Routes.invalidate()
 end)
 
--- Lets the headless runtime tests drive what the window does; registered only alongside their helper mods.
+-- Lets the headless runtime tests drive what the window does; registered only alongside their helper mods
+-- (and the demo video director in media-posts/, which pairs a gate on camera).
 if script.active_mods["bte-stargate-runtime-test"] or script.active_mods["bte-stargate-ltn-test"]
-  or script.active_mods["bte-stargate-cybersyn-test"] then
+  or script.active_mods["bte-stargate-cybersyn-test"] or script.active_mods["bte-video-director"] then
   -- A chunk list ({{x, y}, ...}) as a "charted" check for Destinations, or nil.
   local function charted_set(charted)
     if not charted then
@@ -253,7 +254,7 @@ if script.active_mods["bte-stargate-runtime-test"] or script.active_mods["bte-st
     end,
     state = function(id)
       local record = Gate.get(id)
-      return record and {name = record.name, partner = record.partner, enabled = record.enabled}
+      return record and {name = record.name, partner = record.partner, enabled = record.enabled, open = record.open}
     end,
     pair = function(a, b)
       return Gate.pair(Gate.get(a), b and Gate.get(b))

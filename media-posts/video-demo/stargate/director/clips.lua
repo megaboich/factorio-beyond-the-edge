@@ -49,4 +49,42 @@ return {
   ["1c"] = clip{start = {"second_sent", -300}, stop = {"back_gone", QUIET + 240}, shots = {
     {surface = "nauvis", zoom = 0.5, hold = nauvis_gate, hold_only = true},
   }},
+  -- Building a gate by the roboport (save "Continents-gates-video-build"): the site, robots
+  -- delivering, assembly (played faster), no power, a rare big pole, charging, picking the partner,
+  -- and the walk through to Gleba. Played by build.lua.
+  ["2"] = {scene = "build", speedup = 3, site = {182, -148}, build_from = {180, -137},
+    robots = {172, -140}, pole = {175, -147}, pole_from = {171, -141}, charge_view = {180, -146},
+    walk_from = {183, -135}, partner = "Gleba gate 2", save_as = "stargate-video-3-start"},
+  -- Gleba by car and back, then to Fulgora by Spidertron beside a train (save
+  -- "Continents-gates-video-3-start", made by clip 2). Played by journey.lua.
+  ["3"] = {scene = "journey", zoom = 1.1, spider_zoom = 0.75,
+    car = {272.2, 33.3}, car_side = {270.5, 33.3}, car_speed = 0.15,
+    car_route = {{287, 36}, {294.5, 32}, {295, 12}}, tree_box = {{265, 15}, {305, 50}},
+    car_out = {{183, -131}, {164, -129}},
+    spider = {152.4, -127.7}, spider_side = {156, -127},
+    -- The Spidertron stops back and to the right of the gate's entry signal (104.5, -162.5), so the
+    -- signal stays in view, waits `pause` ticks for a caption while the camera zooms back in, and
+    -- walks in `spider_delay` ticks after the signal turns green.
+    fulgora_gate = {106, -169}, spider_route = {{116, -148}, {114, -153}}, pause = 240, spider_delay = 75,
+    train = 76371, blocker = {position = {209, -302}, orientation = 0.5}},
+  -- Through to Fulgora by Spidertron, then by the yellow train to Aquilo (save
+  -- "Continents-gates-video-4-start"). Played by ride.lua.
+  ["4"] = {scene = "ride", zoom = 1.1, train_zoom = 0.75,
+    nauvis_route = {{104, -160}, {104, -170}},
+    look = 60, fulgora_route = {{185, -262}, {181, -257}}, step_out = {178.6, -256}, door = {177.2, -256},
+    train = 77866, wagon = 3, record = 4, before_go = 60, tail = 180},
+  -- Aquilo: the character ticks "requester" on an LTN combinator, and the camera follows the train LTN
+  -- dispatches until it is back at its depot (save "Continents-gates-video-5-start"). Played by ltn.lua.
+  ["5"] = {scene = "ltn", zoom = 0.75, walk_zoom = 1.1, follow_zoom = 0.75, look = 120, read = 120, combinator = {-15.5, 106.5}, stop = "Aquilo Stone Request",
+    stand = {-17.5, 107.5}, pause = 240, tail = 120,
+    radar = {228.5, -176.5}, radar_pole = {231, -176},
+    -- The delivery train's route on Fulgora (logged), checked for chunks without radar view.
+    fulgora_path = {{209, -304}, {226, -280}, {237, -246}, {237, -203}, {240, -155}, {245, -101}, {194, -85},
+      {129, -85}, {61, -85}, {1, -88}, {11, -161}, {52, -179}, {26, -179}, {15, -144}, {20, -99}, {68, -89},
+      {125, -89}, {187, -89}, {241, -107}, {233, -176}, {233, -248}, {210, -290}}},
+  -- The end: across Aquilo to its charging gate, facing the camera until it opens, then through to
+  -- Fulgora (save "Continents-gates-video-6-start"). Played by home.lua.
+  ["6"] = {scene = "home", zoom = 1.1, gate_zoom = 0.81, gate = {82, 46}, stand = {83, 56}, pause = 120, tail = 600},
+  -- Not a clip: logs gates, vehicles, and trains of a save (survey.lua).
+  survey = {scene = "survey", rails = {surface = "fulgora", position = {64, -190}, radius = 14}},
 }

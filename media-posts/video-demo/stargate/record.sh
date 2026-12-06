@@ -2,7 +2,11 @@
 # Films Stargate demo clips from the author's save with the director mod (director/clips.lua).
 #
 #   ./record.sh plan     headless run: prints the tick the train is sent, for `sent` in clips.lua
+#                        (PLAN_CLIP=2 plans another clip; PLAN_CLIP=survey logs a save's gates)
 #   ./record.sh 1a       records clip 1a in a game window to video-demo-output/stargate/1a.mov
+#
+# Clips 2 and 3 need their own saves (SAVE=): "Continents-gates-video-build.zip" and
+# "Continents-gates-video-3-start.zip", which clip 2's take writes (video-demo/README.md).
 #
 # Accept the Steam custom-arguments prompt when it appears, and keep the game's sound on.
 # Uses your installed mods and their settings; the save defaults to "Continents - Gates at night -
@@ -20,7 +24,7 @@ TOOLS="$HERE/../spacelab/tools"
 rm -rf "$RUN"; mkdir -p "$MODS/bte-video-director" "$RUN/write"
 cp "$USER_DATA/mods/"*.zip "$USER_DATA/mods/mod-list.json" "$USER_DATA/mods/mod-settings.dat" "$MODS/"
 cp "$HERE/director/"* "$MODS/bte-video-director/"
-echo "return \"${CLIP/plan/1a}\"" > "$MODS/bte-video-director/clip.lua"
+echo "return \"${CLIP/plan/${PLAN_CLIP:-1a}}\"" > "$MODS/bte-video-director/clip.lua"
 python3 - "$MODS/mod-list.json" <<'EOF'
 import json, sys
 p = sys.argv[1]; d = json.load(open(p))
@@ -31,7 +35,7 @@ EOF
 if [[ "$CLIP" == plan ]]; then
   printf '[path]\nread-data=__PATH__system-read-data__\nwrite-data=%s\n' "$RUN/write" > "$RUN/config.ini"
   "$F" --config "$RUN/config.ini" --mod-directory "$MODS" --benchmark "$SAVE" \
-    --benchmark-ticks 12000 --benchmark-runs 1 > "$LOG" 2>&1 || true
+    --benchmark-ticks "${PLAN_TICKS:-12000}" --benchmark-runs 1 > "$LOG" 2>&1 || true
   grep -E "DIRECTOR|Error" "$LOG"
   exit 0
 fi

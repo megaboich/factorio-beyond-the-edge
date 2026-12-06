@@ -1,0 +1,31 @@
+## Stargate
+Beyond the Edge: Stargate
+A mod for Factorio: Space Age
+
+Available on the Factorio Mod Portal
+
+# Created by
+Olek9000 / mega.boich
+
+# Thanks to
+Wube Software, for Factorio
+and its modding API
+Earendel, for Space Exploration,
+the inspiration for many ideas
+RiftRail, for a reference
+on train transfer
+The Reddit users who left insightful
+comments on my earlier posts
+
+# Made with help from AI
+OpenCode and the models behind it
+Coding
+Grammar checking
+Gathering and keeping knowledge
+3D modelling
+Testing
+Video creation and editing
+
+All links are in the video description
+
+## Thanks for watching

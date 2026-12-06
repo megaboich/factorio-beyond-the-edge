@@ -1,0 +1,42 @@
+# Stage 1 edit: the clips joined into one journey (edit.py). Paths are under video-demo-output/stargate/.
+# Times are in seconds of the source file. `in` is the first frame used and `out` the first frame not
+# used ("end" for the end of the file). Each gate join cuts at the frame where the take switches to
+# the destination surface, so the next clip starts on the same frame of the same jump.
+#
+# `speed`: 1 plays as recorded; 1.5 plays faster with the sound at the same pitch (atempo); `ramp`
+# eases up to 1.5 and back (1 s at 1.1, 1 s at 1.3, 1.5, then 1 s at 1.3 and 1 s at 1.1; a stretch
+# shorter than 4.5 s plays as recorded); `1+fade2` fades in from black over 2 s, the sound over 3 s;
+# `+out1` fades out to black over the last 1 s, the sound over the last 1.5 s; `black1` is 1 s of
+# black under the next clip's first 0.5 s of sound, rising (a J-cut), and `+in1` fades the picture in
+# over 1 s while that sound keeps rising to full volume 1 s in; fit3
+# squeezes the stretch into 3 s, under its own first 2 s of sound fading out and its last 2 s fading
+# in, overlapping for 1 s.
+#
+# Clip 5's times come from the train's logged ticks: recording time = tick / 60 - 1.468 s, checked
+# against the locomotive window opening (tick 1274, 19.765 s) and the switch to Vulcanus (30.29 s).
+# Gate jumps play as recorded from 3 s before the switch to 4 s after it; only the rolling between
+# gates and stations is sped up.
+#
+# file                    in        out       speed  note
+v2-opening/opening.mp4    0         end       1+fade2+out1 opening, faded in from black and out to black
+v1-build/2.mov            0         0.5       black1 a second of black, Nauvis heard rising under it
+v1-build/2.mov            0.5       10.4      1+in1  building a gate: kit, site, robots
+v1-build/2.mov            10.4      30.5      fit3   assembly
+v1-build/2.mov            30.5      67.722    1      power, charging, pairing; into Nauvis gate 1
+v3-journey/3.mov          2.368     32.659    1      out on Gleba ... into the Nauvis-Fulgora gate
+v2-ride/4.mov             1.518     26.622    1      out on Fulgora ... the train into the Fulgora -> Aquilo gate
+v1-ltn/5.mov              2.385     20.998    1      out on Aquilo, the LTN combinator, the locomotive window
+v1-ltn/5.mov              20.998    27.29     ramp   the Nauvis depot to the Vulcanus gate
+v1-ltn/5.mov              27.29     36.28     1      through to Vulcanus (30.29), to the stone stop
+v1-ltn/5.mov              36.28     60.463    fit3   loading stone on Vulcanus
+v1-ltn/5.mov              60.463    81.48     1      through Nauvis (67.33) and Fulgora (77.48): no room to speed up
+v1-ltn/5.mov              81.48     86.78     ramp   across Fulgora
+v1-ltn/5.mov              86.78     97.163    1      through to Aquilo (89.78), to the request stop
+v1-ltn/5.mov              97.163    165.548   fit3   unloading on Aquilo
+v1-ltn/5.mov              165.548   173.03    ramp   across Aquilo
+v1-ltn/5.mov              173.03    180.03    1      through to Fulgora (176.03)
+v1-ltn/5.mov              180.03    184.65    ramp   across Fulgora
+v1-ltn/5.mov              184.65    191.65    1      through to Nauvis (187.65)
+v1-ltn/5.mov              191.65    201.728   ramp   across Nauvis to the depot
+v1-ltn/5.mov              201.728   204.6     1      back at the depot, lamp green
+v1-end/6.mov              0         32.8      1      the character on Aquilo, through to Fulgora, closing captions

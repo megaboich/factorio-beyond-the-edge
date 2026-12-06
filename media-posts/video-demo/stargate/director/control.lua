@@ -13,6 +13,11 @@
 --   back_gone  the last carriage has gone in
 local CLIPS = require("clips")
 local CLIP = CLIPS[require("clip")]
+-- Clips with a `scene` play out a scripted scene of their own instead of the train trip.
+if CLIP.scene then
+  require(CLIP.scene)
+  return
+end
 
 local function ease_to(from, to, rate)
   return {x = from.x + (to.x - from.x) * rate, y = from.y + (to.y - from.y) * rate}
