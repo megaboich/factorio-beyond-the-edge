@@ -52,7 +52,7 @@ After a narration change, run `voice.py` then `mux.py pointer`; after a new reco
 
 ## Stargate: clips filmed in separate takes, joined in sync
 
-The opening sequence follows one train from Nauvis to Vulcanus and back, as a split screen while it passes through the gates. The plan for the whole video is in [`../reddit-post/stargate-plan.md`](../reddit-post/stargate-plan.md). There is no voice; captions will be added later.
+The opening sequence follows one train from Nauvis to Vulcanus and back, as a split screen while it passes through the gates. Why it is made this way, and what comes next, is in the [Stargate media strategy](../stargate-media-strategy.md). There is no voice; captions will be added later.
 
 Each clip is filmed in its own take from the author's save `Continents - Gates at night - record2.zip` (override with `SAVE=`), with the director mod in `stargate/director/`. Factorio is deterministic, so every take plays out the same, tick for tick. A clip on Nauvis and a clip on Vulcanus filmed in two takes can therefore run side by side in sync.
 
