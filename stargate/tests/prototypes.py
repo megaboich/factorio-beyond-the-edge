@@ -139,6 +139,7 @@ def check_buildings(t):
         t.check(f"{name} cannot be mined", "minable" in entity, False)
         t.check(f"{name} cannot be deconstructed", "not-deconstructable" in entity.get("flags", []), True)
         t.check(f"{name} is not blueprintable", "not-blueprintable" in entity.get("flags", []), True)
+        t.check(f"{name} cannot be copy-pasted", entity.get("allow_copy_paste"), False)
     if assembling:
         t.check("assembling gate starts on its first picture", assembling.get("random_variation_on_create"), False)
     if gate:

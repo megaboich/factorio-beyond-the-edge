@@ -20,7 +20,8 @@ local PHASE_DEADLINES = {
   reserve_brownout = 130,
   post_warp_lockout = 950,
   circuit_and_revocation = 30,
-  relocation = 30
+  relocation = 30,
+  audit_regressions = 50
 }
 
 local function set_phase(name)
@@ -197,15 +198,6 @@ local function engage(platform)
   if not remote.call("bte-warp-drive-runtime-test", "engage", platform.index) then
     fail("the Engage button was refused although the drive was ready")
   end
-end
-
--- Reopens the drive window so it shows freshly configured conditions.
-local function reopen_gui(player)
-  local frame = player.gui.screen.bte_warp_drive_window
-  if frame then
-    frame.destroy()
-  end
-  player.opened = storage.drive
 end
 
 script.on_init(function()
@@ -1560,10 +1552,6 @@ script.on_nth_tick(10, function()
     platform.distance = 0.01
     configure_conditions({detector_start = {enabled = true, first_signal = A_SIGNAL,
       comparator = ">", second_signal = B_SIGNAL}})
-    local player = game.players[1]
-    if player then
-      reopen_gui(player)
-    end
   elseif phase == "circuit_and_revocation" and elapsed == 30 then
     if not sound_state(platform).detector_on then
       fail("signal-to-signal start condition A > B did not start the detector")
@@ -1578,15 +1566,13 @@ script.on_nth_tick(10, function()
       end
     end
     platform.distance = 0.51
-    -- The still-true start condition loses to the stop condition.
+    -- The still-true start condition loses to the stop condition. Keep the window open without
+    -- reopening so update_gui must sync the updated constant text in place.
     configure_conditions({
       detector_start = {enabled = true, first_signal = A_SIGNAL, comparator = ">",
         second_signal = B_SIGNAL},
       detector_stop = {enabled = true, first_signal = A_SIGNAL, comparator = "<", constant = 8}
     })
-    if player then
-      reopen_gui(player)
-    end
     set_phase("relocation")
   elseif phase == "relocation" and elapsed == 10 then
     if sound_state(platform).detector_on then
@@ -1678,6 +1664,211 @@ script.on_nth_tick(10, function()
       fail("hidden companion blocked rebuilding at the old drive position")
     end
   elseif phase == "relocation" and elapsed == 30 then
+    set_phase("audit_regressions")
+  elseif phase == "audit_regressions" and elapsed == 10 then
+    -- 1. Hidden companions forbid copy-paste at runtime.
+    for _, comp_name in ipairs({
+      "bte-warp-drive-animation",
+      "bte-warp-drive-field-hum",
+      POWER_INTERFACE_NAME,
+      "bte-warp-drive-circuit-output",
+      "bte-warp-drive-support-load",
+      "bte-warp-drive-detector-load",
+      "bte-warp-drive-charge-buffer"
+    }) do
+      if prototypes.entity[comp_name].allow_copy_paste then
+        fail(comp_name .. " unexpectedly allows copy-paste")
+      end
+    end
+
+    -- 2. Drive.normalize_condition clamps out-of-range int32 constants from tags/blueprints.
+    local hi = Drive.normalize_condition({enabled = true, first_signal = A_SIGNAL, constant = 9999999999999})
+    local lo = Drive.normalize_condition({enabled = true, first_signal = A_SIGNAL, constant = -9999999999999})
+    if hi.constant ~= 2147483647 or lo.constant ~= -2147483648 then
+      fail("Drive.normalize_condition did not clamp constant to int32: hi="
+        .. tostring(hi.constant) .. " lo=" .. tostring(lo.constant))
+    end
+
+    -- 3. Read Signals preserve non-normal quality and item signals with nil type.
+    game.forces.player.technologies["bte-practical-warp-drive"].researched = true
+    local tags = drive_tags()
+    tags.bte_warp_drive_output_distance_enabled = false
+    tags.bte_warp_drive_output_speed_enabled = false
+    tags.bte_warp_drive_output_tachyon_density_enabled = false
+    tags.bte_warp_drive_output_warp_signal = {type = "virtual", name = "signal-W", quality = "legendary"}
+    tags.bte_warp_drive_output_charge_signal = {name = "iron-plate", quality = "uncommon"}
+    script.raise_script_revive({entity = storage.drive, tags = tags})
+  elseif phase == "audit_regressions" and elapsed == 20 then
+    local output = platform.surface.find_entities_filtered({name = "bte-warp-drive-circuit-output"})[1]
+    local section = output and output.get_or_create_control_behavior().get_section(1)
+    local s1 = section and section.get_slot(1)
+    local s2 = section and section.get_slot(2)
+    if not s1 or not s1.value or s1.value.name ~= "signal-W" or s1.value.quality ~= "legendary" then
+      fail("Read Signals stripped legendary quality from signal-W: " .. serpent.line(s1))
+    end
+    if not s2 or not s2.value or s2.value.type ~= "item" or s2.value.name ~= "iron-plate"
+        or s2.value.quality ~= "uncommon" then
+      fail("Read Signals did not preserve uncommon item signal with nil type: " .. serpent.line(s2))
+    end
+    -- Changing only a signal's quality must invalidate last_signals and update the combinator slot.
+    local tags = drive_tags()
+    tags.bte_warp_drive_output_distance_enabled = false
+    tags.bte_warp_drive_output_speed_enabled = false
+    tags.bte_warp_drive_output_tachyon_density_enabled = false
+    tags.bte_warp_drive_output_warp_signal = {type = "virtual", name = "signal-W", quality = "rare"}
+    tags.bte_warp_drive_output_charge_signal = {name = "iron-plate", quality = "uncommon"}
+    script.raise_script_revive({entity = storage.drive, tags = tags})
+  elseif phase == "audit_regressions" and elapsed == 30 then
+    local output = platform.surface.find_entities_filtered({name = "bte-warp-drive-circuit-output"})[1]
+    local section = output and output.get_or_create_control_behavior().get_section(1)
+    local s1 = section and section.get_slot(1)
+    if not s1 or not s1.value or s1.value.quality ~= "rare" then
+      fail("Read Signals diff skipped quality-only signal update: " .. serpent.line(s1))
+    end
+
+    -- 4. Tile changes during warp expand bounds in O(1) and defer shrink rescans via bounds_dirty.
+    local tile_platform = game.forces.player.create_space_platform({
+      name = "Warp tile bounds test",
+      planet = "nauvis",
+      starter_pack = "space-platform-starter-pack"
+    })
+    tile_platform.apply_starter_pack()
+    local base_tiles = {}
+    for x = -12, 12 do
+      for y = -12, 12 do
+        base_tiles[#base_tiles + 1] = {name = "space-platform-foundation", position = {x, y}}
+      end
+    end
+    tile_platform.surface.set_tiles(base_tiles)
+    local tile_drive = tile_platform.surface.create_entity({
+      name = "bte-warp-drive-controller",
+      position = {0, 8},
+      force = game.forces.player
+    })
+    local local_rec = Drive.register(tile_drive)
+    tile_platform.space_connection = "solar-system-edge-shattered-planet"
+    tile_platform.distance = 0.5
+    tile_platform.speed = 60 / 60
+    tile_platform.paused = false
+    local_rec.direction = 1
+    local_rec.power_mode = "practical"
+    Warp.set_test_reserve(local_rec, tile_platform.weight * 100)
+    Warp.engage(local_rec)
+    if local_rec.state ~= "warp" or not local_rec.lightning_bounds
+        or local_rec.lightning_bounds.platform_top ~= -12 then
+      fail("tile bounds fixture did not enter warp with platform_top=-12")
+    end
+    tile_platform.surface.set_tiles({{name = "space-platform-foundation", position = {0, -24}}})
+    Warp.platform_tiles_changed({
+      surface_index = tile_platform.surface.index,
+      tile = prototypes.tile["space-platform-foundation"],
+      tiles = {{position = {x = 0, y = -24}}}
+    })
+    if local_rec.bounds_dirty or local_rec.lightning_bounds.platform_top ~= -24 then
+      fail("foundation build during warp did not expand bounds in place without dirty rescan: top="
+        .. tostring(local_rec.lightning_bounds.platform_top) .. " dirty=" .. tostring(local_rec.bounds_dirty))
+    end
+    tile_platform.surface.set_tiles({{name = "empty-space", position = {0, -24}}})
+    Warp.platform_tiles_changed({
+      surface_index = tile_platform.surface.index,
+      tiles = {{position = {x = 0, y = -24}}}
+    })
+    if not local_rec.bounds_dirty then
+      fail("mining edge foundation during warp rescanned synchronously instead of marking bounds_dirty")
+    end
+    Warp.update(local_rec)
+    if local_rec.bounds_dirty or local_rec.lightning_bounds.platform_top ~= -12 then
+      fail("deferred bounds_dirty rescan did not restore platform_top=-12 on Warp.update")
+    end
+    Drive.remove(tile_platform.index, local_rec)
+
+    -- 5. /editor clone_area safety: planet clones are removed, duplicate platform clones are rejected,
+    -- and valid platform clones register and adopt companions cleanly.
+    local nauvis = game.surfaces.nauvis
+    nauvis.request_to_generate_chunks({0, 0}, 2)
+    nauvis.force_generate_chunk_requests()
+    platform.surface.clone_area({
+      source_area = {{-15, 5}, {-5, 15}},
+      destination_area = {{20, 20}, {30, 30}},
+      destination_surface = nauvis,
+      clone_entities = true
+    })
+    for _, cname in ipairs({
+      "bte-warp-drive-controller",
+      "bte-warp-drive-animation",
+      POWER_INTERFACE_NAME,
+      "bte-warp-drive-circuit-output"
+    }) do
+      if #nauvis.find_entities_filtered({name = cname, area = {{18, 18}, {32, 32}}}) ~= 0 then
+        fail("cloning onto a planet left " .. cname .. " behind")
+      end
+    end
+
+    local settings_surface = storage.settings_drive.surface
+    platform.surface.clone_area({
+      source_area = {{-15, 5}, {-5, 15}},
+      destination_area = {{-5, 5}, {5, 15}},
+      destination_surface = settings_surface,
+      clone_entities = true
+    })
+    if #settings_surface.find_entities_filtered({name = "bte-warp-drive-controller"}) ~= 1
+        or #settings_surface.find_entities_filtered({name = "bte-warp-drive-animation", position = {0, 10}}) ~= 0 then
+      fail("cloning a second drive onto an occupied platform left duplicate drive or companions")
+    end
+
+    storage.settings_drive.destroy({raise_destroy = true})
+    platform.surface.clone_area({
+      source_area = {{-15, 5}, {-5, 15}},
+      destination_area = {{-5, 5}, {5, 15}},
+      destination_surface = settings_surface,
+      clone_entities = true
+    })
+    local cloned_drives = settings_surface.find_entities_filtered({name = "bte-warp-drive-controller"})
+    if #cloned_drives ~= 1 then
+      fail("cloning onto an empty platform did not keep the cloned drive")
+    end
+    storage.cloned_drive = cloned_drives[1]
+  elseif phase == "audit_regressions" and elapsed == 40 then
+    local cloned = storage.cloned_drive
+    local settings_surface = cloned and cloned.valid and cloned.surface
+    if not settings_surface
+        or select(2, string.gsub(overlay_names(cloned), "[^,]+", "")) ~= 2
+        or #settings_surface.find_entities_filtered({name = "bte-warp-drive-animation"}) ~= 1
+        or #settings_surface.find_entities_filtered({name = POWER_INTERFACE_NAME}) ~= 1
+        or #settings_surface.find_entities_filtered({name = "bte-warp-drive-circuit-output"}) ~= 1 then
+      fail("cloned drive on empty platform was not registered with overlays and single companions")
+    end
+
+    -- 6. Live GUI checks (when a client player is present, as in graphics mode):
+    --    settings paste updates open constant text immediately, and cutscene entry closes the window.
+    local player = game.players[1]
+    if player then
+      script.raise_script_revive({
+        entity = cloned,
+        tags = drive_tags({activate = {enabled = true, first_signal = A_SIGNAL, comparator = ">", constant = 4321}})
+      })
+      player.teleport({0, 0}, platform.surface)
+      player.opened = storage.drive
+      local frame = player.gui.screen.bte_warp_drive_window
+      if not frame then
+        fail("could not open drive GUI for paste/cutscene regression test")
+      end
+      storage.drive.copy_settings(cloned, player)
+      local act_const = find_gui_element(frame, "bte_warp_drive_activate_constant")
+      if not act_const or act_const.text ~= "4321" then
+        fail("on_entity_settings_pasted did not update open GUI constant text: got "
+          .. tostring(act_const and act_const.text))
+      end
+      player.set_controller({
+        type = defines.controllers.cutscene,
+        waypoints = {{position = {0, 0}, transition_time = 60, time_to_wait = 60}}
+      })
+      if player.gui.screen.bte_warp_drive_window ~= nil then
+        fail("entering cutscene did not close bte_warp_drive_window")
+      end
+      player.exit_cutscene()
+    end
+
     log("WARP_TEST_PASS: detector, duplicate, warp visuals, asteroid suppression, ramp, speed grace, reserve, warnings, lockout, circuit condition, revocation, and relocation paths completed")
     set_phase("complete")
   end

@@ -45,7 +45,7 @@ printf 'WARP_TEST_PASS: fresh-save smoke test\n'
 cp "$PACKAGE" "$PLATFORM_MODS/"
 cp -R "$ROOT_DIR/tests/mods/aaa-bte-warp-drive-speed-test" "$PLATFORM_MODS/"
 cp -R "$ROOT_DIR/tests/mods/bte-warp-drive-runtime-test" "$PLATFORM_MODS/"
-"$RUN" run 3800 "$PLATFORM_MODS"/* | tee "$TEST_ROOT/platform.log"
+"$RUN" run 3950 "$PLATFORM_MODS"/* | tee "$TEST_ROOT/platform.log"
 
 if ! grep -q 'WARP_TEST_PASS: detector, duplicate, warp visuals, asteroid suppression, ramp, speed grace, reserve, warnings, lockout, circuit condition, revocation, and relocation paths completed' "$TEST_ROOT/platform.log"; then
   printf 'Platform runtime test did not emit its pass marker\n' >&2

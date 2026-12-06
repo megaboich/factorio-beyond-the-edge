@@ -82,8 +82,25 @@ local function remove_site_frost(cold)
   end
 end
 
+local function key_in_use(key)
+  for id, site in pairs(storage.sites or {}) do
+    if site.valid and (storage.site_keys and storage.site_keys[id] or cold_key(site)) == key then
+      return true
+    end
+  end
+  for _, build in pairs(storage.builds or {}) do
+    if build.entity.valid and (build.cold_key or cold_key(build.entity)) == key then
+      return true
+    end
+  end
+  return false
+end
+
 -- Forgets a footprint's frost, once nothing is being built there any more.
 local function forget_cold(key)
+  if key_in_use(key) then
+    return
+  end
   local cold = storage.cold[key]
   if cold then
     remove_site_frost(cold)
@@ -215,6 +232,11 @@ end
 
 -- Starts timing an assembling gate and draws its progress bar over the front of the platform.
 local function start_build(entity, finish_tick)
+  local existing = storage.builds[entity.unit_number]
+  if existing then
+    existing.finish_tick = finish_tick
+    return
+  end
   local x, y = entity.position.x + CENTER - BAR_WIDTH / 2, entity.position.y + CENTER + BAR_OFFSET
   local build = {entity = entity, finish_tick = finish_tick, stage = 1, bar_left = x, bar_top = y,
     cold_key = cold_key(entity)}
@@ -319,6 +341,33 @@ function Construction.update()
   end
   for _, id in pairs(finished) do
     finish(id, storage.builds[id])
+  end
+end
+
+function Construction.register_assembling(entity)
+  Construction.init_storage()
+  if entity and entity.valid and not storage.builds[entity.unit_number] then
+    start_build(entity, game.tick + plan().build_ticks)
+  end
+end
+
+function Construction.removed(entity)
+  local id = entity and entity.unit_number
+  if not id then
+    return
+  end
+  if storage.sites and storage.sites[id] then
+    storage.sites[id] = nil
+    local key = storage.site_keys and storage.site_keys[id]
+    if storage.site_keys then
+      storage.site_keys[id] = nil
+    end
+    if key and storage.cold then
+      forget_cold(key)
+    end
+  end
+  if storage.builds and storage.builds[id] then
+    discard_build(id, storage.builds[id])
   end
 end
 

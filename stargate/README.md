@@ -13,7 +13,7 @@ The mod adds:
 1. Research **Experimental Gates** and craft a **Stargate Construction Kit**.
 2. Place the kit on a planet and deliver bulk materials to the **Construction Site**. The gate assembles itself in 60 s.
 3. Power the finished gate. It charges its own capacitor bank and opens once the bank is full.
-4. Walk or drive into the open ring. A gate with no partner sends the traveller to a random place on a visited world. After reseraching **Controllable Stargate Jumps**, two gates can be paired into a fixed route.
+4. Walk or drive into the open ring. A gate with no partner sends the traveller to a random place on a visited world. After researching **Controllable Stargate Jumps**, two gates can be paired into a fixed route.
 5. With **Stargate Rail Transit** research completed, a paired gate becomes a train station that passes whole trains to its partner.
 
 ## Technologies

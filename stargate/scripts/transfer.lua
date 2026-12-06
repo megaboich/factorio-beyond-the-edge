@@ -270,6 +270,32 @@ function Transfer.mark_arrived(entity, gate)
   end
 end
 
+local stop
+
+local function stop_exits_for(entity)
+  if not (storage.exits and next(storage.exits)) then
+    return
+  end
+  local riders = {}
+  for _, character in pairs(crew(entity)) do
+    riders[character] = true
+  end
+  for id, exit in pairs(storage.exits) do
+    local match = exit.entity == entity
+    if not match and exit.watchers then
+      for _, watcher in pairs(exit.watchers) do
+        if riders[watcher.character] then
+          match = true
+          break
+        end
+      end
+    end
+    if match then
+      stop(id, exit)
+    end
+  end
+end
+
 function Transfer.start(entity, record)
   Transfer.init_storage()
   if not Transfer.can_enter(entity, record) then
@@ -288,6 +314,9 @@ function Transfer.start(entity, record)
     end
     random = {surface = surface.index, position = position}
   end
+  -- End any arrival run-out still driving this traveller, handing riders back to their characters
+  -- before `watching` starts the next gate's departure cutscene.
+  stop_exits_for(entity)
   local id = storage.next_transfer
   storage.next_transfer = id + 1
   local surface, gate = record.entity.surface, record.entity.position
@@ -504,7 +533,7 @@ local function finish(id, transfer)
   end
 end
 
-local function stop(id, exit)
+stop = function(id, exit)
   storage.exits[id] = nil
   if exit.entity.valid and exit.entity.type == "character" then
     exit.entity.walking_state = {walking = false, direction = defines.direction.south}
@@ -578,10 +607,39 @@ function Transfer.on_cutscene_cancelled(event)
   -- force's spawn rather than stranded.
   local character = player and player.character
   if character and character.surface.name == LIMBO then
-    local surface = game.surfaces.nauvis
-    local spawn = player.force.get_spawn_position(surface)
+    local surface, position = fallback_landing(character)
+    if surface then
+      local body = character.vehicle or character
+      body.teleport(surface.find_non_colliding_position(body.name, position, 20, 0.5) or position, surface)
+    end
+  end
+end
+
+-- If a player leaves remote view back to a character waiting in limbo, complete that transfer at
+-- once rather than exposing the hidden limbo surface.
+function Transfer.on_controller_changed(event)
+  if storage.leaving_cutscene == event.player_index then
+    return
+  end
+  local player = game.get_player(event.player_index)
+  if not (player and player.valid and player.controller_type == defines.controllers.character) then
+    return
+  end
+  local character = player.character
+  if not (character and character.valid and character.surface.name == LIMBO) then
+    return
+  end
+  for id, transfer in pairs(storage.transfers or {}) do
+    if transfer.entity == character or character.vehicle == transfer.entity then
+      finish(id, transfer)
+      leave_cutscene(player, character)
+      return
+    end
+  end
+  local surface, position = fallback_landing(character)
+  if surface then
     local body = character.vehicle or character
-    body.teleport(surface.find_non_colliding_position(body.name, spawn, 20, 0.5) or spawn, surface)
+    body.teleport(surface.find_non_colliding_position(body.name, position, 20, 0.5) or position, surface)
   end
 end
 

@@ -44,12 +44,33 @@ local function gate_removed(id, record)
 end
 
 local UPDATE_TICKS = 30
+local SITE = "bte-stargate-construction-site"
+local ASSEMBLING = "bte-stargate-assembling"
 local GATE = "bte-stargate"
+local COMPANIONS = {
+  "bte-stargate-side-block", "bte-stargate-cabinet-block", "bte-stargate-rack-block",
+  "bte-stargate-body", "bte-stargate-top", "bte-stargate-veil", "bte-stargate-veil-top",
+  "bte-stargate-site-frost", "bte-stargate-thermometer", "bte-stargate-capacitor",
+  "bte-stargate-rail", "bte-stargate-rail-hidden", "bte-stargate-station",
+  "bte-stargate-exit-signal", "bte-stargate-entry-signal", "bte-stargate-entry-control",
+  "bte-stargate-tug"
+}
+local CLONED = {
+  {filter = "name", name = SITE},
+  {filter = "name", name = ASSEMBLING},
+  {filter = "name", name = GATE}
+}
+for i = 1, #COMPANIONS do
+  CLONED[#CLONED + 1] = {filter = "name", name = COMPANIONS[i]}
+end
 local BUILT = {
-  {filter = "name", name = "bte-stargate-construction-site"},
+  {filter = "name", name = SITE},
+  {filter = "name", name = ASSEMBLING},
   {filter = "name", name = GATE}
 }
 local REMOVED = {
+  {filter = "name", name = SITE},
+  {filter = "name", name = ASSEMBLING},
   {filter = "name", name = GATE}
 }
 if #ACTIVE_DISPATCHERS > 0 then
@@ -94,10 +115,22 @@ script.on_load(register_dispatchers)
 local function built(entity)
   if entity.name == GATE then
     Gate.register(entity)
+  elseif entity.name == ASSEMBLING then
+    Construction.register_assembling(entity)
   elseif entity.type == "train-stop" then
     Routes.invalidate()
   else
     Construction.register(entity)
+  end
+end
+
+local function removed(entity)
+  if entity.name == GATE then
+    Gate.removed(entity, gate_removed)
+  elseif entity.name == SITE or entity.name == ASSEMBLING then
+    Construction.removed(entity)
+  else
+    Routes.invalidate()
   end
 end
 
@@ -113,24 +146,38 @@ for _, event in pairs({
   end, BUILT)
 end
 
-for _, event in pairs({defines.events.on_entity_died, defines.events.script_raised_destroy}) do
+for _, event in pairs({
+  defines.events.on_entity_died,
+  defines.events.script_raised_destroy,
+  defines.events.on_player_mined_entity,
+  defines.events.on_robot_mined_entity,
+  defines.events.on_space_platform_mined_entity
+}) do
   script.on_event(event, function(event_data)
-    local entity = event_data.entity
-    if entity.name == GATE then
-      Gate.removed(entity, gate_removed)
-    else
-      Routes.invalidate()
-    end
+    removed(event_data.entity)
   end, REMOVED)
 end
 
-if #ACTIVE_DISPATCHERS > 0 then
-  for _, event in pairs({defines.events.on_player_mined_entity, defines.events.on_robot_mined_entity}) do
-    script.on_event(event, function()
-      Routes.invalidate()
-    end, {{filter = "type", type = "train-stop"}})
+script.on_event(defines.events.on_entity_cloned, function(event_data)
+  local entity = event_data.destination
+  if not (entity and entity.valid) then
+    return
   end
-end
+  local name = entity.name
+  if name == GATE or name == SITE or name == ASSEMBLING then
+    -- Clear any companions cloned in the same batch before registering fresh ones.
+    local p = entity.position
+    for _, stray in pairs(entity.surface.find_entities_filtered({
+        name = COMPANIONS, area = {{p.x - 6, p.y - 6}, {p.x + 8, p.y + 8}}})) do
+      if stray.valid then
+        stray.destroy()
+      end
+    end
+    built(entity)
+  else
+    entity.destroy()
+  end
+end, CLONED)
 
 script.on_nth_tick(UPDATE_TICKS, function()
   Construction.update()
@@ -186,9 +233,16 @@ end)
 script.on_event(defines.events.on_gui_closed, Gui.on_closed)
 script.on_event(defines.events.on_gui_click, Gui.on_click)
 script.on_event(defines.events.on_gui_text_changed, Gui.on_text_changed)
+script.on_event(defines.events.on_gui_confirmed, Gui.on_confirmed)
 script.on_event(defines.events.on_gui_selection_state_changed, Gui.on_selection_changed)
 script.on_event(defines.events.on_gui_elem_changed, Gui.on_elem_changed)
 script.on_event(defines.events.on_gui_checked_state_changed, Gui.on_checked)
+script.on_event(defines.events.on_player_changed_surface, Gui.on_surface_changed)
+script.on_event(defines.events.on_player_controller_changed, function(event_data)
+  Gui.on_controller_changed(event_data)
+  Transfer.on_controller_changed(event_data)
+end)
+script.on_event({defines.events.on_player_display_resolution_changed, defines.events.on_player_display_scale_changed}, Gui.on_display_changed)
 script.on_event(defines.events.on_research_finished, function()
   Gui.update()
 end)
@@ -289,6 +343,16 @@ if script.active_mods["bte-stargate-runtime-test"] or script.active_mods["bte-st
     end,
     active_gates = function()
       return table_size(storage.active_gates or {})
+    end,
+    exits = function()
+      return table_size(storage.exits or {})
+    end,
+    keep_charged = function(id)
+      local record = Gate.get(id)
+      return record and record.keep_charged == true
+    end,
+    write_condition_values = function(id, signal, comparator_index, constant_text)
+      Gui.write_condition_values(Gate.get(id), signal, comparator_index, constant_text)
     end,
     set_station = function(id, mode)
       return Railway.set_mode(Gate.get(id), mode)

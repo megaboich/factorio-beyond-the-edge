@@ -14,6 +14,7 @@ rail.minable = nil
 rail.placeable_by = nil
 rail.hidden = true
 rail.selectable_in_game = false
+rail.allow_copy_paste = false
 rail.collision_mask = {layers = {rail = true}}
 rail.corpse = nil
 rail.fast_replaceable_group = nil
@@ -39,6 +40,7 @@ stop.minable = nil
 stop.placeable_by = nil
 stop.hidden = true
 stop.selectable_in_game = false
+stop.allow_copy_paste = false
 stop.collision_mask = {layers = {}}
 stop.fast_replaceable_group = nil
 stop.next_upgrade = nil
@@ -67,6 +69,7 @@ local function hidden_signal(type, name, visible)
   signal.placeable_by = nil
   signal.hidden = true
   signal.selectable_in_game = false
+  signal.allow_copy_paste = false
   -- Signals must collide with signals; `rail` alone does, and keeps the gate's own layers out.
   signal.collision_mask = {layers = {rail = true}}
   signal.fast_replaceable_group = nil
@@ -95,6 +98,7 @@ control.minable = nil
 control.placeable_by = nil
 control.hidden = true
 control.selectable_in_game = false
+control.allow_copy_paste = false
 control.collision_mask = {layers = {}}
 control.fast_replaceable_group = nil
 control.next_upgrade = nil
@@ -118,6 +122,7 @@ local tug = {
     "not-in-kill-statistics", "not-on-map", "not-repairable", "hide-alt-info", "not-selectable-in-game"},
   hidden = true,
   selectable_in_game = false,
+  allow_copy_paste = false,
   collision_box = {{0, -0.25}, {0, 0.25}},
   collision_mask = {layers = {train = true}},
   connection_distance = 0,

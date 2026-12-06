@@ -161,6 +161,7 @@ local field_hum = {
   flags = {"not-on-map", "not-blueprintable", "not-deconstructable", "not-flammable", "not-repairable"},
   hidden = true,
   selectable_in_game = false,
+  allow_copy_paste = false,
   collision_mask = {layers = {}},
   collision_box = {{0, 0}, {0, 0}},
   selection_box = {{0, 0}, {0, 0}},
@@ -188,6 +189,7 @@ local charge_buffer = {
   flags = {"not-on-map", "not-blueprintable", "not-deconstructable", "not-flammable", "not-repairable"},
   hidden = true,
   selectable_in_game = false,
+  allow_copy_paste = false,
   collision_mask = {layers = {}},
   collision_box = {{0, 0}, {0, 0}},
   selection_box = {{0, 0}, {0, 0}},
@@ -231,6 +233,7 @@ local support_load = {
   flags = {"not-on-map", "not-blueprintable", "not-deconstructable", "not-flammable", "not-repairable"},
   hidden = true,
   selectable_in_game = false,
+  allow_copy_paste = false,
   collision_mask = {layers = {}},
   collision_box = {{0, 0}, {0, 0}},
   selection_box = {{0, 0}, {0, 0}},
@@ -385,6 +388,7 @@ circuit_output.localised_name = {"entity-name.bte-warp-drive"}
 circuit_output.flags = {"not-on-map", "not-blueprintable", "not-deconstructable", "not-flammable", "not-repairable"}
 circuit_output.hidden = true
 circuit_output.selectable_in_game = false
+circuit_output.allow_copy_paste = false
 circuit_output.collision_mask = {layers = {}}
 circuit_output.minable = nil
 circuit_output.placeable_by = nil

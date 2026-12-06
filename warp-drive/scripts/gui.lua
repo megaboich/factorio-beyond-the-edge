@@ -212,6 +212,26 @@ local function condition_locale(key, practical)
   return "bte-warp-drive." .. ((practical or WARP_CONDITIONS[key]) and "" or "research-") .. stem
 end
 
+local function signals_equal(a, b)
+  if (a == nil) ~= (b == nil) then
+    return false
+  end
+  if not a then
+    return true
+  end
+  return (a.type or "item") == (b.type or "item")
+    and a.name == b.name
+    and (a.quality or "normal") == (b.quality or "normal")
+end
+
+local function clamp_constant(text)
+  local value = tonumber(text)
+  if not value then
+    return nil
+  end
+  return math.max(-2147483648, math.min(2147483647, math.floor(value)))
+end
+
 -- Builders. Every element that rendering touches has a unique name, so the view can index the
 -- whole tree by name; see view_from_frame.
 
@@ -1037,9 +1057,21 @@ local function render_condition(view, key, condition, active, practical)
   local comparator = view[prefix .. "_comparator"]
   local second = view[prefix .. "_second_signal"]
   local constant = view[prefix .. "_constant"]
-  first.elem_value = condition.first_signal
-  comparator.selected_index = CIRCUIT_COMPARATOR_INDEX[condition.comparator] or 1
-  second.elem_value = condition.second_signal
+  if not signals_equal(first.elem_value, condition.first_signal) then
+    first.elem_value = condition.first_signal
+  end
+  local wanted_comparator = CIRCUIT_COMPARATOR_INDEX[condition.comparator] or 1
+  if comparator.selected_index ~= wanted_comparator then
+    comparator.selected_index = wanted_comparator
+  end
+  if not signals_equal(second.elem_value, condition.second_signal) then
+    second.elem_value = condition.second_signal
+  end
+  local wanted_constant = condition.constant or 0
+  local shown_constant = clamp_constant(constant.text)
+  if shown_constant ~= nil and shown_constant ~= wanted_constant then
+    constant.text = tostring(wanted_constant)
+  end
   constant.visible = condition.second_signal == nil
   for _, element in pairs({first, comparator, second, constant}) do
     element.enabled = condition.enabled
@@ -1059,9 +1091,12 @@ local function render_circuit(view, record, snapshot, mode)
     local enabled_name, signal_name, output_mode = output[1], output[2], output[4]
     local field = OUTPUT_SIGNAL_FIELDS[signal_name]
     local enabled = record[OUTPUT_TOGGLE_FIELDS[enabled_name]] == true
+    local wanted_signal = record[field[1]] or field[2]
     view[enabled_name .. "_row"].visible = output_mode == "both" or practical
     view[enabled_name].state = enabled
-    view[signal_name].elem_value = record[field[1]] or field[2]
+    if not signals_equal(view[signal_name].elem_value, wanted_signal) then
+      view[signal_name].elem_value = wanted_signal
+    end
     view[signal_name].enabled = enabled
   end
 end
@@ -1289,9 +1324,9 @@ function handlers.on_gui_text_changed(event)
   end
   local record = gui_record(element)
   local condition = record and condition_field(record, element, "constant")
-  local value = tonumber(element.text)
+  local value = clamp_constant(element.text)
   if condition and value then
-    condition.constant = math.max(-2147483648, math.min(2147483647, math.floor(value)))
+    condition.constant = value
   end
 end
 
@@ -1305,9 +1340,8 @@ function handlers.on_gui_confirmed(event)
   if not condition then
     return
   end
-  local value = tonumber(element.text)
-  condition.constant = value and math.max(-2147483648,
-    math.min(2147483647, math.floor(value))) or (condition.constant or 0)
+  local value = clamp_constant(element.text)
+  condition.constant = value or (condition.constant or 0)
   element.text = tostring(condition.constant)
   refresh(event.player_index, record)
 end
@@ -1343,6 +1377,18 @@ function handlers.on_player_changed_surface(event)
   end
 end
 
+-- Entering a cutscene clears player.opened to nil without firing on_gui_closed, which would leave
+-- the custom screen frame stuck over Space Age victory or Stargate transit cutscenes.
+function handlers.on_player_controller_changed(event)
+  local player = game.get_player(event.player_index)
+  if player and player.controller_type == defines.controllers.cutscene then
+    local frame = player.gui.screen[GUI_NAME]
+    if frame then
+      frame.destroy()
+    end
+  end
+end
+
 Gui.handlers = handlers
 -- Exposed so the runtime tests, which run without a player to open the window, can validate it.
 Gui.TITLE_SPRITE = TITLE_SPRITE
@@ -1368,6 +1414,7 @@ if script.mod_name == "bte-warp-drive" then
     handlers.on_display_changed)
   script.on_event(defines.events.on_gui_closed, handlers.on_gui_closed)
   script.on_event(defines.events.on_player_changed_surface, handlers.on_player_changed_surface)
+  script.on_event(defines.events.on_player_controller_changed, handlers.on_player_controller_changed)
 end
 
 return Gui

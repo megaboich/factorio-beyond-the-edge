@@ -86,6 +86,24 @@ def check(t):
                 [hum.get("hidden"), hum.get("selectable_in_game"), hum.get("collision_mask")],
                 [True, False, {"layers": {}}])
 
+    # Every hidden companion forbids copy-paste, while the player-facing controller allows it.
+    t.check("Warp Drive controller allows copy-paste", controller.get("allow_copy_paste") is not False if controller else False, True)
+    for proto_type, comp_name in (
+        ("electric-energy-interface", "bte-warp-drive-animation"),
+        ("simple-entity-with-owner", "bte-warp-drive-field-hum"),
+        ("electric-energy-interface", "bte-warp-drive-power-interface"),
+        ("constant-combinator", "bte-warp-drive-circuit-output"),
+        ("electric-energy-interface", "bte-warp-drive-support-load"),
+        ("accumulator", "bte-warp-drive-detector-load"),
+        ("accumulator", "bte-warp-drive-charge-buffer"),
+        ("accumulator", "bte-warp-drive-charge-buffer-100mj"),
+        ("accumulator", "bte-warp-drive-charge-buffer-1gj"),
+        ("accumulator", "bte-warp-drive-charge-buffer-10gj"),
+    ):
+        comp = t.prototype(proto_type, comp_name)
+        if comp is not None:
+            t.check(f"{comp_name} forbids copy-paste", comp.get("allow_copy_paste"), False)
+
 
 # Core overlays scripts/visuals.lua draws for each drive state.
 OVERLAY_STATES = ["standby", "detecting", "charging", "warp"]

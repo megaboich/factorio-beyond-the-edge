@@ -41,7 +41,6 @@ This work is owned jointly with [Homecoming Journey](../homecoming-journey/PLAN.
 
 These are candidate enhancements, not settled promises:
 
-- **Compatibility without Space Age:** Evaluate making `space-age` an optional dependency. Stargate could then run on base Factorio 2.1 and alongside other multi-planet mods such as [Space Exploration](https://mods.factorio.com/mod/space-exploration). Without Space Age, gate recipes, construction bills, and technology prerequisites would switch to base-game materials.
 - **Project Cybersyn:** LTN and Cybersyn 2 are supported ([README](README.md#logistic-train-networks), [`docs/logistic-trains.md`](docs/logistic-trains.md)). The original Project Cybersyn has no API for surface connections added by another mod. Support waits for one.
 - **Multi-gate routing:** Evaluate whether a station gate should ever address several destination gates through circuit signals. Standalone gates currently keep one reciprocal partner by design.
 - **Energy cost per train:** Evaluate whether sending a train should draw extra energy per carriage, beyond keeping the sending gate open (`1 GW` upkeep). Accepted trains currently always finish their trip once past the entry signal.

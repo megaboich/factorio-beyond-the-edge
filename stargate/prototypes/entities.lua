@@ -93,6 +93,7 @@ local function building(properties)
   end
   -- The 2x2 grid rails use.
   properties.build_grid_size = 2
+  properties.allow_copy_paste = false
   -- Surface conditions exist only with the space travel feature (Space Age); without it there are no
   -- zero-gravity surfaces to keep the gate off.
   if feature_flags["space_travel"] then
@@ -229,6 +230,7 @@ local function barrier(name, half_width, half_depth)
       "not-upgradable", "no-copy-paste", "not-in-kill-statistics"},
     hidden = true,
     selectable_in_game = false,
+    allow_copy_paste = false,
     collision_box = {{-half_width, -half_depth}, {half_width, half_depth}},
     collision_mask = {layers = {["bte-stargate-barrier"] = true}},
     picture = util.empty_sprite()
@@ -270,6 +272,7 @@ local function companion(name, render_layer, picture)
       "not-upgradable", "no-copy-paste", "not-in-kill-statistics"},
     hidden = true,
     selectable_in_game = false,
+    allow_copy_paste = false,
     -- Collides with nothing; the box only tells the renderer how far the picture reaches, the whole
     -- footprint around a position BODY tiles south of its centre.
     collision_box = {{-7, -7 - BODY}, {7, 7 - BODY}},
@@ -476,6 +479,7 @@ data:extend({
       "not-upgradable", "no-copy-paste", "not-in-kill-statistics"},
     hidden = true,
     selectable_in_game = false,
+    allow_copy_paste = false,
     collision_box = {{-6.9, -6.9}, {6.9, 6.9}},
     collision_mask = {layers = {}},
     energy_source = {

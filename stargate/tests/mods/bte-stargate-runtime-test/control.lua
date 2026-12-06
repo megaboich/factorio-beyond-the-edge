@@ -2320,7 +2320,282 @@ local steps = {
     local dead = game.surfaces["bte-test-dead-grid"]
     expect("once power arrives it charges with red lights",
       dead.find_entities_filtered({name = "bte-stargate-body"})[1].graphics_variation, 2)
+    game.delete_surface(dead)
+
+    -- 1. Off-grid enabled and keep-charged gates leave the per-tick active set, decay analytically,
+    -- and wake automatically as soon as an electric network reaches them.
+    local og = game.create_surface("bte-test-offgrid-sleep")
+    og.generate_with_lab_tiles = true
+    og.request_to_generate_chunks({0, 0}, 3)
+    og.force_generate_chunk_requests()
+    local og1 = og.create_entity({name = GATE, position = {0, 0}, force = "player", raise_built = true})
+    local og2 = og.create_entity({name = GATE, position = {24, 0}, force = "player", raise_built = true})
+    remote.call("bte-stargate-test", "set_charge", og1.unit_number, 0.15e9)
+    remote.call("bte-stargate-test", "set_enabled", og2.unit_number, false)
+    remote.call("bte-stargate-test", "set_keep_charged", og2.unit_number, true)
+    -- Clean up any leftover gates on earlier test surfaces so active_gates counts only ours.
+    for _, s in pairs(game.surfaces) do
+      if s ~= og and s.name ~= "nauvis" and s.name ~= "bte-stargate-limbo" then
+        for _, g in pairs(s.find_entities_filtered({name = GATE})) do
+          g.destroy({raise_destroy = true})
+        end
+      end
+    end
+    storage.reg = {og = og, og1 = og1, og2 = og2}
+  end},
+
+  {60, function()
+    local reg = storage.reg
+    expect("off-grid enabled and keep-charged gates leave the per-tick active set",
+      remote.call("bte-stargate-test", "active_gates"), 0)
+    local expected_og = 0.5 * math.exp(-0.005 * 1)
+    local actual_og = remote.call("bte-stargate-test", "charge", reg.og1.unit_number)
+    expect("an off-grid enabled gate decays analytically while asleep (" .. actual_og .. ")",
+      math.abs(actual_og - expected_og) < 0.003, true)
+    -- Connecting power wakes both off-grid gates within one 3-tick poll.
+    reg.og.create_entity({name = "substation", position = {-10, -6}, force = "player"})
+    reg.og.create_entity({name = "substation", position = {14, -6}, force = "player"})
+    local p1 = reg.og.create_entity({name = "bte-stargate-test-power", position = {-12, -6}, force = "player"})
+    local p2 = reg.og.create_entity({name = "bte-stargate-test-power", position = {12, -6}, force = "player"})
+    p1.power_production, p1.electric_buffer_size, p1.energy = 1e9, 1e10, 1e10
+    p2.power_production, p2.electric_buffer_size, p2.energy = 1e9, 1e10, 1e10
+    reg.og1_before = actual_og
+  end},
+
+  {12, function()
+    local reg = storage.reg
+    expect("connecting power wakes an off-grid enabled gate",
+      remote.call("bte-stargate-test", "charge", reg.og1.unit_number) > reg.og1_before, true)
+    expect("connecting power wakes an off-grid keep-charged gate",
+      remote.call("bte-stargate-test", "charge", reg.og2.unit_number) > 0, true)
+
+    -- 2. GUI circuit constant int32 clamping & no-copy-paste gate flags.
+    remote.call("bte-stargate-test", "write_condition_values", reg.og1.unit_number,
+      {type = "virtual", name = "signal-A"}, 1, "9999999999")
+    expect("huge positive circuit constant clamps to int32 max",
+      reg.og1.get_control_behavior().circuit_condition.constant, 2147483647)
+    remote.call("bte-stargate-test", "write_condition_values", reg.og1.unit_number,
+      {type = "virtual", name = "signal-A"}, 2, "-9999999999")
+    expect("huge negative circuit constant clamps to int32 min",
+      reg.og1.get_control_behavior().circuit_condition.constant, -2147483648)
+    expect("finished gate forbids copy-paste", prototypes.entity[GATE].allow_copy_paste, false)
+    expect("assembling gate forbids copy-paste", prototypes.entity[ASSEMBLING].allow_copy_paste, false)
+    game.delete_surface(reg.og)
+
+    -- 3. Immediate cleanup of assembling progress bar, Aquilo site frost & thermometer, and cold_key rebuild race.
+    local cs = game.create_surface("bte-test-cleanup")
+    cs.generate_with_lab_tiles = true
+    cs.request_to_generate_chunks({0, 0}, 3)
+    cs.force_generate_chunk_requests()
+    local build_site_ent = cs.create_entity({name = SITE, position = {0, 0}, force = "player", raise_built = true})
+    local inv = build_site_ent.get_inventory(defines.inventory.chest)
+    for slot = 1, #inv do
+      local f = inv.get_filter(slot)
+      if f then
+        inv[slot].set_stack({name = f.name, count = prototypes.item[f.name].stack_size})
+      end
+    end
+    reg.cs = cs
+    if SPACE_AGE then
+      local aq = game.planets.aquilo.create_surface()
+      aq.request_to_generate_chunks({0, 0}, 3)
+      aq.force_generate_chunk_requests()
+      local tiles = {}
+      for x = -48, 48 do
+        for y = -20, 20 do
+          tiles[#tiles + 1] = {name = "lab-dark-1", position = {x, y}}
+        end
+      end
+      aq.set_tiles(tiles)
+      reg.aq = aq
+      reg.aq_s1 = aq.create_entity({name = SITE, position = {0, 0}, force = "player", raise_built = true})
+      reg.aq_s2 = aq.create_entity({name = SITE, position = {24, 0}, force = "player", raise_built = true})
+    end
+  end},
+
+  {120, function()
+    local reg = storage.reg
+    local asm = reg.cs.find_entities_filtered({name = ASSEMBLING})[1]
+    expect("filled site switched to assembling gate", asm ~= nil, true)
+    local function count_rects(surf)
+      local n = 0
+      for _, obj in pairs(rendering.get_all_objects("bte-stargate")) do
+        if obj.valid and obj.type == "rectangle" and obj.surface == surf then
+          n = n + 1
+        end
+      end
+      return n
+    end
+    expect("assembling gate drew two progress-bar rectangles", count_rects(reg.cs), 2)
+    asm.destroy({raise_destroy = true})
+    expect("destroying assembling gate removes progress-bar rectangles on the same tick", count_rects(reg.cs), 0)
+    game.delete_surface(reg.cs)
+
+    if SPACE_AGE and reg.aq then
+      local aq = reg.aq
+      expect("both cold Aquilo sites froze", #aq.find_entities_filtered({name = "bte-stargate-site-frost"}), 2)
+      reg.aq_s1.destroy({raise_destroy = true})
+      expect("destroying cold site removes its frost overlay on the same tick",
+        #aq.find_entities_filtered({name = "bte-stargate-site-frost"}), 1)
+      expect("destroying cold site removes its thermometer on the same tick",
+        #aq.find_entities_filtered({name = "bte-stargate-thermometer"}), 1)
+      -- Silent destroy + immediate rebuild at the exact same footprint before the 30-tick sweep:
+      reg.aq_s2.destroy()
+      reg.aq_s2_rebuilt = aq.create_entity({name = SITE, position = {24, 0}, force = "player", raise_built = true})
+    end
+  end},
+
+  {35, function()
+    local reg = storage.reg
+    if SPACE_AGE and reg.aq then
+      expect("rebuilt cold site keeps its thermometer and frost across delayed cleanup",
+        #reg.aq.find_entities_filtered({name = "bte-stargate-thermometer"}) == 1
+          and #reg.aq.find_entities_filtered({name = "bte-stargate-site-frost"}) == 1, true)
+      game.delete_surface(reg.aq)
+    end
+
+    -- 4. Train Group with temporary stops (interrupts), dead-partner signal guard, clone_area, and chained foot run_out.
+    local s1 = game.create_surface("bte-test-reg-a")
+    local s2 = game.create_surface("bte-test-reg-b")
+    for _, s in ipairs({s1, s2}) do
+      s.generate_with_lab_tiles = true
+      s.request_to_generate_chunks({0, 40}, 6)
+      s.force_generate_chunk_requests()
+      s.create_entity({name = "substation", position = {-8, 0}, force = "player"})
+      local p = s.create_entity({name = "bte-stargate-test-power", position = {-10, 0}, force = "player"})
+      p.power_production, p.electric_buffer_size, p.energy = 10e9, 10e9, 10e9
+    end
+    local ga = s1.create_entity({name = GATE, position = {0, 0}, force = "player", raise_built = true})
+    local gb = s2.create_entity({name = GATE, position = {0, 0}, force = "player", raise_built = true})
+    remote.call("bte-stargate-test", "set_station", ga.unit_number, "right")
+    remote.call("bte-stargate-test", "set_station", gb.unit_number, "left")
+    remote.call("bte-stargate-test", "pair", ga.unit_number, gb.unit_number)
+    for y = 9, 89, 2 do
+      s1.create_entity({name = "straight-rail", position = {3, y}, direction = defines.direction.north, force = "player"})
+      s2.create_entity({name = "straight-rail", position = {3, y}, direction = defines.direction.north, force = "player"})
+    end
+    s1.create_entity({name = "train-stop", position = {5, 85}, direction = defines.direction.north, force = "player"}).backer_name = "bte-reg-mine"
+    s2.create_entity({name = "train-stop", position = {1, 85}, direction = defines.direction.south, force = "player"}).backer_name = "bte-reg-smelter"
+
+    local loco = s1.create_entity({name = "locomotive", position = {3, 24}, direction = defines.direction.north, force = "player"})
+    loco.insert({name = "nuclear-fuel", count = 2})
+    for w = 1, 3 do
+      s1.create_entity({name = "cargo-wagon", position = {3, 24 + w * 7}, direction = defines.direction.north, force = "player"})
+    end
+    local sched = loco.train.get_schedule()
+    sched.group = "bte-reg-interrupt-group"
+    sched.set_records({{station = "bte-reg-mine", wait_conditions = {{type = "time", ticks = 60000}}}})
+    sched.set_interrupts({{name = "Deliver", conditions = {{type = "full"}}, targets = {{station = "bte-reg-smelter"}}}})
+    local ga_stop = remote.call("bte-stargate-test", "station", ga.unit_number).backer_name
+    sched.add_record({station = ga_stop, temporary = true, wait_conditions = {{type = "time", ticks = 600}}, index = {schedule_index = 2}})
+    sched.add_record({station = "bte-reg-smelter", temporary = true, wait_conditions = {{type = "time", ticks = 60000}}, index = {schedule_index = 3}})
+    sched.go_to_station(2)
+    loco.train.manual_mode = false
+
+    -- Chained foot jump setup: pa -> pb, with walls nudging pb's arrival right north of open pc -> pd!
+    local pa = s1.create_entity({name = GATE, position = {-36, 0}, force = "player", raise_built = true})
+    local pb = s2.create_entity({name = GATE, position = {-36, 0}, force = "player", raise_built = true})
+    local pc = s2.create_entity({name = GATE, position = {-36, 14}, force = "player", raise_built = true})
+    local pd = s1.create_entity({name = GATE, position = {-36, 30}, force = "player", raise_built = true})
+    s1.create_entity({name = "substation", position = {-44, 0}, force = "player"})
+    local pp1 = s1.create_entity({name = "bte-stargate-test-power", position = {-46, 0}, force = "player"})
+    pp1.power_production, pp1.electric_buffer_size, pp1.energy = 10e9, 10e9, 10e9
+    s2.create_entity({name = "substation", position = {-44, 14}, force = "player"})
+    local pp2 = s2.create_entity({name = "bte-stargate-test-power", position = {-46, 14}, force = "player"})
+    pp2.power_production, pp2.electric_buffer_size, pp2.energy = 10e9, 10e9, 10e9
+    remote.call("bte-stargate-test", "pair", pa.unit_number, pb.unit_number)
+    remote.call("bte-stargate-test", "pair", pc.unit_number, pd.unit_number)
+    for x = -60, -10, 3 do
+      for y = -6, 6, 6 do
+        local blk = s2.create_entity({name = "bte-stargate-side-block", position = {x, y}, force = "player"})
+        if blk then blk.destructible = false end
+      end
+    end
+
+    reg.s1, reg.s2, reg.ga, reg.gb, reg.pa, reg.pb, reg.pc, reg.pd = s1, s2, ga, gb, pa, pb, pc, pd
+  end},
+
+  {420, function()
+    local reg = storage.reg
+    local arrived = reg.s2.find_entities_filtered({type = "locomotive", area = {{-5, 0}, {10, 95}}})[1]
+    expect("grouped interrupt train arrived coupled", arrived ~= nil and #arrived.train.carriages, 4)
+    local sch = arrived.train.get_schedule()
+    expect("grouped interrupt train stays in its group", sch.group, "bte-reg-interrupt-group")
+    expect("grouped interrupt train keeps its interrupt", #(sch.get_interrupts() or {}), 1)
+    expect("grouped interrupt train removes gate temp stop without duplicating remaining temp stops",
+      sch.get_record_count(), 2)
+    local r2 = sch.get_record({schedule_index = 2})
+    expect("grouped interrupt train heads to its single remaining temp stop",
+      r2 and r2.station == "bte-reg-smelter" and r2.temporary == true and sch.current == 2, true)
+    for _, car in pairs(arrived.train.carriages) do
+      car.destroy()
+    end
+
+    -- Clone area over station gate ga + a construction site:
+    local src_site = reg.s1.create_entity({name = SITE, position = {24, 0}, force = "player", raise_built = true})
+    reg.s1.clone_area({
+      source_area = {{-8, -8}, {36, 10}},
+      destination_area = {{52, -8}, {96, 10}},
+      destination_surface = reg.s1,
+      clone_entities = true
+    })
+    local cloned_gate = reg.s1.find_entities_filtered({name = GATE, area = {{52, -8}, {72, 10}}})[1]
+    local cloned_site = reg.s1.find_entities_filtered({name = SITE, area = {{74, -8}, {96, 10}}})[1]
+    expect("cloned gate is registered automatically",
+      cloned_gate ~= nil and remote.call("bte-stargate-test", "state", cloned_gate.unit_number) ~= nil, true)
+    expect("cloned gate has exactly one body and capacitor and no duplicate station",
+      #reg.s1.find_entities_filtered({name = "bte-stargate-body", area = {{52, -8}, {72, 10}}}) == 1
+        and #reg.s1.find_entities_filtered({name = "bte-stargate-capacitor", area = {{52, -8}, {72, 10}}}) == 1
+        and #reg.s1.find_entities_filtered({name = "bte-stargate-station", area = {{52, -8}, {72, 10}}}) == 0, true)
+    expect("cloned construction site has filtered slots",
+      cloned_site ~= nil and cloned_site.get_inventory(defines.inventory.chest).get_filter(1) ~= nil, true)
+    src_site.destroy({raise_destroy = true})
+
+    -- Start chained walker into pa -> pb -> run_out into pc!
+    reg.chain_walker = reg.s1.create_entity({name = "character", position = {-35, 3}, force = "player"})
+  end},
+
+  {6, function()
+    local reg = storage.reg
+    -- Dead-partner signal guard: ga is open and empty exit on gb makes entry signal green; silent gb.destroy() must close it.
+    local entry_sig = reg.s1.find_entities_filtered({name = "bte-stargate-entry-signal", area = {{-5, 0}, {10, 10}}})[1]
+    expect("entry signal is green before partner dies", entry_sig.signal_state, defines.signal_state.open)
+    reg.gb.destroy()
+  end},
+
+  {6, function()
+    local reg = storage.reg
+    local entry_ctrl = reg.s1.find_entities_filtered({name = "bte-stargate-entry-control", area = {{-5, 0}, {10, 10}}})[1]
+    expect("entry control closes immediately on next check when partner was destroyed without event",
+      entry_ctrl.get_control_behavior().enabled, true)
+  end},
+
+  {210, function()
+    local reg = storage.reg
+    local w = reg.chain_walker
+    expect("chained walker entered second limbo transit from run_out", w.valid and w.surface.name, "bte-stargate-limbo")
+    expect("active run_out exit was cleared when entering second gate", remote.call("bte-stargate-test", "exits"), 0)
+    expect("chained walker stays stationary at limbo origin (" .. serpent.line(w.position) .. ")",
+      math.abs(w.position.x) < 0.01 and math.abs(w.position.y) < 0.01, true)
+  end, ready = function()
+    local w = storage.reg and storage.reg.chain_walker
+    return w ~= nil and w.valid and w.surface.name == "bte-stargate-limbo"
+  end},
+
+  {210, function()
+    local reg = storage.reg
+    local w = reg.chain_walker
+    expect("chained walker completes second jump onto pd surface ("
+      .. tostring(w.valid and w.surface.name) .. " " .. serpent.line(w.valid and w.position) .. ")",
+      w.valid and w.surface == reg.s1 and w.position.y > 33, true)
+    w.destroy()
+    game.delete_surface(reg.s1)
+    game.delete_surface(reg.s2)
+    storage.reg = nil
     log("STARGATE_TEST_PASS: filters, exact slots, completion, staged build, replacement, grid snapping, gate pairing, power, circuit, transfer, vehicle and enemy transfer, train transfer, and mining paths completed")
+  end, ready = function()
+    local w = storage.reg and storage.reg.chain_walker
+    return w ~= nil and w.valid and w.surface == storage.reg.s1
   end}
 }
 

@@ -59,6 +59,22 @@ local COMPANION_FIELDS = {
   [ANIMATION_NAME] = "animation",
   [FIELD_HUM_NAME] = "field_hum"
 }
+local CLONED_COMPANION_NAMES = {
+  [POWER_NAME] = true,
+  [CIRCUIT_OUTPUT_NAME] = true,
+  [ANIMATION_NAME] = true,
+  [FIELD_HUM_NAME] = true
+}
+for _, legacy_name in ipairs(LEGACY_POWER_NAMES) do
+  CLONED_COMPANION_NAMES[legacy_name] = true
+end
+Drive.CLONED_ENTITY_FILTERS = {{filter = "name", name = DRIVE_NAME}}
+for companion_name in pairs(CLONED_COMPANION_NAMES) do
+  Drive.CLONED_ENTITY_FILTERS[#Drive.CLONED_ENTITY_FILTERS + 1] = {
+    filter = "name",
+    name = companion_name
+  }
+end
 local SECONDARY_INPUT = defines.electric_interface_mode.secondary_input
 
 function Drive.init_storage()
@@ -100,6 +116,10 @@ function Drive.get(platform_index)
   return Drive.records()[platform_index]
 end
 
+local function clamp_int32(value)
+  return math.max(-2147483648, math.min(2147483647, math.floor(value)))
+end
+
 --- A copy of an activate or deactivate circuit condition with every field normalized.
 function Drive.normalize_condition(condition)
   condition = type(condition) == "table" and condition or {}
@@ -108,7 +128,7 @@ function Drive.normalize_condition(condition)
     first_signal = condition.first_signal,
     comparator = CIRCUIT_COMPARATORS[CIRCUIT_COMPARATOR_INDEX[condition.comparator] or 1],
     second_signal = condition.second_signal,
-    constant = math.floor(tonumber(condition.constant) or 0)
+    constant = clamp_int32(tonumber(condition.constant) or 0)
   }
 end
 
@@ -558,6 +578,33 @@ function Drive.register_from_event(event)
   return Drive.register(event.entity, event.tags)
 end
 
+-- Map-editor and scripted area clones copy both the controller and its hidden companions in
+-- arbitrary order. Destroy cloned companions unconditionally so Drive.register creates fresh,
+-- properly wired ones only when the cloned controller lands on an unoccupied platform.
+function Drive.on_entity_cloned(event)
+  local destination = event.destination
+  if not destination or not destination.valid then
+    return
+  end
+  if CLONED_COMPANION_NAMES[destination.name] then
+    destination.destroy()
+    return
+  end
+  if destination.name ~= DRIVE_NAME then
+    return
+  end
+  local platform = destination.surface.platform
+  local existing = platform and Drive.records()[platform.index]
+  if not platform or (existing and existing.entity and existing.entity.valid and existing.entity ~= destination) then
+    destination.destroy()
+    return
+  end
+  local source = event.source
+  local source_platform = source and source.valid and source.surface.platform
+  local source_record = source_platform and Drive.get(source_platform.index)
+  Drive.register(destination, source_record and Drive.serialize_settings(source_record) or nil)
+end
+
 -- While warp holds, the platform's name ends with a cyan WARP-<level> tag: mods cannot add lines
 -- to the platform status panel or the space map's platform tooltip, but both show the name. The tag
 -- goes last so platform lists still sort by the player's name, and each update rebuilds the name
@@ -688,7 +735,7 @@ function Drive.update_output_signals(record, platform, get_tachyon_density)
   if practical and record.output_warp_enabled ~= false then
     count = count + 1
     SLOT_SIGNALS[count] = record.output_warp_signal or WARP_LEVEL_SIGNAL
-    SLOT_VALUES[count] = record.state == "warp" and math.floor(record.warp_level or 1) or 0
+    SLOT_VALUES[count] = record.state == "warp" and clamp_int32(record.warp_level or 1) or 0
   end
   if practical and record.output_distance_enabled then
     local remaining_distance = 0
@@ -701,7 +748,7 @@ function Drive.update_output_signals(record, platform, get_tachyon_density)
     end
     count = count + 1
     SLOT_SIGNALS[count] = record.output_distance_signal or DISTANCE_SIGNAL
-    SLOT_VALUES[count] = math.max(0, math.min(2147483647, math.ceil(remaining_distance)))
+    SLOT_VALUES[count] = clamp_int32(math.max(0, math.ceil(remaining_distance)))
   end
   if record.output_charge_enabled ~= false then
     local charge = record.bank and record.bank.charge or record.reserve_energy or 0
@@ -717,22 +764,25 @@ function Drive.update_output_signals(record, platform, get_tachyon_density)
     end
     count = count + 1
     SLOT_SIGNALS[count] = record.output_speed_signal or SPEED_SIGNAL
-    SLOT_VALUES[count] = math.floor(speed)
+    SLOT_VALUES[count] = clamp_int32(math.max(0, speed))
   end
   if record.output_tachyon_density_enabled then
     local density = type(get_tachyon_density) == "function" and get_tachyon_density(platform) or get_tachyon_density
     count = count + 1
     SLOT_SIGNALS[count] = record.output_tachyon_density_signal or TACHYON_DENSITY_SIGNAL
-    SLOT_VALUES[count] = math.max(0, math.min(2147483647, math.floor(density or 0)))
+    SLOT_VALUES[count] = clamp_int32(math.max(0, density or 0))
   end
 
   local prev = record.last_signals
-  if prev and prev[1] == count then
+  if prev and prev.v == 2 and prev[1] == count then
     local same = true
     for index = 1, count do
-      local base = 1 + (index - 1) * 3
+      local base = 1 + (index - 1) * 4
       local sig = SLOT_SIGNALS[index]
-      if prev[base + 1] ~= sig.type or prev[base + 2] ~= sig.name or prev[base + 3] ~= SLOT_VALUES[index] then
+      local sig_type = sig.type or "item"
+      local sig_quality = sig.quality or "normal"
+      if prev[base + 1] ~= sig_type or prev[base + 2] ~= sig.name
+          or prev[base + 3] ~= sig_quality or prev[base + 4] ~= SLOT_VALUES[index] then
         same = false
         break
       end
@@ -744,15 +794,19 @@ function Drive.update_output_signals(record, platform, get_tachyon_density)
 
   local prev_count = prev and prev[1] or 5
   prev = prev or {}
+  prev.v = 2
   prev[1] = count
   local filter_val = SLOT_FILTER.value
   for index = 1, count do
     local sig = SLOT_SIGNALS[index]
+    local sig_type = sig.type or "item"
+    local sig_quality = sig.quality or "normal"
     local val = SLOT_VALUES[index]
-    local base = 1 + (index - 1) * 3
-    prev[base + 1], prev[base + 2], prev[base + 3] = sig.type, sig.name, val
-    filter_val.type = sig.type
+    local base = 1 + (index - 1) * 4
+    prev[base + 1], prev[base + 2], prev[base + 3], prev[base + 4] = sig_type, sig.name, sig_quality, val
+    filter_val.type = sig_type
     filter_val.name = sig.name
+    filter_val.quality = sig_quality
     SLOT_FILTER.min = val
     section.set_slot(index, SLOT_FILTER)
   end

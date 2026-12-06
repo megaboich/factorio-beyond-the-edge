@@ -102,8 +102,13 @@ for _, event in pairs({
 }) do
   script.on_event(event, function(event_data)
     Drive.register_from_event(event_data)
+    if event_data.tags then
+      Gui.refresh_open_windows()
+    end
   end, {{filter = "name", name = DRIVE_NAME}})
 end
+
+script.on_event(defines.events.on_entity_cloned, Drive.on_entity_cloned, Drive.CLONED_ENTITY_FILTERS)
 
 for _, event in pairs({
   defines.events.on_pre_player_mined_item,
@@ -180,5 +185,6 @@ script.on_event(defines.events.on_entity_settings_pasted, function(event)
   local destination_record = destination_platform and storage.drives[destination_platform.index]
   if source_record and destination_record then
     Drive.apply_settings(destination_record, Drive.serialize_settings(source_record))
+    Gui.refresh_open_windows()
   end
 end)

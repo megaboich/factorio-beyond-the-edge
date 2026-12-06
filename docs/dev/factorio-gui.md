@@ -6,7 +6,7 @@ Reusable UI patterns, lifecycle conventions, and engine quirks established in `w
 
 - **Layout version tag:** Store `layout_version = LAYOUT_VERSION` in the top-level frame's `tags`. Bump `LAYOUT_VERSION` whenever widgets are added, removed, or renamed so open windows in existing saves redraw automatically instead of crashing on missing children (`warp-drive/scripts/gui.lua`).
 - **Required-elements lookup:** Resolve child references through a single helper (`view_from_frame`) that checks `frame.tags.layout_version == LAYOUT_VERSION` and verifies every name in `REQUIRED_ELEMENTS` exists. If any check fails, destroy and rebuild the frame cleanly.
-- **Close on surface switch:** Register `defines.events.on_player_changed_surface` to destroy an entity's custom window when the player leaves the entity's surface (`warp-drive/scripts/gui.lua`). Keep the handler scoped to players who actually changed surfaces so headless tests opening GUIs by script are unaffected.
+- **Close on surface switch and cutscene entry:** Register `defines.events.on_player_changed_surface` to destroy an entity's custom window when the player leaves the entity's surface (`warp-drive/scripts/gui.lua`, `stargate/scripts/gui.lua`). Keep the handler scoped to players who actually changed surfaces so headless tests opening GUIs by script are unaffected. Switching a player into `defines.controllers.cutscene` clears `player.opened` to `nil` without raising `on_gui_closed`, leaving any custom `player.gui.screen` frame stuck over the cutscene and ignoring `E`/`Escape`; also listen to `defines.events.on_player_controller_changed` and destroy the custom window when entering a cutscene (`warp-drive/scripts/gui.lua`, `stargate/scripts/gui.lua`; established via `graphics` probes).
 
 ## Opening Custom Windows
 
@@ -23,5 +23,6 @@ Reusable UI patterns, lifecycle conventions, and engine quirks established in `w
 ## Style and Engine Quirks
 
 - **Style assignment resets properties:** Assigning `element.style = "name"` resets every custom style property already set on that element, such as `width` and `single_line`. Always set custom style properties after changing `element.style` (seen in game, Warp Drive).
+- **Signal picker `SignalID` normalization:** `choose-elem-button` with `elem_type = "signal"` omits `type` (`nil`) for item signals and includes `quality` when a non-normal quality is selected. Normalize `signal.type or "item"` and `signal.quality or "normal"` when comparing signals or writing `LuaLogisticSection.set_slot` filters (`warp-drive/scripts/drive.lua`, `warp-drive/scripts/gui.lua`; established via headless probe).
 - **Frames reject `horizontal_spacing`:** A `frame` element rejects `horizontal_spacing`. Put an inner horizontal `flow` inside the frame instead (seen in game, Warp Drive).
 - **Testing GUIs in `graphics` mode:** On a fresh save, the opening crash-site cutscene blocks `player.opened`. Call `player.exit_cutscene()` before opening a GUI from a screenshot probe.

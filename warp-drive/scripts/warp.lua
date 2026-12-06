@@ -325,6 +325,7 @@ local function exit_warp(record, reason)
   record.speed_exit_at = nil
   record.warp_warning = nil
   record.lightning_bounds = nil
+  record.bounds_dirty = nil
   record.asteroid_sweep = nil
   Shockwaves.cancel(record)
   if was_warp then
@@ -552,6 +553,19 @@ local function sweep_warp_asteroids(platform, center, radius)
   end
 end
 
+local function set_bounds_from_extents(record, left, right, top, bottom, has_foundation)
+  record.lightning_bounds = {
+    left = left - WARP_EFFECT_FIELD_MARGIN,
+    right = right + WARP_EFFECT_FIELD_MARGIN,
+    top = top - WARP_EFFECT_FIELD_MARGIN,
+    bottom = bottom + WARP_EFFECT_FIELD_MARGIN,
+    platform_top = top,
+    has_foundation = has_foundation == true,
+    asteroid_strip = {{left - 80, top - 112}, {right + 80, top - 20}}
+  }
+  record.bounds_dirty = nil
+end
+
 -- Cache occupied extents outside the 10-tick update so large platforms get a proportional field.
 local function update_warp_effect_bounds(record, platform)
   local left
@@ -571,20 +585,14 @@ local function update_warp_effect_bounds(record, platform)
       bottom = bottom and math.max(bottom, y + 1) or y + 1
     end
   end
-  if not left then
+  local has_foundation = left ~= nil
+  if not has_foundation then
     local hub = platform.hub
     local center = hub and hub.valid and hub.position or record.entity.position
     left, right = center.x - 16, center.x + 16
     top, bottom = center.y - 16, center.y + 16
   end
-  record.lightning_bounds = {
-    left = left - WARP_EFFECT_FIELD_MARGIN,
-    right = right + WARP_EFFECT_FIELD_MARGIN,
-    top = top - WARP_EFFECT_FIELD_MARGIN,
-    bottom = bottom + WARP_EFFECT_FIELD_MARGIN,
-    platform_top = top,
-    asteroid_strip = {{left - 80, top - 112}, {right + 80, top - 20}}
-  }
+  set_bounds_from_extents(record, left, right, top, bottom, has_foundation)
 end
 
 -- Rounds an expected number of starts per update up or down at random, keeping its average.
@@ -615,7 +623,7 @@ local STREAK_SPEC = {
 
 local function render_warp_streaks(record, platform)
   local bounds = record.lightning_bounds
-  if not bounds or not bounds.asteroid_strip then
+  if record.bounds_dirty or not bounds or not bounds.asteroid_strip then
     update_warp_effect_bounds(record, platform)
     bounds = record.lightning_bounds
   end
@@ -1313,9 +1321,51 @@ function Warp.platform_tiles_changed(event)
   local surface = game.get_surface(event.surface_index)
   local platform = surface and surface.platform
   local record = platform and Drive.get(platform.index)
-  if record and record.state == "warp" then
-    update_warp_effect_bounds(record, platform)
+  if not record or record.state ~= "warp" then
+    return
   end
+  local tile_proto = event.tile
+  if tile_proto then
+    if not tile_proto.is_foundation then
+      return
+    end
+    local b = record.lightning_bounds
+    if b and b.has_foundation and not record.bounds_dirty and event.tiles then
+      local m = WARP_EFFECT_FIELD_MARGIN
+      local left, right, top, bottom = b.left + m, b.right - m, b.top + m, b.bottom - m
+      local changed = false
+      for _, entry in ipairs(event.tiles) do
+        local pos = entry.position
+        local x, y = pos.x, pos.y
+        if x < left then left = x; changed = true end
+        if x + 1 > right then right = x + 1; changed = true end
+        if y < top then top = y; changed = true end
+        if y + 1 > bottom then bottom = y + 1; changed = true end
+      end
+      if changed then
+        set_bounds_from_extents(record, left, right, top, bottom, true)
+      end
+      return
+    end
+    record.bounds_dirty = true
+    return
+  end
+  local b = record.lightning_bounds
+  if b and b.has_foundation and not record.bounds_dirty and event.tiles
+      and event.name ~= defines.events.script_raised_set_tiles then
+    local m = WARP_EFFECT_FIELD_MARGIN
+    local left, right, top, bottom = b.left + m, b.right - m, b.top + m, b.bottom - m
+    for _, entry in ipairs(event.tiles) do
+      local pos = entry.position
+      local x, y = pos.x, pos.y
+      if x <= left or x + 1 >= right or y <= top or y + 1 >= bottom then
+        record.bounds_dirty = true
+        return
+      end
+    end
+    return
+  end
+  record.bounds_dirty = true
 end
 
 return Warp

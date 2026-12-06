@@ -748,7 +748,7 @@ function Railway.check()
       local ready = false
       if record.open then
         local target = record.partner and gates[record.partner]
-        if target and layout(target) and not receiving(target) then
+        if target and target.entity.valid and layout(target) and not receiving(target) then
           ready = exit_clear(target)
         end
       end
@@ -1021,12 +1021,35 @@ function restore_schedule(train, saved, keep_gate_stop)
   end
   local schedule = train.get_schedule()
   if saved.group then
-    -- The group brings its own records and interrupts; only the train's temporary stops are added.
+    -- Keep the train in its group while stripping any temporary stops left on the clone or from an
+    -- earlier coupling pass, and recreate the group's permanent schedule if it became empty.
     schedule.group = saved.group
+    for index = (schedule.get_record_count() or 0), 1, -1 do
+      local existing = schedule.get_record({schedule_index = index})
+      if existing and (existing.temporary or existing.rail) then
+        schedule.remove_record({schedule_index = index})
+      end
+    end
+    if (schedule.get_record_count() or 0) == 0 then
+      local permanent = {}
+      for _, record in ipairs(records) do
+        if not record.temporary then
+          permanent[#permanent + 1] = record
+        end
+      end
+      if #permanent > 0 then
+        schedule.set_records(permanent)
+      end
+      schedule.set_interrupts(saved.interrupts or {})
+    end
     for index, record in ipairs(records) do
       if record.temporary then
-        record.index = {schedule_index = index}
-        schedule.add_record(record)
+        local copy = {}
+        for k, v in pairs(record) do
+          copy[k] = v
+        end
+        copy.index = {schedule_index = index}
+        schedule.add_record(copy)
       end
     end
   else

@@ -219,14 +219,17 @@ end
 -- Static geometry for an immovable gate, cached on the record so the frequent portal scan never
 -- crosses into C++ for position or surface or allocates search tables.
 local function geometry(record)
-  if not record.search_filter or not record.count_filter then
+  if not record.search_filter or not record.count_filter or record.can_freeze == nil then
     local gate = record.entity
+    local surface = gate.surface
+    local planet = surface.planet
     local position = gate.position
     local cx, cy = position.x + CENTER, position.y + CENTER
     local ry = cy + RING_Z
     local area = {{cx - PORTAL_HALF_WIDTH, ry + PORTAL_BACK}, {cx + PORTAL_HALF_WIDTH, ry + PORTAL_FRONT}}
     record.unit_number = gate.unit_number
-    record.surface = gate.surface
+    record.surface = surface
+    record.can_freeze = planet ~= nil and planet.prototype.entities_require_heating
     record.cx, record.cy = cx, cy
     record.center = {x = cx, y = ry - RING_Z}
     record.search_filter = {type = TRAVELLERS, area = area}
@@ -409,6 +412,16 @@ local function collect(id, record, active)
   local unit = capacitor(record)
   local requested = store.applied or 0
   local delivered = PowerBank.tick(store, unit, options) * 60
+  if delivered == 0 and not record.open and not Gate.starting(record) and not unit.is_connected_to_electric_network() then
+    record.offgrid = true
+    if (store.charge or 0) >= 1 then
+      store.decay_from = game.tick
+    else
+      store.charge, store.decay_from = 0, nil
+    end
+    active[id] = nil
+    return
+  end
   -- The first open ticks draw on the reserve while the adaptive request climbs
   -- from leakage to upkeep. A grid meeting those requests is not in brownout.
   -- Judge the request that produced this delivery, not the next tick's request.
@@ -753,17 +766,29 @@ end
 local SHOWN_RAILWAY = {single = 8, right = 16, left = 24}
 local function apply(record, quick, now)
   if not quick then capacitor(record) end
+  if record.can_freeze == nil then geometry(record) end
   now = now or game.tick
   local was_ready, was_open = record.ready, record.open
   local was_visible = was_open or record.veil_from ~= nil
   local was_starting = Gate.starting(record)
-  local frozen = record.entity.frozen
+  local was_offgrid = record.offgrid
+  local frozen = record.can_freeze and record.entity.frozen or false
   local ready = record.enabled and Gate.circuit_allows(record) and not frozen
   record.frozen, record.ready = frozen, ready
   local store, spec = bank(record), power()
   advance_activation(record, store, spec, ready, now)
   update_arcs(record, store, spec, now)
-  if not quick or ready ~= was_ready or record.open ~= was_open or Gate.starting(record) ~= was_starting then
+  local starting = not frozen and Gate.starting(record)
+  -- Unlit while no power reaches a closed gate: it stands off the grid, or it is charging and the
+  -- network delivered nothing on its last tick. Before its first tick (received nil) it is not judged.
+  local offgrid = false
+  if not frozen and not record.open and not starting then
+    local unit = record.capacitor
+    offgrid = not (unit and unit.valid and unit.is_connected_to_electric_network())
+  end
+  record.offgrid = offgrid
+  if not quick or ready ~= was_ready or record.open ~= was_open or Gate.starting(record) ~= was_starting
+      or (was_offgrid and not offgrid and (ready or (record.keep_charged and not frozen))) then
     wake(record)
   end
   if was_open ~= record.open or not quick then
@@ -773,13 +798,7 @@ local function apply(record, quick, now)
   elseif not record.open then record.upkeep_ramping = nil end
   -- Red while a switched-on gate charges, or while an open one is short of power.
   local red = record.enabled and not frozen and (Gate.short_of_power(record)
-    or (not record.open and not Gate.starting(record) and (store.charge or 0) < spec.capacity * FULL))
-  -- Unlit while no power reaches a closed gate: it stands off the grid, or it is charging and the
-  -- network delivered nothing on its last tick. Before its first tick (received nil) it is not judged.
-  local unit = record.capacitor
-  local offgrid = not (unit and unit.valid and unit.is_connected_to_electric_network())
-  record.offgrid = offgrid
-  local starting = not frozen and Gate.starting(record)
+    or (not record.open and not starting and (store.charge or 0) < spec.capacity * FULL))
   local dark = not frozen and not record.open and not starting
     and (offgrid or (red and store.received == 0))
   -- Everything the companions show, packed as an integer so the 3-tick poll allocates no strings.
@@ -965,7 +984,7 @@ function Gate.rebuild(on_removed)
       end
     end
     -- Placed afresh, so a configuration change also repairs any that went missing.
-    record.search_filter, record.count_filter = nil, nil
+    record.search_filter, record.count_filter, record.can_freeze = nil, nil, nil
     geometry(record)
     remove_barriers(record)
     apply(record)
@@ -1075,10 +1094,11 @@ function Gate.update(enter)
     -- A switched-off gate is looked at too when it freezes or thaws, or joins or leaves a network,
     -- for its pictures.
     local unit = record.capacitor
-    if record.entity.valid and (record.enabled or record.open or not record.shown or record.entity.frozen ~= record.frozen
+    if record.entity.valid and (record.enabled or record.open or not record.shown
+        or (record.can_freeze ~= false and record.entity.frozen ~= record.frozen)
         or (unit and unit.valid and unit.is_connected_to_electric_network() == (record.offgrid or false))) then
       apply(record, true, now)
-      if record.open and ((record.partner and gates[record.partner] ~= nil) or Destinations.any(record.entity.force)) then
+      if record.open and (partner_of(record) ~= nil or Destinations.any(record.entity.force)) then
         geometry(record)
         local surface = record.surface
         if surface.count_entities_filtered(record.count_filter) > 0 then
