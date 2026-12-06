@@ -5,3 +5,12 @@ require("prototypes.recipes")
 require("prototypes.technologies")
 require("prototypes.gui")
 require("prototypes.cybersyn")
+
+-- The construction site's bill of materials, published so other mods (overhauls) can replace it in
+-- their data or data-updates stage: data.raw["mod-data"]["bte-stargate-construction-bill"].data.requirements,
+-- a list of {name = <item>, amount = <count>}. data-final-fixes.lua lays out the site from it.
+data:extend({{
+  type = "mod-data",
+  name = "bte-stargate-construction-bill",
+  data = {requirements = require("prototypes.construction").requirements}
+}})

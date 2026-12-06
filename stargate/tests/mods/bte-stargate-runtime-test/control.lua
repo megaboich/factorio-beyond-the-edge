@@ -205,12 +205,25 @@ local function ground_count(item)
   return total
 end
 
--- The bill's bulk materials in slot order, each a whole number of stacks: slots 1-11, then the spare 12.
-local BILL = {
+-- The suite runs with Space Age and in the base game alone (BTE_VANILLA=1); Space Age-only checks
+-- (Aquilo frost, pentapods, zero gravity) keep their steps, so timing stays the same, but do nothing.
+local SPACE_AGE = script.active_mods["space-age"] ~= nil
+
+-- The bill's bulk materials in slot order, each a whole number of stacks, then one spare slot.
+local BILL = SPACE_AGE and {
   {"tungsten-plate", 250, 1, 5}, {"holmium-plate", 300, 6, 8}, {"superconductor", 200, 9, 9},
   {"supercapacitor", 200, 10, 11}
+} or {
+  {"steel-plate", 500, 1, 5}, {"low-density-structure", 200, 6, 9}, {"processing-unit", 200, 10, 11},
+  {"accumulator", 100, 12, 13}
 }
 local TIMED = BILL[#BILL]
+local SPARE = TIMED[4] + 1
+local BULK = BILL[1][1]
+-- A quality above normal, when the Quality mod is on.
+local RARE = script.active_mods["quality"] and "rare" or "normal"
+-- A spider-unit enemy, which only Space Age has.
+local STRAFER = SPACE_AGE and "small-strafer-pentapod" or nil
 
 -- Switching gates off while a long train is partway through: it still arrives in one piece. Each
 -- case names the gates switched off and how many carriages have come out by then (0: as the
@@ -470,12 +483,12 @@ local steps = {
     surface().set_tiles(tiles)
     storage.site = build_site(0)
     local inventory = storage.site.get_inventory(defines.inventory.chest)
-    expect("slots (11 for the bill, 1 spare)", #inventory, 12)
+    expect("slots (the bill, then 1 spare)", #inventory, SPARE)
     for _, material in pairs(BILL) do
       expect(material[1] .. " first slot filter", inventory.get_filter(material[3]).name, material[1])
       expect(material[1] .. " last slot filter", inventory.get_filter(material[4]).name, material[1])
     end
-    expect("the spare slot is unfiltered", inventory.get_filter(12), nil)
+    expect("the spare slot is unfiltered", inventory.get_filter(SPARE), nil)
   end},
 
   -- A delivery cannot overshoot: every material's slots hold exactly its amount.
@@ -507,7 +520,7 @@ local steps = {
     expect("assembling gate cannot be mined", assembling[1].prototype.mineable_properties.minable, false)
     expect("health fraction carries over", math.abs(assembling[1].get_health_ratio() - 0.5) < 0.01, true)
     expect("first phase keeps the construction site picture", assembling[1].graphics_variation, 1)
-    expect("the delivery is consumed, not spilled", ground_count("tungsten-plate"), 0)
+    expect("the delivery is consumed, not spilled", ground_count(BULK), 0)
     expect("the stray stack is spilled", ground_count("iron-plate"), 10)
     expect("progress bar drawn", drawn("rectangle"), 2)
   end},
@@ -812,7 +825,9 @@ local steps = {
     storage.parked = surface().create_entity({name = "car", position = {1, 1.8}, force = "player"})
     storage.car.insert({name = "coal", count = 7})
     surface().create_entity({name = "small-biter", position = {3, 3.5}, force = "enemy"})
-    surface().create_entity({name = "small-strafer-pentapod", position = {-1, 3.5}, force = "enemy"})
+    if STRAFER then
+      surface().create_entity({name = STRAFER, position = {-1, 3.5}, force = "enemy"})
+    end
   end},
 
   {10, function()
@@ -821,7 +836,9 @@ local steps = {
     expect("a vehicle waits inactive", storage.car.active, false)
     local limbo = game.get_surface("bte-stargate-limbo")
     expect("the biter waits in limbo", limbo.count_entities_filtered({name = "small-biter"}), 1)
-    expect("the strafer waits in limbo", limbo.count_entities_filtered({name = "small-strafer-pentapod"}), 1)
+    if STRAFER then
+      expect("the strafer waits in limbo", limbo.count_entities_filtered({name = STRAFER}), 1)
+    end
     expect("the biter has left the portal", surface().count_entities_filtered({name = "small-biter", area = {{-6, -6}, {8, 8}}}), 0)
     for _, unit in pairs(limbo.find_entities_filtered({type = {"unit", "spider-unit"}})) do
       expect("units wait inactive", unit.active, false)
@@ -851,7 +868,9 @@ local steps = {
     expect("limbo is empty (" .. table.concat(stuck, " ") .. ")", #stuck, 0)
     local near_b = {{15, 3}, {27, 16}}
     expect("the biter arrives in front of the partner", surface().count_entities_filtered({name = "small-biter", area = near_b}), 1)
-    expect("the strafer arrives in front of the partner", surface().count_entities_filtered({name = "small-strafer-pentapod", area = near_b}), 1)
+    if STRAFER then
+      expect("the strafer arrives in front of the partner", surface().count_entities_filtered({name = STRAFER, area = near_b}), 1)
+    end
     -- Units are not held after arriving, so left alone they can wander back into an open gate.
     for _, unit in pairs(surface().find_entities_filtered({type = {"unit", "spider-unit"}})) do
       unit.destroy()
@@ -861,18 +880,18 @@ local steps = {
     -- (a strafer leaves wrigglers), or walk back into an open gate, depending on timing.
     local near_b = {{15, 3}, {27, 16}}
     storage.unit_arrived = storage.unit_arrived or {}
-    for _, unit in pairs(surface().find_entities_filtered({name = {"small-biter", "small-strafer-pentapod"}, area = near_b})) do
+    for _, unit in pairs(surface().find_entities_filtered({name = {"small-biter", STRAFER}, area = near_b})) do
       unit.disabled_by_script = true
       storage.unit_arrived[unit.name] = true
     end
     return game.get_surface("bte-stargate-limbo").count_entities_filtered({type = {"car", "unit", "spider-unit"}}) == 0
-      and storage.unit_arrived["small-biter"] and storage.unit_arrived["small-strafer-pentapod"]
+      and storage.unit_arrived["small-biter"] and (not STRAFER or storage.unit_arrived[STRAFER])
   end},
 
   {60, function()
     local p = storage.car.position
     expect("the car drives out of the ring (" .. serpent.line(p) .. ")", p.y > storage.car_arrival + 4, true)
-    for _, entity in pairs(surface().find_entities_filtered({name = {"car", "small-biter", "small-strafer-pentapod"}})) do
+    for _, entity in pairs(surface().find_entities_filtered({name = {"car", "small-biter", STRAFER}})) do
       entity.destroy()
     end
     -- Across surfaces: gate C on another surface, a tank with a driver and a passenger, and a
@@ -921,6 +940,27 @@ local steps = {
     other.destroy()
     expect("other vehicles are never held", remote.call("bte-stargate-test", "can_enter", tank, c_id), true)
     storage.held_spider, storage.held_gate = held, c_id
+    -- Any surface with a gate counts as visited, planet or not; the transit limbo never does.
+    local listed = table.concat(remote.call("bte-stargate-test", "destinations", "player"), " ")
+    expect("a surface without a planet is a destination (" .. listed .. ")", listed:find("bte-test-far", 1, true) ~= nil, true)
+    expect("the limbo is not a destination", listed:find("bte-stargate-limbo", 1, true), nil)
+    -- On a bounded surface the search stays inside the map: chunks past the edge are never charted,
+    -- so once every chunk inside is charted there is nowhere unexplored left, and the traveller lands
+    -- on the charted chunk farthest from spawn. A 64x64 room is the four chunks around 0,0; spawn is
+    -- in chunk 0,0, so the farthest is -1,-1.
+    local room = game.create_surface("bte-test-room", {width = 64, height = 64})
+    room.generate_with_lab_tiles = true
+    room.request_to_generate_chunks({0, 0}, 1)
+    room.force_generate_chunk_requests()
+    local spot = remote.call("bte-stargate-test", "random_location", "player", "bte-test-room", nil, {{-1, -1}, {-1, 0}, {0, -1}})
+    expect("it lands in the one uncharted chunk inside the edge (" .. serpent.line(spot) .. ")",
+      spot ~= nil and spot.x >= 0 and spot.x < 32 and spot.y >= 0 and spot.y < 32, true)
+    local far = remote.call("bte-stargate-test", "random_location", "player", "bte-test-room", nil, {{-1, -1}, {-1, 0}, {0, -1}, {0, 0}})
+    expect("a fully charted surface lands in its farthest chunk (" .. serpent.line(far) .. ")",
+      far ~= nil and far.x >= -32 and far.x < 0 and far.y >= -32 and far.y < 0, true)
+    expect("no chunk past the edge is a candidate",
+      remote.call("bte-stargate-test", "uncharted_candidates", "player", "bte-test-room", {{-1, -1}, {-1, 0}, {0, -1}, {0, 0}}), 0)
+    game.delete_surface(room)
     for _, entity in pairs({tank, spider, storage.driver, storage.passenger, storage.pilot}) do
       entity.destroy()
     end
@@ -929,27 +969,34 @@ local steps = {
     zero.generate_with_lab_tiles = true
     zero.request_to_generate_chunks({0, 0}, 2)
     zero.force_generate_chunk_requests()
-    zero.set_property("gravity", 0)
     expect("construction site can be built on a planet",
       surface().can_place_entity({name = SITE, position = {60, 0}, force = "player", build_check_type = defines.build_check_type.manual}), true)
-    expect("construction site cannot be built without gravity",
-      zero.can_place_entity({name = SITE, position = {0, 0}, force = "player", build_check_type = defines.build_check_type.manual}), false)
+    if SPACE_AGE then
+      zero.set_property("gravity", 0)
+      expect("construction site cannot be built without gravity",
+        zero.can_place_entity({name = SITE, position = {0, 0}, force = "player", build_check_type = defines.build_check_type.manual}), false)
+    end
     storage.z = zero.create_entity({name = GATE, position = {0, 0}, force = "player", raise_built = true})
     remote.call("bte-stargate-test", "pair", storage.a.unit_number, storage.z.unit_number)
-    storage.car = surface().create_entity({name = "car", position = {1, 3}, force = "player"})
+    -- Without Space Age there is no gravity condition, and the car would really travel.
+    if SPACE_AGE then
+      storage.car = surface().create_entity({name = "car", position = {1, 3}, force = "player"})
+    end
   end},
 
   {20, function()
-    expect("a car is refused by a surface without gravity", storage.car.surface.name, "nauvis")
-    storage.car.destroy()
+    if SPACE_AGE then
+      expect("a car is refused by a surface without gravity", storage.car.surface.name, "nauvis")
+      storage.car.destroy()
+    end
     storage.c.destroy()
     storage.z.destroy()
     remote.call("bte-stargate-test", "pair", storage.a.unit_number, storage.b.unit_number)
     local a, b = storage.a, storage.b
     b.die()
     expect("losing the partner unpairs", remote.call("bte-stargate-test", "state", a.unit_number).partner, nil)
-    -- With no partner it leads to the unexplored chunk closest to the spawn of a visited planet.
-    -- Headless runs do not chart, so the visited-planet choice is untested here; the landing spot is.
+    -- With no partner it leads to the unexplored chunk closest to the spawn of a visited world.
+    -- Headless runs do not chart, so the charted-spawn choice is untested here; the landing spot is.
     local to = remote.call("bte-stargate-test", "random_location", "player", "nauvis")
     local chunk = to and {x = math.floor(to.x / 32), y = math.floor(to.y / 32)}
     expect("a random destination is an unexplored chunk", chunk ~= nil and not game.forces.player.is_chunk_charted(surface(), chunk), true)
@@ -2001,10 +2048,11 @@ local steps = {
     shield_eq.energy = shield_eq.max_energy
     batt_eq.energy = 1234567
     local main_inv = rich.get_main_inventory()
-    main_inv.insert({name = "iron-plate", count = 17, quality = "rare"})
-    main_inv.insert({name = "yumako", count = 1})
-    local yumako_slot = main_inv.find_item_stack("yumako")
-    yumako_slot.spoil_percent = 0.5
+    main_inv.insert({name = "iron-plate", count = 17, quality = RARE})
+    if SPACE_AGE then
+      main_inv.insert({name = "yumako", count = 1})
+      main_inv.find_item_stack("yumako").spoil_percent = 0.5
+    end
     main_inv.insert({name = "bte-stargate-test-tagged", count = 1})
     main_inv.find_item_stack("bte-stargate-test-tagged").tags = {expedition = "chulak", hop = 7}
     main_inv.insert({name = "firearm-magazine", count = 1})
@@ -2024,9 +2072,11 @@ local steps = {
     expect("character armor shield HP preserved", grid.shield == grid.max_shield and grid.shield > 0, true)
     expect("character armor battery energy preserved", math.abs(grid.available_in_batteries - 1234567) < 100, true)
     local inv = rich.get_main_inventory()
-    expect("character rare item preserved", inv.get_item_count({name = "iron-plate", quality = "rare"}), 17)
-    local ystack = inv.find_item_stack("yumako")
-    expect("character item spoilage preserved", ystack ~= nil and math.abs(ystack.spoil_percent - 0.5) < 0.05, true)
+    expect("character rare item preserved", inv.get_item_count({name = "iron-plate", quality = RARE}), 17)
+    if SPACE_AGE then
+      local ystack = inv.find_item_stack("yumako")
+      expect("character item spoilage preserved", ystack ~= nil and math.abs(ystack.spoil_percent - 0.5) < 0.05, true)
+    end
     local tstack = inv.find_item_stack("bte-stargate-test-tagged")
     expect("character item tags preserved", tstack ~= nil and tstack.tags.expedition == "chulak" and tstack.tags.hop == 7, true)
     local astack = inv.find_item_stack("firearm-magazine")
@@ -2052,8 +2102,8 @@ local steps = {
     local gate_stop = remote.call("bte-stargate-test", "station", debt.ca.unit_number)
     gate_stop.trains_limit = 0
 
-    local loco = debt.ca_s.create_entity({name = "locomotive", position = {3, 30}, direction = defines.direction.north, force = "player", quality = "rare"})
-    local cargo = debt.ca_s.create_entity({name = "cargo-wagon", position = {3, 37}, direction = defines.direction.north, force = "player", quality = "rare"})
+    local loco = debt.ca_s.create_entity({name = "locomotive", position = {3, 30}, direction = defines.direction.north, force = "player", quality = RARE})
+    local cargo = debt.ca_s.create_entity({name = "cargo-wagon", position = {3, 37}, direction = defines.direction.north, force = "player", quality = RARE})
     local fluid = debt.ca_s.create_entity({name = "fluid-wagon", position = {3, 44}, direction = defines.direction.north, force = "player"})
     local arty = debt.ca_s.create_entity({name = "artillery-wagon", position = {3, 51}, direction = defines.direction.north, force = "player"})
 
@@ -2070,9 +2120,11 @@ local steps = {
     local cinv = cargo.get_inventory(defines.inventory.cargo_wagon)
     cinv.set_bar(8)
     cinv.set_filter(1, "iron-plate")
-    cinv.insert({name = "iron-plate", count = 25, quality = "rare"})
-    cinv.insert({name = "yumako", count = 1})
-    cinv.find_item_stack("yumako").spoil_percent = 0.5
+    cinv.insert({name = "iron-plate", count = 25, quality = RARE})
+    if SPACE_AGE then
+      cinv.insert({name = "yumako", count = 1})
+      cinv.find_item_stack("yumako").spoil_percent = 0.5
+    end
     cinv.insert({name = "bte-stargate-test-tagged", count = 1})
     cinv.find_item_stack("bte-stargate-test-tagged").tags = {cargo = "naquadah", lot = 9}
     cinv.insert({name = "firearm-magazine", count = 1})
@@ -2115,20 +2167,22 @@ local steps = {
     local arty = debt.cb_s.find_entities_filtered({type = "artillery-wagon"})[1]
     expect("all 4 industrial carriages arrived coupled",
       loco ~= nil and cargo ~= nil and fluid ~= nil and arty ~= nil and #loco.train.carriages == 4, true)
-    expect("locomotive rare quality preserved", loco.quality.name, "rare")
+    expect("locomotive rare quality preserved", loco.quality.name, RARE)
     expect("locomotive burner fuel progress preserved",
       loco.burner.currently_burning ~= nil and loco.burner.remaining_burning_fuel > 1e8, true)
     expect("locomotive equipment shield & battery preserved",
       loco.grid.shield == loco.grid.max_shield and loco.grid.shield > 0 and math.abs(loco.grid.available_in_batteries - 555555) < 100, true)
 
-    expect("cargo wagon rare quality preserved", cargo.quality.name, "rare")
+    expect("cargo wagon rare quality preserved", cargo.quality.name, RARE)
     local cinv = cargo.get_inventory(defines.inventory.cargo_wagon)
     expect("cargo wagon inventory bar preserved", cinv.get_bar(), 8)
     local filt = cinv.get_filter(1)
     expect("cargo wagon slot filter preserved", filt and filt.name, "iron-plate")
-    expect("cargo wagon rare stack preserved", cinv.get_item_count({name = "iron-plate", quality = "rare"}), 25)
-    local cy = cinv.find_item_stack("yumako")
-    expect("cargo wagon spoilage preserved", cy ~= nil and math.abs(cy.spoil_percent - 0.5) < 0.05, true)
+    expect("cargo wagon rare stack preserved", cinv.get_item_count({name = "iron-plate", quality = RARE}), 25)
+    if SPACE_AGE then
+      local cy = cinv.find_item_stack("yumako")
+      expect("cargo wagon spoilage preserved", cy ~= nil and math.abs(cy.spoil_percent - 0.5) < 0.05, true)
+    end
     local ct = cinv.find_item_stack("bte-stargate-test-tagged")
     expect("cargo wagon item tags preserved", ct ~= nil and ct.tags.cargo == "naquadah" and ct.tags.lot == 9, true)
     local ca_ammo = cinv.find_item_stack("firearm-magazine")
@@ -2162,6 +2216,9 @@ local steps = {
   -- Frost on Aquilo: an unheated gate freezes (no charge, iced base and arch), and a site
   -- shows its frozen picture through its thermometer while it keeps working; heat pipes thaw both.
   {5, function()
+    if not SPACE_AGE then
+      return
+    end
     local fs = game.planets.aquilo.create_surface()
     fs.request_to_generate_chunks({0, 0}, 3)
     fs.force_generate_chunk_requests()
@@ -2182,6 +2239,9 @@ local steps = {
 
   {120, function()
     local f = storage.frost
+    if not f then
+      return
+    end
     local count = function(name) return #f.fs.find_entities_filtered({name = name}) end
     expect("an unheated gate on Aquilo is frozen", f.gate.frozen, true)
     expect("a frozen gate does not charge", remote.call("bte-stargate-test", "charge", f.gate.unit_number), 0)
@@ -2206,6 +2266,9 @@ local steps = {
 
   {600, function()
     local f = storage.frost
+    if not f then
+      return
+    end
     storage.frost = nil
     local count = function(name) return #f.fs.find_entities_filtered({name = name}) end
     expect("a heated gate thaws", f.gate.frozen, false)
@@ -2218,17 +2281,20 @@ local steps = {
 
   {40, function()
     local fs = game.get_surface("aquilo")
+    if not fs then
+      return
+    end
     expect("a removed site takes its thermometer with it", #fs.find_entities_filtered({name = "bte-stargate-thermometer"}), 0)
     game.delete_surface(fs)
   end},
   -- Mining a half-filled site returns the kit and everything delivered, and builds nothing.
   {5, function()
     local half = build_site(20)
-    half.insert({name = "tungsten-plate", count = 100})
+    half.insert({name = BULK, count = 100})
     local bag = game.create_inventory(10)
     half.mine({inventory = bag})
     expect("mined site returns its kit", bag.get_item_count("bte-stargate-construction-kit"), 1)
-    expect("mined site returns its delivery", bag.get_item_count("tungsten-plate"), 100)
+    expect("mined site returns its delivery", bag.get_item_count(BULK), 100)
     bag.destroy()
     expect("mining builds nothing", #entities(ASSEMBLING) + #entities(GATE), 0)
     -- Checked here, long after the spidertron was held, so no earlier step's timing moves.

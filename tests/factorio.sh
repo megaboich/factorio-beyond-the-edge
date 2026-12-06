@@ -16,7 +16,8 @@
 # the built-in mods (seed 12345). Mods missing from the base save run their on_init as it loads, so a
 # test mod builds its world there as it would in a freshly created save. Runs are given a huge tick
 # count and stopped by a generated helper mod, which raises the error BTE_RUN_STOP after TICKS.
-# Only one run at a time can use the directory.
+# Only one run at a time can use the directory. BTE_VANILLA=1 runs without the built-in Space Age,
+# Quality, and Elevated Rails mods, from a base save of its own (base-vanilla.zip) made without them.
 set -euo pipefail
 
 FACTORIO_BIN="${FACTORIO_BIN:-/Applications/factorio.app/Contents/MacOS/factorio}"
@@ -25,6 +26,9 @@ CONFIG="$HOME_DIR/config.ini"
 MODS="$HOME_DIR/mods"
 WRITE="$HOME_DIR/write-data"
 BASE="$HOME_DIR/base.zip"
+if [[ "${BTE_VANILLA:-0}" == "1" ]]; then
+  BASE="$HOME_DIR/base-vanilla.zip"
+fi
 LOCK="$HOME_DIR/lock"
 
 if [[ ! -x "$FACTORIO_BIN" ]]; then
@@ -46,6 +50,10 @@ fill_mods() {
   for mod in "$@"; do
     cp -R "$mod" "$MODS/"
   done
+  # BTE_VANILLA=1 switches the built-in Space Age mods off, for a base game without the expansion.
+  if [[ "${BTE_VANILLA:-0}" == "1" ]]; then
+    printf '{"mods":[{"name":"base","enabled":true},{"name":"space-age","enabled":false},{"name":"quality","enabled":false},{"name":"elevated-rails","enabled":false}]}\n' > "$MODS/mod-list.json"
+  fi
 }
 
 if [[ ! -f "$BASE" ]]; then

@@ -58,7 +58,7 @@ Full mechanics, formulas, and circuit controls: [Warp Drive manual](warp-drive/R
 
 ## Beyond the Edge: Stargate
 
-🚧 In development. Playable in standalone form from this repository.
+🚧 In development. Playable in standalone form from this repository, with or without Space Age.
 
 Adds planetary gates for instant travel between planets. Gates carry:
 - Characters on foot.

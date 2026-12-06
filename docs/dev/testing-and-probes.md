@@ -9,6 +9,7 @@ Workflows for running Factorio headlessly, taking automated screenshots, replayi
 - Mods are copied into a fixed cache directory (`~/Library/Caches/bte-factorio`) with its own config and write-data directory. Run one invocation at a time.
 - Runtime runs (`./tests/factorio.sh run TICKS MOD...`) load a base save created once, so test mods run `on_init` instead of creating a new map every time. A generated helper mod stops each run after the tick limit (`"non-recoverable error ... Run stop"` at the end of the log is the normal stop).
 - Prototype dumps use `./tests/factorio.sh dump ...`.
+- `BTE_VANILLA=1` runs without the built-in Space Age, Quality, and Elevated Rails mods. It writes a `mod-list.json` that switches them off, and loads a base save of its own (`base-vanilla.zip`), made without them.
 - Graphics runs (`./tests/factorio.sh graphics TICKS MOD...`) launch the base save (or a player save copied over it) in a game window so a probe mod can take screenshots with nobody at the keyboard ([`stargate/docs/testing.md`](../../stargate/docs/testing.md#seeing-what-is-drawn)).
 - Every argument after the tick count is treated as a mod. A stray ZIP (such as a backup of `base.zip`) fails to load as a mod, and any mod directory must be named after its `info.json` name.
 

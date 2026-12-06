@@ -6,7 +6,7 @@
   "factorio_version": "2.1",
   "dependencies": [
     "base >= 2.1.0",
-    "space-age >= 2.1.0",
+    "? space-age >= 2.1.0",
     "? LogisticTrainNetwork >= 2.7.1",
     "? cybersyn2 >= 0.6.1"
   ],

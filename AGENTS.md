@@ -69,7 +69,7 @@ Keep names stable once published; renaming breaks existing saves without migrati
 
 ## Mod Independence
 
-- Independent mods require only `base >= 2.1.0` and `space-age >= 2.1.0` and must load, run, and pass validation alone. Homecoming Journey is the explicit exception: it hard-requires `bte-spacelab`, `bte-warp-drive`, `bte-mechanoids`, and `bte-stargate`.
+- Independent mods require only `base >= 2.1.0` and `space-age >= 2.1.0` and must load, run, and pass validation alone. Stargate makes Space Age optional and must also pass in the base game alone (`BTE_VANILLA=1`). Homecoming Journey is the explicit exception: it hard-requires `bte-spacelab`, `bte-warp-drive`, `bte-mechanoids`, and `bte-stargate`.
 - Cross-mod integration between independent mods stays optional (`? <mod>`). Prefer checking live capabilities over mod names, and use explicit remote interfaces or events rather than another mod's private `storage`.
 - Mods are packaged in isolation and cannot reference another mod's files or share Lua modules. Duplicate small helpers instead of adding a shared library mod.
 - The one shared module is `power_bank.lua`: `warp-drive/scripts/power_bank.lua` is the original and `stargate/scripts/power_bank.lua` is a verbatim copy. Edit the original, copy it over, verify `diff` is empty, run both runtime suites, and regenerate `docs/power/` with `python3 tools/power-charts.py`.

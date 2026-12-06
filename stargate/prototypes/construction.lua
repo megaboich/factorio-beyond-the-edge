@@ -11,11 +11,17 @@ return {
   -- is the construction site's own, so nothing changes the moment the delivery is complete; the rest are
   -- graphics/entity/assembling/assembling-<n>-* (see prototypes/entities.lua).
   stages = 6,
-  requirements = {
+  -- Space Age materials when the expansion is present, otherwise the base game's highest tier.
+  requirements = mods["space-age"] and {
     {name = "tungsten-plate", amount = 250},
     -- 250 asked for, rounded up to whole stacks of 100.
     {name = "holmium-plate", amount = 300},
     {name = "superconductor", amount = 200},
     {name = "supercapacitor", amount = 200}
+  } or {
+    {name = "steel-plate", amount = 500},
+    {name = "low-density-structure", amount = 200},
+    {name = "processing-unit", amount = 200},
+    {name = "accumulator", amount = 100}
   }
 }

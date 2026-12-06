@@ -32,14 +32,18 @@ if unzip -Z1 "$PACKAGE" | grep -q '/tests/'; then
   exit 1
 fi
 
-# Smoke test of the shipped package alone, added to a fresh save.
-"$RUN" run 120 "$PACKAGE" > "$TEST_ROOT/smoke.log"
-printf 'STARGATE_TEST_PASS: fresh-save smoke test\n'
+# Each pass runs with Space Age, then in the base game alone (BTE_VANILLA=1, tests/factorio.sh).
+for vanilla in 0 1; do
+  label="$([[ $vanilla == 1 ]] && echo "base game" || echo "Space Age")"
+  # Smoke test of the shipped package alone, added to a fresh save.
+  BTE_VANILLA=$vanilla "$RUN" run 120 "$PACKAGE" > "$TEST_ROOT/smoke.log"
+  printf 'STARGATE_TEST_PASS: fresh-save smoke test (%s)\n' "$label"
 
-"$RUN" run 49000 "$PACKAGE" "$ROOT_DIR/tests/mods/bte-stargate-runtime-test" | tee "$TEST_ROOT/run.log"
+  BTE_VANILLA=$vanilla "$RUN" run 49000 "$PACKAGE" "$ROOT_DIR/tests/mods/bte-stargate-runtime-test" | tee "$TEST_ROOT/run.log"
 
-if ! grep -q 'STARGATE_TEST_PASS: filters, exact slots, completion, staged build, replacement, grid snapping, gate pairing, power, circuit, transfer, vehicle and enemy transfer, train transfer, and mining paths completed' "$TEST_ROOT/run.log"; then
-  printf 'Stargate runtime test did not emit its pass marker\n' >&2
-  exit 1
-fi
+  if ! grep -q 'STARGATE_TEST_PASS: filters, exact slots, completion, staged build, replacement, grid snapping, gate pairing, power, circuit, transfer, vehicle and enemy transfer, train transfer, and mining paths completed' "$TEST_ROOT/run.log"; then
+    printf 'Stargate runtime test did not emit its pass marker (%s)\n' "$label" >&2
+    exit 1
+  fi
+done
 printf 'STARGATE_TEST_PASS: all runtime tests\n'

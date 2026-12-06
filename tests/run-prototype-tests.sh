@@ -2,8 +2,8 @@
 set -euo pipefail
 shopt -s nullglob
 
-# Dumps resolved prototypes for vanilla Space Age, each mod alone, and every mod together,
-# then checks each mod's tests/prototypes.py expectations. Factorio runs through tests/factorio.sh,
+# Dumps resolved prototypes for vanilla Space Age, each mod alone, and every mod together, plus
+# Stargate in the base game and with a test mod replacing its bill, then checks each mod's tests/prototypes.py expectations. Factorio runs through tests/factorio.sh,
 # with its own mod and write-data directories, so installed mods and the user's script-output are
 # untouched.
 
@@ -23,7 +23,7 @@ trap cleanup EXIT
 
 export FACTORIO_BIN
 
-# dump_data <label> [mod-directory...]; prints the dump path.
+# dump_data <label> [mod-directory...]; prints the dump path. EXTRA_MODS adds unpackaged test mods.
 dump_data() {
   local label="$1"
   shift
@@ -32,7 +32,8 @@ dump_data() {
   if [[ $# -gt 0 ]]; then
     FACTORIO_MODS_DIR="$run_dir/mods" "$REPO_DIR/make.sh" "$@" >/dev/null
   fi
-  if ! "$REPO_DIR/tests/factorio.sh" dump "$run_dir/out" "$run_dir"/mods/*.zip; then
+  # shellcheck disable=SC2086
+  if ! "$REPO_DIR/tests/factorio.sh" dump "$run_dir/out" "$run_dir"/mods/*.zip ${EXTRA_MODS:-}; then
     printf 'Factorio failed to load mod set %s:\n' "$label" >&2
     tail -20 "$run_dir/out/factorio.log" >&2
     exit 1
@@ -43,7 +44,7 @@ dump_data() {
 check() {
   local label="$1" dump="$2"
   shift 2
-  python3 -B "$REPO_DIR/tests/prototype_checks.py" --vanilla "$VANILLA" --dump "$dump" --label "$label" "$@"
+  python3 -B "$REPO_DIR/tests/prototype_checks.py" --vanilla "${BASELINE:-$VANILLA}" --dump "$dump" --label "$label" "$@"
 }
 
 VANILLA="$(dump_data vanilla)"
@@ -52,6 +53,14 @@ for mod in "${ALL_MODS[@]}"; do
   check "alone" "$(dump_data "$mod" "$mod")" "$mod" || status=1
 done
 check "together" "$(dump_data together "${ALL_MODS[@]}")" "${ALL_MODS[@]}" || status=1
+
+# Stargate in the base game alone, without Space Age, Quality, and Elevated Rails.
+export BTE_VANILLA=1
+BASE_GAME="$(dump_data base-game)"
+BASELINE="$BASE_GAME" check "base game" "$(dump_data stargate-base-game stargate)" stargate || status=1
+unset BTE_VANILLA
+# Another mod replacing the construction site's bill (bte-stargate-construction-bill).
+check "bill override" "$(EXTRA_MODS="$REPO_DIR/stargate/tests/mods/bte-stargate-bill-test" dump_data stargate-bill stargate)" stargate || status=1
 
 if [[ $status -ne 0 ]]; then
   printf 'PROTOTYPE_TEST_FAIL: see failures above\n' >&2

@@ -9,6 +9,11 @@ The runner:
 1. Packages the mod and checks that the ZIP excludes `tests/`.
 2. Smoke-tests a fresh save with the package alone.
 3. Runs `stargate/tests/mods/bte-stargate-runtime-test` in a headless save.
+4. Repeats steps 2 and 3 in the base game alone, without Space Age, Quality, and Elevated Rails (`BTE_VANILLA=1`).
+
+In the base game the suite uses the base game bill, and the Space Age-only checks do nothing but keep their steps, so the timing stays the same: Aquilo frost, the pentapod strafer, zero gravity, spoilage, and rare quality (`SPACE_AGE`, `STRAFER`, and `RARE` in the helper's `control.lua`).
+
+The prototype tests (`tests/run-prototype-tests.sh`) also check Stargate in the base game, and with `tests/mods/bte-stargate-bill-test`, which replaces the construction bill the way an overhaul mod would.
 
 The helper's `data-final-fixes.lua` shortens the build to 240 ticks, gives the site one spare unfiltered slot, and shrinks the gate's power figures ([architecture.md](architecture.md)). The pass marker is `STARGATE_TEST_PASS`. Failures use `error("STARGATE_TEST_FAIL: ...")`.
 

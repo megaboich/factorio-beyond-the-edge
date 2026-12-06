@@ -209,6 +209,18 @@ end)
 -- Lets the headless runtime tests drive what the window does; registered only alongside their helper mods.
 if script.active_mods["bte-stargate-runtime-test"] or script.active_mods["bte-stargate-ltn-test"]
   or script.active_mods["bte-stargate-cybersyn-test"] then
+  -- A chunk list ({{x, y}, ...}) as a "charted" check for Destinations, or nil.
+  local function charted_set(charted)
+    if not charted then
+      return nil
+    end
+    local set = {}
+    for _, chunk in pairs(charted) do
+      set[chunk[1] .. "," .. chunk[2]] = true
+    end
+    return function(_, chunk) return set[chunk.x .. "," .. chunk.y] == true end
+  end
+
   remote.add_interface("bte-stargate-test", {
     set_name = function(id, name)
       Gate.set_name(Gate.get(id), name)
@@ -306,7 +318,6 @@ if script.active_mods["bte-stargate-runtime-test"] or script.active_mods["bte-st
     circuit_allows = function(id)
       return Gate.circuit_allows(Gate.get(id))
     end,
-    -- Headless runs do not chart, so no planet counts as visited there; this tests the landing spot.
     charge = function(id)
       return Gate.charge(Gate.get(id))
     end,
@@ -325,8 +336,19 @@ if script.active_mods["bte-stargate-runtime-test"] or script.active_mods["bte-st
     power_flow = function(id)
       return Gate.power_flow(Gate.get(id))
     end,
-    random_location = function(force, surface, name)
-      local position = Destinations.location(game.forces[force], game.get_surface(surface), name)
+    destinations = function(force)
+      local names = {}
+      for _, surface in pairs(Destinations.surfaces(game.forces[force])) do
+        names[#names + 1] = surface.name
+      end
+      return names
+    end,
+    -- `charted`, if given, lists the chunks to treat as charted ({{x, y}, ...}); headless runs never chart.
+    uncharted_candidates = function(force, surface, charted)
+      return Destinations.candidate_count(game.forces[force], game.get_surface(surface), charted_set(charted))
+    end,
+    random_location = function(force, surface, name, charted)
+      local position = Destinations.location(game.forces[force], game.get_surface(surface), name, charted_set(charted))
       return position and {x = position.x or position[1], y = position.y or position[2]}
     end,
     destination = function(id, x, y)

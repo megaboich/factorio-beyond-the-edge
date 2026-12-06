@@ -5,26 +5,44 @@ import re
 
 from prototype_checks import KG
 
-# The bulk materials delivered to the construction site, each a whole number of stacks.
-REQUIREMENTS = [
-    ("tungsten-plate", 250), ("holmium-plate", 300), ("superconductor", 200), ("supercapacitor", 200),
-]
-KIT_INGREDIENTS = [
-    ("quantum-processor", 16), ("supercapacitor", 10), ("quality-module-3", 8), ("tungsten-plate", 50),
-    ("refined-concrete", 100), ("superconductor", 50), ("holmium-plate", 50),
-]
+# The bulk materials delivered to the construction site, each a whole number of stacks, the kit, and
+# the technology, with Space Age and in the base game alone (BTE_VANILLA=1).
+SPACE_AGE = {
+    "requirements": [("tungsten-plate", 250), ("holmium-plate", 300), ("superconductor", 200), ("supercapacitor", 200)],
+    "slots": 11,
+    "kit": [("quantum-processor", 16), ("supercapacitor", 10), ("quality-module-3", 8), ("tungsten-plate", 50),
+            ("refined-concrete", 100), ("superconductor", 50), ("holmium-plate", 50)],
+    "packs": ["automation-science-pack", "logistic-science-pack", "chemical-science-pack",
+              "production-science-pack", "utility-science-pack", "space-science-pack",
+              "metallurgic-science-pack", "agricultural-science-pack", "electromagnetic-science-pack",
+              "cryogenic-science-pack"],
+    "prerequisites": ["quantum-processor", "fusion-reactor", "speed-module-3", "productivity-module-3",
+                      "efficiency-module-3", "quality-module-3"],
+}
+BASE_GAME = {
+    "requirements": [("steel-plate", 500), ("low-density-structure", 200), ("processing-unit", 200), ("accumulator", 100)],
+    "slots": 13,
+    "kit": [("processing-unit", 50), ("accumulator", 20), ("speed-module-3", 8), ("low-density-structure", 50),
+            ("refined-concrete", 100), ("steel-plate", 100)],
+    "packs": ["automation-science-pack", "logistic-science-pack", "chemical-science-pack",
+              "production-science-pack", "utility-science-pack", "space-science-pack"],
+    "prerequisites": ["space-science-pack", "speed-module-3", "productivity-module-3", "efficiency-module-3"],
+}
+# tests/mods/bte-stargate-bill-test replaces the bill with 150 iron plates, rounded up to 2 stacks.
+OVERRIDDEN = {"requirements": [("iron-plate", 200)], "slots": 2}
 ITEM_TYPES = ["item", "module", "capsule", "tool", "ammo", "armor", "gun", "repair-tool",
               "item-with-entity-data", "rail-planner", "spidertron-remote", "space-platform-starter-pack"]
-STARGATE_PACKS = [
-    "automation-science-pack", "logistic-science-pack", "chemical-science-pack",
-    "production-science-pack", "utility-science-pack", "space-science-pack",
-    "metallurgic-science-pack", "agricultural-science-pack", "electromagnetic-science-pack",
-    "cryogenic-science-pack",
-]
 BUILDINGS = ["bte-stargate-construction-site", "bte-stargate-assembling", "bte-stargate"]
 
 
 def check(t):
+    global PROFILE, REQUIREMENTS, SLOTS, KIT_INGREDIENTS, STARGATE_PACKS, PREREQUISITES
+    profile = PROFILE = SPACE_AGE if "tungsten-plate" in t.raw.get("item", {}) else BASE_GAME
+    bill = t.raw.get("mod-data", {}).get("bte-stargate-construction-bill", {}).get("data", {})
+    if [r["name"] for r in bill.get("requirements", [])] == ["iron-plate"]:
+        profile = {**profile, **OVERRIDDEN}
+    REQUIREMENTS, SLOTS, KIT_INGREDIENTS = profile["requirements"], profile["slots"], profile["kit"]
+    STARGATE_PACKS, PREREQUISITES = profile["packs"], profile["prerequisites"]
     check_kit(t)
     check_construction_plan(t)
     check_buildings(t)
@@ -77,7 +95,7 @@ def check_construction_plan(t):
         t.check(f"{requirement['name']} slot layout", (requirement["first_slot"], requirement["slots"]), (first_slot, slots))
         first_slot += slots
     t.check("construction site slots hold the whole bill", site["inventory_size"], first_slot - 1)
-    t.check("construction site slot count", site["inventory_size"], 11)
+    t.check("construction site slot count", site["inventory_size"], SLOTS)
     t.check("construction plan build time (ticks)", data["build_ticks"], 3600)
     t.check("construction plan stages", data["stages"], 6)
     # Whole stacks, so a delivery can never exceed the bill.
@@ -110,7 +128,8 @@ def check_buildings(t):
         t.check(f"{name} collision box", entity["collision_box"], [[-5.9, -5.9], [7.9, 7.9]])
         t.check(f"{name} selection box", entity["selection_box"], [[-6, -6], [8, 8]])
         t.check(f"{name} builds on the rails' 2x2 grid", entity.get("build_grid_size"), 2)
-        t.check(f"{name} requires planetary gravity", entity.get("surface_conditions"), [{"property": "gravity", "min": 0.1}])
+        t.check(f"{name} requires planetary gravity", entity.get("surface_conditions"),
+                [{"property": "gravity", "min": 0.1}] if PROFILE is SPACE_AGE else None)
     if site:
         t.check("construction site returns the kit when mined", site.get("minable", {}).get("result"),
                 "bte-stargate-construction-kit")
@@ -289,10 +308,10 @@ def check_graphics(t):
     if gate:
         pictures["gate"] = [gate["graphics_set"]["animation"]]
         t.check("gate leaves the veil to its companions", gate["graphics_set"].get("working_visualisations"), None)
-        t.check("gate freezes unless heated with 1 MW", gate.get("heating_energy"), "1MW")
+        t.check("gate freezes unless heated with 1 MW", gate.get("heating_energy"), "1MW" if PROFILE is SPACE_AGE else None)
     thermometer = t.prototype("assembling-machine", "bte-stargate-thermometer")
     if thermometer:
-        t.check("thermometer needs the gate's heating", thermometer.get("heating_energy"), "1MW")
+        t.check("thermometer needs the gate's heating", thermometer.get("heating_energy"), "1MW" if PROFILE is SPACE_AGE else None)
         t.check("thermometer collides with nothing", thermometer.get("collision_mask", {}).get("layers"), {})
     frost = t.prototype("simple-entity-with-owner", "bte-stargate-site-frost")
     if frost:
@@ -358,8 +377,7 @@ def check_graphics(t):
 
 def check_technology(t):
     t.technology("bte-stargate-experimental-gates", count=1000, time=60, packs=STARGATE_PACKS,
-                 prerequisites=["quantum-processor", "fusion-reactor", "speed-module-3", "productivity-module-3",
-                                "efficiency-module-3", "quality-module-3"],
+                 prerequisites=PREREQUISITES,
                  unlocks=["bte-stargate-construction-kit"])
     t.technology("bte-stargate-controlled-jumps", count=2000, time=60, packs=STARGATE_PACKS,
                  prerequisites=["bte-stargate-experimental-gates"])

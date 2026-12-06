@@ -1,7 +1,10 @@
 -- Runs after every mod's data stage, so stack sizes are final: lays out the construction site's
 -- slots (one filtered slot per stack of each material), describes the bill of materials in the
 -- site's and the kit's tooltips, and publishes the plan to the runtime as a mod-data prototype.
+-- The materials come from the bte-stargate-construction-bill mod-data (data.lua), which other mods
+-- may have replaced.
 local construction = require("prototypes.construction")
+local bill = data.raw["mod-data"]["bte-stargate-construction-bill"].data.requirements
 
 local item_types = {
   "item", "module", "capsule", "tool", "ammo", "armor", "gun", "repair-tool",
@@ -21,15 +24,19 @@ end
 local requirements = {}
 local description = {"", {"bte-stargate-construction.requirements"}}
 local next_slot = 1
-for _, requirement in ipairs(construction.requirements) do
-  local slots = math.ceil(requirement.amount / stack_size(requirement.name))
+for _, requirement in ipairs(bill) do
+  -- Rounded up to whole stacks, so each material's slots hold exactly the amount and a delivery
+  -- cannot overshoot. The built-in bills are whole stacks already; this covers other mods' bills.
+  local stack = stack_size(requirement.name)
+  local slots = math.max(1, math.ceil(requirement.amount / stack))
+  local amount = slots * stack
   requirements[#requirements + 1] = {
-    name = requirement.name, amount = requirement.amount, slots = slots, first_slot = next_slot
+    name = requirement.name, amount = amount, slots = slots, first_slot = next_slot
   }
   next_slot = next_slot + slots
   -- One nested list per material: a localised string takes at most 20 parameters.
   description[#description + 1] = {
-    "", "\n[item=" .. requirement.name .. "] ", {"item-name." .. requirement.name}, " × " .. requirement.amount
+    "", "\n[item=" .. requirement.name .. "] ", {"?", {"item-name." .. requirement.name}, {"entity-name." .. requirement.name}, requirement.name}, " × " .. amount
   }
 end
 

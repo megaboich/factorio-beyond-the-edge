@@ -93,7 +93,11 @@ local function building(properties)
   end
   -- The 2x2 grid rails use.
   properties.build_grid_size = 2
-  properties.surface_conditions = {{property = "gravity", min = 0.1}}
+  -- Surface conditions exist only with the space travel feature (Space Age); without it there are no
+  -- zero-gravity surfaces to keep the gate off.
+  if feature_flags["space_travel"] then
+    properties.surface_conditions = {{property = "gravity", min = 0.1}}
+  end
   properties.corpse = "bte-stargate-remnants"
   properties.dying_explosion = "big-explosion"
   properties.impact_category = "stone"
@@ -167,8 +171,9 @@ data:extend({
       "not-blueprintable", "not-rotatable", "not-upgradable"},
     max_health = 20000,
     -- Freezes where entities need heating (Aquilo) unless heat pipes keep it warm; scripts/gate.lua
-    -- then keeps it from charging or opening, while it still receives travellers.
-    heating_energy = "1MW",
+    -- then keeps it from charging or opening, while it still receives travellers. Freezing exists only
+    -- with its feature (Space Age).
+    heating_energy = feature_flags["freezing"] and "1MW" or nil,
     -- Alert icons (frozen, and the like) and alt-mode icons on the footprint's centre, one tile south-east
     -- of the origin; alert_icon_shift is what moves the frozen icon (seen in game).
     alert_icon_shift = {1, 1},
@@ -385,7 +390,7 @@ data:extend({{
   selectable_in_game = false,
   collision_box = footprint.collision_box,
   collision_mask = {layers = {}},
-  heating_energy = "1MW",
+  heating_energy = feature_flags["freezing"] and "1MW" or nil,
   -- No frozen icon of its own: the site's frozen picture says it.
   alert_icon_scale = 0,
   icon_draw_specification = {scale = 0, scale_for_many = 0},
@@ -493,8 +498,14 @@ data:extend({
   }
 })
 
--- Fixed endpoints on the two field locks. Only the Tesla beam's graphics are used.
+-- Fixed endpoints on the two field locks. Only the Tesla beam's graphics are used; without Space Age,
+-- the Destroyer's electric beam stands in.
 local charge_arc = table.deepcopy(data.raw.beam["chain-tesla-turret-beam-bounce"])
+if not charge_arc then
+  charge_arc = table.deepcopy(data.raw.beam["electric-beam"])
+  -- The Destroyer aims half a tile up, at its target's body; the arc's segments must meet exactly.
+  charge_arc.target_offset = nil
+end
 charge_arc.name = "bte-stargate-charge-arc"
 charge_arc.action = nil
 charge_arc.working_sound = nil

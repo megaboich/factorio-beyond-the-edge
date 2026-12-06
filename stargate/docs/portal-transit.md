@@ -3,7 +3,7 @@
 This reference covers two runtime modules:
 
 - `scripts/transfer.lua`: how characters, crewed vehicles, and autonomous units cross between Stargates.
-- `scripts/destinations.lua`: how unpaired experimental gates pick uncharted landing coordinates.
+- `scripts/destinations.lua`: how unpaired experimental gates pick landing coordinates on visited surfaces.
 
 Train transit is covered in [railway.md](railway.md). Gameplay rules are in the [Stargate manual](../README.md).
 
@@ -61,17 +61,21 @@ A character's trip has three steps:
 - **Re-entrancy guard:** `exit_cutscene()` fires `on_cutscene_cancelled` synchronously inside the call. Scripted transitions set `storage.leaving_cutscene` so the cancellation handler ignores internal phase switches.
 - **Blocked or deleted surfaces:**
   - If a paired gate's exit apron has no valid placement position within `24` tiles, the traveller lands at the sending gate.
-  - If either surface is deleted while a traveller is in limbo, the traveller lands on a valid planet surface.
+  - If either surface is deleted while a traveller is in limbo, the traveller lands on another valid surface.
 
 ## Unpaired random destinations and progression unlock
 
-When an open gate has no partner, `scripts/destinations.lua` picks an uncharted target on a planet the force has already visited:
+When an open gate has no partner, `scripts/destinations.lua` picks a target on a surface the force has already visited:
 
-1. **Visited planets:** A planet qualifies once the force has charted the chunk at its spawn coordinate `(0, 0)` or owns a Stargate on that surface. The departure planet is included in the random shuffle.
+1. **Visited surfaces:**
+   - Any surface qualifies, not only planets, so worlds made by other mods without planet prototypes work without integration. Space platforms (`surface.platform`) and the transit limbo are excluded.
+   - A surface qualifies once the force has charted the chunk at its spawn position or owns a Stargate on that surface. The engine has no "visited" flag of its own.
+   - The departure surface is included in the random shuffle.
 2. **Uncharted chunk search:**
-   - `Destinations` visits candidate planets in random order.
-   - On each, it scans outward from spawn for the nearest **uncharted** chunk with collision-free solid ground.
-   - It inspects up to `32` candidate chunks, out to a `256`-chunk radius.
+   - `Destinations` picks a visited surface at random. It moves on to another only when the first has no ground to land on at all, such as open space.
+   - On the chosen surface, it scans outward from spawn for the nearest **uncharted** chunk with collision-free solid ground.
+   - It inspects up to `32` candidate chunks, out to a `256`-chunk radius. On a bounded surface (`map_gen_settings` width and height), it skips chunks past the edge, which are never charted.
+   - When no uncharted chunk is left, it lands on the **charted** chunk farthest from spawn instead, again inspecting up to `32` chunks. This walks the surface's generated chunks, so it only runs in this rare case (a small bounded surface a radar has fully charted).
    - Ground is tested with `find_non_colliding_position` within `radius = 15` of the chunk center. A `spider-vehicle` also needs `"character"` walkability so its legs land on dry ground.
    - Chunks of pure water, ammoniacal ocean, or lava are skipped.
 3. **Unlocking Controllable Stargate Jumps:**
@@ -84,5 +88,5 @@ Availability checks cache three results so idle unpaired gates cost almost nothi
 | Cached result | Lifetime |
 | --- | --- |
 | Whether any destination exists | `60` ticks |
-| Fully charted planets | `600` ticks |
-| Exhausted water-only scans | `60` ticks |
+| Surfaces with no uncharted chunk left | `600` ticks (the farthest charted chunk is still used) |
+| Surfaces with nowhere to land for that traveller | `60` ticks |

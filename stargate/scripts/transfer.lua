@@ -321,7 +321,7 @@ end
 local function fallback_landing(entity)
   local force = entity and entity.valid and entity.force or game.forces.player
   local name = entity and entity.valid and entity.name or "character"
-  for _, candidate in pairs({game.surfaces.nauvis, (Destinations.planets(force))[1]}) do
+  for _, candidate in pairs({game.surfaces.nauvis, (Destinations.surfaces(force))[1]}) do
     if candidate and candidate.valid then
       local spawn = force.get_spawn_position(candidate)
       return candidate, candidate.find_non_colliding_position(name, spawn, 32, 0.5) or spawn, nil, false
