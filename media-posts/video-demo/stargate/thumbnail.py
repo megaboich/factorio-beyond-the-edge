@@ -1,0 +1,89 @@
+#!/usr/bin/env python3
+"""Builds the YouTube thumbnail (thumbnail.jpg, 1280x720) from a frame of the stage 1 edit.
+
+The frame at 1:44.6 shows the train and the Spidertron waiting at the Nauvis gate. The portal gets an
+extra glow, the left side is darkened, and the title goes there in the video's own caption style.
+Needs Pillow (see stage2.py) and ffmpeg.
+
+    ./thumbnail.py
+"""
+import subprocess
+from pathlib import Path
+
+from PIL import Image, ImageDraw, ImageChops, ImageEnhance, ImageFilter, ImageFont
+
+HERE = Path(__file__).resolve().parent
+OUT = HERE.parent.parent / "video-demo-output" / "stargate"
+FRAME = OUT / "thumb" / "frame.png"
+AT = 104.6
+FONTS = Path.home() / "Library/Application Support/Steam/steamapps/common/Factorio/factorio.app/Contents/data/core/fonts"
+ORANGE = (255, 166, 39)  # the video's caption accent
+
+
+def spaced(draw, xy, text, f, fill, spacing):
+    x, y = xy
+    for c in text:
+        draw.text((x, y), c, font=f, fill=fill)
+        x += draw.textlength(c, font=f) + spacing
+    return x - spacing
+
+
+def title_layer(size):
+    """The video's title style: Titillium Web, letter-spaced white capitals beside an orange bar,
+    with a soft dark glow underneath (stage2.py's `title`)."""
+    layer = Image.new("RGBA", size, (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    big, sub = ImageFont.truetype(str(FONTS / "TitilliumWeb-Bold.ttf"), 104), \
+        ImageFont.truetype(str(FONTS / "TitilliumWeb-Bold.ttf"), 64)
+    x, y = 70, 70
+    spaced(d, (x + 40, y), "STARGATE", big, (255, 255, 255, 255), 9)
+    lines = [("YES, EVEN", ORANGE), ("TRAINS AND", (255, 255, 255)), ("SPIDERTRONS", (255, 255, 255))]
+    for n, (line, colour) in enumerate(lines):
+        spaced(d, (x + 42, y + 190 + n * 82), line, sub, colour + (255,), 5)
+    d.rectangle((x, y + 30, x + 12, y + 190 + 2 * 82 + 78), fill=ORANGE + (255,))
+    a = layer.getchannel("A").filter(ImageFilter.GaussianBlur(16))
+    shadow = Image.new("RGBA", size, (0, 0, 0, 0))
+    shadow.putalpha(a.point(lambda v: min(255, v * 2)))
+    shadow.alpha_composite(layer)
+    return shadow
+
+
+def main():
+    FRAME.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-ss", str(AT), "-i", str(OUT / "stage1" / "journey.mov"),
+                    "-frames:v", "1", str(FRAME)], check=True)
+    img = Image.open(FRAME).convert("RGB").crop((60, 20, 1180, 650)).resize((1280, 720), Image.LANCZOS)
+    img = ImageEnhance.Contrast(ImageEnhance.Color(img).enhance(1.25)).enhance(1.1)
+
+    # Portal glow: the bright blue of the veil, blurred wide and added back.
+    px = img.load()
+    mask = Image.new("L", img.size, 0)
+    mp = mask.load()
+    for y in range(img.height):
+        for x in range(img.width):
+            r, g, b = px[x, y]
+            if b > 170 and b > r + 80:
+                mp[x, y] = 255
+    glow = Image.new("RGB", img.size, (40, 150, 255))
+    for radius, strength in ((80, 0.9), (22, 0.6)):
+        a = mask.filter(ImageFilter.GaussianBlur(radius)).point(lambda v: int(v * strength))
+        img = ImageChops.add(img, Image.composite(glow, Image.new("RGB", img.size), a))
+
+    # Darken the left side, where the text goes, and the corners.
+    shade = Image.linear_gradient("L").rotate(90, expand=True).resize(img.size)  # dark on the left
+    shade = shade.point(lambda v: 255 - min(255, int(v * 0.75)))
+    img = Image.composite(Image.new("RGB", img.size, (0, 0, 0)), img, shade.point(lambda v: v * 150 // 255))
+    vig = Image.new("L", img.size, 0)
+    ImageDraw.Draw(vig).ellipse((-150, -200, img.width + 150, img.height + 200), fill=255)
+    vig = vig.filter(ImageFilter.GaussianBlur(110))
+    img = Image.composite(img, Image.new("RGB", img.size, (0, 0, 0)), vig.point(lambda v: 90 + v * 165 // 255))
+
+    img = img.convert("RGBA")
+    img.alpha_composite(title_layer(img.size))
+    img = img.convert("RGB")
+    img.save(HERE / "thumbnail.jpg", quality=92)
+    print(HERE / "thumbnail.jpg")
+
+
+if __name__ == "__main__":
+    main()

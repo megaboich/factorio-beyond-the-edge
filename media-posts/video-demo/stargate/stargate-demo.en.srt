@@ -1,0 +1,184 @@
+1
+00:00:01,000 --> 00:00:05,000
+Stargate, A mod for Factorio: Space Age
+
+2
+00:00:05,300 --> 00:00:09,300
+An iron train goes through to Vulcanus
+
+3
+00:00:10,000 --> 00:00:14,000
+A short stop at its station
+
+4
+00:00:15,000 --> 00:00:18,800
+Then back through the gate to Nauvis
+
+5
+00:00:21,800 --> 00:00:27,400
+Two tracks: trains pass both ways at once
+
+6
+00:00:31,100 --> 00:00:34,900
+Building a gate
+
+7
+00:00:35,200 --> 00:00:38,600
+STEP 1: Place the construction site
+
+8
+00:00:38,800 --> 00:00:42,000
+STEP 2: Robots bring the materials
+
+9
+00:00:42,000 --> 00:00:45,000
+STEP 3: The gate assembles
+
+10
+00:00:48,000 --> 00:00:52,600
+Its window shows the status: no power
+
+11
+00:00:54,800 --> 00:00:58,600
+Connect it to the power network
+
+12
+00:01:01,400 --> 00:01:05,600
+Fully charged, the gate opens
+
+13
+00:01:10,200 --> 00:01:16,600
+Choose the destination: a paired gate
+
+14
+00:01:18,800 --> 00:01:22,200
+Then walk through
+
+15
+00:01:23,000 --> 00:01:26,800
+Out on Gleba, at the paired gate
+
+16
+00:01:27,200 --> 00:01:29,600
+Now by car
+
+17
+00:01:29,800 --> 00:01:34,300
+One gate, both ways: the car rides back to Nauvis
+
+18
+00:01:35,000 --> 00:01:37,800
+Arriving back on Nauvis
+
+19
+00:01:37,900 --> 00:01:40,400
+Next: the Spidertron
+
+20
+00:01:40,500 --> 00:01:42,900
+A different gate this time
+
+21
+00:01:43,000 --> 00:01:47,000
+The gate on the other side signals
+whether its tracks are clear
+
+22
+00:01:47,100 --> 00:01:49,600
+Until then, the train waits at a red signal
+
+23
+00:01:49,700 --> 00:01:52,400
+The train goes through. Let's follow
+
+24
+00:01:53,000 --> 00:01:56,600
+At night, the gates light up their surroundings
+
+25
+00:01:56,800 --> 00:02:00,300
+Boarding a train to another gate
+
+26
+00:02:02,000 --> 00:02:06,200
+Gates need no signals of your own near them
+
+27
+00:02:07,500 --> 00:02:11,900
+Just leave room for the whole train past the gate
+
+28
+00:02:22,500 --> 00:02:26,400
+A stone request stop on Aquilo, run by LTN
+
+29
+00:02:26,600 --> 00:02:30,800
+LTN writes the schedules and sends the trains
+
+30
+00:02:30,900 --> 00:02:34,700
+Switch the requester on to dispatch a train
+
+31
+00:02:36,000 --> 00:02:39,600
+A train leaves the LTN depot on Nauvis
+
+32
+00:02:39,800 --> 00:02:42,000
+A long trip ahead
+
+33
+00:02:44,600 --> 00:02:49,400
+One train, four planets, one automatic schedule
+
+34
+00:02:49,700 --> 00:02:52,800
+Loading stone on Vulcanus
+
+35
+00:02:53,000 --> 00:02:56,800
+Then all the way to Aquilo
+
+36
+00:02:58,000 --> 00:03:02,000
+No gate pairs Vulcanus with Aquilo…
+
+37
+00:03:02,200 --> 00:03:07,400
+…so the train changes gates on Nauvis and Fulgora
+
+38
+00:03:08,000 --> 00:03:12,200
+Stargate plans the route through the gates
+
+39
+00:03:13,000 --> 00:03:17,600
+Routes with the fewest gate jumps are preferred
+
+40
+00:03:22,200 --> 00:03:26,000
+Arriving on Aquilo
+
+41
+00:03:28,400 --> 00:03:31,400
+Unloading
+
+42
+00:03:32,000 --> 00:03:36,000
+Now back to its LTN depot
+
+43
+00:03:41,000 --> 00:03:45,000
+Gates work with Cybersyn 2 as well
+
+44
+00:03:46,000 --> 00:03:50,600
+Every gate needs 1 GW to keep its portal open
+
+45
+00:03:52,000 --> 00:03:55,600
+Works without Space Age, too
+
+46
+00:04:02,600 --> 00:04:05,400
+Delivery complete: 6 gate jumps, 4 planets

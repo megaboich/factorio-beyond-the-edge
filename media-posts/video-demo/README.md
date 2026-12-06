@@ -6,7 +6,7 @@ Sources, scripts, and notes for the mods' YouTube demo videos. Large media (reco
 | --- | --- | --- |
 | Warp Drive (3:28) | <https://www.youtube.com/watch?v=FKd6wIzOH2k> | `warp-drive/` |
 | Space Lab (1:42) | <https://www.youtube.com/watch?v=JVCqwXjkNm8> | `spacelab/` |
-| Stargate (in progress: stage 1 edit 4:39 done; captions and overlays next) | not published | `stargate/` |
+| Stargate (4:39) | <https://www.youtube.com/watch?v=GeVcboYy4k0> | `stargate/` |
 
 Each folder keeps the uploaded subtitles (`*.en.srt`), the YouTube title and description (`youtube-description.txt`), and the thumbnail (`thumbnail.jpg`).
 
@@ -163,7 +163,7 @@ The camera keeps one zoom (1.1). There is no in-game highlight; points of intere
 - **Speeds:** `1.5` plays faster with the sound kept at its pitch (`atempo`). `ramp` eases up to 1.5x and back, a second each at 1.1x and 1.3x. Gate jumps play as recorded from 3 s before the switch to 4 s after it. `fit3` squeezes a stretch into 3 s, under the stretch's own first 2 s of sound fading out and its last 2 s fading in, overlapping for 1 s.
 - **Clip 5's times** come from the train's logged ticks (`DIRECTOR state` in `ltn.lua`): recording time = tick / 60 - 1.468 s, checked against the locomotive window opening and the switch to Vulcanus.
 
-Captions, overlays, and the 1440p upscale are stage 2.
+Captions, overlays, and the 1440p upscale are [stage 2](#stage-2-captions-overlays-and-1440p).
 
 | Time (s) | What is seen |
 | --- | --- |
@@ -204,6 +204,15 @@ Captions, overlays, and the 1440p upscale are stage 2.
 | 265.1 to 268.5 | Through to Fulgora. |
 | 268.5 to 278.7 | Ten seconds for closing captions. |
 
+### Stage 2: captions, overlays, and 1440p
+
+`./stage2.py` upscales `stage1/journey.mov` to 2560x1440 (lanczos), burns in every line of [`stargate/overlays.txt`](stargate/overlays.txt), and writes `stage2/journey-1440p.mp4` (x264 CRF 15, AAC 320 kb/s, about 1.1 GB) and `stage2/journey.srt` for YouTube. A full render takes about 18 minutes; `./stage2.py 0 90` writes a quick hardware-encoded preview of 0 to 90 s.
+
+- **Overlays are images.** The installed ffmpeg has neither `drawtext` nor libass, so each overlay is drawn as a transparent PNG with Pillow, in Titillium Web, the font of Factorio's own interface (from the game's `data/core/fonts`). Pillow lives in a throwaway virtual environment: `python3 -m venv venv && venv/bin/pip install pillow`, then run the script with `venv/bin/python`.
+- **Kinds:** `caption` (dark panel with an orange bar, an optional orange label above, `//` for a second line), `tag` (a place name in a top corner), `title` (the mod name, bottom left), `chapter` (centred), `arrow` (yellow, bobbing; `x,y` of its tip in 1080p pixels, `,right` to point right), `scrim` (a dark gradient on the right third), and `credits` (scrolls up the right third and holds its last line at the centre for 3.5 s).
+- **Placement:** captions sit at the bottom centre, beside a window when one fills the middle (`right`), and never across a cut. Each fades in over 0.3 s while rising 14 px, and fades out over 0.3 s.
+- **Captions** are listed with their times in [`stargate/captions.md`](stargate/captions.md); the closing titles are in [`stargate/credits.txt`](stargate/credits.txt).
+
 ## Reddit copies
 
 `./reddit.sh` renders both videos for Reddit into `../reddit-post/` (only the generated MP4s are git-ignored): 1920x1080 at 30 fps, about 12 Mbit/s, with the narration and the subtitles burned in. Reddit accepts no subtitle files, re-encodes to at most about 1080p30, and its own scaling and frame-rate conversion are poor, so upscaled or 60 fps uploads gain nothing there. See the [post text, images, and posting notes](../reddit-post/post.md).
@@ -228,4 +237,5 @@ Captions, overlays, and the 1440p upscale are stage 2.
 - `show_entity_info` (alt mode) draws item icons over the wagons; leave it off for trains.
 - Holding the camera on a gate for 3 s before and after a train passes gives the veil's animations time to settle and the viewer time to see where they are; then glide onto the train over 2 s rather than snapping.
 - In a split screen, centre each panel on its subject (shift the source by half the divider position) rather than squeezing it. Factorio's top-down view crops well.
+- This ffmpeg build has no `drawtext` or `subtitles` filter (no freetype or libass). Draw text as PNGs and place them with `overlay`, whose `x` and `y` are evaluated every frame (`eval=frame`), so the same filter slides captions in and scrolls credits.
 - ffmpeg's `drawbox` works out its position once, so a moving divider line must be an overlay (overlay `x` is evaluated every frame). `crop` `x` is also evaluated every frame, but its width is fixed; pad the source so the crop never runs off it. `geq` masks work but are about seven times slower.

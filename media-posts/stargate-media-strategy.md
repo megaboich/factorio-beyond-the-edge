@@ -91,7 +91,7 @@ No GUI, mod buttons, chat messages, FPS counter, or item icons over the wagons. 
 
 ## The video
 
-Status: all clips are recorded and joined into one 4:39 edit (stage 1, `stage1/journey.mov`), with the speed-ups and transitions settled. Next is stage 2: captions, overlays, and the 1440p render. The script, cut list, and time map are in [`video-demo/README.md`](video-demo/README.md).
+Status: published on YouTube (<https://www.youtube.com/watch?v=GeVcboYy4k0>), 4:39 at 1440p with captions, overlays, and closing titles burned in, and the `.srt` uploaded. Reddit gets a link to the YouTube video, with a first comment from the author, rather than a separate upload. The script, cut list, time map, and render steps are in [`video-demo/README.md`](video-demo/README.md); the final captions are in [`video-demo/stargate/captions.md`](video-demo/stargate/captions.md).
 
 | Part | Content | Status |
 | --- | --- | --- |
@@ -102,7 +102,7 @@ Status: all clips are recorded and joined into one 4:39 edit (stage 1, `stage1/j
 | 2d. An LTN delivery (3:25 uncut) | On Aquilo the character ticks "requester" on an LTN combinator. The dispatched train is followed through four gates, loading on Vulcanus and unloading on Aquilo, back to its depot. | Done (`v1-ltn/ltn.mp4`); sped up in the stage 1 edit |
 | 3. A real rail network | Covered by parts 2b to 2d: a train waiting at a gate's red signal, many trains through gates, and an LTN delivery through four gates. No separate clip. | Dropped |
 | 4. The one rule | Too little track on the far side: the wagons still in the gate are destroyed (`train-collisions.mp4`). | Clip exists |
-| 5. The end (33 s) | The character crosses Aquilo to the charging gate, waits facing the camera while it opens, and walks through to Fulgora. Ten seconds for closing captions. | Done (`v1-end/end.mp4`) |
+| 5. The end (33 s) | The character crosses Aquilo to the charging gate, waits facing the camera while it opens, and walks through to Fulgora. Ten seconds for closing captions. | Done (`v1-end/end.mp4`); closing titles scroll on the right third |
 
 Left out, because it belongs in the README: recipes, power bank figures, technology costs, unpaired random jumps, and wildlife and enemy transfer.
 
@@ -126,7 +126,7 @@ In the comments: answer questions about the mod, with a clip where possible. Do 
 
 - **README video:** a short clip uploaded to GitHub plays inside the README (the collision clip in the signalling rules). GitHub plays only uploaded attachments, not videos committed to the repository.
 - **Teaser:** the opening alone (31 s) works as a short clip for the Mod Portal gallery or a GIF.
-- **YouTube:** the full video at 1440p with the caption file uploaded; Reddit gets a 1080p30 copy with captions burned in.
+- **YouTube:** the full video at 1440p with the caption file uploaded. Reddit links to it, with a first comment from the author.
 
 ## Checklist before posting
 

@@ -1,44 +1,64 @@
-# Stargate video: captions and effects (stage 2)
+# Stargate video: captions and overlays
 
-Working notes for the stage 2 render of `stage1/journey.mov` (4:39). Times are minutes:seconds in that file; the same timeline in seconds, with how each part was cut, is in [`README.md`](README.md#stage-1-one-seamless-journey).
+The final captions, titles, and overlays of `stage2/journey-1440p.mp4` (4:39). Times are minutes:seconds in the video. This table mirrors [`overlays.txt`](overlays.txt), which `stage2.py` renders; edit that file, then this table. The closing titles are in [`credits.txt`](credits.txt).
 
-Part 1 (to 1:27) is set: its exact times and placement are in `overlays.txt`, rendered by `stage2.py`. Fill in the **Caption** column with on-screen text and the **Effect** column with overlays (highlight boxes, arrows), chapter titles, or other effects. Add rows for new moments as needed.
+Captions follow the reading rules in the [media strategy](../../stargate-media-strategy.md#no-voice-captions-only). A few run past 40 characters or a little faster than 12 characters a second, where the picture left no more room. A slash marks a line break, and a colon after a small label (such as "STEP 1") marks the orange label above the line.
 
-| Time | What is seen | Caption | Effect |
+| Time | Kind | Place | Text |
 | --- | --- | --- | --- |
-| 0:00.0 to 0:31.1 | Opening, faded in from black over 2 s (the sound over 3 s), and out to black over its last 1 s (the sound over 1.5 s). | Title 0:01 to 0:05 "Stargate / A mod for Factorio: Space Age". 0:05.3 "An iron train goes through to Vulcanus". 0:10 "A short stop at its station". 0:15 "Then back through the gate to Nauvis". 0:21.8 "Two tracks: trains pass both ways at once". | Title bottom left; planet tags NAUVIS and VULCANUS in the top corners while the screen is split (0:03.8 to 0:08, 0:20 to 0:29.9). |
-| 0:31.1 to 0:32.1 | Black. Nauvis is heard rising under its last 0.5 s (a J-cut). | Chapter title "Building a gate" (0:31.1 to 0:34.9). | Centred over the black and the fade-in. |
-| 0:32.1 to 0:42.0 | Clip 2, faded in over 1 s: the kit placed, the site's window, robots delivering. | 0:35.2 "Step 1: Place the construction site". 0:38.8 "Step 2: Robots bring the materials". | Right side, beside the window. |
-| 0:42.0 to 0:45.0 | Assembly, squeezed into 3 s. | "Step 3: The gate assembles". | |
-| 0:47.9 to 0:52.9 | The gate window: no power. | "Its window shows the status: no power" (0:48 to 0:52.6). | |
-| 0:54.6 to 1:07.5 | The big pole placed; charging, and the veil opens. | 0:54.8 "Connect it to the power network". 1:01.4 "Fully charged, the gate opens". | |
-| 1:09.7 to 1:16.8 | The gate window; partner list overlay at 1:11.2 to 1:12.8; Gleba gate 2 chosen. | "Choose the destination: a paired gate" (1:10.2 to 1:16.6). | Yellow arrow from the right, pointing at Paired gate, bobbing (1:10.5 to 1:16.4). |
-| 1:20.4 | The character walks into Nauvis gate 1. | "Then walk through" (1:18.8 to 1:22.2, ends at the cut). | |
-| 1:22.3 | Join. Clip 3: Gleba gate 2. | "Out on Gleba, at the paired gate" (1:23 to 1:26.8). | Planet tag GLEBA, top left. |
-| 1:29.4 to 1:40.9 | The car through Gleba gate 2 back to Nauvis; the character gets out. | Lets try travelling inside the car. Arriving safely. Next vehicle Spidertron. | |
-| 1:42.6 | Into the Spidertron; the camera zooms out. | Lets try diffeernt destination. | |
-| 1:45.5 to 1:49.5 | The train waits at the red signal: caption pause. | Here we have train waiting on signal waiting for target tracks availability. | |
-| 1:49.5 to 1:51.4 | Green; the Spidertron and the train go in together. | Simultaneous tarnsfer is possible. | |
-| 1:52.6 | Join. Clip 4: Fulgora, at night. | | |
-| 1:56.5 to 2:00.8 | The Spidertron walks to the yellow train; the character boards it. | Lets board a train heading into a different gate. As train goes along mention that at night gates look illuminating. | |
-| 2:01.8 to 2:17.7 | The train crosses Fulgora to the Fulgora -> Aquilo gate. | | |
-| 2:17.7 | Join. Clip 5: the train comes out on Aquilo. | | |
-| 2:26.6 to 2:31.4 | The character walks to the LTN combinator: caption pause. | This is Aquilo requester station for stone. It is using LTN mod to automatically build train schedules and dispatches. | |
-| 2:31.4 to 2:35.1 | The LTN window, "requester" ticked, the train dispatched, the locomotive window. | Lets activate the requester here | Show animated yellow arrow on the left side of checkbox. |
-| 2:36.3 to 2:41.3 | Eased up to 1.5x and back: the Nauvis depot to the Vulcanus gate. | The train departed from LTN Depot on Nauvis. | |
-| 2:41.3 to 2:50.2 | As recorded: through to Vulcanus (164.3) and on to the stone stop. | It needs to make a long journey.   | |
-| 2:50.2 to 2:53.3 | Loading stone on Vulcanus, squeezed into 3 s. | Loading stones. Then going all the way to Aquilo. | |
-| 2:53.3 to 3:14.3 | As recorded: through Nauvis (180.1) and Fulgora (190.3); too little rolling between to speed up. | Using intermetiate transfers because there is no direct gate pair to Aquilo. | |
-| 3:14.3 to 3:18.5 | Eased: across Fulgora. | Stargate calculates all the routes and ensured train reaches its destination. | |
-| 3:18.5 to 3:28.9 | As recorded: through to Aquilo (201.6) and on to the request stop. | Finally ariving and unloading. | |
-| 3:28.9 to 3:31.9 | Unloading on Aquilo, squeezed into 3 s. | | |
-| 3:31.9 to 3:37.7 | Eased: across Aquilo. | | |
-| 3:37.7 to 3:44.7 | As recorded: through to Fulgora (220.7). | Now train goes back to its LTN depot. | |
-| 3:44.7 to 3:48.5 | Eased: across Fulgora. | | |
-| 3:48.5 to 3:55.5 | As recorded: through to Nauvis (231.5). | | |
-| 3:55.5 to 4:03.0 | Eased: across Nauvis to the depot. | | |
-| 4:03.0 to 4:05.9 | At the depot, lamp green. | Full delivery completed. | |
-| 4:05.9 | Cut. Clip 6: the character on Aquilo. | No titles until gate activation starts. | |
-| 4:11.0 to 4:22.8 | In front of the Aquilo -> Fulgora gate while it charges and opens. | Final titles - scroll on the right 3rd of the screen like in movies all the way to the end of the video. Final titles content: Thanks for watching. This was stargate mod trailer. It is already available in Factorio Mod portal as "Beyond the Edge: Stargate". Created by olek9000/megaboich. Thanks section: *) Factorio developers for great game and modding API.  *) Erendel and its Space Exploration mod for inspiration and ideas.  *) RiftRail mod for crossreferencing implementation details.  *) OpenCode and various AI models for superpowers.
-| 4:25.1 to 4:28.5 | Through to Fulgora. | Maybe I forgot something - then add it as well in the best way.| |
-| 4:28.5 to 4:38.7 | Ten seconds for closing captions. | | |
+| 0:01.0 to 0:05.0 | title | bottom | Stargate / A mod for Factorio: Space Age |
+| 0:03.8 to 0:08.0 | tag | top-left | Nauvis |
+| 0:03.8 to 0:08.0 | tag | top-right | Vulcanus |
+| 0:05.3 to 0:09.3 | caption | bottom | An iron train goes through to Vulcanus |
+| 0:10.0 to 0:14.0 | caption | bottom | A short stop at its station |
+| 0:15.0 to 0:18.8 | caption | bottom | Then back through the gate to Nauvis |
+| 0:20.0 to 0:29.9 | tag | top-left | Nauvis |
+| 0:20.0 to 0:29.9 | tag | top-right | Vulcanus |
+| 0:21.8 to 0:27.4 | caption | bottom | Two tracks: trains pass both ways at once |
+| 0:31.1 to 0:34.9 | chapter | center | Building a gate |
+| 0:35.2 to 0:38.6 | caption | right | STEP 1: Place the construction site |
+| 0:38.8 to 0:42.0 | caption | right | STEP 2: Robots bring the materials |
+| 0:42.0 to 0:45.0 | caption | bottom | STEP 3: The gate assembles |
+| 0:48.0 to 0:52.6 | caption | bottom | Its window shows the status: no power |
+| 0:54.8 to 0:58.6 | caption | bottom | Connect it to the power network |
+| 1:01.4 to 1:05.6 | caption | bottom | Fully charged, the gate opens |
+| 1:10.2 to 1:16.6 | caption | bottom | Choose the destination: a paired gate |
+| 1:10.5 to 1:16.4 | arrow | - | Yellow arrow, tip at 1112, 753 pointing left |
+| 1:18.8 to 1:22.2 | caption | bottom | Then walk through |
+| 1:22.6 to 1:27.0 | tag | top-left | Gleba |
+| 1:23.0 to 1:26.8 | caption | bottom | Out on Gleba, at the paired gate |
+| 1:27.2 to 1:29.6 | caption | bottom | Now by car |
+| 1:29.8 to 1:34.3 | caption | bottom | One gate, both ways: the car rides back to Nauvis |
+| 1:35.0 to 1:37.8 | caption | bottom | Arriving back on Nauvis |
+| 1:37.9 to 1:40.4 | caption | bottom | Next: the Spidertron |
+| 1:40.5 to 1:42.9 | caption | bottom | A different gate this time |
+| 1:43.0 to 1:47.0 | caption | bottom | The gate on the other side signals / whether its tracks are clear |
+| 1:47.1 to 1:49.6 | caption | bottom | Until then, the train waits at a red signal |
+| 1:49.7 to 1:52.4 | caption | bottom | The train goes through. Let's follow |
+| 1:53.0 to 1:56.6 | caption | bottom | At night, the gates light up their surroundings |
+| 1:53.0 to 1:57.0 | tag | top-left | Fulgora |
+| 1:56.8 to 2:00.3 | caption | bottom | Boarding a train to another gate |
+| 2:02.0 to 2:06.2 | caption | bottom | Gates need no signals of your own near them |
+| 2:07.5 to 2:11.9 | caption | bottom | Just leave room for the whole train past the gate |
+| 2:17.9 to 2:21.9 | tag | top-left | Aquilo |
+| 2:22.5 to 2:26.4 | caption | bottom | A stone request stop on Aquilo, run by LTN |
+| 2:26.6 to 2:30.8 | caption | bottom | LTN writes the schedules and sends the trains |
+| 2:30.9 to 2:34.7 | caption | bottom | Switch the requester on to dispatch a train |
+| 2:31.1 to 2:34.5 | arrow | - | Yellow arrow, tip at 662, 604 pointing right |
+| 2:36.0 to 2:39.6 | caption | bottom | A train leaves the LTN depot on Nauvis |
+| 2:39.8 to 2:42.0 | caption | bottom | A long trip ahead |
+| 2:44.6 to 2:49.4 | caption | bottom | One train, four planets, one automatic schedule |
+| 2:49.7 to 2:52.8 | caption | bottom | Loading stone on Vulcanus |
+| 2:53.0 to 2:56.8 | caption | bottom | Then all the way to Aquilo |
+| 2:58.0 to 3:02.0 | caption | bottom | No gate pairs Vulcanus with Aquilo… |
+| 3:02.2 to 3:07.4 | caption | bottom | …so the train changes gates on Nauvis and Fulgora |
+| 3:08.0 to 3:12.2 | caption | bottom | Stargate plans the route through the gates |
+| 3:13.0 to 3:17.6 | caption | bottom | Routes with the fewest gate jumps are preferred |
+| 3:22.2 to 3:26.0 | caption | bottom | Arriving on Aquilo |
+| 3:28.4 to 3:31.4 | caption | bottom | Unloading |
+| 3:32.0 to 3:36.0 | caption | bottom | Now back to its LTN depot |
+| 3:41.0 to 3:45.0 | caption | bottom | Gates work with Cybersyn 2 as well |
+| 3:46.0 to 3:50.6 | caption | bottom | Every gate needs 1 GW to keep its portal open |
+| 3:52.0 to 3:55.6 | caption | bottom | Works without Space Age, too |
+| 4:02.6 to 4:05.4 | caption | bottom | Delivery complete: 6 gate jumps, 4 planets |
+| 4:10.5 to 4:38.2 | credits | right | Closing titles from `credits.txt`, scrolling up the right third |

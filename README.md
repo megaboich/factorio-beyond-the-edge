@@ -72,7 +72,7 @@ Vehicles and wagons keep their crews, equipment, and cargo. Train gates use eith
   <th width="50%">Demo video</th>
   </tr>
   <tr><td align="center"><a href="stargate/README.md#operation-and-portal-travel"><img src="stargate/docs/stargate-active.gif" alt="An open Stargate with a rippling blue veil" width="200"></a></td>
-  <td align="center">TBD</td>
+  <td align="center"><a href="https://www.youtube.com/watch?v=GeVcboYy4k0"><img src="https://img.youtube.com/vi/GeVcboYy4k0/maxresdefault.jpg" alt="Stargate demo on YouTube" height="182"></a></td>
   </tr>
 </table>
 

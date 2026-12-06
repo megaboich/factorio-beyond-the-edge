@@ -17,8 +17,6 @@ This draft was initially AI-assisted and then hand-edited by the author. Further
 ```bbcode
 [size=200][b]Factorio: Beyond the Edge[/b][/size]
 
-[i][b]Disclaimer about AI use:[/b] All of the mod code was written by AI agents. My part was deciding what I wanted, writing specifications, reviewing the code and results, and testing in game. I also used AI assistance to generate game assets and to edit and record promotional videos.[/i]
-
 I wanted to continue enjoying my Space Age playthrough after reaching the Solar System Edge, but the next destination did not give me much motivation. The Shattered Planet is 4,000,000 km away, and getting there felt like a lot of waiting without much to do at the end. I could keep increasing science production, of course, but at some point it started to feel pointless: producing science for the sake of more efficient science production did not seem very inspiring.
 
 So, after lots of thinking, tinkering and playing with some other mods, I had some ideas to implement. And now here we are: two new mods are ready and published.
@@ -76,7 +74,9 @@ The combination of both mods makes a self-sufficient research factory on a space
 
 [size=150][b]A few implementation details[/b][/size]
 
-As I mentioned, I used AI-assisted development, and it was not limited to just a few snippets. All the Lua code, mod packaging, deployment and even some unit testing were done by AI agents. I even managed to steer AI towards producing more or less acceptable graphics and sounds. I gave them requirements, reviewed the changes, tried the results in the game and asked for changes. After repeating this loop for a while, the results started to look like what I wanted, and now the mods seem ready for release.
+[i][b]Disclaimer about AI use:[/b] All of the mod code was written by AI agents. My part was deciding what I wanted, writing specifications, reviewing the code and results, and testing in game. I also used AI assistance to generate game assets and to edit and record promotional videos.[/i]
+
+All the Lua code, mod packaging, deployment and even some unit testing were done by AI agents. I even managed to steer AI towards producing more or less acceptable graphics and sounds. I gave them requirements, reviewed the changes, tried the results in the game and asked for changes. After repeating this loop for a while, the results started to look like what I wanted, and now the mods seem ready for release.
 
 There were some interesting Factorio-specific problems along the way. For example, the Warp Drive looks like one building, but it is a constant combinator with hidden entities for power, animation, circuit outputs and sound. No single entity type provided all the behavior it needed.
 
