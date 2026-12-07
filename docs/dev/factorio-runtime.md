@@ -31,6 +31,9 @@ Factorio's local runtime API reference limits `PlaySoundSpecification.volume_mod
 - **Coupling changes a train's id:** LTN and Cybersyn 2 track deliveries by train id. Coupling extra stock to a train mid-delivery, before a script has handed the delivery on, made both lose it (Stargate dispatcher test suites).
 - **Rolling stock created next to a train couples by itself:** `create_entity` of a locomotive one coupling length from a train's end, even on a curve (placed along the line from the end carriage's neighbour), lands on the nearest rail and joins the train without `connect_rolling_stock` (headless probe).
 - **`vertical_selection_shift` is required on locomotives:** A locomotive prototype built from scratch fails to load without it, even when it is not selectable (seen at load).
+- **Fluid boxes live on `LuaEntity` in 2.1:** `entity.fluidbox` errors ("LuaEntity doesn't contain key fluidbox"). Use `fluids_count`, `get_fluid(i)`, `get_fluid_filter(i)`, `get_fluid_box_pipe_connections(i)`, and `get_fluid_box_prototype(i)`. On a Cryogenic Plant, `get_fluid_box_prototype(i).production_type` did not read `"input"` for its input boxes; the connection's `flow_direction` (`"input"`, `"output"`, `"input-output"`) is reliable. A box may list several connections (Space Lab video director, headless `--benchmark` probe).
+- **Inserter direction points at the pickup side:** An inserter created with `direction = west` picks up from the west and drops east (logged `drop_position` in a headless probe).
+- **Pausing an inserter cleanly:** `disabled_by_script = true` stops an inserter without an alt-mode icon. A whitelist with no filters also stops it, but alt mode draws a red "no" sign on it (graphics-mode recording, Space Lab video).
 
 ## Mod Lifecycle, Isolation, and Math
 

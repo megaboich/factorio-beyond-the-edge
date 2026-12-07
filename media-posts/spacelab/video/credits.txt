@@ -1,0 +1,32 @@
+## Space Lab
+Beyond the Edge: Space Lab
+A mod for Factorio: Space Age
+
+Available on the Factorio Mod Portal
+
+# Adds
+The Growth Facility
+Flurolite, a new asteroid mineral
+Seven crusher recipes
+Three cryogenic plant recipes
+Science packs made in orbit
+
+# Created by
+Olek9000 / mega.boich
+
+# Thanks to
+Wube Software, for Factorio
+and its modding API
+The Reddit users who left insightful
+comments on my earlier posts
+
+# Made with help from AI
+OpenCode and the models behind it
+Coding
+3D modelling
+Testing
+Video creation and editing
+
+All links are in the video description
+
+## Thanks for watching

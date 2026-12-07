@@ -16,7 +16,7 @@ drawtext=fontfile='$FONT':text='$3':fontsize=118:fontcolor=$5:borderw=12:borderc
 drawtext=fontfile='$FONT':text='$4':fontsize=118:fontcolor=$5:borderw=12:bordercolor=$6:x=(w-tw)/2:y=124,\
 scale=144:144:flags=lanczos" -frames:v 1 "$7"
 }
-thumb "$SRC/spacelab/thumb/growth.png" 760:760:568:250 SPACE LAB 0xB6FF3B 0x0B1A05 "$ROOT/spacelab/thumbnail.png"
+# Space Lab and Stargate thumbnails use the newer video style: mod-thumbnails.py.
 thumb "$SRC/warp-drive/thumbnail-frames/frame-57.0.png" 900:900:640:170 WARP DRIVE white 0x002840 "$ROOT/warp-drive/thumbnail.png"
 
 # Gallery: 1920x1080 JPEGs, named in display order.

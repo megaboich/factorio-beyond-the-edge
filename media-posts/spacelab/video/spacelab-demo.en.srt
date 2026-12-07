@@ -1,106 +1,95 @@
 1
-00:00:00,400 --> 00:00:02,056
-Welcome to the Space Lab demo.
+00:00:01,200 --> 00:00:07,800
+Space Lab, A mod for Factorio: Space Age
 
 2
-00:00:02,156 --> 00:00:05,663
-This is Stargazer, my research ship
-on its way to the Shattered Planet.
+00:00:09,157 --> 00:00:12,257
+The Growth Facility
 
 3
-00:00:05,763 --> 00:00:08,676
-It produces all the resources it needs
-from asteroids.
+00:00:12,857 --> 00:00:16,057
+A new building for space platforms
 
 4
-00:00:09,517 --> 00:00:11,910
-Collectors on the front edge
-catch asteroid chunks.
+00:00:16,257 --> 00:00:19,857
+One biter egg in, nineteen out
 
 5
-00:00:13,517 --> 00:00:17,081
-Asteroids are processed separately by type,
-for easier management.
+00:00:20,157 --> 00:00:24,257
+Eggs stay fresh until taken out
 
 6
-00:00:18,433 --> 00:00:22,688
-Space Lab adds a new recipe that also
-gives stone from regular asteroids.
+00:00:25,437 --> 00:00:31,037
+It also hatches pentapod eggs
 
 7
-00:00:24,933 --> 00:00:28,643
-A new recipe, Shattered Synthesis,
-crushes the red promethium chunks.
+00:00:31,337 --> 00:00:38,037
+…and grows Gleba fruit from seeds
 
 8
-00:00:28,743 --> 00:00:31,834
-It yields tungsten, holmium,
-and a new mineral: Flurolite.
+00:00:38,665 --> 00:00:41,765
+Asteroid crushing
 
 9
-00:00:33,550 --> 00:00:36,811
-Cryogenic plants make ammonia
-from stone, water and steam.
+00:00:42,365 --> 00:00:45,565
+Red Promethium chunks go in
 
 10
-00:00:40,050 --> 00:00:42,690
-Flurolite is split into
-lithium brine and fluorine.
+00:00:45,765 --> 00:00:48,965
+Tungsten, stone, and rare minerals come out
 
 11
-00:00:46,550 --> 00:00:48,785
-This is the Growth Facility,
-the new building.
+00:00:51,965 --> 00:00:56,965
+Holmium, uranium, and a new mineral: Flurolite
 
 12
-00:00:48,885 --> 00:00:50,360
-It incubates eggs in orbit.
+00:00:57,980 --> 00:01:03,380
+Common chunks get two new recipes
 
 13
-00:00:53,017 --> 00:00:56,207
-One biter egg becomes nineteen,
-and they don't spoil inside.
+00:01:03,680 --> 00:01:09,580
+More stone, or a chance of Flurolite
 
 14
-00:00:59,517 --> 00:01:02,308
-It also grows Yumako
-and Jellynut from seeds.
+00:01:10,308 --> 00:01:13,408
+Flurolite
 
 15
-00:01:02,408 --> 00:01:04,580
-Biochambers turn them into nutrients.
+00:01:14,008 --> 00:01:19,408
+Steam splits Flurolite in two
 
 16
-00:01:06,300 --> 00:01:08,925
-Agricultural science
-can now be made in space.
+00:01:22,608 --> 00:01:25,608
+Lithium and fluorine, without Aquilo
 
 17
-00:01:12,800 --> 00:01:16,485
-Cryogenic science no longer needs
-Aquilo's special conditions.
+00:01:26,605 --> 00:01:31,605
+Or make more fluorine instead
 
 18
-00:01:19,300 --> 00:01:22,920
-Electromagnetic science can also
-be produced without limitations.
+00:01:31,905 --> 00:01:37,205
+Stone from the crushers becomes ammonia
 
 19
-00:01:25,800 --> 00:01:29,293
-Metallurgic science no longer
-needs to be made on Vulcanus.
+00:01:37,832 --> 00:01:40,932
+On a real ship
 
 20
-00:01:32,300 --> 00:01:34,723
-These locally made packs
-feed twenty-four labs.
+00:01:41,732 --> 00:01:45,132
+Red asteroid processing
 
 21
-00:01:34,823 --> 00:01:36,911
-It's a complete science chain
-in deep space.
+00:01:45,705 --> 00:01:51,705
+Growth Facilities
 
 22
-00:01:38,600 --> 00:01:40,633
-That's Space Lab.
-Thanks for watching!
+00:01:52,295 --> 00:01:58,295
+Flurolite processing
+
+23
+00:01:58,917 --> 00:02:02,517
+Labs fed with all 12 science packs
+
+24
+00:02:02,817 --> 00:02:05,917
+…every one of them made in space

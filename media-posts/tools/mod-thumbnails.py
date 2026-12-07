@@ -1,0 +1,150 @@
+#!/usr/bin/env python3
+"""Thumbnails in the style of the Stargate video thumbnail: Titillium Web Bold, letter-spaced white
+capitals, an orange accent bar, and a soft dark glow under the text.
+
+- Space Lab YouTube thumbnail (1280x720): spacelab/video/thumbnail.jpg
+- Mod Portal thumbnails (144x144, packaged as <mod>/thumbnail.png): Space Lab and Stargate
+
+Frames come from the git-ignored video-demo-output/ (the Space Lab v3 and Stargate stage 1 edits).
+Needs Pillow and ffmpeg:
+
+    ../video-demo-output/venv/bin/python mod-thumbnails.py
+"""
+import subprocess
+from pathlib import Path
+
+from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter, ImageFont
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent.parent
+OUT = HERE.parent / "video-demo-output"
+FF = "/opt/homebrew/opt/ffmpeg-full/bin/ffmpeg"
+FONTS = Path.home() / "Library/Application Support/Steam/steamapps/common/Factorio/factorio.app/Contents/data/core/fonts"
+ORANGE = (255, 166, 39)
+
+
+def font(size):
+    return ImageFont.truetype(str(FONTS / "TitilliumWeb-Bold.ttf"), size)
+
+
+def spaced(draw, xy, text, f, fill, spacing):
+    x, y = xy
+    for c in text:
+        draw.text((x, y), c, font=f, fill=fill)
+        x += draw.textlength(c, font=f) + spacing
+    return x - spacing
+
+
+def spaced_len(text, f, spacing):
+    d = ImageDraw.Draw(Image.new("RGBA", (1, 1)))
+    return sum(d.textlength(c, font=f) for c in text) + spacing * (len(text) - 1)
+
+
+def glowed(layer, radius, gain=2):
+    a = layer.getchannel("A").filter(ImageFilter.GaussianBlur(radius))
+    shadow = Image.new("RGBA", layer.size, (0, 0, 0, 0))
+    shadow.putalpha(a.point(lambda v: min(255, v * gain)))
+    shadow.alpha_composite(layer)
+    return shadow
+
+
+def frame(video, at, name):
+    path = OUT / "thumbs" / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run([FF, "-loglevel", "error", "-y", "-ss", str(at), "-i", str(video), "-frames:v", "1",
+                    "-update", "1", str(path)], check=True)
+    return Image.open(path).convert("RGB")
+
+
+def glow(img, test, colour, passes=((70, 0.8), (20, 0.5))):
+    """Adds a wide soft glow of `colour` around pixels where test(r, g, b) holds."""
+    px = img.load()
+    mask = Image.new("L", img.size, 0)
+    mp = mask.load()
+    for y in range(img.height):
+        for x in range(img.width):
+            if test(*px[x, y]):
+                mp[x, y] = 255
+    tint = Image.new("RGB", img.size, colour)
+    for radius, strength in passes:
+        a = mask.filter(ImageFilter.GaussianBlur(radius)).point(lambda v: int(v * strength))
+        img = ImageChops.add(img, Image.composite(tint, Image.new("RGB", img.size), a))
+    return img
+
+
+def vignette(img, inner=90):
+    vig = Image.new("L", img.size, 0)
+    w, h = img.size
+    ImageDraw.Draw(vig).ellipse((-w * 0.12, -h * 0.28, w * 1.12, h * 1.28), fill=255)
+    vig = vig.filter(ImageFilter.GaussianBlur(w / 12))
+    return Image.composite(img, Image.new("RGB", img.size), vig.point(lambda v: inner + v * (255 - inner) // 255))
+
+
+def warm_vats(r, g, b):
+    return r > 200 and g > 150 and b < 140
+
+
+def youtube_spacelab():
+    img = frame(OUT / "spacelab" / "v3" / "stage1.mov", 4, "spacelab-hero.png")
+    img = img.crop((212, 110, 1312, 729)).resize((1280, 720), Image.LANCZOS)
+    img = ImageEnhance.Contrast(ImageEnhance.Color(img).enhance(1.25)).enhance(1.1)
+    img = glow(img, warm_vats, (255, 170, 60))
+    shade = Image.linear_gradient("L").rotate(90, expand=True).resize(img.size)
+    shade = shade.point(lambda v: 255 - min(255, int(v * 0.75)))
+    img = Image.composite(Image.new("RGB", img.size), img, shade.point(lambda v: v * 170 // 255))
+    img = vignette(img).convert("RGBA")
+
+    layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    big, sub = font(104), font(64)
+    x, y = 70, 70
+    spaced(d, (x + 40, y), "SPACE LAB", big, (255, 255, 255, 255), 9)
+    lines = [("EVERY SCIENCE", ORANGE), ("PACK FROM", (255, 255, 255)), ("ASTEROIDS", (255, 255, 255))]
+    for n, (line, colour) in enumerate(lines):
+        spaced(d, (x + 42, y + 190 + n * 82), line, sub, colour + (255,), 5)
+    d.rectangle((x, y + 30, x + 12, y + 190 + 2 * 82 + 78), fill=ORANGE + (255,))
+    img.alpha_composite(glowed(layer, 16))
+    out = ROOT / "media-posts" / "spacelab" / "video" / "thumbnail.jpg"
+    img.convert("RGB").save(out, quality=92)
+    print(out)
+
+
+def portal(img, box, title, out, test=None, colour=None):
+    """A 144x144 Mod Portal thumbnail, drawn at 576 px and reduced so the title stays sharp."""
+    s = 576
+    img = img.crop(box).resize((s, s), Image.LANCZOS)
+    img = ImageEnhance.Contrast(ImageEnhance.Color(img).enhance(1.3)).enhance(1.12)
+    if test:
+        img = glow(img, test, colour, ((40, 0.8), (12, 0.5)))
+    # Darken the bottom, where the title goes.
+    ramp = Image.linear_gradient("L").resize((s, s)).point(lambda v: max(0, (v - 110) * 255 // 145))
+    img = Image.composite(Image.new("RGB", img.size), img, ramp.point(lambda v: v * 215 // 255))
+    img = vignette(img, 120).convert("RGBA")
+
+    layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    size, sp = 120, 10
+    while spaced_len(title, font(size), sp) > s - 56:
+        size -= 2
+    f = font(size)
+    tw = spaced_len(title, f, sp)
+    y = s - 58 - size * 1.38
+    spaced(d, ((s - tw) / 2, y), title, f, (255, 255, 255, 255), sp)
+    d.rectangle((s / 2 - 70, s - 44, s / 2 + 70, s - 30), fill=ORANGE + (255,))
+    img.alpha_composite(glowed(layer, 10, 3))
+    img.convert("RGB").resize((144, 144), Image.LANCZOS).save(out)
+    img.convert("RGB").save(OUT / "thumbs" / (out.parent.name + "-576.png"))
+    print(out)
+
+
+def main():
+    youtube_spacelab()
+    hero = Image.open(OUT / "thumbs" / "spacelab-hero.png").convert("RGB")
+    portal(hero, (600, 40, 1320, 760), "SPACE LAB", ROOT / "spacelab" / "thumbnail.png", warm_vats, (255, 170, 60))
+    gate = frame(OUT / "stargate" / "stage1" / "journey.mov", 104.6, "stargate-gate.png")
+    portal(gate, (500, 20, 1100, 620), "STARGATE", ROOT / "stargate" / "thumbnail.png",
+           lambda r, g, b: b > 170 and b > r + 80, (40, 150, 255))
+
+
+if __name__ == "__main__":
+    main()

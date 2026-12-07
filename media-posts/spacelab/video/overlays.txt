@@ -1,0 +1,42 @@
+# Space Lab demo (v3) overlays, drawn by edit.py. Times are `<shot>+<seconds>` from the start of a
+# shot in director/shots.lua (or plain seconds, or `end`).
+# kind: title, chapter, caption, tag (place name, top left), card (recipe card, top), scrim, credits.
+# Captions: "LABEL|line" puts a small orange label above; "//" breaks the line. Reading rules as in
+# ../../stargate/media-strategy.md: about 40 characters, at most about 12 a second, one at a time,
+# never across a cut. Camera moves happen while no card is shown.
+# Cards: "KICKER|Title|Label: in 1, in 2 > out 3, *new 5%; next row". `*` rings an item in orange.
+#
+# start                end                  kind     place    text
+gf-hero+1.2            gf-hero+7.8          title    bottom   Space Lab|A mod for Factorio: Space Age
+gf+0.5                 gf+3.6               chapter  center   The Growth Facility
+gf+4.0                 gf+15.6              card     top      New building|Biter Egg Incubation|nutrients 50, bioflux 5, calcite 5, carbon 10, water 500, steam 250, ammonia 125, biter-egg 1 > *biter-egg 19
+gf+4.2                 gf+7.4               caption  bottom   A new building for space platforms
+gf+7.6                 gf+11.2              caption  bottom   One biter egg in, nineteen out
+gf+11.5                gf+15.6              caption  bottom   Eggs stay fresh until taken out
+gf3+0.6                gf3+13.6             card     top      Growth Facility|Three more recipes|Pentapod Egg Incubation: pentapod-egg 1 > *pentapod-egg 19; Yumako Cultivation: yumako-seed 1 > *yumako 57; Jellynut Cultivation: jellynut-seed 1 > *jellynut 57
+gf3+1.0                gf3+6.6              caption  bottom   It also hatches pentapod eggs
+gf3+6.9                gf3+13.6             caption  bottom   …and grows Gleba fruit from seeds
+syn+0.5                syn+3.6              chapter  center   Asteroid crushing
+syn+4.0                syn+10.8             card     top      New crusher recipe|Shattered Synthesis|promethium-asteroid-chunk 1 > tungsten-ore 1, stone 2, holmium-ore 20%, *bte-flurolite 5%, uranium-ore 3%
+syn+4.2                syn+7.4              caption  bottom   Red Promethium chunks go in
+syn+7.6                syn+10.8             caption  bottom   Tungsten, stone, and rare minerals come out
+syn+13.8               syn+18.8             caption  bottom   Holmium, uranium, and a new mineral: Flurolite
+grid+0.6               grid+12.6            card     top      New crusher recipes|Common chunks|Stone-Focused: metallic-asteroid-chunk 1 > iron-ore 1, copper-ore 1, stone 4; Flurolite-Focused: metallic-asteroid-chunk 1 > iron-ore 1, copper-ore 1, stone 2, *bte-flurolite 5%, uranium-ore 1%
+grid+1.0               grid+6.4             caption  bottom   Common chunks get two new recipes
+grid+6.7               grid+12.6            caption  bottom   More stone, or a chance of Flurolite
+cond+0.5               cond+3.6             chapter  center   Flurolite
+cond+4.0               cond+9.6             card     top      New cryogenic plant recipe|Lithium-Focused Condensation|*bte-flurolite 1, steam 100 > lithium-brine 40, fluorine 10
+cond+4.2               cond+9.6             caption  bottom   Steam splits Flurolite in two
+cond+12.8              cond+15.8            caption  bottom   Lithium and fluorine, without Aquilo
+cryo2+0.6              cryo2+11.6           card     top      New cryogenic plant recipes|Two more|Fluorine-Focused Condensation: *bte-flurolite 1, steam 100 > fluorine 40, lithium-brine 10; Ammonia Extraction: stone 5, water 100, steam 50 > ammonia 10
+cryo2+1.0              cryo2+6.0            caption  bottom   Or make more fluorine instead
+cryo2+6.3              cryo2+11.6           caption  bottom   Stone from the crushers becomes ammonia
+ship+0.5               ship+3.6             chapter  center   On a real ship
+ship+4.0               ship+7.8             tag      top-left Stargazer
+ship+4.4               ship+7.8             caption  bottom   Red asteroid processing
+ship-gf+0.6            ship-gf+6.6          caption  bottom   Growth Facilities
+ship-flurolite+0.6     ship-flurolite+6.6   caption  bottom   Flurolite processing
+ship-labs+0.6          ship-labs+4.2        caption  bottom   Labs fed with all 12 science packs
+ship-labs+4.5          ship-labs+7.6        caption  bottom   …every one of them made in space
+outro+0.5              end                  scrim    right
+outro+1.0              end-0.5              credits  right    credits.txt
