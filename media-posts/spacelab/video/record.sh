@@ -24,6 +24,10 @@ while pgrep -f "MacOS/factorio" >/dev/null; do sleep 0.5; done
 rm -rf "$RUN"; mkdir -p "$MODS/bte-video-director" "$RUN/write"
 cp "$USER_DATA/mods/"*.zip "$USER_DATA/mods/mod-list.json" "$USER_DATA/mods/mod-settings.dat" "$MODS/"
 cp "$HERE/director/"* "$MODS/bte-video-director/"
+# HIDE_TOP=px makes the window that much taller; only its bottom 1080 px are filmed, so the
+# platform panel in the top right stays out of the picture. The director moves the camera down
+# by half of it, so shots stay centred in the filmed part.
+printf 'return {hide_top = %d}\n' "${HIDE_TOP:-0}" > "$MODS/bte-video-director/view.lua"
 if [[ -n "${ONLY:-}" ]]; then
   printf 'return {%s}\n' "$(for n in $ONLY; do printf '["%s"] = true, ' "$n"; done)" > "$MODS/bte-video-director/only.lua"
 fi
@@ -47,10 +51,10 @@ for t in winbounds movemouse; do
   [[ "$BIN/$t" -nt "$TOOLS/$t.swift" ]] || swiftc -O "$TOOLS/$t.swift" -o "$BIN/$t"
 done
 
-# A copy of your config: windowed at 100% UI scale, no FPS counter. Your own config.ini is not changed.
+# A copy of your config: windowed at 100% UI scale (or UI_SCALE), no FPS counter. Your own config.ini is not changed.
 sed -e 's/^; full-screen=.*/full-screen=false/' -e 's/^full-screen=.*/full-screen=false/' \
     -e 's/^ui-scale-mode=.*/ui-scale-mode=manual-pixels/' \
-    -e 's/^; custom-ui-scale=.*/custom-ui-scale=1/' -e 's/^custom-ui-scale=.*/custom-ui-scale=1/' \
+    -e "s/^; custom-ui-scale=.*/custom-ui-scale=${UI_SCALE:-1}/" -e "s/^custom-ui-scale=.*/custom-ui-scale=${UI_SCALE:-1}/" \
     -e '/^;* *show-fps=/d' -e 's/^\[debug\]$/[debug]\
 show-fps=never/' \
     "$USER_DATA/config/config.ini" > "$RUN/config.ini"
@@ -58,7 +62,7 @@ show-fps=never/' \
 # SteamAppId lets the Steam build start with custom arguments. Steam restarts the game from
 # another directory, so every path given to Factorio must be absolute.
 (SteamAppId=427520 SteamGameId=427520 "$F" --config "$RUN/config.ini" --mod-directory "$MODS" \
-  --window-size 1920x1080 --disable-migration-window --load-game "$SAVE" > "$LOG" 2>&1 &)
+  --window-size 1920x$((1080 + ${HIDE_TOP:-0})) --disable-migration-window --load-game "$SAVE" > "$LOG" 2>&1 &)
 until grep -qE "DIRECTOR ready|Error" "$LOG" 2>/dev/null; do sleep 0.2; done
 # Screen capture records whatever is on top in that rectangle, so bring the game to the front.
 osascript -e 'tell application "System Events" to set frontmost of (first process whose name contains "factorio") to true' || true

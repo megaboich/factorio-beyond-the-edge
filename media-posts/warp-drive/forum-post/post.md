@@ -2,9 +2,9 @@
 
 Posted on 2026-11-10: https://forums.factorio.com/viewtopic.php?t=136909
 
-Where: forums.factorio.com, Mods → Mods (https://forums.factorio.com/viewforum.php?f=190), where release threads use titles like "[MOD 2.1] Name". The forum uses phpBB BBCode, not Markdown: paste the body below into the editor as is. External images and GIFs load from GitHub. The forum has no video embedding (posts with YouTube videos only show links), so each video is a clickable thumbnail: the YouTube thumbnail at 416x234 (`<mod>-video-thumbnail.jpg` in `media-posts/forum-post/`, made with ffmpeg from `media-posts/<mod>/video/thumbnail.jpg`), loaded from GitHub, so it must be pushed before posting. Screenshots work the same way: `shot-*.jpg` in `media-posts/forum-post/` are 416x234 previews of the full-size `../reddit/*.jpg` they link to. Technical details are left to the GitHub manuals and source.
+Where: forums.factorio.com, Mods → Mods (https://forums.factorio.com/viewforum.php?f=190), where release threads use titles like "[MOD 2.1] Name". The forum uses phpBB BBCode, not Markdown: paste the body below into the editor as is. External images and GIFs load from GitHub. The forum has no video embedding (posts with YouTube videos only show links), so each video is a clickable thumbnail: the YouTube thumbnail at 416x234 (`media-posts/<mod>/video/thumbnail-small.jpg`, with a play button, made by `media-posts/tools/mod-thumbnails.py small`), loaded from GitHub, so it must be pushed before posting. Screenshots work the same way: `shot-*.jpg` in this folder are 416x234 previews of the full-size `../reddit-post/*.jpg` they link to. Technical details are left to the GitHub manuals and source.
 
-After the `media-posts/` directory move is published, update the live post with the image URLs below. This local source change does not update the existing forum post automatically.
+The image URLs below point to this folder, `../reddit-post/`, and each mod's `video/thumbnail-small.jpg`. The live post still loads its images from the old `media-posts/forum-post/` and `media-posts/reddit-post/` paths, so update it by pasting the body below once these files are pushed. Keep `media-posts/forum-post/` until then.
 
 This draft was initially AI-assisted and then hand-edited by the author. Further editing should be limited to grammar and minor sentence structure; keep substantive suggestions separate.
 
@@ -26,9 +26,9 @@ They are separate mods, so you can use either one without the other. Both requir
 [size=150][b]Warp Drive[/b][/size]
 
 Demo video (3.5 min, click to watch on YouTube):
-[url=https://www.youtube.com/watch?v=FKd6wIzOH2k][img]https://raw.githubusercontent.com/megaboich/factorio-beyond-the-edge/main/media-posts/forum-post/warp-drive-video-thumbnail.jpg[/img][/url]
+[url=https://www.youtube.com/watch?v=FKd6wIzOH2k][img]https://raw.githubusercontent.com/megaboich/factorio-beyond-the-edge/main/media-posts/warp-drive/video/thumbnail-small.jpg[/img][/url]
 Screenshots (click for full size):
-[url=https://raw.githubusercontent.com/megaboich/factorio-beyond-the-edge/main/media-posts/reddit-post/1-warp-drive-jump.jpg][img]https://raw.githubusercontent.com/megaboich/factorio-beyond-the-edge/main/media-posts/forum-post/shot-1-warp-drive-jump.jpg[/img][/url] [url=https://raw.githubusercontent.com/megaboich/factorio-beyond-the-edge/main/media-posts/reddit-post/2-warp-drive-subspace.jpg][img]https://raw.githubusercontent.com/megaboich/factorio-beyond-the-edge/main/media-posts/forum-post/shot-2-warp-drive-subspace.jpg[/img][/url]
+[url=https://raw.githubusercontent.com/megaboich/factorio-beyond-the-edge/main/media-posts/warp-drive/reddit-post/1-warp-drive-jump.jpg][img]https://raw.githubusercontent.com/megaboich/factorio-beyond-the-edge/main/media-posts/warp-drive/forum-post/shot-1-warp-drive-jump.jpg[/img][/url] [url=https://raw.githubusercontent.com/megaboich/factorio-beyond-the-edge/main/media-posts/warp-drive/reddit-post/2-warp-drive-subspace.jpg][img]https://raw.githubusercontent.com/megaboich/factorio-beyond-the-edge/main/media-posts/warp-drive/forum-post/shot-2-warp-drive-subspace.jpg[/img][/url]
 
 Warp Drive is heavily inspired by existing sci-fi lore, adapted to make some sense in Factorio. And it does exactly what you would expect from its name: it unlocks subspace travel at very impressive speeds. The travel itself is split into two parts: the jump into subspace and actual subspace travel. The jump requires a lot of stored energy, a minimum stable platform speed of 50 km/s and a distance of 1,000 km from any planet. Subspace travel requires maintaining your engine speed above 50 km/s, with higher engine speeds effectively multiplying your warp-speed factor.
 
@@ -50,11 +50,11 @@ The gameplay mechanic I am talking about is that the final "Practical Warp Drive
 
 [size=150][b]Space Lab[/b][/size]
 
-Demo video (1.7 min, click to watch on YouTube):
-[url=https://www.youtube.com/watch?v=JVCqwXjkNm8][img]https://raw.githubusercontent.com/megaboich/factorio-beyond-the-edge/main/media-posts/forum-post/spacelab-video-thumbnail.jpg[/img][/url]
+Demo video (3 min, click to watch on YouTube):
+[url=https://www.youtube.com/watch?v=uR_VQmMyfWI][img]https://raw.githubusercontent.com/megaboich/factorio-beyond-the-edge/main/media-posts/spacelab/video/thumbnail-small.jpg[/img][/url]
 
 Screenshots (click for full size):
-[url=https://raw.githubusercontent.com/megaboich/factorio-beyond-the-edge/main/media-posts/reddit-post/3-space-lab-shattered-synthesis.jpg][img]https://raw.githubusercontent.com/megaboich/factorio-beyond-the-edge/main/media-posts/forum-post/shot-3-space-lab-shattered-synthesis.jpg[/img][/url] [url=https://raw.githubusercontent.com/megaboich/factorio-beyond-the-edge/main/media-posts/reddit-post/4-space-lab-growth-facilities.jpg][img]https://raw.githubusercontent.com/megaboich/factorio-beyond-the-edge/main/media-posts/forum-post/shot-4-space-lab-growth-facilities.jpg[/img][/url]
+[url=https://raw.githubusercontent.com/megaboich/factorio-beyond-the-edge/main/media-posts/warp-drive/reddit-post/3-space-lab-shattered-synthesis.jpg][img]https://raw.githubusercontent.com/megaboich/factorio-beyond-the-edge/main/media-posts/warp-drive/forum-post/shot-3-space-lab-shattered-synthesis.jpg[/img][/url] [url=https://raw.githubusercontent.com/megaboich/factorio-beyond-the-edge/main/media-posts/warp-drive/reddit-post/4-space-lab-growth-facilities.jpg][img]https://raw.githubusercontent.com/megaboich/factorio-beyond-the-edge/main/media-posts/warp-drive/forum-post/shot-4-space-lab-growth-facilities.jpg[/img][/url]
 
 This mod was mostly inspired by the infuriating fact that, in vanilla Space Age, stone cannot be mined from asteroids.
 This seemed too ridiculous to be true, so I started with this simple modification. And after playing with it some more, the goal expanded to making all the game's resources obtainable in space and eventually making all kinds of science packs there as well.

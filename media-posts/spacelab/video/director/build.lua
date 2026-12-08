@@ -11,8 +11,9 @@ B.at = {
   grid = {40, 110, "fulgora"},            -- six crushers: Stone-Focused and Flurolite-Focused
   cond = {60.5, 150.5, "aquilo"},         -- Lithium-Focused condensation
   cryo2 = {60.5, 190.5, "nauvis"},        -- Fluorine-Focused condensation and Ammonia Extraction
+  safe = {60.5, 230.5, "vulcanus"},       -- a vanilla crusher, an unset one (recipe picker), a Space Lab one
 }
-B.order = {"gf", "gf3", "syn", "grid", "cond", "cryo2"}
+B.order = {"gf", "gf3", "syn", "grid", "cond", "cryo2", "safe"}
 
 local surf, force
 
@@ -288,8 +289,52 @@ local function scene_cryo2()
   power(math.floor(x), math.floor(y) + 4)
 end
 
+-- Six vanilla crusher recipes in a column on the left and all seven Space Lab ones on the right,
+-- red chunks first, rows lined up by chunk. Crushers are turned sideways (3 by 2) with a one-tile
+-- gap between rows; a three-tile gap between the columns leaves room for a divider drawn in the
+-- edit. A further crusher with no recipe sits out of view; the shot opens its recipe picker.
+local SAFE_LEFT = {false, "metallic-asteroid-crushing", "advanced-metallic-asteroid-crushing",
+  "carbonic-asteroid-crushing", "advanced-carbonic-asteroid-crushing",
+  "oxide-asteroid-crushing", "advanced-oxide-asteroid-crushing"}
+local SAFE_RIGHT = {"bte-shattered-synthesis",
+  "bte-metallic-asteroid-crushing-stone-focused", "bte-metallic-asteroid-crushing-flurolite-focused",
+  "bte-carbonic-asteroid-crushing-stone-focused", "bte-carbonic-asteroid-crushing-flurolite-focused",
+  "bte-oxide-asteroid-crushing-stone-focused", "bte-oxide-asteroid-crushing-flurolite-focused"}
+
+-- One 11-tile row from left edge l, top tile row t: chest, inserter, crusher, inserter, belt, drain.
+local function safe_unit(l, t, recipe)
+  local proto = prototypes.recipe[recipe]
+  local input = proto.ingredients[1].name
+  local seq = {}
+  for _, pr in ipairs(proto.products) do
+    if pr.type == "item" and pr.name ~= input then seq[#seq + 1] = pr.name end
+  end
+  if #seq == 0 then seq = {input} end
+  local row = t + 0.5
+  ent("crusher", l + 3.5, t + 1, D.east, {recipe = recipe})
+  source(l + 0.5, row, {{input, 50}})
+  ins("fast-inserter", l + 1.5, row, D.east)
+  local out = ins("fast-inserter", l + 5.5, row, D.east)
+  local b = belt(l + 6.5, row, 3, D.east)
+  fill(b, seq)
+  drained(out, b, l + 9.5, row, D.east)
+end
+
+local function scene_safe()
+  local x, y = B.at.safe[1], B.at.safe[2]
+  local top = math.floor(y) - 10
+  tiles(x - 13.5, top - 1, x + 13.5, top + 21)
+  for r = 1, 7 do
+    local t = top + (r - 1) * 3
+    if SAFE_LEFT[r] then safe_unit(x - 12.5, t, SAFE_LEFT[r]) end
+    safe_unit(x + 1.5, t, SAFE_RIGHT[r])
+  end
+  tiles(x - 3, y + 40, x + 3, y + 46)
+  storage.picker = crusher(x, y + 43)
+end
+
 local SCENES = {gf = scene_gf, gf3 = scene_gf3, syn = scene_syn, grid = scene_grid, cond = scene_cond,
-  cryo2 = scene_cryo2}
+  cryo2 = scene_cryo2, safe = scene_safe}
 
 function B.build()
   force = game.forces.player

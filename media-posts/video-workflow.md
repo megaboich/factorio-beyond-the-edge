@@ -5,10 +5,10 @@ Shared tools and lessons for the mods' YouTube demo videos. Each video's own scr
 | Video | Published | Folder |
 | --- | --- | --- |
 | Warp Drive (3:28) | <https://www.youtube.com/watch?v=FKd6wIzOH2k> | [`warp-drive/video/`](warp-drive/video/README.md) |
-| Space Lab (1:42) | <https://www.youtube.com/watch?v=JVCqwXjkNm8> | [`spacelab/video/`](spacelab/video/README.md) |
+| Space Lab (2:54) | <https://www.youtube.com/watch?v=uR_VQmMyfWI> | [`spacelab/video/`](spacelab/video/README.md) |
 | Stargate (4:39) | <https://www.youtube.com/watch?v=GeVcboYy4k0> | [`stargate/video/`](stargate/video/README.md) |
 
-Each folder keeps the uploaded subtitles (`*.en.srt`), the YouTube title and description (`youtube-description.txt`), and the thumbnail (`thumbnail.jpg`).
+Each folder keeps the YouTube title and description (`youtube-description.txt`) and the thumbnail (`thumbnail.jpg`). All text is burned into the picture, so there are no subtitle files.
 
 ## Tools
 

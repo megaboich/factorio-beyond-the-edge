@@ -91,7 +91,7 @@ No GUI, mod buttons, chat messages, FPS counter, or item icons over the wagons. 
 
 ## The video
 
-Status: published on YouTube (<https://www.youtube.com/watch?v=GeVcboYy4k0>), 4:39 at 1440p with captions, overlays, and closing titles burned in, and the `.srt` uploaded. Reddit gets a link to the YouTube video, with a first comment from the author, rather than a separate upload. The script, cut list, time map, and render steps are in [`video/README.md`](video/README.md); the final captions are in [`video/captions.md`](video/captions.md).
+Status: published on YouTube (<https://www.youtube.com/watch?v=GeVcboYy4k0>), 4:39 at 1440p with captions, overlays, and closing titles burned in. Reddit gets a link to the YouTube video, with a first comment from the author, rather than a separate upload. The script, cut list, time map, and render steps are in [`video/README.md`](video/README.md); the final captions are in [`video/captions.md`](video/captions.md).
 
 | Part | Content | Status |
 | --- | --- | --- |

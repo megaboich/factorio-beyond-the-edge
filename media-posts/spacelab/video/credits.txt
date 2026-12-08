@@ -4,6 +4,11 @@ A mod for Factorio: Space Age
 
 Available on the Factorio Mod Portal
 
+# Safe for existing saves
+Only adds new recipes and technologies
+Vanilla recipes keep working as before
+Existing factories run on unchanged
+
 # Adds
 The Growth Facility
 Flurolite, a new asteroid mineral

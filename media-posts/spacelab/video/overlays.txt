@@ -1,13 +1,15 @@
 # Space Lab demo (v3) overlays, drawn by edit.py. Times are `<shot>+<seconds>` from the start of a
 # shot in director/shots.lua (or plain seconds, or `end`).
-# kind: title, chapter, caption, tag (place name, top left), card (recipe card, top), scrim, credits.
+# kind: title, chapter, caption, tag (place name, top left), card (recipe card, top), scrim, credits,
+#   label (place `x,y` centre in 1080p pixels, text `TITLE//line`), divider (place `x,y1,y2`),
+#   picker (rings the new recipes' slots: `vanilla new` counts; see PICKER in edit.py).
 # Captions: "LABEL|line" puts a small orange label above; "//" breaks the line. Reading rules as in
 # ../../stargate/media-strategy.md: about 40 characters, at most about 12 a second, one at a time,
 # never across a cut. Camera moves happen while no card is shown.
 # Cards: "KICKER|Title|Label: in 1, in 2 > out 3, *new 5%; next row". `*` rings an item in orange.
 #
 # start                end                  kind     place    text
-gf-hero+1.2            gf-hero+7.8          title    bottom   Space Lab|A mod for Factorio: Space Age
+gf-hero+1.2            gf-hero+7.8          title    bottom   Space Lab|A mod for Factorio: Space Age|Adds new recipes and technologies
 gf+0.5                 gf+3.6               chapter  center   The Growth Facility
 gf+4.0                 gf+15.6              card     top      New building|Biter Egg Incubation|nutrients 50, bioflux 5, calcite 5, carbon 10, water 500, steam 250, ammonia 125, biter-egg 1 > *biter-egg 19
 gf+4.2                 gf+7.4               caption  bottom   A new building for space platforms
@@ -24,6 +26,11 @@ syn+13.8               syn+18.8             caption  bottom   Holmium, uranium, 
 grid+0.6               grid+12.6            card     top      New crusher recipes|Common chunks|Stone-Focused: metallic-asteroid-chunk 1 > iron-ore 1, copper-ore 1, stone 4; Flurolite-Focused: metallic-asteroid-chunk 1 > iron-ore 1, copper-ore 1, stone 2, *bte-flurolite 5%, uranium-ore 1%
 grid+1.0               grid+6.4             caption  bottom   Common chunks get two new recipes
 grid+6.7               grid+12.6            caption  bottom   More stone, or a chance of Flurolite
+safe+0.6               safe+7.0             divider  960,60,1020
+safe+0.6               safe+13.8            label    175,540  Vanilla//recipes still work//unchanged
+safe+0.6               safe+13.8            label    1745,540 Space Lab//adds *new*//advanced recipes
+safe+7.4               safe+13.8            picker   full     9 7
+safe+7.6               safe+13.8            caption  bottom   New recipes appear next to the old ones
 cond+0.5               cond+3.6             chapter  center   Flurolite
 cond+4.0               cond+9.6             card     top      New cryogenic plant recipe|Lithium-Focused Condensation|*bte-flurolite 1, steam 100 > lithium-brine 40, fluorine 10
 cond+4.2               cond+9.6             caption  bottom   Steam splits Flurolite in two
@@ -32,7 +39,6 @@ cryo2+0.6              cryo2+11.6           card     top      New cryogenic plan
 cryo2+1.0              cryo2+6.0            caption  bottom   Or make more fluorine instead
 cryo2+6.3              cryo2+11.6           caption  bottom   Stone from the crushers becomes ammonia
 ship+0.5               ship+3.6             chapter  center   On a real ship
-ship+4.0               ship+7.8             tag      top-left Stargazer
 ship+4.4               ship+7.8             caption  bottom   Red asteroid processing
 ship-gf+0.6            ship-gf+6.6          caption  bottom   Growth Facilities
 ship-flurolite+0.6     ship-flurolite+6.6   caption  bottom   Flurolite processing

@@ -57,7 +57,13 @@ local function prepare()
   storage.list, storage.total = list, t - GAP
 end
 
+local has_view, VIEW = pcall(require, "view")
+local HIDE_TOP = has_view and VIEW.hide_top or 0
+
 local function place(p, surface, x, y, z)
+  -- The filmed area is the bottom of a taller window (record.sh HIDE_TOP): aim the window's
+  -- centre that much higher, so the given point is centred in the filmed area.
+  y = y - HIDE_TOP / 2 / (32 * z)
   p.set_controller{type = defines.controllers.remote, surface = surface, position = {x, y}}
   p.zoom = z
 end
@@ -121,6 +127,11 @@ script.on_event(defines.events.on_tick, function()
     local x, y, z = camera(cur.shot, (t - cur.a) / 60)
     place(p, surface_of(cur.shot), x, y, z)
     p.game_view_settings.show_entity_info = cur.shot.alt ~= false
+    -- `open = {from, to}` shows the recipe picker of the scene's unset crusher during those seconds.
+    local o, rt = cur.shot.open, (t - cur.a) / 60
+    local want = o and rt >= o[1] and rt < o[2] and storage.picker and storage.picker.valid
+    if want and p.opened ~= storage.picker then p.opened = storage.picker
+    elseif not want and p.opened and o then p.opened = nil end
     if t == cur.a then log(string.format("DIRECTOR shot %s %d", cur.shot.name, t)) end
   else
     for _, item in ipairs(storage.list) do

@@ -9,7 +9,7 @@ Titillium Web (the font of Factorio's interface): ffmpeg here has no drawtext or
 Overlay times in overlays.txt are written relative to a shot (`synthesis+1.5`), so they follow
 the shot when its length or the cut changes.
 
-    venv/bin/python edit.py [take]          writes v3/spacelab-demo-1440p.mp4 and v3/spacelab-demo.en.srt
+    venv/bin/python edit.py [take]          writes v3/spacelab-demo-1440p.mp4
     venv/bin/python edit.py [take] 30 60    a fast preview of 30 to 60 s: v3/preview.mp4
 
 `venv` is a throwaway virtual environment with Pillow: python3 -m venv venv && venv/bin/pip install pillow.
@@ -110,16 +110,21 @@ def tag(text):
 
 
 def title(text):
-    name, _, sub = text.partition("|")
+    """`Name|subtitle` or `Name|subtitle|second line`; the second line is orange."""
+    name, _, subs = text.partition("|")
+    subs = subs.split("|")
     f, fs = font("Bold", 96), font("SemiBold", 34)
     nw = spaced_len(PROBE, name.upper(), f, 14 * S)
-    sw = PROBE.textlength(sub, font=fs)
+    sw = max(PROBE.textlength(sub, font=fs) for sub in subs)
     m = int(40 * S)
-    img = Image.new("RGBA", (int(max(nw, sw) + 2 * m + 30 * S), int(f.size * 1.2 + fs.size * 1.6 + 2 * m)), (0, 0, 0, 0))
+    sub_h = fs.size * (1.6 + 1.3 * (len(subs) - 1))
+    img = Image.new("RGBA", (int(max(nw, sw) + 2 * m + 30 * S), int(f.size * 1.2 + sub_h + 2 * m)), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
-    d.rectangle((m, m + 18 * S, m + 8 * S, m + f.size * 1.2 + fs.size * 1.3), fill=ORANGE + (255,))
+    d.rectangle((m, m + 18 * S, m + 8 * S, m + f.size * 1.2 + sub_h - fs.size * 0.3), fill=ORANGE + (255,))
     spaced(d, (m + 30 * S, m), name.upper(), f, (255, 255, 255, 255), 14 * S)
-    d.text((m + 32 * S, m + f.size * 1.2), sub, font=fs, fill=(235, 235, 235, 255))
+    for n, sub in enumerate(subs):
+        d.text((m + 32 * S, m + f.size * 1.2 + n * fs.size * 1.3), sub, font=fs,
+               fill=ORANGE + (255,) if n else (235, 235, 235, 255))
     return shadowed(img, 18, 230)
 
 
@@ -211,6 +216,57 @@ def card(text):
     return shadowed(img, 12, 140)
 
 
+def label(text):
+    """A side label: `TITLE//line//line`, centred. `*word*` in a line is orange."""
+    head, *subs = [t.strip() for t in text.split("//")]
+    f, fs = font("Bold", 44), font("SemiBold", 28)
+    hw = spaced_len(PROBE, head.upper(), f, 8 * S)
+    sw = max([PROBE.textlength(l.replace("*", ""), font=fs) for l in subs] or [0])
+    m = int(30 * S)
+    w = int(max(hw, sw) + 2 * m)
+    img = Image.new("RGBA", (w, int(f.size * 1.5 + 8 * S + fs.size * 1.3 * len(subs) + 2 * m)), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    spaced(d, ((w - hw) / 2, m), head.upper(), f, (255, 255, 255, 255), 8 * S)
+    y = m + f.size * 1.32
+    d.rectangle((w / 2 - 28 * S, y, w / 2 + 28 * S, y + 4 * S), fill=ORANGE + (255,))
+    for n, line in enumerate(subs):
+        x = (w - PROBE.textlength(line.replace("*", ""), font=fs)) / 2
+        for k, part in enumerate(line.split("*")):
+            colour = ORANGE + (255,) if k % 2 else (225, 225, 225, 255)
+            d.text((x, y + 14 * S + n * fs.size * 1.3), part, font=fs, fill=colour)
+            x += PROBE.textlength(part, font=fs)
+    return shadowed(img, 14, 200)
+
+
+def divider(y1, y2):
+    """A thin orange line, fading out at both ends."""
+    h, w = int((y2 - y1) * S), int(4 * S)
+    img = Image.new("RGBA", (w, h), ORANGE + (255,))
+    ramp = [min(255, int(255 * min(i, h - i) / (40 * S))) for i in range(h)]
+    a = Image.new("L", (1, h))
+    a.putdata(ramp)
+    img.putalpha(a.resize((w, h)))
+    return img
+
+
+# The crusher's recipe picker as filmed (UI scale 1.75): first slot centre and slot pitch, in
+# 1080p pixels, ten slots per row. Vanilla recipes come first, then Space Lab's.
+PICKER = (644, 285, 70, 10)
+
+
+def picker(text):
+    """Rings the new recipes' slots in the recipe picker in orange: `vanilla new` counts."""
+    vanilla, new = (int(v) for v in text.split())
+    x0, y0, pitch, cols = PICKER
+    img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    for n in range(vanilla, vanilla + new):
+        cx, cy = (x0 + n % cols * pitch) * S, (y0 + n // cols * pitch) * S
+        r = 33 * S
+        d.rounded_rectangle((cx - r, cy - r, cx + r, cy + r), radius=6 * S, outline=ORANGE + (255,), width=int(4 * S))
+    return img
+
+
 HOLD = 3.5  # seconds the end of the credits stays still
 
 
@@ -262,19 +318,33 @@ def shot_names():
     return re.findall(r'\{name = "([^"]+)"', text)
 
 
-def find_shots(take):
-    """Shot (start, end) times in the take: the gaps between the director's black frames. The
-    platform's speed panel stays over the black, so only the rest of the frame is tested."""
+# Shots filmed on their own take and spliced in: shot name -> take file. They were recorded with
+# HIDE_TOP (record.sh), so their frame has no platform panel and needs no crop.
+INSERTS = {"safe": "safe.mov"}
+
+
+def blacks(take):
     cache = OUT / f"{take.stem}.blacks.txt"
     if not cache.exists() or cache.stat().st_mtime < take.stat().st_mtime:
         r = subprocess.run([FF, "-i", str(take), "-vf", "crop=1500:900:0:180,blackdetect=d=0.3:pix_th=0.12:pic_th=0.97",
                             "-an", "-f", "null", "-"], capture_output=True, text=True)
         cache.write_text("\n".join(re.findall(r"black_start:[0-9.]+ black_end:[0-9.]+", r.stderr)))
     b = [tuple(float(v) for v in re.findall(r"[0-9.]+", l)) for l in cache.read_text().splitlines()]
+    return [(b[i][1] + TRIM, b[i + 1][0] - TRIM) for i in range(len(b) - 1)]
+
+
+def find_shots(take):
+    """Shot (take file, start, end) for every shot: the gaps between the director's black frames.
+    The platform's speed panel stays over the black, so only the rest of the frame is tested."""
     names = shot_names()
-    shots = [(b[i][1] + TRIM, b[i + 1][0] - TRIM) for i in range(len(b) - 1)]
-    assert len(shots) == len(names), f"{len(shots)} shots found, {len(names)} in shots.lua"
-    return dict(zip(names, shots)), names
+    main = [n for n in names if n not in INSERTS]
+    shots = blacks(take)
+    assert len(shots) == len(main), f"{len(shots)} shots found, {len(main)} in shots.lua"
+    found = {n: (take, *ab) for n, ab in zip(main, shots)}
+    for n, f in INSERTS.items():
+        (a, b), = blacks(OUT / f)
+        found[n] = (OUT / f, a, b)
+    return found, names
 
 
 def stage1(take):
@@ -283,27 +353,27 @@ def stage1(take):
     starts, at = {}, 0.0
     for i, n in enumerate(names):
         starts[n] = at
-        at += shots[n][1] - shots[n][0] - XF
+        at += shots[n][2] - shots[n][1] - XF
     total = at + XF
-    if out.exists() and out.stat().st_mtime > take.stat().st_mtime and \
-            out.stat().st_mtime > (HERE / "director" / "shots.lua").stat().st_mtime:
+    if out.exists() and all(out.stat().st_mtime > p.stat().st_mtime for p in
+                            [take, HERE / "director" / "shots.lua", *(OUT / f for f in INSERTS.values())]):
         return starts, total
     args, chains = [], []
     for i, n in enumerate(names):
-        a, b = shots[n]
-        args += ["-ss", f"{a:.3f}", "-t", f"{b - a:.3f}", "-i", str(take)]
+        src, a, b = shots[n]
+        args += ["-ss", f"{a:.3f}", "-t", f"{b - a:.3f}", "-i", str(src)]
         # The demo platforms' panel (top right, about 105 px tall) cannot be hidden in game: a
         # centred 90% crop cuts it away. Stargazer's shots keep their panel (route and speed).
-        crop = "" if n.startswith(("ship", "outro")) else "crop=1728:972:96:108,scale=1920:1080:flags=lanczos,"
+        crop = "" if n.startswith(("ship", "outro")) or n in INSERTS else "crop=1728:972:96:108,scale=1920:1080:flags=lanczos,"
         chains.append(f"[{i}:v]{crop}fps={RATE},settb=1/60000,setpts=PTS-STARTPTS,format=yuv420p[v{i}]")
         chains.append(f"[{i}:a]aresample=48000,asetpts=PTS-STARTPTS[a{i}]")
     pv, pa = "[v0]", "[a0]"
-    acc = shots[names[0]][1] - shots[names[0]][0]
+    acc = shots[names[0]][2] - shots[names[0]][1]
     for i in range(1, len(names)):
         chains.append(f"{pv}[v{i}]xfade=transition=fade:duration={XF}:offset={acc - XF:.3f}[x{i}]")
         chains.append(f"{pa}[a{i}]acrossfade=d={XF}[y{i}]")
         pv, pa = f"[x{i}]", f"[y{i}]"
-        acc += shots[names[i]][1] - shots[names[i]][0] - XF
+        acc += shots[names[i]][2] - shots[names[i]][1] - XF
     chains.append(f"{pv}fade=t=in:st=0:d=1.5,fade=t=out:st={total - 2:.3f}:d=2[vo]")
     chains.append(f"{pa}afade=t=in:st=0:d=2,afade=t=out:st={total - 3:.3f}:d=3[ao]")
     subprocess.run([FF, "-loglevel", "error", "-y", *args, "-filter_complex", ";".join(chains),
@@ -344,6 +414,15 @@ def layout(item, i):
         stop = H / 2 - anchor
         move = item["end"] - HOLD - item["start"]
         y = f"max({stop:.1f},{H:.1f}-(t-{item['start']})*{(H - stop) / move:.3f})"
+    elif kind in ("label", "divider"):
+        # Placed by its centre (label) or line (divider), given in 1080p pixels: `x,y` or `x,y1,y2`.
+        v = [float(n) for n in place.split(",")]
+        img = label(item["text"]) if kind == "label" else divider(v[1], v[2])
+        cy = v[1] * S + img.height / 2 if kind == "divider" else v[1] * S
+        x, y = f"{v[0] * S - img.width / 2:.1f}", f"{cy - img.height / 2:.1f}"
+    elif kind == "picker":
+        img = picker(item["text"])
+        x, y = "0", "0"
     elif kind == "scrim":
         img = Image.new("RGBA", (int(W / 3 + 200 * S), H), (0, 0, 0, 0))
         ramp = Image.linear_gradient("L").rotate(90, expand=True).resize((img.width, H))
@@ -372,18 +451,6 @@ def layout(item, i):
     return path, x, y
 
 
-def srt(items, path):
-    def ts(t):
-        ms = round(t * 1000)
-        return f"{ms // 3600000:02d}:{ms // 60000 % 60:02d}:{ms // 1000 % 60:02d},{ms % 1000:03d}"
-    rows = [i for i in items if i["kind"] in ("title", "chapter", "caption")]
-    out = []
-    for n, i in enumerate(rows, 1):
-        text = i["text"].replace(" // ", "\n").replace("|", ": " if i["kind"] != "title" else ", ")
-        out.append(f"{n}\n{ts(i['start'])} --> {ts(i['end'])}\n{text}\n")
-    path.write_text("\n".join(out))
-
-
 def stage2(src, items, a=None, b=None):
     if a is not None:
         items = [i for i in items if i["end"] > a and i["start"] < b]
@@ -407,7 +474,6 @@ def stage2(src, items, a=None, b=None):
         span = []
         enc = ["-c:v", "libx264", "-preset", "slow", "-crf", "15", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a",
                "320k", "-movflags", "+faststart"]
-        srt(items, OUT / "spacelab-demo.en.srt")
     subprocess.run([FF, "-loglevel", "error", "-y", *args, "-filter_complex", ";".join(chains), "-map", last,
                     "-map", "0:a", *span, *enc, str(out)], check=True)
     print(out)

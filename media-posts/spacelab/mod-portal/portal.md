@@ -37,7 +37,7 @@ Three technologies unlock it all: **Asteroid Stone Processing**, **Flurolite Pro
 
 ### Demo video
 
-[Watch the 1.7-minute demo on YouTube](https://www.youtube.com/watch?v=JVCqwXjkNm8)
+[Watch the 3-minute demo on YouTube](https://www.youtube.com/watch?v=uR_VQmMyfWI)
 
 ### Full manual
 

@@ -26,3 +26,7 @@ Reusable UI patterns, lifecycle conventions, and engine quirks established in `w
 - **Signal picker `SignalID` normalization:** `choose-elem-button` with `elem_type = "signal"` omits `type` (`nil`) for item signals and includes `quality` when a non-normal quality is selected. Normalize `signal.type or "item"` and `signal.quality or "normal"` when comparing signals or writing `LuaLogisticSection.set_slot` filters (`warp-drive/scripts/drive.lua`, `warp-drive/scripts/gui.lua`; established via headless probe).
 - **Frames reject `horizontal_spacing`:** A `frame` element rejects `horizontal_spacing`. Put an inner horizontal `flow` inside the frame instead (seen in game, Warp Drive).
 - **Testing GUIs in `graphics` mode:** On a fresh save, the opening crash-site cutscene blocks `player.opened`. Call `player.exit_cutscene()` before opening a GUI from a screenshot probe.
+
+## Opening an entity window from a script in remote view
+
+Setting `player.opened = entity` works while the player is in the remote controller, at any distance. For a crafting machine with no recipe set, it opens the "Select a recipe" picker. This was established while filming the Space Lab demo (`media-posts/spacelab/video/director/control.lua`): a crusher placed out of view was opened during a shot, and the picker showed every crusher recipe, vanilla first. The window is centred on the whole game window. Its size follows the interface scale (`custom-ui-scale` in `config.ini`), which scripts cannot change.

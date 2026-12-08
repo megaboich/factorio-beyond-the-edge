@@ -19,7 +19,7 @@ This repository holds a family of Factorio: Space Age mods. Space Lab, Warp Driv
 - `stargate/`: Stargate mod root (`bte-stargate`). Technical references: [`architecture.md`](stargate/docs/architecture.md), [`portal-transit.md`](stargate/docs/portal-transit.md), [`railway.md`](stargate/docs/railway.md), [`logistic-trains.md`](stargate/docs/logistic-trains.md), [`testing.md`](stargate/docs/testing.md).
 - `mechanoids/`: planned Mechanoids — Guardians of the Ruins (`bte-mechanoids`, `VISION.md`, `PLAN.md`). Not yet enrolled in packaging or tests.
 - `homecoming-journey/`: planned Homecoming Journey campaign (`bte-homecoming-journey`, `VISION.md`, `PLAN.md`, `docs/fulgoran-language.md`, `docs/fulgoran-dictionary.md`). Not yet enrolled in packaging or tests.
-- `media-posts/`: per-mod media (`<mod>/video/` demo-video scripts, `<mod>/mod-portal/` portal copy and gallery), dated announcement posts (`posts/`), shared tools (`tools/`, including `make-mod-portal-assets.sh`), and the [video workflow](media-posts/video-workflow.md); never packaged.
+- `media-posts/`: per-mod media (`<mod>/video/` demo-video scripts, `<mod>/mod-portal/` portal copy and gallery), announcement posts (`warp-drive/forum-post/`, `warp-drive/reddit-post/`, `stargate/reddit-post-draft.md`), shared tools (`tools/`, including `make-mod-portal-assets.sh`), and the [video workflow](media-posts/video-workflow.md); never packaged.
 
 Each implemented mod directory is a complete Factorio mod root. Directory names are repository paths only; the published mod name always comes from `info.json`. Run commands from the repository root unless stated otherwise.
 

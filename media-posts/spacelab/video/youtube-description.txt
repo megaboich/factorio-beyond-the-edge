@@ -2,7 +2,18 @@ Title:
 Factorio Space Lab: Every Science Pack From Asteroids
 
 Description:
-A Factorio: Space Age mod that lets a space platform make all 12 science packs from asteroids. This demo shows each part on its own first. The new Growth Facility hatches biter and pentapod eggs and grows Gleba fruit in orbit. Shattered Synthesis crushes red Promethium chunks into tungsten, stone, holmium, uranium, and a new mineral, Flurolite. Common chunks get Stone-Focused and Flurolite-Focused crushing. Cryogenic plants split Flurolite into lithium brine and fluorine and turn stone into ammonia. At the end, the research ship Stargazer runs it all on the way to the Shattered Planet.
+A Factorio: Space Age mod that lets a space platform make all 12 science packs from asteroids.
+
+This demo shows each part on its own first:
+• The new Growth Facility hatches biter and pentapod eggs and grows Gleba fruit in orbit.
+• Shattered Synthesis crushes red Promethium chunks into tungsten, stone, holmium, uranium, and a new mineral, Flurolite.
+• Common chunks get Stone-Focused and Flurolite-Focused crushing.
+• Cryogenic plants split Flurolite into lithium brine and fluorine, and turn stone into ammonia.
+At the end, a real research ship runs it all on the way to the Shattered Planet.
+
+Safe for existing saves:
+Space Lab only adds new recipes and technologies.
+Vanilla recipes keep working as before, and existing factories run on unchanged.
 
 Mod Portal: https://mods.factorio.com/mod/bte-spacelab
 Space Lab manual: https://github.com/megaboich/factorio-beyond-the-edge/tree/main/spacelab
@@ -12,14 +23,13 @@ Issues and feedback: https://github.com/megaboich/factorio-beyond-the-edge/issue
 Chapters:
 0:00 The Growth Facility
 0:38 Asteroid crushing
-1:09 Flurolite
-1:37 On a real ship: Stargazer
-2:06 Credits
+1:26 Flurolite
+1:53 On a real ship
+2:22 Credits
 
 Part of Beyond the Edge, a set of independent post-game mods for Factorio: Space Age.
 
 Other Beyond the Edge demos:
-
 Stargate: https://www.youtube.com/watch?v=GeVcboYy4k0
 Warp Drive: https://www.youtube.com/watch?v=FKd6wIzOH2k
 

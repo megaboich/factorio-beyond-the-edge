@@ -2,7 +2,7 @@
 
 **Beyond the Edge: Space Lab** is a standalone post-game mod for **Factorio: Space Age** that enables self-sufficient orbital manufacturing and science production. It introduces an orbital biotechnology building (<img src="../docs/icons/bte-growth-facility.png" width="24" height="24" alt=""> **Growth Facility**), a trace asteroid mineral (<img src="../docs/icons/bte-flurolite.png" width="24" height="24" alt=""> **Flurolite**), three post-game technologies, and surface-condition unlocks allowing space platforms to craft all four planetary science packs in orbit.
 
-[![Watch the Space Lab demo on YouTube](https://img.youtube.com/vi/JVCqwXjkNm8/maxresdefault.jpg)](https://www.youtube.com/watch?v=JVCqwXjkNm8)
+[![Watch the Space Lab demo on YouTube](https://img.youtube.com/vi/uR_VQmMyfWI/maxresdefault.jpg)](https://www.youtube.com/watch?v=uR_VQmMyfWI)
 
 ## Overview
 

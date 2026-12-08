@@ -4,12 +4,16 @@ capitals, an orange accent bar, and a soft dark glow under the text.
 
 - Space Lab YouTube thumbnail (1280x720): spacelab/video/thumbnail.jpg
 - Mod Portal thumbnails (144x144, packaged as <mod>/thumbnail.png): Space Lab and Stargate
+- Small video thumbnails for forum and Reddit posts (416x234, <mod>/video/thumbnail-small.jpg): each
+  YouTube thumbnail reduced, with a play button over it, so it reads as a link to the video
 
 Frames come from the git-ignored video-demo-output/ (the Space Lab v3 and Stargate stage 1 edits).
 Needs Pillow and ffmpeg:
 
-    ../video-demo-output/venv/bin/python mod-thumbnails.py
+    ../video-demo-output/venv/bin/python mod-thumbnails.py          all of them
+    ../video-demo-output/venv/bin/python mod-thumbnails.py small    only the small video thumbnails
 """
+import sys
 import subprocess
 from pathlib import Path
 
@@ -137,7 +141,34 @@ def portal(img, box, title, out, test=None, colour=None):
     print(out)
 
 
+# Where the play button sits (fraction of width and height): over the picture, clear of the title.
+PLAY_AT = {"warp-drive": (0.5, 0.55), "spacelab": (0.73, 0.5), "stargate": (0.8, 0.5)}
+
+
+def small(mod):
+    """The YouTube thumbnail at 416x234 with a YouTube-style play button, drawn at 4x and reduced."""
+    k, w, h = 4, 416, 234
+    img = Image.open(HERE.parent / mod / "video" / "thumbnail.jpg").convert("RGB").resize((w * k, h * k), Image.LANCZOS)
+    img = img.convert("RGBA")
+    bw, bh = 68 * k, 48 * k
+    fx, fy = PLAY_AT[mod]
+    x0, y0 = int(w * k * fx - bw / 2), int(h * k * fy - bh / 2)
+    button = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    d = ImageDraw.Draw(button)
+    d.rounded_rectangle((x0, y0, x0 + bw, y0 + bh), radius=12 * k, fill=(230, 33, 23, 235))
+    cx, cy, t = x0 + bw / 2 + 2 * k, y0 + bh / 2, 11 * k
+    d.polygon([(cx - t, cy - t * 1.15), (cx - t, cy + t * 1.15), (cx + t * 1.25, cy)], fill=(255, 255, 255, 255))
+    img.alpha_composite(glowed(button, 6 * k, 1))
+    out = HERE.parent / mod / "video" / "thumbnail-small.jpg"
+    img.convert("RGB").resize((w, h), Image.LANCZOS).save(out, quality=90)
+    print(out)
+
+
 def main():
+    for mod in ("warp-drive", "spacelab", "stargate"):
+        small(mod)
+    if sys.argv[1:] == ["small"]:
+        return
     youtube_spacelab()
     hero = Image.open(OUT / "thumbs" / "spacelab-hero.png").convert("RGB")
     portal(hero, (600, 40, 1320, 760), "SPACE LAB", ROOT / "spacelab" / "thumbnail.png", warm_vats, (255, 170, 60))

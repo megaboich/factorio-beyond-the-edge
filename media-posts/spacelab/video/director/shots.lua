@@ -20,6 +20,9 @@ return {
       moves = {{11, 13.5, {66, 80.5, 1.9}}}},
     -- Stone-Focused and Flurolite-Focused crushing of the three common chunks.
     {name = "grid", s = 13, surface = "demo", cam = {51.5, 112.5, 1.3}},
+    -- Nothing vanilla changes: the crusher's recipe picker lists vanilla and Space Lab recipes together.
+    -- Recorded alone at a larger UI scale (UI_SCALE=1.75) so the picker reads well.
+    {name = "safe", s = 16, surface = "demo", cam = {60.5, 230, 1.35}, open = {7, 14}},
     -- Flurolite into lithium brine and fluorine.
     {name = "cond", s = 16, surface = "demo", cam = {57, 147.5, 1.4},
       moves = {{10, 12.5, {60.5, 150.5, 1.9}}}},

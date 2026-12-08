@@ -1,5 +1,7 @@
 # Space Lab video, version 3: isolated demo scenes
 
+Published: <https://www.youtube.com/watch?v=uR_VQmMyfWI> (2:54). The YouTube title and description (`youtube-description.txt`) and thumbnail (`thumbnail.jpg`) are in this folder.
+
 The third Space Lab video. It keeps version 2's style (no voice, game sound, burned-in captions, recipe cards, 1440p), but changes the format. Version 2 opened on Stargazer, a large and busy ship, where viewers had to guess what each part does. Version 3 explains the mod first, on small isolated scenes, and only then shows the real ship:
 
 1. The Growth Facility up close, under the title.
@@ -17,7 +19,7 @@ Large media lives in the git-ignored `../../video-demo-output/spacelab/v3/`.
 1. **Scenes** (`director/build.lua`): on the first tick, the director creates a new paused platform, "Space Lab demo", orbiting Nauvis, and builds each scene on its own island of foundation. Infinity chests and pipes supply the inputs; electric energy interfaces power the substations. Output belts start full, and their end inserter runs only while the machine's output inserter waits with an item. So each belt stays full and moves one step whenever something is made. The game then runs at 8× speed for 60 game seconds, so every machine is working when filming starts.
 2. **Shots** (`director/shots.lua`): one entry per shot, with its surface (`demo` or Stargazer's `platform-8`), a held camera, and optional single moves between two seconds of the shot. Recipe cards sit at the top of the frame, so each scene sits centred a little low.
 3. **Record** (`./record.sh take`): one take of the whole video from `Continents - SpaceLab - Demo.zip` (override with `SAVE=`), with black between shots. `./record.sh plan` runs headless and logs the plumbing and each demo machine's status (set `PLAN_TICKS=3700` to reach the end of the warm-up).
-4. **Edit** (`edit.py`, run with a Pillow venv): finds the shots between the black frames, joins them with 0.4 s cross-fades, upscales to 1440p, and burns in [`overlays.txt`](overlays.txt). It writes `spacelab-demo-1440p.mp4` and `spacelab-demo.en.srt`; `edit.py take 30 60` writes a fast preview of 30 to 60 s.
+4. **Edit** (`edit.py`, run with a Pillow venv): finds the shots between the black frames, joins them with 0.4 s cross-fades, upscales to 1440p, and burns in [`overlays.txt`](overlays.txt). It writes `spacelab-demo-1440p.mp4` (all text is burned in, so there is no subtitle file); `edit.py take 30 60` writes a fast preview of 30 to 60 s.
 
 The YouTube title, description, and chapters are in [`youtube-description.txt`](youtube-description.txt); the closing titles in [`credits.txt`](credits.txt).
 

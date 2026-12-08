@@ -1,16 +1,24 @@
 # Reddit post (r/factorio)
 
-Posted on r/factorio (https://www.reddit.com/r/factorio/comments/1xs3eze/the_shattered_planet_was_4000000_km_of_waiting/) as a Text post with the Modded flair, with both videos and the four images inline.
+Posted on r/factorio (https://www.reddit.com/r/factorio/comments/1xs3eze/the_shattered_planet_was_4000000_km_of_waiting/) as a Text post with the Modded flair. The original post had both videos uploaded to Reddit and the four images inline. The revised version below links each video on YouTube through its thumbnail instead.
 
 ## How to post
 
-- Reddit takes no subtitle files and plays at most about 1080p30, so the videos are 1080p30 copies with burned-in subtitles, made by `reddit.sh` in this folder ( the generated MP4s are git-ignored, about 300 MB and 150 MB).
+- The videos are not uploaded to Reddit. Each one is shown as its small YouTube thumbnail with a play button (`media-posts/<mod>/video/thumbnail-small.jpg`, made by `media-posts/tools/mod-thumbnails.py small`), followed by a link to the video.
+- Reddit does not turn an inline image into a link, so the YouTube link goes in the line under the thumbnail, or in the image caption.
 - Videos and images can be placed inline only in a Text post in the rich text editor, and only where the subreddit allows media in text posts.
 - The rich text editor does not convert pasted Markdown; it keeps it as raw text, which showed up as one long unwrapped code-like block. Either paste the body in Markdown mode and then switch back to rich text to insert media, or format it with the editor's toolbar.
-- For this revised version, keep the AI disclosure first. Insert `warp-drive-demo-reddit.mp4` and images 1-2 in the Warp Drive section, and `spacelab-demo-reddit.mp4` and images 3-4 in the Space Lab section. Follow with the combined platform goal, brief implementation notes and links. Review the speed table after switching editors, since it may need to be recreated with the rich text table tool.
+- For this revised version, keep the AI disclosure first. Insert the Warp Drive video thumbnail and images 1-2 in the Warp Drive section, and the Space Lab video thumbnail and images 3-4 in the Space Lab section, each thumbnail with the link line shown in the body. Follow with the combined platform goal, brief implementation notes and links. Review the speed table after switching editors, since it may need to be recreated with the rich text table tool.
 - This revision follows the hand-edited forum post, with a shorter implementation section. It is an AI-assisted adaptation; review the wording before publishing. Editing this file does not update the live Reddit post.
 
 ## Images
+
+Video thumbnails, each followed by its link line in the body:
+
+- `../video/thumbnail-small.jpg`: Warp Drive demo, <https://www.youtube.com/watch?v=FKd6wIzOH2k>
+- `../../spacelab/video/thumbnail-small.jpg`: Space Lab demo, <https://www.youtube.com/watch?v=uR_VQmMyfWI>
+
+Screenshots:
 
 1. `1-warp-drive-jump.jpg`: "Warp Drive: the moment the platform breaches subspace"
 2. `2-warp-drive-subspace.jpg`: "Warp Drive: cruising through subspace, with no asteroids in sight"
@@ -33,6 +41,9 @@ They are separate mods, so you can use either one without the other. Both requir
 
 ### Warp Drive
 
+*[Warp Drive video thumbnail]*
+▶ [Watch the Warp Drive demo on YouTube (3.5 min)](https://www.youtube.com/watch?v=FKd6wIzOH2k)
+
 Warp Drive is heavily inspired by existing sci-fi lore, adapted to make some sense in Factorio. And it does exactly what you would expect from its name: it unlocks subspace travel at very impressive speeds. You first charge the drive from the platform's power grid, then jump into subspace. Thrusters, fuel, weight and available power still matter; it is not a teleport.
 
 At least 50 km/s of engine speed is needed, and higher engine speeds allow higher warp levels:
@@ -50,6 +61,9 @@ The mod does not give you the engine immediately. First you research the experim
 Once the research is complete, the same building becomes a working warp engine. When not in warp, its detector can also boost ordinary research. There is a catch to travelling in subspace, though: asteroids disappear, so the ship stops collecting materials. You need to leave warp to replenish supplies. Engage and disengage can be controlled with circuit conditions, so this becomes part of the ship's automation.
 
 ### Space Lab
+
+*[Space Lab video thumbnail]*
+▶ [Watch the Space Lab demo on YouTube (3 min)](https://www.youtube.com/watch?v=uR_VQmMyfWI)
 
 This mod was mostly inspired by the infuriating fact that, in vanilla Space Age, stone cannot be mined from asteroids. This seemed too ridiculous to be true, so I started with this simple modification. After playing with it some more, the goal expanded to making the resources needed for all kinds of science packs obtainable in space.
 
@@ -72,6 +86,6 @@ These are the first public releases, so the balance is something I would like fe
 ### Links
 
 - Mod Portal: [Warp Drive](https://mods.factorio.com/mod/bte-warp-drive) · [Space Lab](https://mods.factorio.com/mod/bte-spacelab)
-- Demo videos: [Warp Drive, 3.5 min](https://www.youtube.com/watch?v=FKd6wIzOH2k) · [Space Lab, 1.7 min](https://www.youtube.com/watch?v=JVCqwXjkNm8)
+- Demo videos: [Warp Drive, 3.5 min](https://www.youtube.com/watch?v=FKd6wIzOH2k) · [Space Lab, 3 min](https://www.youtube.com/watch?v=uR_VQmMyfWI)
 - [Source, full manuals and issues](https://github.com/megaboich/factorio-beyond-the-edge)
 - [Forum post](https://forums.factorio.com/viewtopic.php?t=136909)

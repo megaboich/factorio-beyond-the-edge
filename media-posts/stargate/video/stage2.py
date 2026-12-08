@@ -2,10 +2,10 @@
 """Stage 2: the stage 1 edit upscaled to 1440p with titles, captions, and overlays burned in.
 
 Each line of overlays.txt becomes a transparent PNG (Pillow, Factorio's own Titillium Web font),
-faded and slid in over the upscaled picture by ffmpeg. Captions also go to a .srt for YouTube.
+faded and slid in over the upscaled picture by ffmpeg.
 The ffmpeg here has no libass or drawtext, so text is drawn as images.
 
-    ./stage2.py              writes stage2/journey-1440p.mp4 and stage2/journey.srt
+    ./stage2.py              writes stage2/journey-1440p.mp4
     ./stage2.py 0 90         a fast preview of 0 to 90 s: stage2/preview.mp4
 
 Needs Pillow (`python3 -m venv venv && venv/bin/pip install pillow`, then run with venv/bin/python).
@@ -235,18 +235,6 @@ def layout(item, i):
     return path, x, y
 
 
-def srt(items):
-    def ts(t):
-        ms = round(t * 1000)
-        return f"{ms // 3600000:02d}:{ms // 60000 % 60:02d}:{ms // 1000 % 60:02d},{ms % 1000:03d}"
-    rows = [i for i in items if i["kind"] in ("title", "chapter", "caption")]
-    out = []
-    for n, i in enumerate(rows, 1):
-        text = i["text"].replace(" // ", "\n").replace("|", ": " if i["kind"] != "title" else ", ")
-        out.append(f"{n}\n{ts(i['start'])} --> {ts(i['end'])}\n{text}\n")
-    (STAGE / "journey.srt").write_text("\n".join(out))
-
-
 def main():
     a, b = (float(v) for v in sys.argv[1:3]) if len(sys.argv) > 2 else (None, None)
     STAGE.mkdir(parents=True, exist_ok=True)
@@ -274,7 +262,6 @@ def main():
         span = []
         enc = ["-c:v", "libx264", "-preset", "slow", "-crf", "15", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a",
                "320k", "-movflags", "+faststart"]
-        srt(items)
     subprocess.run(["ffmpeg", "-loglevel", "error", "-y", *args, "-filter_complex", graph, "-map", last, "-map", "0:a",
                     *span, *enc, str(out)], check=True)
     print(out)

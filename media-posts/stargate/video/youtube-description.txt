@@ -2,18 +2,29 @@ Title:
 Factorio Stargate: Yes, Even Trains and Spidertrons
 
 Description:
-A Factorio mod, with or without Space Age, that adds player-built gates linking planets. Characters, vehicles, and whole trains on normal schedules travel between paired gates. In this demo, trains run between Nauvis, Vulcanus, Fulgora, and Aquilo, and an LTN delivery crosses six gates on one automatic schedule.
+A Factorio mod, with or without Space Age, that adds player-built gates linking planets.
+Characters, vehicles, and whole trains on normal schedules travel between paired gates.
+
+In this demo:
+• Trains run between Nauvis, Vulcanus, Fulgora, and Aquilo.
+• An LTN delivery crosses six gates on one automatic schedule.
 
 Mod Portal: https://mods.factorio.com/mod/bte-stargate
 Stargate manual: https://github.com/megaboich/factorio-beyond-the-edge/tree/main/stargate
 Source code (GitHub repository): https://github.com/megaboich/factorio-beyond-the-edge
 Issues and feedback: https://github.com/megaboich/factorio-beyond-the-edge/issues
 
+Chapters:
+0:00 Trains between planets
+0:31 Building a gate
+1:37 Spidertron and train signals
+2:17 An LTN delivery across four planets
+4:10 Credits
+
 Part of Beyond the Edge, a set of independent post-game mods for Factorio: Space Age.
 
-Other Beyond the Edge demos: 
-
+Other Beyond the Edge demos:
 Warp Drive: https://www.youtube.com/watch?v=FKd6wIzOH2k
-Space Lab: https://www.youtube.com/watch?v=JVCqwXjkNm8
+Space Lab: https://www.youtube.com/watch?v=uR_VQmMyfWI
 
 #Factorio #FactorioSpaceAge #FactorioMods

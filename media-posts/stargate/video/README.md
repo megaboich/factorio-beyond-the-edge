@@ -1,6 +1,6 @@
 # Stargate: clips filmed in separate takes, joined in sync
 
-Published: <https://www.youtube.com/watch?v=GeVcboYy4k0>. The uploaded subtitles (`*.en.srt`), YouTube title and description (`youtube-description.txt`), and thumbnail (`thumbnail.jpg`) are in this folder. Large media lives in the git-ignored `../../video-demo-output/stargate/`; shared tools and lessons are in the [video workflow](../../video-workflow.md).
+Published: <https://www.youtube.com/watch?v=GeVcboYy4k0>. The YouTube title and description (`youtube-description.txt`), and thumbnail (`thumbnail.jpg`) are in this folder. Large media lives in the git-ignored `../../video-demo-output/stargate/`; shared tools and lessons are in the [video workflow](../../video-workflow.md).
 
 The opening sequence follows one train from Nauvis to Vulcanus and back, as a split screen while it passes through the gates. Why it is made this way, and what comes next, is in the [Stargate media strategy](../media-strategy.md). There is no voice; captions are burned in (stage 2).
 
@@ -156,7 +156,7 @@ Captions, overlays, and the 1440p upscale are [stage 2](#stage-2-captions-overla
 
 ## Stage 2: captions, overlays, and 1440p
 
-`./stage2.py` upscales `stage1/journey.mov` to 2560x1440 (lanczos), burns in every line of [`overlays.txt`](overlays.txt), and writes `stage2/journey-1440p.mp4` (x264 CRF 15, AAC 320 kb/s, about 1.1 GB) and `stage2/journey.srt` for YouTube. A full render takes about 18 minutes; `./stage2.py 0 90` writes a quick hardware-encoded preview of 0 to 90 s.
+`./stage2.py` upscales `stage1/journey.mov` to 2560x1440 (lanczos), burns in every line of [`overlays.txt`](overlays.txt), and writes `stage2/journey-1440p.mp4` (x264 CRF 15, AAC 320 kb/s, about 1.1 GB). All text is burned in, so there is no subtitle file. A full render takes about 18 minutes; `./stage2.py 0 90` writes a quick hardware-encoded preview of 0 to 90 s.
 
 - **Overlays are images.** The installed ffmpeg has neither `drawtext` nor libass, so each overlay is drawn as a transparent PNG with Pillow, in Titillium Web, the font of Factorio's own interface (from the game's `data/core/fonts`). Pillow lives in a throwaway virtual environment: `python3 -m venv venv && venv/bin/pip install pillow`, then run the script with `venv/bin/python`.
 - **Kinds:** `caption` (dark panel with an orange bar, an optional orange label above, `//` for a second line), `tag` (a place name in a top corner), `title` (the mod name, bottom left), `chapter` (centred), `arrow` (yellow, bobbing; `x,y` of its tip in 1080p pixels, `,right` to point right), `scrim` (a dark gradient on the right third), and `credits` (scrolls up the right third and holds its last line at the centre for 3.5 s).

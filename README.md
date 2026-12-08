@@ -21,7 +21,7 @@ Expands what space platforms can produce:
   </tr>
   <tr>
     <td align="center"><a href="spacelab/README.md"><img src="spacelab/docs/growth-facility-biter-egg.gif" alt="Growth Facility incubating Biter Eggs" width="200"></a></td>
-    <td align="center"><a href="https://www.youtube.com/watch?v=JVCqwXjkNm8"><img src="https://img.youtube.com/vi/JVCqwXjkNm8/maxresdefault.jpg" alt="Space Lab demo on YouTube" height="194"></a></td>
+    <td align="center"><a href="https://www.youtube.com/watch?v=uR_VQmMyfWI"><img src="https://img.youtube.com/vi/uR_VQmMyfWI/maxresdefault.jpg" alt="Space Lab demo on YouTube" height="194"></a></td>
   </tr>
 </table>
 
@@ -107,7 +107,7 @@ Unlike a total-conversion overhaul, **Beyond the Edge** builds on vanilla *Space
   - [Factorio Forums release thread](https://forums.factorio.com/viewtopic.php?t=136909)
   - [Reddit discussion on r/factorio](https://www.reddit.com/r/factorio/comments/1xs3eze/the_shattered_planet_was_4000000_km_of_waiting/)
 - **Demo videos:**
-  - [Space Lab on YouTube](https://www.youtube.com/watch?v=JVCqwXjkNm8)
+  - [Space Lab on YouTube](https://www.youtube.com/watch?v=uR_VQmMyfWI)
   - [Warp Drive on YouTube](https://www.youtube.com/watch?v=FKd6wIzOH2k)
 
 ## Development
