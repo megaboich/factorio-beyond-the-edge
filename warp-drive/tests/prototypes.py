@@ -36,7 +36,7 @@ def check(t):
     # Drive audio plays ship-wide on the game-effects slider, never the music ("ambient") slider.
     sounds = t.raw.get("sound", {})
     drive_sounds = t.names("sound", "bte-warp-drive-")
-    t.check("Warp Drive sound count", len(drive_sounds), 44)
+    t.check("Warp Drive sound count", len(drive_sounds), 45)
     t.check("Warp Drive sounds use the game-effects mixer",
             sorted({sounds[name].get("category") for name in drive_sounds}), ["game-effect"])
 

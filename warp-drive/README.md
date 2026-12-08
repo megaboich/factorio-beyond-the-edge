@@ -29,7 +29,7 @@ The <img src="../docs/icons/bte-warp-drive.png" width="24" height="24" alt=""> *
 
 ![Warp Drive at warp](docs/warp-drive-warp.gif)
 
-The drive is a tall glass core column on an octagonal steel plinth. Inside the column, five magnetic rings turn around a thin core of electric charge. Four discharge spikes stand at the corners. While detecting or charging, the rings counter-rotate around a pulsing plasma column, green for tachyon detection and pink-electric for charging, while electric arcs jump from the spikes to the column. On entering warp, all four spikes strike the column at once and a shock ring spreads out. In warp, waves cascade down the column around flickering filaments, electric arcs jump from the spikes to the column, and once a second a shock ring leaves the core.
+The drive is a tall glass core column on an octagonal steel plinth. Inside the column, five magnetic rings turn around a thin core of electric charge. Four discharge spikes stand at the corners. While detecting or charging, the rings counter-rotate around a pulsing plasma column, green for tachyon detection and pink-electric for charging, while electric arcs jump from the spikes to the column. While charging, the arcs crackle with zaps and strike faster and brighter as the charge builds, as on the Stargate. On entering warp, all four spikes strike the column at once and a shock ring spreads out. In warp, waves cascade down the column around flickering filaments, electric arcs jump from the spikes to the column, and once a second a shock ring leaves the core.
 
 The core operates across five electrical states:
 

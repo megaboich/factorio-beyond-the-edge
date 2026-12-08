@@ -433,3 +433,10 @@ if tesla_beam then
   arc.hidden = true
   data:extend({arc})
 end
+
+-- Charging zap, as on the Stargate: runtime playback can only attenuate, so the accumulator's
+-- discharge sound gets its own copy at three times full volume (the accumulator's own is 0.6).
+local zap = table.deepcopy(data.raw.accumulator.accumulator.close_sound)
+zap.type, zap.name, zap.volume = "sound", "bte-warp-drive-charge-zap", 3.0
+zap.category = "game-effect"
+data:extend({zap})

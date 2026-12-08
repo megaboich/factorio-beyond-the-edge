@@ -1010,8 +1010,9 @@ function Warp.update(record)
     update_warp_background_sound(record)
   end
   Drive.set_name_tag(platform, record.state == "warp" and (record.warp_level or 1) or nil, record)
-  Visuals.update(record, visual_level(record, platform))
-  Arcs.update(record)
+  local level = visual_level(record, platform)
+  Visuals.update(record, level)
+  Arcs.update(record, level)
   Anomalies.update(record, surface, record.lightning_bounds, record.state == "warp")
   return true, platform
 end
