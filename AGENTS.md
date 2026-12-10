@@ -109,4 +109,10 @@ Run the relevant validation suites after changes, and run `git diff --check` bef
 ./stargate/tests/run-cybersyn-tests.sh  # after changes to scripts/cybersyn.lua, routes.lua, or railway.lua
 ```
 
+After uploading a version to the Mod Portal:
+
+- Tag the commit the zip was built from, one annotated tag per mod: `git tag -a bte-<mod>-v<version> <commit> -m "Beyond the Edge: <Title> <version>"`, then `git push origin --tags`.
+- Create a GitHub Release for the tag with the uploaded zip attached and that version's `changelog.txt` entry as notes: `gh release create bte-<mod>-v<version> <zip> --title "Beyond the Edge: <Title> <version>" --notes-file <notes>`.
+- Update the mod's status line in the root `README.md` (`✅ Latest version: <version> (<date>).`).
+
 When only the Steam build of Factorio is installed, export `FACTORIO_BIN` and `FACTORIO_DATA` as documented in [`docs/dev/testing-and-probes.md`](docs/dev/testing-and-probes.md#without-applicationsfactorioapp-steam-only-macos).
