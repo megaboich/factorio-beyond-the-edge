@@ -53,7 +53,7 @@ Reusable Factorio 2.1 rules, engine quirks, and tool workflows live in `docs/dev
   - Aim for the tone of the official Factorio Wiki and Friday Facts: plain, factual, and concise. Cut marketing, poetic phrasing, and repetition, but keep every fact and number.
   - Prefer short bullet lists over long paragraphs when listing features. Give concrete figures with a worked example (such as `Warp-5 at 250 km/s: 12,500 km/s`) instead of vague claims.
   - Use the serial comma, and capitalize game names as Factorio does (Mod Portal, Spidertron, Shattered Planet).
-- **Root `README.md` mod sections** follow one pattern: a status line (`✅ Released <date> on the Factorio Mod Portal` or `🚧 In development`), one lead sentence, a bullet list of what the mod adds, the media table, at most one short paragraph on what the mod makes possible, and a single link line to the mod manual. Keep details and formulas in the mod manual.
+- **Root `README.md` mod sections** follow one pattern: a status line (`✅ Latest version: <version> (<date>).`, linking the version to the mod's Mod Portal page, or `🚧 In development`), one lead sentence, a bullet list of what the mod adds, the media table, at most one short paragraph on what the mod makes possible, and a single link line to the mod manual. Keep details and formulas in the mod manual.
 - Keep unresolved proposals in `VISION.md` and `PLAN.md` clearly marked; move shipped behavior into each mod's `README.md` and tests. Do not add extra speculative design documents.
 
 ## Naming

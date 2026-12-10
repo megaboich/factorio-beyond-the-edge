@@ -6,7 +6,7 @@ Each mod is packaged, versioned, and playable independently.
 
 ## Beyond the Edge: Space Lab
 
-✅ Released 2026-11-09 on the Factorio [Mod Portal](https://mods.factorio.com/mod/bte-spacelab).
+✅ Latest version: [0.1.1](https://mods.factorio.com/mod/bte-spacelab) (2026-12-10).
 
 Expands what space platforms can produce:
 - New asteroid-processing recipes extract every resource, most notably **stone**, **tungsten**, and **holmium**.
@@ -31,7 +31,7 @@ Full mechanics, recipes, and technology tables: [Space Lab manual](spacelab/READ
 
 ## Beyond the Edge: Warp Drive
 
-✅ Released 2026-11-09 on the Factorio [Mod Portal](https://mods.factorio.com/mod/bte-warp-drive).
+✅ Latest version: [0.2.0](https://mods.factorio.com/mod/bte-warp-drive) (2026-12-10).
 
 Adds the **Warp Drive**, a platform building that breaks through the subspace barrier. In warp, a platform travels **10×** to **100×** faster.
 - Thruster speed sets the warp level. Each level needs **50 km/s** of thruster speed and multiplies it by a further **10×**:
@@ -58,7 +58,7 @@ Full mechanics, formulas, and circuit controls: [Warp Drive manual](warp-drive/R
 
 ## Beyond the Edge: Stargate
 
-🚧 In development. Playable in standalone form from this repository, with or without Space Age.
+✅ Latest version: [0.1.0](https://mods.factorio.com/mod/bte-stargate) (2026-12-10). Works with or without Space Age.
 
 Adds planetary gates for instant travel between planets. Gates carry:
 - Characters on foot.
@@ -103,12 +103,14 @@ Unlike a total-conversion overhaul, **Beyond the Edge** builds on vanilla *Space
 - **Factorio Mod Portal:**
   - [Beyond the Edge: Space Lab](https://mods.factorio.com/mod/bte-spacelab)
   - [Beyond the Edge: Warp Drive](https://mods.factorio.com/mod/bte-warp-drive)
+  - [Beyond the Edge: Stargate](https://mods.factorio.com/mod/bte-stargate)
 - **Community discussions:**
   - [Factorio Forums release thread](https://forums.factorio.com/viewtopic.php?t=136909)
   - [Reddit discussion on r/factorio](https://www.reddit.com/r/factorio/comments/1xs3eze/the_shattered_planet_was_4000000_km_of_waiting/)
 - **Demo videos:**
   - [Space Lab on YouTube](https://www.youtube.com/watch?v=uR_VQmMyfWI)
   - [Warp Drive on YouTube](https://www.youtube.com/watch?v=i347-PD4jQw)
+  - [Stargate on YouTube](https://www.youtube.com/watch?v=GeVcboYy4k0)
 
 ## Development
 
