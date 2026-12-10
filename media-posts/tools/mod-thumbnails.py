@@ -4,7 +4,7 @@ capitals, an orange accent bar, and a soft dark glow under the text.
 
 - Space Lab YouTube thumbnail (1280x720): spacelab/video/thumbnail.jpg
 - Warp Drive YouTube thumbnail (1280x720): warp-drive/video/thumbnail.jpg (the shockwave rings of the first jump)
-- Mod Portal thumbnails (144x144, packaged as <mod>/thumbnail.png): Space Lab and Stargate
+- Mod Portal thumbnails (144x144, packaged as <mod>/thumbnail.png): Space Lab, Warp Drive, and Stargate
 - Small video thumbnails for forum and Reddit posts (416x234, <mod>/video/thumbnail-small.jpg): each
   YouTube thumbnail reduced, with a play button over it, so it reads as a link to the video
 
@@ -148,7 +148,7 @@ def youtube_warp():
     print(out)
 
 
-def portal(img, box, title, out, test=None, colour=None):
+def portal(img, box, title, out, test=None, colour=None, size=120):
     """A 144x144 Mod Portal thumbnail, drawn at 576 px and reduced so the title stays sharp."""
     s = 576
     img = img.crop(box).resize((s, s), Image.LANCZOS)
@@ -156,21 +156,53 @@ def portal(img, box, title, out, test=None, colour=None):
     if test:
         img = glow(img, test, colour, ((40, 0.8), (12, 0.5)))
     # Darken the bottom, where the title goes.
-    ramp = Image.linear_gradient("L").resize((s, s)).point(lambda v: max(0, (v - 110) * 255 // 145))
+    top = 110 - 60 * title.count("\n")
+    ramp = Image.linear_gradient("L").resize((s, s)).point(lambda v: max(0, (v - top) * 255 // (255 - top)))
     img = Image.composite(Image.new("RGB", img.size), img, ramp.point(lambda v: v * 215 // 255))
     img = vignette(img, 120).convert("RGBA")
 
     layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
     d = ImageDraw.Draw(layer)
-    size, sp = 120, 10
-    while spaced_len(title, font(size), sp) > s - 56:
+    # One line, or several stacked lines at the size the longest one allows (capped by size).
+    lines = title.split("\n")
+    sp = 10
+    while max(spaced_len(t, font(size), sp) for t in lines) > s - 56:
         size -= 2
     f = font(size)
-    tw = spaced_len(title, f, sp)
-    y = s - 58 - size * 1.38
-    spaced(d, ((s - tw) / 2, y), title, f, (255, 255, 255, 255), sp)
+    for n, t in enumerate(lines):
+        tw = spaced_len(t, f, sp)
+        y = s - 58 - size * 1.38 - (len(lines) - 1 - n) * size * 1.05
+        spaced(d, ((s - tw) / 2, y), t, f, (255, 255, 255, 255), sp)
     d.rectangle((s / 2 - 70, s - 44, s / 2 + 70, s - 30), fill=ORANGE + (255,))
     img.alpha_composite(glowed(layer, 10, 3))
+    img.convert("RGB").resize((144, 144), Image.LANCZOS).save(out)
+    img.convert("RGB").save(OUT / "thumbs" / (out.parent.name + "-576.png"))
+    print(out)
+
+
+def portal_warp(at=2, box=(60, 10, 300, 250), out=None):
+    """A frame of the README warp GIF (warp-drive/docs/warp-drive-warp.gif): the drive at warp
+    with its blue rings. The title is left-aligned in two lines at the Stargate title's size, with
+    a vertical orange bar beside it as in the YouTube thumbnails, over a light shade in the
+    lower-left corner only."""
+    s = 576
+    gif = Image.open(ROOT / "warp-drive" / "docs" / "warp-drive-warp.gif")
+    gif.seek(at)
+    img = gif.convert("RGB").crop(box).resize((s, s), Image.LANCZOS)
+    img = ImageEnhance.Contrast(ImageEnhance.Color(img).enhance(1.3)).enhance(1.12)
+    corner = Image.new("L", (s, s), 0)
+    ImageDraw.Draw(corner).ellipse((-260, 250, 380, 820), fill=150)
+    img = Image.composite(Image.new("RGB", img.size), img, corner.filter(ImageFilter.GaussianBlur(70)))
+    img = vignette(img, 120).convert("RGBA")
+
+    layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    f, x, y = font(98), 62, 318
+    spaced(d, (x, y), "WARP", f, (255, 255, 255, 255), 10)
+    spaced(d, (x, y + 103), "DRIVE", f, (255, 255, 255, 255), 10)
+    d.rectangle((30, y + 34, 44, y + 103 + 122), fill=ORANGE + (255,))
+    img.alpha_composite(glowed(layer, 10, 3))
+    out = out or ROOT / "warp-drive" / "thumbnail.png"
     img.convert("RGB").resize((144, 144), Image.LANCZOS).save(out)
     img.convert("RGB").save(OUT / "thumbs" / (out.parent.name + "-576.png"))
     print(out)
@@ -204,6 +236,7 @@ def main():
     if sys.argv[1:] == ["warp"]:
         youtube_warp()
         small("warp-drive")
+        portal_warp()
         return
     for mod in ("warp-drive", "spacelab", "stargate"):
         small(mod)
@@ -215,6 +248,7 @@ def main():
     gate = frame(OUT / "stargate" / "stage1" / "journey.mov", 104.6, "stargate-gate.png")
     portal(gate, (500, 20, 1100, 620), "STARGATE", ROOT / "stargate" / "thumbnail.png",
            lambda r, g, b: b > 170 and b > r + 80, (40, 150, 255))
+    portal_warp()
 
 
 if __name__ == "__main__":

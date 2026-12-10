@@ -1,4 +1,12 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.1.1
+Date: 2026-12-10
+  Graphics:
+    - Remodelled the Growth Facility with an inclined glass hall, a sloped base, and side manifold benches. Its pipe connections now line up with the game's pipe stubs.
+    - Smaller sprite sheets, which use less video memory.
+  Changes:
+    - Space Lab recipes now appear in circuit signal selection.
+---------------------------------------------------------------------------------------------------
 Version: 0.1.0
 Date: 2026-11-09
   Major Features:

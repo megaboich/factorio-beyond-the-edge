@@ -15,18 +15,23 @@ Fields to enter at https://mods.factorio.com when uploading `bte-warp-drive_<ver
 
 ## Description
 
-Paste everything below the line into the Description field (Markdown).
+Paste everything below the line into the Description field (Markdown). Check in the editor's preview that the video thumbnail links to YouTube.
 
 ---
 
-**The Shattered Planet is 4,000,000 km away. Stop waiting.**
-
-The deeper your platforms go, the denser the asteroids and the slower the trip. Warp Drive turns that distance into research, then the research into speed.
+Warp Drive adds one space platform building with two modes. As a tachyon detector, it speeds up research of **Practical Warp Drive**, more so the deeper the platform flies. As a warp drive, it carries the platform through subspace at 10 times its thruster speed or more, out of reach of asteroids.
 
 ![Warp Drive at warp](https://raw.githubusercontent.com/megaboich/factorio-beyond-the-edge/main/warp-drive/docs/warp-drive-warp.gif)
 
+### Demo video
+
+[![Watch the Warp Drive demo on YouTube](https://raw.githubusercontent.com/megaboich/factorio-beyond-the-edge/main/media-posts/warp-drive/video/thumbnail-small.jpg)](https://www.youtube.com/watch?v=i347-PD4jQw)
+
+[Watch the 5.5-minute demo on YouTube](https://www.youtube.com/watch?v=i347-PD4jQw)
+
 ### How it works
 
+- **Two modes:** the drive works either as a tachyon detector or as a warp drive. A switch in its window picks the mode.
 - **Tachyon detector:** build the Warp Drive on a platform and it observes subspace tachyons. Their signal grows stronger the further you fly into deep space, and it speeds up research of the enormously expensive **Practical Warp Drive**.
 - **Warp travel:** once researched, the same building charges up and breaches subspace with a shockwave. At warp the platform travels 10 times faster or more, climbing warp levels as engine speed and power allow, and asteroids cannot reach it.
 - **The trade-off:** no asteroids also means no raw materials. Long flights become an automation puzzle: warp, drop out, collect, repeat.
@@ -34,10 +39,6 @@ The deeper your platforms go, the denser the asteroids and the slower the trip. 
 - **Science boost:** after research, the detector boosts science in onboard labs, or remotely in planetary labs.
 
 Thrusters, fuel, platform weight and power generation all still matter. Warp is faster travel, not teleportation. One Warp Drive per platform.
-
-### Demo video
-
-[Watch the 5.5-minute demo on YouTube](https://www.youtube.com/watch?v=i347-PD4jQw)
 
 ### Full manual
 
@@ -47,7 +48,8 @@ https://github.com/megaboich/factorio-beyond-the-edge/tree/main/warp-drive
 ### Compatibility
 
 - Requires Factorio 2.1 with Space Age.
-- Standalone. Pairs well with [Beyond the Edge: Space Lab](https://mods.factorio.com/mod/bte-spacelab) for a fully self-sufficient research ship.
+- Needs no mod other than Space Age.
+- Other Beyond the Edge mods: [Space Lab](https://mods.factorio.com/mod/bte-spacelab) and [Stargate](https://mods.factorio.com/mod/bte-stargate).
 - Safe to add to an existing late-game save: it changes no existing recipe, technology or building, and does nothing until you research it and place a drive.
 - Adds no new labs, science packs or items besides the drive itself.
 

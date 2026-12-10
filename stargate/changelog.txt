@@ -1,6 +1,8 @@
 ---------------------------------------------------------------------------------------------------
 Version: 0.1.0
-Date: 2026-11-12
+Date: 2026-12-10
+  Major Features:
+    - First public release.
   Features:
     - Added the Stargate window: a name (the planet and a number at first, such as "Nauvis gate 1"), the paired gate, an on/off switch, and a circuit enable condition.
     - Each gate runs on a 10 GJ power bank (see docs/power.md), charged from spare network power at up to 1 GW and leaking 0.5 % of its charge a second (50 MW when full). An enabled gate opens once it is full, spending 8 GJ, then runs its 1 GW upkeep from the store while the network refills it at up to 200 MW more, shows a rippling veil, and closes when the store runs dry. Its status lights turn red while it is short of power.

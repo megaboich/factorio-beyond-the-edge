@@ -15,15 +15,19 @@ Fields to enter at https://mods.factorio.com when uploading `bte-spacelab_<versi
 
 ## Description
 
-Paste everything below the line into the Description field (Markdown).
+Paste everything below the line into the Description field (Markdown). Check in the editor's preview that the video thumbnail links to YouTube.
 
 ---
 
-**Your research ship never needs to come home.**
-
-Once your factory reaches the Solar System Edge, platforms still rely on planet-side rockets for stone, ammonia, lithium, Gleba crops, eggs and planetary science. Space Lab removes that tether and lets one platform run a complete late-game science chain on its own.
+Space Lab adds asteroid processing recipes, a Growth Facility for Gleba crops and eggs, and crafting of the four planetary science packs on space platforms. With it, one platform can make every science pack without supplies from planets.
 
 ![Growth Facility incubating Biter Eggs](https://raw.githubusercontent.com/megaboich/factorio-beyond-the-edge/main/spacelab/docs/growth-facility-biter-egg.gif)
+
+### Demo video
+
+[![Watch the Space Lab demo on YouTube](https://raw.githubusercontent.com/megaboich/factorio-beyond-the-edge/main/media-posts/spacelab/video/thumbnail-small.jpg)](https://www.youtube.com/watch?v=uR_VQmMyfWI)
+
+[Watch the 3-minute demo on YouTube](https://www.youtube.com/watch?v=uR_VQmMyfWI)
 
 ### What it adds
 
@@ -35,10 +39,6 @@ Once your factory reaches the Solar System Edge, platforms still rely on planet-
 
 Three technologies unlock it all: **Asteroid Stone Processing**, **Flurolite Processing** and **Growth Facility**.
 
-### Demo video
-
-[Watch the 3-minute demo on YouTube](https://www.youtube.com/watch?v=uR_VQmMyfWI)
-
 ### Full manual
 
 Recipes, yields, technology costs and balance values are in the manual on GitHub:
@@ -47,7 +47,8 @@ https://github.com/megaboich/factorio-beyond-the-edge/tree/main/spacelab
 ### Compatibility
 
 - Requires Factorio 2.1 with Space Age.
-- Standalone. Works well with its companion mod [Beyond the Edge: Warp Drive](https://mods.factorio.com/mod/bte-warp-drive).
+- Needs no mod other than Space Age.
+- Other **Beyond the Edge** mods: [Warp Drive](https://mods.factorio.com/mod/bte-warp-drive) and [Stargate](https://mods.factorio.com/mod/bte-stargate).
 - Safe to add to an existing late-game save: it only adds new recipes, technologies and a building. The one vanilla change removes the surface conditions from the four planetary science pack recipes, which only allows more, so existing factories keep running as before.
 
 Bug reports and ideas are welcome on [GitHub Issues](https://github.com/megaboich/factorio-beyond-the-edge/issues) or the Discussion tab.
