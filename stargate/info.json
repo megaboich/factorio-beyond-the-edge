@@ -1,6 +1,6 @@
 {
   "name": "bte-stargate",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "title": "Beyond the Edge: Stargate",
   "author": "Oleksandr Boiko",
   "factorio_version": "2.1",
@@ -10,5 +10,5 @@
     "? LogisticTrainNetwork >= 2.7.1",
     "? cybersyn2 >= 0.6.1"
   ],
-  "description": "Adds a Stargate: an experimental construction site that turns a delivery of rare materials into a gate."
+  "description": "Adds player-built gates that link planets. Characters, vehicles, and trains on normal schedules travel between paired gates. Works with or without Space Age, with LTN and Cybersyn 2 support."
 }
