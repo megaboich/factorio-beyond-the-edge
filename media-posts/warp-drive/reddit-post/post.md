@@ -15,7 +15,7 @@ Posted on r/factorio (https://www.reddit.com/r/factorio/comments/1xs3eze/the_sha
 
 Video thumbnails, each followed by its link line in the body:
 
-- `../video/thumbnail-small.jpg`: Warp Drive demo, <https://www.youtube.com/watch?v=FKd6wIzOH2k>
+- `../video/thumbnail-small.jpg`: Warp Drive demo, <https://www.youtube.com/watch?v=i347-PD4jQw>
 - `../../spacelab/video/thumbnail-small.jpg`: Space Lab demo, <https://www.youtube.com/watch?v=uR_VQmMyfWI>
 
 Screenshots:
@@ -42,7 +42,7 @@ They are separate mods, so you can use either one without the other. Both requir
 ### Warp Drive
 
 *[Warp Drive video thumbnail]*
-▶ [Watch the Warp Drive demo on YouTube (3.5 min)](https://www.youtube.com/watch?v=FKd6wIzOH2k)
+▶ [Watch the Warp Drive demo on YouTube (5.5 min)](https://www.youtube.com/watch?v=i347-PD4jQw)
 
 Warp Drive is heavily inspired by existing sci-fi lore, adapted to make some sense in Factorio. And it does exactly what you would expect from its name: it unlocks subspace travel at very impressive speeds. You first charge the drive from the platform's power grid, then jump into subspace. Thrusters, fuel, weight and available power still matter; it is not a teleport.
 
@@ -86,6 +86,6 @@ These are the first public releases, so the balance is something I would like fe
 ### Links
 
 - Mod Portal: [Warp Drive](https://mods.factorio.com/mod/bte-warp-drive) · [Space Lab](https://mods.factorio.com/mod/bte-spacelab)
-- Demo videos: [Warp Drive, 3.5 min](https://www.youtube.com/watch?v=FKd6wIzOH2k) · [Space Lab, 3 min](https://www.youtube.com/watch?v=uR_VQmMyfWI)
+- Demo videos: [Warp Drive, 5.5 min](https://www.youtube.com/watch?v=i347-PD4jQw) · [Space Lab, 3 min](https://www.youtube.com/watch?v=uR_VQmMyfWI)
 - [Source, full manuals and issues](https://github.com/megaboich/factorio-beyond-the-edge)
 - [Forum post](https://forums.factorio.com/viewtopic.php?t=136909)

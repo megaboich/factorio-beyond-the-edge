@@ -4,7 +4,7 @@ Shared tools and lessons for the mods' YouTube demo videos. Each video's own scr
 
 | Video | Published | Folder |
 | --- | --- | --- |
-| Warp Drive (3:28) | <https://www.youtube.com/watch?v=FKd6wIzOH2k> | [`warp-drive/video/`](warp-drive/video/README.md) |
+| Warp Drive (5:25) | <https://www.youtube.com/watch?v=i347-PD4jQw> | [`warp-drive/video/`](warp-drive/video/README.md) |
 | Space Lab (2:54) | <https://www.youtube.com/watch?v=uR_VQmMyfWI> | [`spacelab/video/`](spacelab/video/README.md) |
 | Stargate (4:39) | <https://www.youtube.com/watch?v=GeVcboYy4k0> | [`stargate/video/`](stargate/video/README.md) |
 
@@ -13,7 +13,6 @@ Each folder keeps the YouTube title and description (`youtube-description.txt`) 
 ## Tools
 
 - `ffmpeg-full` (Homebrew, `/opt/homebrew/opt/ffmpeg-full/bin/ffmpeg`) for every cut, encode, and mix.
-- Kokoro TTS in `~/.cache/narrated-screen-demo/venv` (set up by the `narrated-screen-demo` skill). Both videos use the `af_bella` voice at speed 1.25; shorten a line rather than speed it up, because faster lines sound rushed.
 - Factorio from Steam. Starting the Steam build with arguments needs `SteamAppId=427520`, and Steam asks once per launch to allow the custom arguments. Steam restarts the game from another directory, so every path passed to Factorio must be absolute.
 - Space Lab only: Xcode command-line tools (`swiftc`) for the two helpers in `tools/` (`movemouse.swift`, `winbounds.swift`), shared with Stargate's `record.sh`, and Screen Recording permission for the terminal or app that runs the scripts.
 

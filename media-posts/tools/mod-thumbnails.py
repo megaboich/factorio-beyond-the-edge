@@ -3,6 +3,7 @@
 capitals, an orange accent bar, and a soft dark glow under the text.
 
 - Space Lab YouTube thumbnail (1280x720): spacelab/video/thumbnail.jpg
+- Warp Drive YouTube thumbnail (1280x720): warp-drive/video/thumbnail.jpg (the shockwave rings of the first jump)
 - Mod Portal thumbnails (144x144, packaged as <mod>/thumbnail.png): Space Lab and Stargate
 - Small video thumbnails for forum and Reddit posts (416x234, <mod>/video/thumbnail-small.jpg): each
   YouTube thumbnail reduced, with a play button over it, so it reads as a link to the video
@@ -12,6 +13,7 @@ Needs Pillow and ffmpeg:
 
     ../video-demo-output/venv/bin/python mod-thumbnails.py          all of them
     ../video-demo-output/venv/bin/python mod-thumbnails.py small    only the small video thumbnails
+    ../video-demo-output/venv/bin/python mod-thumbnails.py warp     the Warp Drive thumbnails
 """
 import sys
 import subprocess
@@ -25,6 +27,7 @@ OUT = HERE.parent / "video-demo-output"
 FF = "/opt/homebrew/opt/ffmpeg-full/bin/ffmpeg"
 FONTS = Path.home() / "Library/Application Support/Steam/steamapps/common/Factorio/factorio.app/Contents/data/core/fonts"
 ORANGE = (255, 166, 39)
+AQUA = (64, 224, 255)
 
 
 def font(size):
@@ -113,6 +116,38 @@ def youtube_spacelab():
     print(out)
 
 
+def arcs(r, g, b):
+    return b > 200 and g > 170 and r > 140
+
+
+def youtube_warp():
+    """The shockwave rings sweeping the asteroids aside as warp engages for the first jump (take 12), text on the right."""
+    img = frame(OUT / "warp-drive" / "v2" / "stage1.mov", 74.206, "warp-drive-hero.png")
+    # Clear of the surface list (left) and the platform panel (top right).
+    img = img.crop((330, 186, 1920, 1080)).resize((1280, 720), Image.LANCZOS)
+    img = ImageEnhance.Contrast(ImageEnhance.Color(img).enhance(1.3)).enhance(1.12)
+    # The layout of the Space Lab and Stargate thumbnails: the text block on the left over a
+    # darkened side, the drive and its rings to the right of it.
+    shade = Image.linear_gradient("L").rotate(90, expand=True).resize(img.size)
+    shade = shade.point(lambda v: 255 - min(255, int(v * 1.6)))
+    img = Image.composite(Image.new("RGB", img.size), img, shade.point(lambda v: v * 200 // 255))
+    img = vignette(img).convert("RGBA")
+
+    layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    big, sub = font(96), font(60)
+    x, y = 50, 90
+    spaced(d, (x + 36, y), "WARP DRIVE", big, (255, 255, 255, 255), 8)
+    lines = [("12,500 KM/S", ORANGE), ("THROUGH", (255, 255, 255)), ("SUBSPACE", (255, 255, 255))]
+    for n, (line, colour) in enumerate(lines):
+        spaced(d, (x + 38, y + 180 + n * 78), line, sub, colour + (255,), 5)
+    d.rectangle((x, y + 28, x + 12, y + 180 + 2 * 78 + 74), fill=ORANGE + (255,))
+    img.alpha_composite(glowed(layer, 16))
+    out = ROOT / "media-posts" / "warp-drive" / "video" / "thumbnail.jpg"
+    img.convert("RGB").save(out, quality=92)
+    print(out)
+
+
 def portal(img, box, title, out, test=None, colour=None):
     """A 144x144 Mod Portal thumbnail, drawn at 576 px and reduced so the title stays sharp."""
     s = 576
@@ -142,13 +177,14 @@ def portal(img, box, title, out, test=None, colour=None):
 
 
 # Where the play button sits (fraction of width and height): over the picture, clear of the title.
-PLAY_AT = {"warp-drive": (0.5, 0.55), "spacelab": (0.73, 0.5), "stargate": (0.8, 0.5)}
+PLAY_AT = {"warp-drive": (0.72, 0.5), "spacelab": (0.73, 0.5), "stargate": (0.8, 0.5)}
 
 
 def small(mod):
     """The YouTube thumbnail at 416x234 with a YouTube-style play button, drawn at 4x and reduced."""
     k, w, h = 4, 416, 234
-    img = Image.open(HERE.parent / mod / "video" / "thumbnail.jpg").convert("RGB").resize((w * k, h * k), Image.LANCZOS)
+    src = HERE.parent / mod / "video" / "thumbnail.jpg"
+    img = Image.open(src).convert("RGB").resize((w * k, h * k), Image.LANCZOS)
     img = img.convert("RGBA")
     bw, bh = 68 * k, 48 * k
     fx, fy = PLAY_AT[mod]
@@ -159,12 +195,16 @@ def small(mod):
     cx, cy, t = x0 + bw / 2 + 2 * k, y0 + bh / 2, 11 * k
     d.polygon([(cx - t, cy - t * 1.15), (cx - t, cy + t * 1.15), (cx + t * 1.25, cy)], fill=(255, 255, 255, 255))
     img.alpha_composite(glowed(button, 6 * k, 1))
-    out = HERE.parent / mod / "video" / "thumbnail-small.jpg"
+    out = src.parent / "thumbnail-small.jpg"
     img.convert("RGB").resize((w, h), Image.LANCZOS).save(out, quality=90)
     print(out)
 
 
 def main():
+    if sys.argv[1:] == ["warp"]:
+        youtube_warp()
+        small("warp-drive")
+        return
     for mod in ("warp-drive", "spacelab", "stargate"):
         small(mod)
     if sys.argv[1:] == ["small"]:

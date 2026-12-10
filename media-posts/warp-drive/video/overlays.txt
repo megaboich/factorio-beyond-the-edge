@@ -1,0 +1,82 @@
+# Warp Drive demo (v2) overlays, drawn by edit.py. Times are `<mark>+<seconds>`, where marks are
+# the director's steps (director/scenario.lua), or `end`.
+# kind: title, chapter, caption, ring (place `x,y,w,h` in 1080p pixels, text: a tag above it),
+#   label (place `x,y` centre), scrim, credits. A leading `w` (wcaption, wchapter, wring) draws it
+#   in aqua, for warp and subspace; the rest is orange.
+# Captions: "LABEL|line" puts a small label above; "//" breaks the line; `*word*` is in the accent.
+# Reading rules as in ../../../stargate/media-strategy.md: about 40 characters a line, at most about
+# 12 a second, one at a time.
+#
+# start               end                 kind      place            text
+title+1.0             title+6.8           wtitle    bottom           Warp Drive|A mod for Factorio: Space Age|Subspace travel for space platforms
+context+0.2           zoom+0.2            card      bottom           space-age/graphics/icons/starmap-solar-system-edge.png|This is *Starhopper*, a space platform//parked at the *Solar System Edge*
+drive+0.2             engaging-0.2        wcaption  bottom           This is the *Warp Drive*.//It lets a platform travel through subspace
+engaging+0.1          engaging+3.0        wchapter  center           Engaging warp
+requirements+0.1      window-close-0.2    ring      462,473,580,150  Entry requirements
+requirements+0.2      requirements+4.6    caption   bottom           The drive checks the conditions required for warp
+requirements+4.8      window-close        caption   bottom           The platform must be at least *1,000 km* from a planet//and move at least *50 km/s*
+set-off+0.1           to-hub+0.6          caption   bottom           Let's set the platform moving//toward the *Shattered Planet*
+hub-open+0.2          course-0.1          caption   bottom           Activating platform engines
+course-0.3            hub-close           ring      1146,766,500,36
+course+0.2            hub-close+0.3       caption   bottom           STEP 1|Course set for the *Shattered Planet*
+window1+0.5           clear-0.2           ring      466,508,560,28   Endpoint clearance
+window1+0.6           clear-0.2           caption   bottom           Waiting for 1,000 km of clearance//from the Solar System Edge
+clear+0.1             engage-0.1          caption   bottom           All requirements met: *ready for warp*
+engage+0.9            close               ring      672,263,790,36   Charging
+engage+0.3            close               wcaption  bottom           STEP 2|Engage: the drive charges for about 10 s
+core+0.4              widen+1.6           wcaption  bottom           The core charges up
+subspace+0.6          subspace+3.6        chapter   center           Welcome to subspace
+subspace+3.9          subspace+8.2        wcaption  bottom           There are no asteroids in subspace
+subspace+8.5          subspace+12.8       wcaption  bottom           The ship travels here in complete safety
+subspace+13.1         back+1.0            wcaption  bottom           Its speed here depends on the *warp level*
+window2+0.4           window2+5.2         wring     676,205,300,60   Warp level
+window2+0.5           window2+5.2         wcaption  bottom           At 100 km/s, the warp level is about *2*
+window2+5.4           window2-close-0.2   wring     676,301,420,34   Effective speed is 20x at Warp-2
+window2+5.5           window2-close       wcaption  bottom           What happens with more engine speed?
+limit+1.6             raise-open-0.1      ring      1190,652,28,28   Speed limit
+limit+1.6             raise-set           caption   bottom           This constant combinator is wired to//the engines to maintain a *speed limit*
+raise-set-0.2         raise-close         ring      712,607,52,50    Speed limit
+raise-set+0.1         raise-close+0.4     caption   bottom           Let's raise the speed limit to *250 km/s* now
+raised+0.5            window3-0.2         wcaption  bottom           How much faster is our platform moving now?
+fast+0.2              fast+5.4            wring     676,205,300,60   Warp level
+fast+0.3              fast+5.4            wcaption  bottom           *Warp-5*: 50 times the engine speed
+fast+5.6              window3-close-0.2   wring     676,301,420,34   Effective speed and ETA
+fast+5.7              window3-close       wcaption  bottom           *12,500 km/s*: the Shattered Planet//in about 5 minutes instead of 4.5 hours
+map-intro+0.2         map-open            wcaption  bottom           Let's see how the ship looks on the space map
+map-hold+0.3          map-hold+5.0        wring     726,532,64,36    Starhopper
+map-hold+0.4          map-hold+5.0        wcaption  bottom           On the space map, the platform//moves very fast along the route
+map-hold+5.3          map-hold+10.6       ring      1614,62,300,32   Engine speed
+map-hold+5.4          map-hold+10.6       caption   bottom           The platform panel shows the engine speed://*250 km/s*
+map-hold+10.9         map-leave-0.2       wring     10,552,290,34    Warp level
+map-hold+11.0         map-leave           wcaption  bottom           In warp, the ship moves 50 times faster://*12,500 km/s*
+leaving+0.1           leaving+3.4         chapter   center           Back to normal space
+danger+0.1            danger+4.4          caption   bottom           Normal space has dangerous asteroids//on return
+danger+4.6            lower-open-0.1      caption   bottom           And at high speed they hit hard,//so the ship must slow down first
+slow+0.2              lower-open-0.1      ring      1190,652,28,28   Speed limit
+lower-set-0.2         lower-close         ring      712,607,52,50    Speed limit
+lower-open+0.3        lower-close+0.4     caption   bottom           Let's lower the speed limit to *70 km/s*
+slowing+0.5           window4-0.3         caption   bottom           The ship slows down while still in warp
+level+0.2             level+5.2           wring     676,205,300,60   Warp level
+level+0.3             level+5.2           wcaption  bottom           Each warp level needs *50 km/s* of engine speed
+level+5.4             safe-0.2            wring     676,301,420,34   Effective speed
+level+5.5             safe                wcaption  bottom           The warp level depends directly//on the current engine speed
+safe+0.1              disengage+0.8       caption   bottom           Slow enough: disengage
+normal+0.2            window4-close       caption   bottom           Back in normal space
+asteroids-hold+0.3    asteroids-hold+5    caption   bottom           The asteroids are back
+tachyon+0.2           tachyon+3.4         chapter   center           Tachyon detector science boost
+tachyon+3.6           detector-0.3        caption   bottom           When not in subspace,//the drive can do a second job
+detector-0.1          start-boost-0.2     caption   bottom           STEP 1|Switch to tachyon detector mode
+start-boost-0.2       boost+1.0           caption   bottom           STEP 2|Start the boost
+boost-hold+0.1        boost-hold+6.2      ring      676,200,780,96   Science boost
+boost-hold+0.2        boost-hold+6.2      caption   bottom           The boost consumes up to *1 GW* of electric power,//which adds to its effectiveness
+boost-hold+6.4        boost-hold+12.6     ring      466,494,640,44   Tachyon density
+boost-hold+6.5        boost-hold+12.6     caption   bottom           The tachyon density grows//along the route to the Shattered Planet
+boost-hold+12.8       boost-hold+19.0     ring      466,652,640,90   Signal multipliers
+boost-hold+12.9       boost-hold+19.0     caption   bottom           Engine speed and power//multiply the signal
+boost-hold+19.2       window5-close-0.2       ring      466,768,640,124  Research bonus
+boost-hold+19.3       window5-close       caption   bottom           The tachyon signal speeds up research//in every laboratory
+again+0.2             warp-mode-0.4       wcaption  bottom           Let's engage warp again
+warp-mode-0.3         final-engage-hover-0.2   wcaption  bottom           STEP 1|Switch back to warp mode
+final-engage-hover-0.1 final-close         wcaption  bottom           STEP 2|Engage
+credits+0.0           end                 scrim     right
+credits+0.2           end-0.5             wcredits  right            credits.txt

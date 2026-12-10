@@ -26,7 +26,7 @@ They are separate mods, so you can use either one without the other. Both requir
 [size=150][b]Warp Drive[/b][/size]
 
 Demo video (3.5 min, click to watch on YouTube):
-[url=https://www.youtube.com/watch?v=FKd6wIzOH2k][img]https://raw.githubusercontent.com/megaboich/factorio-beyond-the-edge/main/media-posts/warp-drive/video/thumbnail-small.jpg[/img][/url]
+[url=https://www.youtube.com/watch?v=i347-PD4jQw][img]https://raw.githubusercontent.com/megaboich/factorio-beyond-the-edge/main/media-posts/warp-drive/video/thumbnail-small.jpg[/img][/url]
 Screenshots (click for full size):
 [url=https://raw.githubusercontent.com/megaboich/factorio-beyond-the-edge/main/media-posts/warp-drive/reddit-post/1-warp-drive-jump.jpg][img]https://raw.githubusercontent.com/megaboich/factorio-beyond-the-edge/main/media-posts/warp-drive/forum-post/shot-1-warp-drive-jump.jpg[/img][/url] [url=https://raw.githubusercontent.com/megaboich/factorio-beyond-the-edge/main/media-posts/warp-drive/reddit-post/2-warp-drive-subspace.jpg][img]https://raw.githubusercontent.com/megaboich/factorio-beyond-the-edge/main/media-posts/warp-drive/forum-post/shot-2-warp-drive-subspace.jpg[/img][/url]
 

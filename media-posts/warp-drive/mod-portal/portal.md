@@ -37,7 +37,7 @@ Thrusters, fuel, platform weight and power generation all still matter. Warp is 
 
 ### Demo video
 
-[Watch the 3.5-minute demo on YouTube](https://www.youtube.com/watch?v=FKd6wIzOH2k)
+[Watch the 5.5-minute demo on YouTube](https://www.youtube.com/watch?v=i347-PD4jQw)
 
 ### Full manual
 

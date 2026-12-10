@@ -44,11 +44,11 @@ Adds the **Warp Drive**, a platform building that breaks through the subspace ba
 <table>
   <tr>
     <th width="50%">Warp Drive</th>
-    <th width="50%">Demo video (3.5 min)</th>
+    <th width="50%">Demo video (5.5 min)</th>
   </tr>
   <tr>
     <td align="center"><a href="warp-drive/README.md"><img src="warp-drive/docs/warp-drive-warp.gif" alt="Warp Drive at subspace warp" width="200"></a></td>
-    <td align="center"><a href="https://www.youtube.com/watch?v=FKd6wIzOH2k"><img src="https://img.youtube.com/vi/FKd6wIzOH2k/maxresdefault.jpg" alt="Warp Drive demo on YouTube" height="182"></a></td>
+    <td align="center"><a href="https://www.youtube.com/watch?v=i347-PD4jQw"><img src="https://img.youtube.com/vi/i347-PD4jQw/maxresdefault.jpg" alt="Warp Drive demo on YouTube" height="182"></a></td>
   </tr>
 </table>
 
@@ -108,7 +108,7 @@ Unlike a total-conversion overhaul, **Beyond the Edge** builds on vanilla *Space
   - [Reddit discussion on r/factorio](https://www.reddit.com/r/factorio/comments/1xs3eze/the_shattered_planet_was_4000000_km_of_waiting/)
 - **Demo videos:**
   - [Space Lab on YouTube](https://www.youtube.com/watch?v=uR_VQmMyfWI)
-  - [Warp Drive on YouTube](https://www.youtube.com/watch?v=FKd6wIzOH2k)
+  - [Warp Drive on YouTube](https://www.youtube.com/watch?v=i347-PD4jQw)
 
 ## Development
 

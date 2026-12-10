@@ -2,7 +2,7 @@
 
 **Beyond the Edge: Warp Drive** is a standalone post-game mod for **Factorio: Space Age** that adds one space-platform core (<img src="../docs/icons/bte-warp-drive.png" width="24" height="24" alt=""> **Warp Drive**) and two technologies (**Theoretical Warp Drive** and **Practical Warp Drive**). During initial research, the drive operates as a deep-space tachyon detector whose laboratory bonus scales with distance toward the Shattered Planet; once research is complete, the same core propels the platform through subspace at high multiples of thruster speed and boosts general science when idle.
 
-[![Watch the Warp Drive demo on YouTube](https://img.youtube.com/vi/FKd6wIzOH2k/maxresdefault.jpg)](https://www.youtube.com/watch?v=FKd6wIzOH2k)
+[![Watch the Warp Drive demo on YouTube](https://img.youtube.com/vi/i347-PD4jQw/maxresdefault.jpg)](https://www.youtube.com/watch?v=i347-PD4jQw)
 
 ## Overview
 
