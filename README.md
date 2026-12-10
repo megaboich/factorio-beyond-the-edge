@@ -17,11 +17,11 @@ Expands what space platforms can produce:
 <table>
   <tr>
     <th width="50%">Growth Facility</th>
-    <th width="50%">Demo video (1.7 min)</th>
+    <th width="50%">Demo video (2.9 min)</th>
   </tr>
   <tr>
     <td align="center"><a href="spacelab/README.md"><img src="spacelab/docs/growth-facility-biter-egg.gif" alt="Growth Facility incubating Biter Eggs" width="200"></a></td>
-    <td align="center"><a href="https://www.youtube.com/watch?v=uR_VQmMyfWI"><img src="https://img.youtube.com/vi/uR_VQmMyfWI/maxresdefault.jpg" alt="Space Lab demo on YouTube" height="194"></a></td>
+    <td align="center"><a href="https://www.youtube.com/watch?v=uR_VQmMyfWI"><img src="media-posts/spacelab/video/thumbnail-small.jpg" alt="Space Lab demo on YouTube" height="194"></a></td>
   </tr>
 </table>
 
@@ -48,7 +48,7 @@ Adds the **Warp Drive**, a platform building that breaks through the subspace ba
   </tr>
   <tr>
     <td align="center"><a href="warp-drive/README.md"><img src="warp-drive/docs/warp-drive-warp.gif" alt="Warp Drive at subspace warp" width="200"></a></td>
-    <td align="center"><a href="https://www.youtube.com/watch?v=i347-PD4jQw"><img src="https://img.youtube.com/vi/i347-PD4jQw/maxresdefault.jpg" alt="Warp Drive demo on YouTube" height="182"></a></td>
+    <td align="center"><a href="https://www.youtube.com/watch?v=i347-PD4jQw"><img src="media-posts/warp-drive/video/thumbnail-small.jpg" alt="Warp Drive demo on YouTube" height="182"></a></td>
   </tr>
 </table>
 
@@ -72,7 +72,7 @@ Vehicles and wagons keep their crews, equipment, and cargo. Train gates use eith
   <th width="50%">Demo video</th>
   </tr>
   <tr><td align="center"><a href="stargate/README.md#operation-and-portal-travel"><img src="stargate/docs/stargate-active.gif" alt="An open Stargate with a rippling blue veil" width="200"></a></td>
-  <td align="center"><a href="https://www.youtube.com/watch?v=GeVcboYy4k0"><img src="https://img.youtube.com/vi/GeVcboYy4k0/maxresdefault.jpg" alt="Stargate demo on YouTube" height="182"></a></td>
+  <td align="center"><a href="https://www.youtube.com/watch?v=GeVcboYy4k0"><img src="media-posts/stargate/video/thumbnail-small.jpg" alt="Stargate demo on YouTube" height="182"></a></td>
   </tr>
 </table>
 

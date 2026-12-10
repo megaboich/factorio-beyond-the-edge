@@ -4,7 +4,7 @@ Posted on 2026-11-10: https://forums.factorio.com/viewtopic.php?t=136909
 
 Where: forums.factorio.com, Mods → Mods (https://forums.factorio.com/viewforum.php?f=190), where release threads use titles like "[MOD 2.1] Name". The forum uses phpBB BBCode, not Markdown: paste the body below into the editor as is. External images and GIFs load from GitHub. The forum has no video embedding (posts with YouTube videos only show links), so each video is a clickable thumbnail: the YouTube thumbnail at 416x234 (`media-posts/<mod>/video/thumbnail-small.jpg`, with a play button, made by `media-posts/tools/mod-thumbnails.py small`), loaded from GitHub, so it must be pushed before posting. Screenshots work the same way: `shot-*.jpg` in this folder are 416x234 previews of the full-size `../reddit-post/*.jpg` they link to. Technical details are left to the GitHub manuals and source.
 
-The image URLs below point to this folder, `../reddit-post/`, and each mod's `video/thumbnail-small.jpg`. The live post still loads its images from the old `media-posts/forum-post/` and `media-posts/reddit-post/` paths. The body below (with the second Warp Drive video, https://youtu.be/i347-PD4jQw) is pushed and every link and image in it loads, so update the live post by pasting it in. Keep `media-posts/forum-post/` until then.
+The image URLs below point to this folder, `../reddit-post/`, and each mod's `video/thumbnail-small.jpg`. The live post was updated on 2026-12-10 with the second Warp Drive video.
 
 This draft was initially AI-assisted and then hand-edited by the author. Further editing should be limited to grammar and minor sentence structure; keep substantive suggestions separate.
 
