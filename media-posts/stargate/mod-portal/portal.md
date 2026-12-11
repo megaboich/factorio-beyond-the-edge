@@ -4,7 +4,7 @@ Fields to enter at https://mods.factorio.com when uploading `bte-stargate_<versi
 
 | Field | Value |
 | --- | --- |
-| Summary | Build gates that link planets. Characters, cars, tanks, Spidertrons, and whole trains on normal schedules pass between paired gates. Works with or without Space Age, with LTN and Cybersyn 2 support. |
+| Summary | Build Stargates on your planets: portals for instantaneous travel of players, vehicles, and trains. |
 | Category | Content |
 | Tags | Transportation, Trains, Planets, Logistics |
 | License | MIT |
@@ -19,7 +19,7 @@ Paste everything below the line into the Description field (Markdown). Check in 
 
 ---
 
-Stargate adds player-built gates that link planetary surfaces. Characters, vehicles, and trains on normal schedules travel between paired gates.
+This mod lets you build Stargates on your planets: portals that allow instantaneous travel between linked gates. They carry every kind of vehicle (cars, tanks, Spidertrons, **trains!**) and, of course, the player.
 
 ![An open Stargate](https://raw.githubusercontent.com/megaboich/factorio-beyond-the-edge/main/stargate/docs/stargate-active.gif)
 
@@ -31,24 +31,24 @@ Stargate adds player-built gates that link planetary surfaces. Characters, vehic
 
 ### How it works
 
-- **Construction:** research **Experimental Gates**, craft a **Stargate Construction Kit** (one rocket), and place it on a planet. Deliver plates and components to the **Construction Site**, and the gate assembles itself in 60 seconds. Once assembled, a gate is permanent.
-- **Power:** each gate has a 10 GJ capacitor bank. It charges from spare power, opens when full, and needs 1 GW to stay open.
-- **Travel:** walk or drive into the open ring. Characters, cars, tanks, Spidertrons, and wandering enemies travel with their crew, cargo, fuel, and equipment.
-- **Random jumps:** a gate with no partner sends travellers to an unexplored spot on a random visited world. Make one such jump to unlock **Controllable Stargate Jumps** research and pair gates into fixed routes.
-- **Trains:** with **Stargate Rail Transit**, a paired gate becomes a train station on single or double track. Trains pass carriage by carriage and keep their cargo, fuel, schedule, interrupts, and train group.
-- **Logistic train networks:** LTN and Cybersyn 2 deliveries route across gates on their own, through planets in between, with nothing to set up.
+The concept is simple: research 3 technologies, build the gate and power it with lots of energy (about 1 GW while open), and link it to a similar gate in another location. Optionally, select the type of train tracks you want: single track, or right-hand or left-hand double track.
+
+This is a late-game mod: the gate needs most of the science packs for its research and advanced materials for construction.
+
+The gate has an internal energy buffer (a capacitor), which is needed to establish the portal in one massive discharge. Later, the same buffer helps the gate deal with energy instabilities and brownouts in your factory, so the gate doesn't keep blinking closed and open again.
+
+Stargate integrates with the LTN and Cybersyn 2 train scheduler mods. It supports multi-hop train routes: when there is no direct connection, the route goes through intermediate gates.
 
 ### Full manual
 
-Recipes, technology costs, power figures, train signal rules, and logistic network setup are in the manual on GitHub:
+Recipes, costs, and all the details are in the manual on GitHub:
 https://github.com/megaboich/factorio-beyond-the-edge/tree/main/stargate
 
 ### Compatibility
 
-- Requires Factorio 2.1. Space Age is optional. Without it, the kit, the site, and the technologies use base game materials and science, and gates link Nauvis with itself and with surfaces added by other mods.
-- Optional support for [LTN](https://mods.factorio.com/mod/LogisticTrainNetwork) 2.7.1 or newer and [Cybersyn 2](https://mods.factorio.com/mod/cybersyn2) 0.6.1 or newer.
-- Needs no other mod.
+- Works with or without Space Age.
+- Optional [LTN](https://mods.factorio.com/mod/LogisticTrainNetwork) and [Cybersyn 2](https://mods.factorio.com/mod/cybersyn2) support.
+- Safe to add to existing saves.
 - Other **Beyond the Edge** mods: [Space Lab](https://mods.factorio.com/mod/bte-spacelab) and [Warp Drive](https://mods.factorio.com/mod/bte-warp-drive).
-- Safe to add to an existing save: it changes no existing recipe, technology, or building.
 
 Bug reports and ideas are welcome on [GitHub Issues](https://github.com/megaboich/factorio-beyond-the-edge/issues) or the Discussion tab.

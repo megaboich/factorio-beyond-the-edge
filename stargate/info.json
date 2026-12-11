@@ -10,5 +10,5 @@
     "? LogisticTrainNetwork >= 2.7.1",
     "? cybersyn2 >= 0.6.1"
   ],
-  "description": "Adds player-built gates that link planets. Characters, vehicles, and trains on normal schedules travel between paired gates. Works with or without Space Age, with LTN and Cybersyn 2 support."
+  "description": "Build Stargates on your planets: portals for instantaneous travel of players, vehicles, and trains."
 }
