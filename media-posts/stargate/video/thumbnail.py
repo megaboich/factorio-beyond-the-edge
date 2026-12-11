@@ -34,13 +34,18 @@ def title_layer(size):
     layer = Image.new("RGBA", size, (0, 0, 0, 0))
     d = ImageDraw.Draw(layer)
     big, sub = ImageFont.truetype(str(FONTS / "TitilliumWeb-Bold.ttf"), 104), \
-        ImageFont.truetype(str(FONTS / "TitilliumWeb-Bold.ttf"), 64)
-    x, y = 70, 70
-    spaced(d, (x + 40, y), "STARGATE", big, (255, 255, 255, 255), 9)
+        ImageFont.truetype(str(FONTS / "TitilliumWeb-Bold.ttf"), 60)
+    # The tagline first and the title under it, centred vertically with equal gaps above the
+    # tagline's capitals and below the title's: YouTube covers the top of a thumbnail with the video
+    # title in end-screen cards, and embedded players cover the bottom with their controls.
     lines = [("YES, EVEN", ORANGE), ("TRAINS AND", (255, 255, 255)), ("SPIDERTRONS", (255, 255, 255))]
+    cap_top, gap = sub.getbbox("E")[1], 3 * 74 + 20
+    height = gap + big.getbbox("E")[3] - cap_top
+    x, y = 70, (size[1] - height) / 2 - cap_top
     for n, (line, colour) in enumerate(lines):
-        spaced(d, (x + 42, y + 190 + n * 82), line, sub, colour + (255,), 5)
-    d.rectangle((x, y + 30, x + 12, y + 190 + 2 * 82 + 78), fill=ORANGE + (255,))
+        spaced(d, (x + 42, y + n * 74), line, sub, colour + (255,), 5)
+    spaced(d, (x + 38, y + gap), "STARGATE", big, (255, 255, 255, 255), 9)
+    d.rectangle((x, y + cap_top, x + 12, y + cap_top + height), fill=ORANGE + (255,))
     a = layer.getchannel("A").filter(ImageFilter.GaussianBlur(16))
     shadow = Image.new("RGBA", size, (0, 0, 0, 0))
     shadow.putalpha(a.point(lambda v: min(255, v * 2)))

@@ -91,6 +91,21 @@ def warm_vats(r, g, b):
     return r > 200 and g > 150 and b < 140
 
 
+def title_block(d, title, lines, big, sub, step, sp, x=70):
+    """The YouTube text block: the three tagline lines (the first in orange), then the big title
+    under them, beside an orange bar. The block is centred vertically, with equal gaps above the
+    tagline's capitals and below the title's: YouTube covers the top of a thumbnail with the video
+    title in end-screen cards, and embedded players cover the bottom with their controls."""
+    cap_top = font(sub).getbbox("E")[1]
+    gap = len(lines) * step + 20
+    height = gap + font(big).getbbox("E")[3] - cap_top
+    y = (720 - height) / 2 - cap_top
+    for n, line in enumerate(lines):
+        spaced(d, (x + 42, y + n * step), line, font(sub), (ORANGE if n == 0 else (255, 255, 255)) + (255,), 5)
+    spaced(d, (x + 38, y + gap), title, font(big), (255, 255, 255, 255), sp)
+    d.rectangle((x, y + cap_top, x + 12, y + cap_top + height), fill=ORANGE + (255,))
+
+
 def youtube_spacelab():
     img = frame(OUT / "spacelab" / "v3" / "stage1.mov", 4, "spacelab-hero.png")
     img = img.crop((212, 110, 1312, 729)).resize((1280, 720), Image.LANCZOS)
@@ -103,13 +118,7 @@ def youtube_spacelab():
 
     layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
     d = ImageDraw.Draw(layer)
-    big, sub = font(104), font(64)
-    x, y = 70, 70
-    spaced(d, (x + 40, y), "SPACE LAB", big, (255, 255, 255, 255), 9)
-    lines = [("EVERY SCIENCE", ORANGE), ("PACK FROM", (255, 255, 255)), ("ASTEROIDS", (255, 255, 255))]
-    for n, (line, colour) in enumerate(lines):
-        spaced(d, (x + 42, y + 190 + n * 82), line, sub, colour + (255,), 5)
-    d.rectangle((x, y + 30, x + 12, y + 190 + 2 * 82 + 78), fill=ORANGE + (255,))
+    title_block(d, "SPACE LAB", ["EVERY SCIENCE", "PACK FROM", "ASTEROIDS"], 104, 60, 74, 9)
     img.alpha_composite(glowed(layer, 16))
     out = ROOT / "media-posts" / "spacelab" / "video" / "thumbnail.jpg"
     img.convert("RGB").save(out, quality=92)
@@ -135,13 +144,7 @@ def youtube_warp():
 
     layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
     d = ImageDraw.Draw(layer)
-    big, sub = font(96), font(60)
-    x, y = 50, 90
-    spaced(d, (x + 36, y), "WARP DRIVE", big, (255, 255, 255, 255), 8)
-    lines = [("12,500 KM/S", ORANGE), ("THROUGH", (255, 255, 255)), ("SUBSPACE", (255, 255, 255))]
-    for n, (line, colour) in enumerate(lines):
-        spaced(d, (x + 38, y + 180 + n * 78), line, sub, colour + (255,), 5)
-    d.rectangle((x, y + 28, x + 12, y + 180 + 2 * 78 + 74), fill=ORANGE + (255,))
+    title_block(d, "WARP DRIVE", ["12,500 KM/S", "THROUGH", "SUBSPACE"], 104, 60, 74, 9)
     img.alpha_composite(glowed(layer, 16))
     out = ROOT / "media-posts" / "warp-drive" / "video" / "thumbnail.jpg"
     img.convert("RGB").save(out, quality=92)
