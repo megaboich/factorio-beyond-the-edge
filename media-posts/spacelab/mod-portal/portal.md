@@ -52,3 +52,5 @@ https://github.com/megaboich/factorio-beyond-the-edge/tree/main/spacelab
 - Safe to add to an existing late-game save: it only adds new recipes, technologies and a building. The one vanilla change removes the surface conditions from the four planetary science pack recipes, which only allows more, so existing factories keep running as before.
 
 Bug reports and ideas are welcome on [GitHub Issues](https://github.com/megaboich/factorio-beyond-the-edge/issues) or the Discussion tab.
+
+**About AI use:** Yes, AI was heavily involved, both in the code and in building the 3D models. I provided the designs, ideas, and direction, and I reviewed and playtested every change through many iterations. The graphics are 3D models built in code and rendered in Blender, not image generation. I made sure the code, documentation, automated tests, and UPS meet my standards as a software engineer, and I'm really proud of how this mod turned out.
