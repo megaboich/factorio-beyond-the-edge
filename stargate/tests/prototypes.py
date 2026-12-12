@@ -28,6 +28,11 @@ BASE_GAME = {
               "production-science-pack", "utility-science-pack", "space-science-pack"],
     "prerequisites": ["space-science-pack", "speed-module-3", "productivity-module-3", "efficiency-module-3"],
 }
+# Space Age with Quality switched off: efficiency modules replace quality modules.
+NO_QUALITY = {
+    "kit": [("efficiency-module-3", 8) if name == "quality-module-3" else (name, n) for name, n in SPACE_AGE["kit"]],
+    "prerequisites": [p for p in SPACE_AGE["prerequisites"] if p != "quality-module-3"],
+}
 # tests/mods/bte-stargate-bill-test replaces the bill with 150 iron plates, rounded up to 2 stacks.
 OVERRIDDEN = {"requirements": [("iron-plate", 200)], "slots": 2}
 ITEM_TYPES = ["item", "module", "capsule", "tool", "ammo", "armor", "gun", "repair-tool",
@@ -38,6 +43,8 @@ BUILDINGS = ["bte-stargate-construction-site", "bte-stargate-assembling", "bte-s
 def check(t):
     global PROFILE, REQUIREMENTS, SLOTS, KIT_INGREDIENTS, STARGATE_PACKS, PREREQUISITES
     profile = PROFILE = SPACE_AGE if "tungsten-plate" in t.raw.get("item", {}) else BASE_GAME
+    if profile is SPACE_AGE and "quality-module-3" not in t.raw.get("module", {}):
+        profile = {**profile, **NO_QUALITY}
     bill = t.raw.get("mod-data", {}).get("bte-stargate-construction-bill", {}).get("data", {})
     if [r["name"] for r in bill.get("requirements", [])] == ["iron-plate"]:
         profile = {**profile, **OVERRIDDEN}

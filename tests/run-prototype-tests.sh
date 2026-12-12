@@ -59,6 +59,14 @@ export BTE_VANILLA=1
 BASE_GAME="$(dump_data base-game)"
 BASELINE="$BASE_GAME" check "base game" "$(dump_data stargate-base-game stargate)" stargate || status=1
 unset BTE_VANILLA
+# Space Age without Quality: each mod alone and all together.
+export BTE_NO_QUALITY=1
+NO_QUALITY="$(dump_data no-quality)"
+for mod in "${ALL_MODS[@]}"; do
+  BASELINE="$NO_QUALITY" check "no quality" "$(dump_data "$mod-no-quality" "$mod")" "$mod" || status=1
+done
+BASELINE="$NO_QUALITY" check "together, no quality" "$(dump_data together-no-quality "${ALL_MODS[@]}")" "${ALL_MODS[@]}" || status=1
+unset BTE_NO_QUALITY
 # Another mod replacing the construction site's bill (bte-stargate-construction-bill).
 check "bill override" "$(EXTRA_MODS="$REPO_DIR/stargate/tests/mods/bte-stargate-bill-test" dump_data stargate-bill stargate)" stargate || status=1
 

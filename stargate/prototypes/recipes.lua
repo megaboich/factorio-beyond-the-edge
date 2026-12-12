@@ -7,10 +7,11 @@ data:extend({
     -- The scarce high-end parts and some of the structure; the bulk goes to the construction site
     -- (prototypes/construction.lua).
     -- Space Age materials when the expansion is present, otherwise the base game's highest tier.
+    -- Space Age can run without Quality, so its quality modules then give way to efficiency modules.
     ingredients = mods["space-age"] and {
       {type = "item", name = "quantum-processor", amount = 16},
       {type = "item", name = "supercapacitor", amount = 10},
-      {type = "item", name = "quality-module-3", amount = 8},
+      {type = "item", name = mods["quality"] and "quality-module-3" or "efficiency-module-3", amount = 8},
       {type = "item", name = "tungsten-plate", amount = 50},
       {type = "item", name = "refined-concrete", amount = 100},
       {type = "item", name = "superconductor", amount = 50},

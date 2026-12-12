@@ -25,7 +25,7 @@ data:extend({
     icon_size = 256,
     prerequisites = space_age and {
       "quantum-processor", "fusion-reactor",
-      "speed-module-3", "productivity-module-3", "efficiency-module-3", "quality-module-3"
+      "speed-module-3", "productivity-module-3", "efficiency-module-3", mods["quality"] and "quality-module-3" or nil
     } or {
       "space-science-pack", "speed-module-3", "productivity-module-3", "efficiency-module-3"
     },

@@ -53,6 +53,9 @@ fill_mods() {
   # BTE_VANILLA=1 switches the built-in Space Age mods off, for a base game without the expansion.
   if [[ "${BTE_VANILLA:-0}" == "1" ]]; then
     printf '{"mods":[{"name":"base","enabled":true},{"name":"space-age","enabled":false},{"name":"quality","enabled":false},{"name":"elevated-rails","enabled":false}]}\n' > "$MODS/mod-list.json"
+  # BTE_NO_QUALITY=1 keeps Space Age but switches Quality off; Space Age only recommends it ("+ quality").
+  elif [[ "${BTE_NO_QUALITY:-0}" == "1" ]]; then
+    printf '{"mods":[{"name":"base","enabled":true},{"name":"space-age","enabled":true},{"name":"quality","enabled":false},{"name":"elevated-rails","enabled":true}]}\n' > "$MODS/mod-list.json"
   fi
 }
 
