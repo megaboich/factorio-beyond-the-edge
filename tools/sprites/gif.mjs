@@ -5,6 +5,8 @@
 //   node render.mjs growth-facility           (the preview must exist first)
 //   node gif.mjs growth-facility --out=../../spacelab/docs
 //   node gif.mjs stargate --showcase=blender --variants=active --step=1 --scale=0.4 --out=../../stargate/docs
+//     --showcase records tools/html-emulator/<name>/ instead, with ?out=<value>; its --server must be
+//     rooted at the repository, not at tools/sprites.
 //     [--scale=0.5] (of the high-resolution sprite size) [--step=2] (building frames per GIF
 //     frame; the GIF still plays at game speed) [--variants=a,b]
 //
@@ -41,7 +43,7 @@ const work = mkdtempSync(join(tmpdir(), "bte-gif-"));
 try {
   const page = await browser.newPage({ viewport: { width: 2400, height: 1400 } });
   const url = opt.showcase
-    ? `${opt.server ? `${opt.server.replace(/\/$/, "")}/${name}-showcase.html` : pathToFileURL(join(HERE, `${name}-showcase.html`)).href}?out=${encodeURIComponent(opt.showcase)}&capture`
+    ? `${opt.server ? `${opt.server.replace(/\/$/, "")}/tools/html-emulator/${name}/index.html` : pathToFileURL(join(HERE, "..", "html-emulator", name, "index.html")).href}?out=${encodeURIComponent(opt.showcase)}&capture`
     : opt.server
       ? `${opt.server.replace(/\/$/, "")}/out/${name}-preview.html?frame=0`
       : `${pathToFileURL(join(HERE, "out", `${name}-preview.html`)).href}?frame=0`;

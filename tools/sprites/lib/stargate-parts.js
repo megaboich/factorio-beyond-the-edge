@@ -1040,7 +1040,7 @@ export function veilValue(x, y, t) {
  * (2.2 s) gathers the veil in from the ring's rim in a whirl that closes over the middle, a soft
  * pulse where it meets, and the spin settling into the open veil; closing (1.2 s) fades the whole
  * veil out in three swells, each weaker than the last. Same timings as
- * stargate-showcase.html.
+ * tools/html-emulator/stargate/.
  */
 export function drawVeilTransition(root, t, closing) {
   drawVeilShape(root, t, veilTransitionLook(t, closing));

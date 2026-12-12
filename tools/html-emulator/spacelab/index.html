@@ -1,0 +1,225 @@
+<!doctype html>
+<!--
+  Growth Facility emulator (Space Lab): the building on one page, with the game's own sprites.
+  See ../README.md for how to serve it and the ?out= development option.
+  Layers, tints, blend modes, frame counts, and animation speeds follow
+  spacelab/prototypes/entities.lua: the hull and shadow, the two fans, then per recipe the fluid
+  (tinted), the vat glow (tinted, additive), and the specimens, then the mist and the lamps
+  (additive, fading out when work stops), and at night the recipe's coloured light.
+  No sound: the building only uses vanilla sounds, which this repository does not ship.
+-->
+<meta charset="utf-8">
+<title>Space Lab emulator</title>
+<style>
+  body { margin: 0; background: #101113; color: #ddd; font: 13px system-ui, sans-serif; }
+  header { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; padding: 8px 14px; background: #1d1f22; border-bottom: 1px solid #333; }
+  h1 { font-size: 15px; margin: 0 8px 0 0; }
+  fieldset { display: flex; gap: 4px; align-items: center; border: 1px solid #3a3d42; border-radius: 4px; padding: 3px 8px; margin: 0; }
+  legend { color: #8a8f96; font-size: 11px; padding: 0 3px; }
+  button { background: #2c2f33; color: #ddd; border: 1px solid #44484e; border-radius: 3px; padding: 3px 9px; cursor: pointer; }
+  button:hover { background: #393d42; }
+  button.on { background: #2a5e7a; border-color: #3d8ab3; color: #fff; }
+  button:disabled { opacity: 0.4; cursor: default; }
+  label { display: inline-flex; gap: 4px; align-items: center; white-space: nowrap; }
+  #status { color: #8fd8f5; min-width: 260px; }
+  main { display: flex; justify-content: center; padding: 12px; }
+  canvas { background: #000; max-width: 100%; }
+  #error { color: #f88; padding: 20px; white-space: pre-wrap; }
+</style>
+<header>
+  <h1>Growth Facility</h1>
+  <fieldset><legend>Recipe</legend>
+    <button data-recipe="none">None</button>
+    <button data-recipe="yumako">Yumako</button>
+    <button data-recipe="jellynut">Jellynut</button>
+    <button data-recipe="biter-egg">Biter egg</button>
+    <button data-recipe="pentapod-egg">Pentapod egg</button>
+  </fieldset>
+  <fieldset><legend>State</legend>
+    <button data-state="working">Working</button>
+    <button data-state="idle">Idle (no ingredients)</button>
+    <button data-state="nopower">No power</button>
+  </fieldset>
+  <fieldset><legend>View</legend>
+    <label><input type="checkbox" id="night"> Night</label>
+    <label><input type="checkbox" id="floor" checked> Platform floor</label>
+    <label><input type="checkbox" id="shadow" checked> Shadow</label>
+    <label><input type="checkbox" id="lights" checked> Lights</label>
+  </fieldset>
+  <fieldset><legend>Playback</legend>
+    <button id="pause">⏸</button>
+    <label>Speed <input type="range" id="speed" min="0.1" max="4" step="0.1" value="1"></label>
+    <label>Zoom <input type="range" id="zoom" min="0.5" max="2" step="0.05" value="1"></label>
+  </fieldset>
+  <span id="status"></span>
+</header>
+<main><canvas id="view"></canvas></main>
+<div id="error"></div>
+<script src="../common/emulator.js"></script>
+<script>
+const TILE = 64;
+const MODEL = "growth-facility";
+// entities.lua: animation_speed = (0.5 / 4) / 4 frames a tick, a 16-frame building loop.
+const SPEED = (0.5 / 4) / 4, FRAMES = 16;
+// Per layer: frames a tick, sheet scale (sprite_layer's 0.5, the mist's 1), blend.
+const LAYERS = {
+  "fan-left": { speed: SPEED * 30 / FRAMES, frames: 10 },
+  "fan-right": { speed: SPEED * 30 / FRAMES, frames: 10 },
+  fluid: { speed: SPEED, frames: FRAMES },
+  "glow-vat": { speed: 0, frames: 1, additive: true },
+  "glow-mist": { speed: SPEED / 4, frames: FRAMES, scale: 1, additive: true },
+  "glow-lights": { speed: SPEED, frames: FRAMES, additive: true },
+  // 32 frames at a quarter of the building's frame rate (specimen_speed).
+  specimens: { speed: SPEED * 32 / (8 * FRAMES), frames: 32 }
+};
+// recipe_channels in entities.lua, and energy_required in recipes.lua (crafting speed 4).
+const RECIPES = {
+  yumako: { fluid: [0.72, 0.38, 0.31], light: [0.85, 0.25, 0.15], seconds: 60, label: "Yumako cultivation" },
+  jellynut: { fluid: [0.78, 0.58, 0.79], light: [0.9, 0.45, 0.9], seconds: 60, label: "Jellynut cultivation" },
+  "biter-egg": { fluid: [0.86, 0.65, 0.37], light: [1, 0.6, 0.2], seconds: 120, label: "Biter egg incubation" },
+  "pentapod-egg": { fluid: [0.54, 0.77, 0.45], light: [0.45, 0.95, 0.3], seconds: 120, label: "Pentapod egg incubation" }
+};
+const CRAFTING_SPEED = 4;
+const FADE_SECONDS = 0.5; // the engine's fadeout; approximated
+const SHEETS = ["main", "shadow", "fan-left", "fan-right", "fluid", "glow-vat", "glow-mist", "glow-lights",
+  ...Object.keys(RECIPES).map((r) => `specimens-${r}`)];
+const FRAME_COUNTS = Object.fromEntries(SHEETS.map((s) => [s, LAYERS[s.startsWith("specimens-") ? "specimens" : s]?.frames ?? 1]));
+
+const $ = (id) => document.getElementById(id);
+const canvas = $("view");
+const ctx = canvas.getContext("2d");
+const state = { recipe: "biter-egg", mode: "working", paused: false, time: 0, ticks: 0, active: 1, progress: 0 };
+let meta, images = {};
+
+async function load() {
+  const model = await Emulator.loadModel({ model: MODEL, prefix: "spacelab/graphics/entity/growth-facility/growth-facility", layers: SHEETS, frames: FRAME_COUNTS });
+  meta = model.meta; images = model.images;
+  // Recipe tints multiply the sheet's colour, keeping its alpha, as the game's tint does.
+  for (const [name, r] of Object.entries(RECIPES)) for (const layer of ["fluid", "glow-vat"]) {
+    const source = images[layer];
+    if (!source) continue;
+    const image = document.createElement("canvas");
+    image.width = source.width; image.height = source.height;
+    const c = image.getContext("2d");
+    c.drawImage(source, 0, 0);
+    c.globalCompositeOperation = "multiply";
+    c.fillStyle = `rgb(${r.fluid.map((v) => Math.round(v * 255)).join(",")})`;
+    c.fillRect(0, 0, image.width, image.height);
+    c.globalCompositeOperation = "destination-in"; c.drawImage(source, 0, 0);
+    images[`${layer}-${name}`] = image;
+  }
+  await Emulator.platformReady;
+}
+
+let W, H, Z;
+const px = (x) => W / 2 + x * TILE * Z;
+const py = (y) => H / 2 + y * TILE * Z;
+
+function sheet(layer, frame = 0, opts = {}) {
+  const m = meta.sheets[layer];
+  const img = images[opts.image ?? layer];
+  if (!m || !img) return;
+  const f = Math.floor(frame) % m.frame_count;
+  const sx = (f % m.line_length) * m.width, sy = Math.floor(f / m.line_length) * m.height;
+  // Scale 0.5 sheets are 64 px a tile; the half-resolution mist (scale 1) is 32.
+  const scale = layer === "glow-mist" ? 2 : 1;
+  const w = m.width * Z * scale, h = m.height * Z * scale;
+  ctx.save();
+  ctx.globalAlpha = opts.alpha ?? 1;
+  if (opts.additive) ctx.globalCompositeOperation = "lighter";
+  ctx.drawImage(img, sx, sy, m.width, m.height, px(m.shift[0]) - w / 2, py(m.shift[1]) - h / 2, w, h);
+  ctx.restore();
+}
+
+function light(color, alpha) {
+  if (alpha <= 0) return;
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  const c = color.map((v) => Math.round(v * 255)).join(",");
+  const g = ctx.createRadialGradient(px(0), py(0), 0, px(0), py(0), 9 * TILE * Z);
+  g.addColorStop(0, `rgba(${c},${0.45 * alpha})`);
+  g.addColorStop(1, `rgba(${c},0)`);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
+  ctx.restore();
+}
+
+function frame(dt) {
+  const recipe = state.recipe === "none" ? null : RECIPES[state.recipe];
+  const working = !!recipe && state.mode === "working";
+  // The animation clock only runs while crafting; fadeout layers fade in and out.
+  if (working) {
+    state.ticks += dt * 60;
+    state.progress = (state.progress + dt * CRAFTING_SPEED / recipe.seconds) % 1;
+  }
+  state.active = Math.max(0, Math.min(1, state.active + (working ? 1 : -1) * dt / FADE_SECONDS));
+  const t = state.ticks, a = state.active;
+
+  Emulator.drawGround(ctx, W, H, px(-1), py(-1), Z, $("floor").checked && "platform");
+  if ($("shadow").checked) sheet("shadow");
+  sheet("main");
+  for (const side of ["fan-left", "fan-right"]) sheet(side, t * LAYERS[side].speed);
+  const night = $("night").checked;
+  if (night) {
+    ctx.save(); ctx.globalCompositeOperation = "multiply";
+    ctx.fillStyle = "rgb(55,62,95)"; ctx.fillRect(0, 0, W, H); ctx.restore();
+  }
+  // draw_as_glow layers keep their brightness at night.
+  if (recipe) {
+    sheet("fluid", t * LAYERS.fluid.speed, { image: `fluid-${state.recipe}` });
+    sheet("glow-vat", 0, { image: `glow-vat-${state.recipe}`, additive: true });
+    sheet(`specimens-${state.recipe}`, t * LAYERS.specimens.speed);
+  }
+  if ($("lights").checked) {
+    sheet("glow-mist", t * LAYERS["glow-mist"].speed, { additive: true, alpha: a });
+    sheet("glow-lights", t * LAYERS["glow-lights"].speed, { additive: true, alpha: a });
+    if (night) {
+      // uranium-glow (a steady pale light) and the recipe's flickering coloured light, size 18.
+      light([0.7, 0.8, 1], 0.25 * a);
+      if (recipe) light(recipe.light, a * (0.9 + 0.1 * Math.sin(state.time * 23) * Math.sin(state.time * 7)));
+    }
+  }
+
+  $("status").textContent = !recipe ? "No recipe set: empty vats, fans still"
+    : state.mode === "working" ? `${recipe.label}: ${Math.round(state.progress * 100)}% (${recipe.seconds / CRAFTING_SPEED} s a craft), 100 MW`
+    : state.mode === "idle" ? `${recipe.label}: waiting for ingredients, contents frozen`
+    : `${recipe.label}: no power, contents frozen`;
+}
+
+function refreshButtons() {
+  for (const b of document.querySelectorAll("[data-recipe]")) b.classList.toggle("on", b.dataset.recipe === state.recipe);
+  for (const b of document.querySelectorAll("[data-state]")) {
+    b.disabled = state.recipe === "none";
+    b.classList.toggle("on", state.recipe !== "none" && b.dataset.state === state.mode);
+  }
+}
+
+function resize() {
+  Z = +$("zoom").value;
+  W = Math.round(900 * Z); H = Math.round(860 * Z);
+  canvas.width = W; canvas.height = H;
+}
+
+let last = performance.now();
+function tick(ms) {
+  const dt = Math.min(0.1, (ms - last) / 1000);
+  last = ms;
+  const step = state.paused ? 0 : dt * +$("speed").value;
+  state.time += step;
+  resize();
+  frame(step);
+  requestAnimationFrame(tick);
+}
+
+document.querySelectorAll("[data-recipe]").forEach((b) => b.onclick = () => {
+  if (b.dataset.recipe !== state.recipe) state.progress = 0;
+  state.recipe = b.dataset.recipe; refreshButtons();
+});
+document.querySelectorAll("[data-state]").forEach((b) => b.onclick = () => { state.mode = b.dataset.state; refreshButtons(); });
+$("pause").onclick = () => { state.paused = !state.paused; $("pause").textContent = state.paused ? "▶" : "⏸"; };
+
+load().then(() => { refreshButtons(); requestAnimationFrame(tick); })
+  .catch((e) => { $("error").textContent = Emulator.params.get("out")
+    ? `${e.message}\n\nRender first, from tools/sprites/:\n  node render.mjs ${MODEL} --out=out/${Emulator.params.get("out")}`
+    : `${e.message}\n\nServe the repository root over HTTP, from the repository:\n  python3 -m http.server 8791 --bind 127.0.0.1\nthen open http://127.0.0.1:8791/tools/html-emulator/`; });
+</script>

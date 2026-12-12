@@ -1,8 +1,8 @@
 <!doctype html>
 <!--
-  Stargate showcase: every look of the gate on one page, from the last renders in out/.
-  Render first (from tools/sprites/): node render.mjs stargate-site stargate-stage1 stargate-stage2 stargate-stage3 stargate-stage4 stargate-stage5 stargate stargate-ruin
-  then open this file in a browser. Construction phases, the progress bar, the veil, the status lights
+  Stargate emulator: every look of the gate on one page, with the game's own sprites and sounds.
+  See ../README.md for how to serve it and the ?out= and ?sounds= development options.
+  Construction phases, the progress bar, the veil, the status lights
   (cyan, or red when short of power), the opening and closing animations, and the sounds are the
   game's; the transfer plays the game's passage and arrival animations and timings, with the same
   gate standing in for the partner. The finished gate is drawn in the game's layers:
@@ -10,7 +10,7 @@
   arc with its own lights, which the game draws over spidertrons.
 -->
 <meta charset="utf-8">
-<title>Stargate showcase</title>
+<title>Stargate emulator</title>
 <style>
   body { margin: 0; background: #101113; color: #ddd; font: 13px system-ui, sans-serif; }
   header { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; padding: 8px 14px; background: #1d1f22; border-bottom: 1px solid #333; }
@@ -47,7 +47,8 @@
     <button data-gate="active">Active</button>
     <button data-gate="closing">Shut down</button>
     <button id="transfer">🚶 Transfer</button>
-    <button id="train">🚂 Train</button>
+    <button id="train-in">🚂 Train leaves</button>
+    <button id="train-out">🚂 Train arrives</button>
   </fieldset>
   <fieldset><legend>Train station</legend>
     <button data-rails="off">Off</button>
@@ -71,6 +72,7 @@
 </header>
 <main><canvas id="view"></canvas></main>
 <div id="error"></div>
+<script src="../common/emulator.js"></script>
 <script>
 const TILE = 64;
 const COT = 1 / Math.tan(50 * Math.PI / 180); // projected height per tile of height (models render at 50°)
@@ -80,8 +82,7 @@ const VEIL_RADIUS = 4.6;
 const BUILD_SECONDS = 9;                       // the timeline compresses the game's minute
 const STAGES = ["stargate-site", "stargate-stage1", "stargate-stage2", "stargate-stage3", "stargate-stage4", "stargate-stage5"];
 const MODELS = [...STAGES, "stargate", "stargate-ruin"];
-// The mod's sounds (stargate/resources/audio), and the trip's length: 128 ticks in game.
-const AUDIO = "../../stargate/resources/audio/stargate-";
+// The trip's length: 128 ticks in game.
 const TRIP_SECONDS = 128 / 60;
 // The trip as in game (scripts/transfer.lua): the passage plays over 128 ticks while the traveller
 // waits in limbo, then the arrival (the passage reversed at double speed) over 64 ticks at the
@@ -89,7 +90,8 @@ const TRIP_SECONDS = 128 / 60;
 // runs 5 tiles out at a character's running speed (about 9 tiles a second).
 const ARRIVAL_SECONDS = 64 / 60;
 const ARRIVE_AT = 1.9, EXIT_DISTANCE = 5, RUN_SPEED = 9;
-const sound = (name) => { if ($("sound").checked) new Audio(`${AUDIO}${name}.ogg`).play().catch(() => {}); };
+const play = Emulator.soundPlayer("stargate/resources/audio", () => $("sound").checked);
+const sound = (name) => play(`stargate-${name}.ogg`);
 const PHASE_MODEL = { site: "stargate-site", stage1: "stargate-stage1", stage2: "stargate-stage2", stage3: "stargate-stage3", stage4: "stargate-stage4", stage5: "stargate-stage5", finished: "stargate", ruin: "stargate-ruin" };
 
 const $ = (id) => document.getElementById(id);
@@ -99,25 +101,25 @@ const state = { rails: "off", phase: "finished", gate: "closed", gateSince: 0, b
 const metas = {};
 const images = {};
 
-const loadScript = (src) => new Promise((resolve, reject) => {
-  const s = document.createElement("script");
-  s.src = src; s.onload = resolve; s.onerror = () => reject(new Error(`missing ${src}`));
-  document.head.append(s);
-});
-const loadImage = (src) => new Promise((resolve, reject) => {
-  const img = new Image();
-  img.onload = () => resolve(img); img.onerror = () => reject(new Error(`missing ${src}`));
-  img.src = src;
-});
-
-// ?out=blender reads the Blender renders (render.mjs --out=out/blender) instead of out/.
-const OUT = new URLSearchParams(location.search).get("out") ? `out/${new URLSearchParams(location.search).get("out")}` : "out";
+// Each model's export prefix and layers (tools/sprites/models/*.js `export`), and the frame counts the
+// prototypes give the animated layers (stargate/prototypes/entities.lua); the other layers are single frames.
+const GAME_SHEETS = {
+  "stargate-site": ["construction-site/construction-site", ["main", "frozen", "shadow"]],
+  ...Object.fromEntries([1, 2, 3, 4, 5].map((n) => [`stargate-stage${n}`, [`assembling/assembling-${n}`, ["main", "frozen", "shadow"]]])),
+  "stargate-ruin": ["remnants/remnants", ["main", "shadow"]],
+  stargate: ["stargate/stargate", ["main", "glow-lights", "main-single", "main-double", "top", "glow-lights-single",
+    "glow-lights-double", "glow-lights-high", "glow-locks", "glow-locks-single", "glow-locks-double", "glow-locks-high",
+    "chevrons-left", "chevrons-right", "frozen-ramp-single", "frozen-ramp-double", "frost", "top-frozen", "shadow",
+    "cover-veil-back", "glow-veil-back", "cover-veil-front", "glow-veil-front", "opening", "glow-splash", "glow-passage"]]
+};
+const GAME_FRAMES = { "glow-veil-back": 48, "glow-veil-front": 48, opening: 15, "glow-passage": 32, "glow-splash": 16 };
 
 async function load() {
   for (const name of MODELS) {
-    await loadScript(`${OUT}/${name}.meta.js?${Date.now()}`);
-    metas[name] = window.SPRITE_META;
-    for (const layer of Object.keys(metas[name].sheets)) images[`${name}-${layer}`] = await loadImage(`${OUT}/${name}-${layer}.png?${Date.now()}`);
+    const [prefix, layers] = GAME_SHEETS[name];
+    const model = await Emulator.loadModel({ model: name, prefix: `stargate/graphics/entity/${prefix}`, layers, frames: GAME_FRAMES });
+    metas[name] = model.meta;
+    for (const [layer, image] of Object.entries(model.images)) images[`${name}-${layer}`] = image;
   }
   // Cache the fixed tints once: lamp sheets are neutral alpha masks in game and here.
   for (const layer of ["glow-lights", "glow-lights-single", "glow-lights-double", "glow-lights-high", "top", "top-frozen"]) {
@@ -135,8 +137,7 @@ async function load() {
       images[`stargate-${layer}${tint}`] = image;
     }
   }
-  const bg = metas.stargate.background;
-  images.grass = await loadImage(`${OUT}/${bg.texture}`);
+  await Emulator.groundReady;
 }
 
 // --- drawing helpers; the building's centre is the canvas centre, (x, y) in tiles on the ground, h tiles up.
@@ -159,17 +160,7 @@ function sheet(name, layer, frame = 0, opts = {}) {
 }
 
 function ground() {
-  if ($("grass").checked) {
-    const size = 256 * Z, count = 16;
-    let seed = 7;
-    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    const ox = ((px(-1) % size) + size) % size - size, oy = ((py(-1) % size) + size) % size - size;
-    for (let y = oy; y < H; y += size) for (let x = ox; x < W; x += size)
-      ctx.drawImage(images.grass, Math.floor(rnd() * count) * 256, 320, 256, 256, x, y, size + 1, size + 1);
-  } else {
-    ctx.fillStyle = "#2b2c2e";
-    ctx.fillRect(0, 0, W, H);
-  }
+  Emulator.drawGround(ctx, W, H, px(-1), py(-1), Z, $("grass").checked);
 }
 
 // The veil, as the game draws it: a back part under every entity and a front part over them all
@@ -345,12 +336,14 @@ function frame(dt) {
 // once it is wholly behind the veil, with a splash (glow-splash, 32 frames at 2 ticks) and the
 // stargate-car-in sound at its lane; then at the partner (this gate standing in for it) each appears
 // behind the veil on the arrival lane with a splash and stargate-car-out and drives out south.
+// `state.train.only` shows one side alone: "in" (leaving through this gate) or "out" (arriving).
 const TRAIN = { cars: 4, spacing: 7, length: 5.2, speed: 18, height: 1.6 };
 function trainLanes() {
   return state.rails === "single" ? { depart: 0, arrive: 0 } : { depart: 2, arrive: -2 };
 }
 function trainCars(now) {
   const tr = state.train, lanes = trainLanes();
+  const leaves = tr.only !== "out", arrives = tr.only !== "in";
   const t = now - tr.at, cars = [], splashes = [];
   const open = state.gate === "active";
   // Departure: the front starts 4 tiles beyond the gate's edge (y 7) and, while the gate is closed,
@@ -366,27 +359,28 @@ function trainCars(now) {
     // the carriage's centre passes the ring (drawn behind it from then on), the arriving one when
     // its rear does and it is sent.
     const lead = TRAIN.speed * 16 / 60;
-    if ((front + rear) / 2 <= RING_Z + TRAIN.speed * 11 / 60 && tr.flash[i] === undefined) { tr.flash[i] = now; sound("car-in"); }
-    if (rear <= RING_Z + lead && tr.come[i] === undefined) { tr.come[i] = now; sound("car-out"); }
-    if (tr.flash[i] !== undefined && now - tr.flash[i] < 1.1) splashes.push({ x: lanes.depart, since: now - tr.flash[i] });
-    if (tr.come[i] !== undefined && now - tr.come[i] < 1.1) splashes.push({ x: lanes.arrive, since: now - tr.come[i] });
+    if ((front + rear) / 2 <= RING_Z + TRAIN.speed * 11 / 60 && tr.flash[i] === undefined) { tr.flash[i] = now; if (leaves) sound("car-in"); }
+    if (rear <= RING_Z + lead && tr.come[i] === undefined) { tr.come[i] = now; if (arrives) sound("car-out"); }
+    if (leaves && tr.flash[i] !== undefined && now - tr.flash[i] < 1.1) splashes.push({ x: lanes.depart, since: now - tr.flash[i] });
+    if (arrives && tr.come[i] !== undefined && now - tr.come[i] < 1.1) splashes.push({ x: lanes.arrive, since: now - tr.come[i] });
     if (rear <= RING_Z) {
       departed++;
       tr.gone[i] ??= now;
-    } else cars.push({ x: lanes.depart, front, rear, loco: i === 0 });
+    } else if (leaves) cars.push({ x: lanes.depart, front, rear, loco: i === 0 });
   }
   // Arrival: carriage i appears when the departure side sent it, behind the veil (front at the
   // hidden rails' end, 5 tiles north of the centre) and drives south.
   for (let i = 0; i < TRAIN.cars; i++) {
     const sent = tr.gone[i];
-    if (sent === undefined) continue;
+    if (sent === undefined || !arrives) continue;
     // Coupled behind the carriage before it: it appears where that one was one spacing ago.
     const lead = now - tr.gone[0];
     const front = -5 + lead * TRAIN.speed - i * TRAIN.spacing;
     if (front < 16) cars.push({ x: lanes.arrive, front: front + TRAIN.length, rear: front, loco: i === 0, out: true });
   }
-  if (departed === TRAIN.cars && tr.gone[TRAIN.cars - 1] !== undefined && now - tr.gone[TRAIN.cars - 1] > 2.5) state.train = null;
+  if (departed === TRAIN.cars && tr.gone[TRAIN.cars - 1] !== undefined && now - tr.gone[TRAIN.cars - 1] > (arrives ? 2.5 : 1.1)) state.train = null;
   const label = !open && departed === 0 ? "Train waits at the station until the gate opens"
+    : !leaves ? "Train arriving from the paired gate"
     : departed < TRAIN.cars ? `Train passing: ${departed} of ${TRAIN.cars} carriages through` : "Train arriving at the paired gate (shown here)";
   return { cars, splashes, label };
 }
@@ -446,7 +440,7 @@ function refreshButtons() {
     b.classList.toggle("on", finished && b.dataset.gate === state.gate);
   }
   $("transfer").disabled = !finished || state.gate === "frozen";
-  $("train").disabled = !finished || state.gate === "frozen" || state.rails === "off";
+  for (const id of ["train-in", "train-out"]) $(id).disabled = !finished || state.gate === "frozen" || state.rails === "off";
   for (const b of document.querySelectorAll("[data-rails]")) {
     b.disabled = !finished;
     b.classList.toggle("on", b.dataset.rails === state.rails);
@@ -477,7 +471,7 @@ document.querySelectorAll("[data-gate]").forEach((b) => b.onclick = () => setGat
 document.querySelectorAll("[data-rails]").forEach((b) => b.onclick = () => { state.rails = b.dataset.rails; refreshButtons(); });
 $("build").onclick = () => { state.building = state.time; state.transfer = null; refreshButtons(); };
 $("transfer").onclick = () => { state.transfer = { at: state.time }; };
-$("train").onclick = () => { state.train = { at: state.time, gone: [], flash: [], come: [] }; };
+for (const only of ["in", "out"]) $(`train-${only}`).onclick = () => { state.train = { at: state.time, gone: [], flash: [], come: [], only }; };
 $("pause").onclick = () => { state.paused = !state.paused; $("pause").textContent = state.paused ? "▶" : "⏸"; };
 
 load().then(() => {
@@ -496,5 +490,7 @@ load().then(() => {
   } else requestAnimationFrame(tick);
   window.previewReady = true;
 })
-  .catch((e) => { $("error").textContent = `${e.message}\n\nRender first, from tools/sprites/:\n  node render.mjs stargate-site stargate-stage1 stargate-stage2 stargate-stage3 stargate-stage4 stargate-stage5 stargate stargate-ruin`; });
+  .catch((e) => { $("error").textContent = Emulator.params.get("out")
+    ? `${e.message}\n\nRender first, from tools/sprites/:\n  node render.mjs stargate-site stargate-stage1 stargate-stage2 stargate-stage3 stargate-stage4 stargate-stage5 stargate stargate-ruin --out=out/${Emulator.params.get("out")}`
+    : `${e.message}\n\nServe the repository root over HTTP, from the repository:\n  python3 -m http.server 8791 --bind 127.0.0.1\nthen open http://127.0.0.1:8791/tools/html-emulator/`; });
 </script>

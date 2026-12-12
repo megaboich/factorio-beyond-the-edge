@@ -1,0 +1,582 @@
+<!doctype html>
+<!--
+  Warp Drive emulator: the drive's states and warp field effects on one page, with the game's own
+  sprites and sounds. See ../README.md for how to serve it and the ?out= and ?sounds= development
+  options. The hull, lamps, state overlays (scripts/visuals.lua), shockwaves (scripts/shockwaves.lua),
+  anomalies (scripts/anomalies.lua), streaks and sound schedule (scripts/warp.lua), and arc timing
+  (scripts/arcs.lua) follow the game. The arc and lightning bolts are vanilla engine graphics, drawn
+  here as stand-in jagged lines; the lightning cloud is the mod's nebula sheet.
+-->
+<meta charset="utf-8">
+<title>Warp Drive emulator</title>
+<style>
+  body { margin: 0; background: #101113; color: #ddd; font: 13px system-ui, sans-serif; }
+  header { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; padding: 8px 14px; background: #1d1f22; border-bottom: 1px solid #333; }
+  h1 { font-size: 15px; margin: 0 8px 0 0; }
+  fieldset { display: flex; gap: 4px; align-items: center; border: 1px solid #3a3d42; border-radius: 4px; padding: 3px 8px; margin: 0; }
+  legend { color: #8a8f96; font-size: 11px; padding: 0 3px; }
+  button { background: #2c2f33; color: #ddd; border: 1px solid #44484e; border-radius: 3px; padding: 3px 9px; cursor: pointer; }
+  button:hover { background: #393d42; }
+  button.on { background: #2a5e7a; border-color: #3d8ab3; color: #fff; }
+  button:disabled { opacity: 0.4; cursor: default; }
+  label { display: inline-flex; gap: 4px; align-items: center; white-space: nowrap; }
+  #status { color: #8fd8f5; min-width: 260px; }
+  main { display: flex; justify-content: center; padding: 12px; }
+  canvas { background: #000; max-width: 100%; }
+  #error { color: #f88; padding: 20px; white-space: pre-wrap; }
+</style>
+<header>
+  <h1>Warp Drive</h1>
+  <fieldset><legend>Drive</legend>
+    <button data-state="idle">Idle</button>
+    <button data-state="detecting">Tachyon detection</button>
+    <button id="charge">⚡ Charge and engage</button>
+    <button data-state="warp">Warp</button>
+    <button id="abort">Interrupt charge</button>
+    <button id="disengage">Disengage</button>
+  </fieldset>
+  <fieldset><legend>Levels</legend>
+    <label>Detector power <input type="range" id="detector" min="0" max="1" step="0.05" value="0.6"></label>
+    <label>Warp level <select id="level"><option>1</option><option>2</option><option>3</option><option selected>4</option></select></label>
+  </fieldset>
+  <fieldset><legend>View</legend>
+    <label><input type="checkbox" id="field" checked> Warp field</label>
+    <label><input type="checkbox" id="shadow" checked> Shadow</label>
+    <label><input type="checkbox" id="sound"> Sound</label>
+  </fieldset>
+  <fieldset><legend>Playback</legend>
+    <button id="pause">⏸</button>
+    <label>Speed <input type="range" id="speed" min="0.1" max="2" step="0.1" value="1"></label>
+    <label>Zoom <input type="range" id="zoom" min="0.25" max="2" step="0.05" value="0.75"></label>
+  </fieldset>
+  <span id="status"></span>
+</header>
+<main><canvas id="view"></canvas></main>
+<div id="error"></div>
+<script src="../common/emulator.js"></script>
+<script>
+const TILE = 64;
+// A platform around the drive, in tiles from its centre; space beyond it.
+const PLATFORM = { left: -10, right: 10, top: -8, bottom: 8 };
+// scripts/visuals.lua: frames per tick of the 16-frame overlays, and the charge tints.
+const LOOP_SPEED = 0.25;
+const TINTS = { detecting: [0.35, 1, 0.5], charging: [1, 0.4, 0.95] };
+// scripts/warp.lua: sound timing in ticks, charge steps, streak life and speed (tiles per tick).
+const CHARGE_SOUND_COUNT = 20, CHARGE_SOUND_TICKS = 30;
+const ACTIVATION_SOUND_TICKS = 300, BACKGROUND_TICKS = 360;
+const FAILED_COOLDOWN_TICKS = 300, COOLDOWN_TICKS = 600;
+const STREAK_LIFE = 120, STREAK_SPEED = 0.555, STREAK_TILES = 512, WARP_LEVEL_SECONDS = 2;
+const LIGHTNING_RADIUS = 10, LIGHTNING_CHANCE = 0.1, LIGHTNING_BOLT = 25;
+// The charge takes 10 s here: 20 buzz steps of 0.5 s, as at full power in game.
+const CHARGE_SECONDS = 10;
+// scripts/shockwaves.lua: rings sent after warp entry, growing from the building's edge.
+const WAVES = [{ delay: 46, color: [0.35, 0.75, 1] }, { delay: 56, color: [0.6, 0.45, 1] }];
+const RING = 7, RING_START = 4, RING_SPEED = 2.4, RING_FADE = 0.6, RING_REACH = 32;
+// scripts/anomalies.lua.
+const ANOMALY = { tiles: 36 * 36, lifeMin: 1800, lifeMax: 3600, fade: 0.3, fieldFade: 120, south: 0.555 / 20,
+  drift: 0.005, scaleMin: 6, scaleMax: 11, spin: 1 / 25000, saturation: 0.45, brightness: 0.55 };
+// scripts/arcs.lua: spike tips and column targets in screen tiles from the drive's centre.
+const COT = 0.8391, ROUND_DEPTH = 0.78;
+const ARC_ROUTES = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([sx, sz]) => ({
+  spike: [sx * 2.45, sz * 2.45 - 2.39 * COT],
+  targets: [2.14, 2.83, 3.52].map((h) => sz > 0
+    ? [sx * 1.22 / Math.SQRT2, sz * 1.22 / Math.SQRT2 * ROUND_DEPTH - h * COT]
+    : [sx * 1.22, -h * COT])
+}));
+// prototypes/entities.lua: streak colours and sizes.
+const STREAK_COLORS = [[0.3, 0.75, 1], [0.45, 0.85, 1], [0.6, 0.95, 1], [0.25, 0.6, 1], [0.55, 0.65, 1]];
+const STREAK_SIZES = [{ scale: 0.4, light: 0.85 }, { scale: 0.6, light: 1 }, { scale: 0.85, light: 1 }];
+
+const $ = (id) => document.getElementById(id);
+const canvas = $("view");
+const ctx = canvas.getContext("2d");
+const play = Emulator.soundPlayer("warp-drive/resources/audio", () => $("sound").checked);
+const state = { drive: "idle", since: 0, paused: false, time: 0, cooldownUntil: 0, level: 1,
+  charge: null, warp: null, rings: [], arcs: [], strikes: [], streaks: [], anomalies: [], fieldSince: null, fieldUntil: null };
+const metas = {};
+const images = {};
+const tinted = {};
+
+// Each model's layers and the frame counts prototypes/entities.lua gives them.
+const MODELS = {
+  "warp-drive": ["warp-drive/graphics/entity/warp-drive/warp-drive",
+    ["shadow", "main", "interior", "glow-standby", "glow-charge", "glow-warp", "lamps"],
+    { interior: 16, "glow-standby": 16, "glow-charge": 16, "glow-warp": 16, lamps: 8 }],
+  "warp-field": ["warp-drive/graphics/entity/warp-field/warp-field",
+    ["shockwave", "nebula", "anomaly", "streak"], { nebula: 8, anomaly: 6, streak: 32 }]
+};
+
+async function load() {
+  for (const [model, [prefix, layers, frames]] of Object.entries(MODELS)) {
+    const loaded = await Emulator.loadModel({ model, prefix, layers, frames, fallback: true });
+    metas[model] = loaded.meta;
+    for (const [layer, image] of Object.entries(loaded.images)) images[`${model}-${layer}`] = image;
+  }
+  await Emulator.platformReady;
+}
+
+// A colour-multiplied copy of an additive sheet, cached by key.
+function tint(name, color) {
+  const key = `${name}|${color.map((c) => c.toFixed(2)).join(",")}`;
+  if (tinted[key]) return tinted[key];
+  const source = images[name];
+  const image = document.createElement("canvas");
+  image.width = source.width; image.height = source.height;
+  const c = image.getContext("2d");
+  c.drawImage(source, 0, 0);
+  c.globalCompositeOperation = "multiply";
+  c.fillStyle = `rgb(${color.map((v) => Math.round(v * 255)).join(",")})`;
+  c.fillRect(0, 0, image.width, image.height);
+  c.globalCompositeOperation = "destination-in";
+  c.drawImage(source, 0, 0);
+  return (tinted[key] = image);
+}
+
+// --- drawing helpers; the drive's centre is the canvas centre, (x, y) in screen tiles.
+let W, H, Z;
+const px = (x) => W / 2 + x * TILE * Z;
+const py = (y) => H / 2 + y * TILE * Z;
+
+// Sheets are scale 0.5 (64 px a tile); `scale` multiplies that, as LuaRendering's x_scale does.
+function sheet(model, layer, frame = 0, opts = {}) {
+  const meta = metas[model].sheets[layer];
+  const img = opts.image ?? images[`${model}-${layer}`];
+  if (!meta || !img) return;
+  const f = ((Math.floor(frame) % meta.frame_count) + meta.frame_count) % meta.frame_count;
+  const sx = (f % meta.line_length) * meta.width, sy = Math.floor(f / meta.line_length) * meta.height;
+  const sxScale = opts.sx ?? opts.scale ?? 1, syScale = opts.sy ?? opts.scale ?? 1;
+  const w = meta.width * Z * sxScale, h = meta.height * Z * syScale;
+  ctx.save();
+  if (opts.blend) ctx.globalCompositeOperation = opts.blend;
+  if (opts.alpha !== undefined) ctx.globalAlpha = Math.max(0, Math.min(1, opts.alpha));
+  ctx.translate(px((opts.x ?? 0) + meta.shift[0] * sxScale), py((opts.y ?? 0) + meta.shift[1] * syScale));
+  if (opts.turn) ctx.rotate(opts.turn * Math.PI * 2);
+  ctx.drawImage(img, sx, sy, meta.width, meta.height, -w / 2, -h / 2, w, h);
+  ctx.restore();
+}
+
+const smoothstep = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+const between = (a, b) => a + Math.random() * (b - a);
+
+// A fixed starfield behind the platform.
+const stars = Array.from({ length: 500 }, () => [Math.random(), Math.random(), Math.random()]);
+function space() {
+  ctx.fillStyle = "#020306";
+  ctx.fillRect(0, 0, W, H);
+  for (const [x, y, b] of stars) {
+    ctx.fillStyle = `rgba(200,215,255,${0.15 + b * 0.6})`;
+    ctx.fillRect(x * W, y * H, b > 0.9 ? 2 : 1, b > 0.9 ? 2 : 1);
+  }
+}
+
+function platform() {
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(px(PLATFORM.left), py(PLATFORM.top), (PLATFORM.right - PLATFORM.left) * TILE * Z, (PLATFORM.bottom - PLATFORM.top) * TILE * Z);
+  ctx.clip();
+  Emulator.drawGround(ctx, W, H, px(PLATFORM.left), py(PLATFORM.top), Z, "platform");
+  ctx.restore();
+}
+
+// --- the drive's state machine (scripts/warp.lua), in ticks.
+const tick = () => state.time * 60;
+
+function setDrive(drive) {
+  const now = tick();
+  const was = state.drive;
+  if (was === "warp" && drive !== "warp") {
+    play("warp-deactivation.ogg");
+    state.cooldownUntil = now + COOLDOWN_TICKS;
+    state.warp = null; state.fieldUntil = now; state.fieldSince = null;
+  }
+  if (drive === "warp" && was !== "warp") enterWarp(now);
+  state.charge = drive === "charging" ? { started: now, step: null, next: now } : null;
+  state.drive = drive; state.since = now;
+  refreshButtons();
+}
+
+function enterWarp(now) {
+  play("warp-activation.ogg");
+  state.warp = { entered: now, background: 1, next: now + ACTIVATION_SOUND_TICKS, sent: 0, levelAt: now };
+  state.level = 1;
+  state.fieldSince = now; state.fieldUntil = null;
+  // Arcs.burst: all four spikes at once, for MAX_TICKS + 10.
+  for (const route of ARC_ROUTES) addArc(route, null, 24);
+}
+
+function interrupt() {
+  // The failed activation plays the charge step reached; before the first step it stays silent.
+  const step = state.charge?.step;
+  if (step) {
+    play(`warp-failed-activation-${String(step).padStart(2, "0")}.ogg`);
+    state.cooldownUntil = tick() + FAILED_COOLDOWN_TICKS;
+  }
+  setDrive("idle");
+}
+
+function chargeFill(now) {
+  return state.charge ? Math.min(1, (now - state.charge.started) / (CHARGE_SECONDS * 60)) : 0;
+}
+
+let lastUpdate = 0;
+function update(now) {
+  // Sounds run on their own deadlines; effects on the drive's 10-tick update.
+  if (state.drive === "charging") {
+    const fill = chargeFill(now);
+    if (now >= state.charge.next) {
+      const step = Math.min(CHARGE_SOUND_COUNT, Math.floor(fill * CHARGE_SOUND_COUNT + 1e-6) + 1);
+      play(`warp-buzz-${String(step).padStart(2, "0")}.ogg`);
+      state.charge.step = step;
+      state.charge.next += CHARGE_SOUND_TICKS;
+    }
+    if (fill >= 1) setDrive("warp");
+  }
+  if (state.warp) {
+    const w = state.warp;
+    if (now >= w.next) {
+      play(`warp-background-0${w.background}.ogg`);
+      w.background = w.background === 1 ? 2 : 1;
+      w.next += BACKGROUND_TICKS;
+    }
+    while (WAVES[w.sent] && now - w.entered >= WAVES[w.sent].delay) {
+      const life = Math.ceil((RING_REACH - RING_START) / RING_SPEED);
+      state.rings.push({ born: w.entered + WAVES[w.sent].delay, life, color: WAVES[w.sent].color });
+      w.sent++;
+    }
+    const target = +$("level").value;
+    if (state.level < target && now - w.levelAt >= WARP_LEVEL_SECONDS * 60) { state.level++; w.levelAt = now; }
+    if (state.level > target) state.level = target;
+  }
+  hum(now);
+  while (lastUpdate + 10 <= now) {
+    lastUpdate += 10;
+    tenTicks(lastUpdate);
+  }
+}
+
+// bte-warp-drive-field-hum's working sound: a loop at 0.9 while warp holds, fading in over 120
+// ticks and out over 30.
+let humAudio = null;
+function hum(now) {
+  const on = state.drive === "warp" && $("sound").checked;
+  if (on && !humAudio) {
+    humAudio = play("warp-field-hum.ogg", 0);
+    if (humAudio) humAudio.loop = true;
+  }
+  if (!humAudio) return;
+  const target = on ? 0.9 * Math.min(1, (now - state.warp.entered) / 120) : 0;
+  humAudio.volume = on ? target : Math.max(0, humAudio.volume - 0.9 / 30);
+  if (!on && humAudio.volume <= 0) { humAudio.pause(); humAudio = null; }
+}
+
+function tenTicks(now) {
+  if (state.drive === "charging") chargeArcs(now, chargeFill(now));
+  if (state.drive === "warp") {
+    if (Math.random() < 0.6) addArc(null, null, 6 + Math.floor(Math.random() * 9));
+    if (Math.random() < LIGHTNING_CHANCE) {
+      const angle = Math.random() * Math.PI * 2, distance = LIGHTNING_RADIUS * Math.sqrt(Math.random());
+      state.strikes.push({ born: now, x: distance * Math.cos(angle), y: distance * Math.sin(angle), seed: Math.random() * 1e6 });
+    }
+    spawnStreaks();
+  }
+  anomalyUpkeep(now);
+}
+
+// --- arcs (scripts/arcs.lua): a spike that has struck rests until its arc ends.
+let lastSpike = null, nextChargeArc = null;
+const spikeReady = [0, 0, 0, 0];
+function addArc(route, target, ticks, flash = 0) {
+  const now = tick();
+  if (!route) {
+    const free = ARC_ROUTES.map((_, i) => i).filter((i) => spikeReady[i] <= now && i !== lastSpike);
+    const others = ARC_ROUTES.map((_, i) => i).filter((i) => i !== lastSpike).sort((a, b) => spikeReady[a] - spikeReady[b]);
+    const index = free.length ? free[Math.floor(Math.random() * free.length)] : others[0];
+    lastSpike = index; spikeReady[index] = now + ticks;
+    route = ARC_ROUTES[index];
+  }
+  target ??= route.targets[Math.floor(Math.random() * route.targets.length)];
+  state.arcs.push({ born: now, ticks, from: route.spike, to: target, flash, seed: Math.random() * 1e6 });
+}
+
+function chargeArcs(now, fill) {
+  nextChargeArc ??= now;
+  let strikes = 0;
+  while (nextChargeArc < now + 10 && strikes < 3) {
+    // The game's zap is the vanilla accumulator sound; only its light is shown here.
+    addArc(null, null, 10, 0.15 + 0.25 * fill);
+    strikes++;
+    const mean = 4.5 + (90 - 4.5) * (1 - fill) ** 2;
+    const gap = mean + (2 * Math.random() - 1) * Math.min(mean * 0.45, mean - 3);
+    nextChargeArc = Math.max(nextChargeArc, now) + Math.floor(gap + Math.random());
+  }
+}
+
+function rng(seed) {
+  let s = Math.floor(seed) % 2147483647 || 1;
+  return () => (s = (s * 16807) % 2147483647) / 2147483647;
+}
+
+// A jagged bolt from a to b (screen tiles), redrawn with a new shape every two ticks.
+function bolt(a, b, seed, width, alpha, color = "150,210,255", jitter = 0.18) {
+  const r = rng(seed);
+  const segments = Math.max(4, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.25));
+  const nx = -(b[1] - a[1]), ny = b[0] - a[0], len = Math.hypot(nx, ny) || 1;
+  const points = [a];
+  for (let i = 1; i < segments; i++) {
+    const t = i / segments, o = (r() - 0.5) * 2 * jitter * Math.sin(Math.PI * t) * Math.min(3, len);
+    points.push([a[0] + (b[0] - a[0]) * t + nx / len * o, a[1] + (b[1] - a[1]) * t + ny / len * o]);
+  }
+  points.push(b);
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  ctx.lineJoin = "round";
+  for (const [w, a2, c] of [[width * 4, alpha * 0.25, color], [width * 1.6, alpha * 0.7, color], [width * 0.6, alpha, "255,255,255"]]) {
+    ctx.strokeStyle = `rgba(${c},${a2})`;
+    ctx.lineWidth = w * TILE * Z;
+    ctx.beginPath();
+    points.forEach(([x, y], i) => (i ? ctx.lineTo(px(x), py(y)) : ctx.moveTo(px(x), py(y))));
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function glowAt(x, y, radius, alpha, color = "82,190,255") {
+  if (alpha <= 0) return;
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  const g = ctx.createRadialGradient(px(x), py(y), 0, px(x), py(y), radius * TILE * Z);
+  g.addColorStop(0, `rgba(${color},${alpha})`);
+  g.addColorStop(1, `rgba(${color},0)`);
+  ctx.fillStyle = g;
+  ctx.fillRect(px(x - radius), py(y - radius), radius * 2 * TILE * Z, radius * 2 * TILE * Z);
+  ctx.restore();
+}
+
+function drawArcs(now) {
+  state.arcs = state.arcs.filter((arc) => now - arc.born < arc.ticks);
+  for (const arc of state.arcs) {
+    if (arc.flash) glowAt((arc.from[0] + arc.to[0]) / 2, (arc.from[1] + arc.to[1]) / 2, (2 + 1.5 * (arc.flash - 0.15) / 0.25), arc.flash * 1.6);
+    bolt(arc.from, arc.to, arc.seed + Math.floor(now / 2), 0.05, 0.9);
+  }
+}
+
+// --- warp field effects, in screen tiles around the drive.
+function viewBounds(margin = 0) {
+  const hw = W / 2 / (TILE * Z), hh = H / 2 / (TILE * Z);
+  return { left: -hw - margin, right: hw + margin, top: -hh - margin, bottom: hh + margin };
+}
+
+// Streak particles, at the game's density of one per 512 tiles over the visible field.
+function spawnStreaks() {
+  const b = viewBounds(4);
+  const width = b.right - b.left, height = b.bottom - b.top;
+  const speed = STREAK_SPEED * state.level, travel = STREAK_LIFE * speed;
+  const count = width * height / STREAK_TILES;
+  let spawns = count * 10 / STREAK_LIFE * (height + travel) / height;
+  const now = tick();
+  while (spawns > 0) {
+    if (spawns < 1 && Math.random() >= spawns) break;
+    spawns--;
+    state.streaks.push({ born: now, x: b.left + Math.random() * width, y: b.top - travel + Math.random() * (height + travel),
+      speed, shape: Math.floor(Math.random() * 4), color: STREAK_COLORS[Math.floor(Math.random() * 5)],
+      size: STREAK_SIZES[Math.floor(Math.random() * 3)] });
+  }
+}
+
+function drawStreaks(now) {
+  state.streaks = state.streaks.filter((s) => now - s.born < STREAK_LIFE);
+  for (const s of state.streaks) {
+    const age = now - s.born;
+    // One row of 8 frames played once over the life (8 / 124 frames a tick), fading out over 20 ticks.
+    const frame = s.shape * 8 + Math.min(7, Math.floor(age * 8 / (STREAK_LIFE + 4)));
+    const alpha = Math.min(1, (STREAK_LIFE - age) / 20);
+    const color = s.color.map((c) => c * s.size.light);
+    sheet("warp-field", "streak", frame, { image: tint("warp-field-streak", color), blend: "lighter",
+      scale: s.size.scale / 0.5, x: s.x, y: s.y + age * s.speed, alpha });
+  }
+}
+
+function drawRings(now) {
+  state.rings = state.rings.filter((r) => now - r.born < r.life);
+  for (const ring of state.rings) {
+    const age = now - ring.born;
+    if (age < 0) continue;
+    const progress = age / ring.life;
+    const alpha = Math.min(1, (1 - progress) / RING_FADE);
+    const radius = RING_START + (RING_REACH - RING_START) * progress;
+    sheet("warp-field", "shockwave", 0, { image: tint("warp-field-shockwave", ring.color), blend: "lighter",
+      scale: radius / RING, alpha });
+  }
+}
+
+// Lightning: the cloud (nebula at scale 2, dim neutral tint) 25 tiles north of the landing point,
+// eight frames over the strike, and a stand-in bolt down to the landing point.
+function drawLightning(now) {
+  state.strikes = state.strikes.filter((s) => now - s.born < 37);
+  for (const s of state.strikes) {
+    const age = now - s.born;
+    const top = [s.x, s.y - LIGHTNING_BOLT];
+    sheet("warp-field", "nebula", Math.floor(age * 13 / 60), { image: tint("warp-field-nebula", [0.22, 0.3, 0.38]),
+      blend: "lighter", scale: 4, x: top[0], y: top[1] });
+    if (age < 14 && Math.floor(age / 2) % 3 !== 2) {
+      bolt(top, [s.x, s.y], s.seed, 0.09, 1 - age / 14, "170,200,255", 0.12);
+      const r = rng(s.seed + 7);
+      for (let i = 0; i < 2; i++) {
+        const t = 0.3 + r() * 0.5, from = [s.x + (r() - 0.5) * 2, top[1] + LIGHTNING_BOLT * t];
+        bolt(from, [from[0] + (r() - 0.5) * 6, from[1] + 2 + r() * 4], s.seed + i, 0.05, 0.7 * (1 - age / 14), "170,200,255", 0.15);
+      }
+      glowAt(s.x, s.y, 3, 0.35 * (1 - age / 14), "160,190,255");
+    }
+  }
+}
+
+// Anomalies: pastel clouds drifting south at 1/20 of the streak speed, one per 36 x 36 tiles of field.
+function pastel(hue) {
+  const h = (((hue % 1) + 1) % 1) * 6, i = Math.floor(h), f = h - i, S = ANOMALY.saturation;
+  const p = 1 - S, q = 1 - S * f, t = 1 - S * (1 - f);
+  return [[1, t, p], [q, 1, p], [p, 1, t], [p, q, 1], [t, p, 1], [1, p, q]][i];
+}
+
+function anomalyBounds() {
+  // The clouds span up to 60 tiles, so the field reaches well beyond the view.
+  return viewBounds(40);
+}
+
+function anomalyUpkeep(now) {
+  const active = state.drive === "warp";
+  if (!active && !state.anomalies.length) return;
+  state.anomalies = state.anomalies.filter((a) => now - a.born < a.life);
+  if (!active) return;
+  const b = anomalyBounds();
+  const first = !state.anomalies.length;
+  const target = Math.floor((b.right - b.left) * (b.bottom - b.top) / ANOMALY.tiles);
+  while (state.anomalies.length < target) {
+    const life = between(ANOMALY.lifeMin, ANOMALY.lifeMax), angle = Math.random() * Math.PI * 2;
+    const speed = ANOMALY.drift * Math.sqrt(Math.random());
+    state.anomalies.push({ born: now - (first ? Math.random() * life : 0), life, x: between(b.left, b.right), y: between(b.top, b.bottom),
+      vx: speed * Math.cos(angle), vy: ANOMALY.south + speed * Math.sin(angle), last: now,
+      shape: Math.floor(Math.random() * 6), scaleFrom: between(ANOMALY.scaleMin, ANOMALY.scaleMax), scaleTo: between(ANOMALY.scaleMin, ANOMALY.scaleMax),
+      hue: Math.random(), hueShift: between(-0.25, 0.25), stretch: between(0.75, 1.3), turn: Math.random(), spin: between(-ANOMALY.spin, ANOMALY.spin) });
+  }
+}
+
+function drawAnomalies(now) {
+  if (!state.anomalies.length) return;
+  const field = state.fieldSince !== null ? smoothstep((now - state.fieldSince) / ANOMALY.fieldFade)
+    : 1 - smoothstep((now - (state.fieldUntil ?? now)) / ANOMALY.fieldFade);
+  if (field <= 0) { state.anomalies = []; return; }
+  const b = anomalyBounds();
+  for (const a of state.anomalies) {
+    const dt = now - a.last;
+    a.last = now;
+    a.x += a.vx * dt * state.level; a.y += a.vy * dt * state.level;
+    if (a.y > b.bottom) a.y = b.top + (a.y - b.top) % (b.bottom - b.top);
+    const age = now - a.born, progress = age / a.life;
+    const fade = smoothstep(progress / ANOMALY.fade) * smoothstep((1 - progress) / ANOMALY.fade)
+      * smoothstep((a.y - b.top) / 18) * smoothstep((b.bottom - a.y) / 18) * field * ANOMALY.brightness;
+    if (fade <= 0.003) continue;
+    const scale = a.scaleFrom + (a.scaleTo - a.scaleFrom) * smoothstep(progress);
+    // Hues are cached in 1/48 steps.
+    const hue = Math.round((a.hue + a.hueShift * progress) * 48) / 48;
+    sheet("warp-field", "anomaly", a.shape, { image: tint("warp-field-anomaly", pastel(hue)), blend: "lighter",
+      sx: scale * a.stretch, sy: scale / a.stretch, turn: (a.turn + a.spin * age) % 1, x: a.x, y: a.y, alpha: fade });
+  }
+}
+
+// --- the building: hull, then the state overlays and lamps on higher-object-under.
+function overlays(now) {
+  const look = state.drive === "warp" ? "warp" : state.drive === "charging" ? "charging"
+    : state.drive === "detecting" && +$("detector").value > 0.01 ? "detecting" : "standby";
+  const since = now - state.since;
+  if (look === "standby") {
+    sheet("warp-drive", "interior", 0);
+    sheet("warp-drive", "glow-standby", now * LOOP_SPEED / 2, { blend: "lighter" });
+    return;
+  }
+  if (look === "warp") {
+    // Warp starts on its first frame at entry; the interior plays at double speed.
+    const t = now - state.warp.entered;
+    sheet("warp-drive", "interior", t * LOOP_SPEED * 2);
+    sheet("warp-drive", "glow-warp", t * LOOP_SPEED, { blend: "lighter" });
+    return;
+  }
+  // Charging and detection: half to double speed and 0.7 to full brightness as the level rises.
+  // The frame position is integrated so a speed change does not jump.
+  const level = look === "charging" ? chargeFill(now) : +$("detector").value;
+  const speed = LOOP_SPEED * (0.5 + 1.5 * level), glow = 0.7 + 0.3 * level;
+  state.frame = (state.frame ?? 0) + speed * (now - (state.frameAt ?? now));
+  state.frameAt = now;
+  sheet("warp-drive", "interior", state.frame);
+  sheet("warp-drive", "glow-charge", state.frame, { image: tint("warp-drive-glow-charge", TINTS[look].map((c) => c * glow)),
+    blend: "lighter", alpha: 1 });
+}
+
+function frame() {
+  const now = tick();
+  update(now);
+  space();
+  if ($("field").checked) drawAnomalies(now);
+  platform();
+  if ($("shadow").checked) sheet("warp-drive", "shadow");
+  sheet("warp-drive", "main");
+  overlays(now);
+  // Status lamps: 8 frames over a 128-tick loop.
+  sheet("warp-drive", "lamps", now * 8 / 128, { blend: "lighter" });
+  drawArcs(now);
+  if ($("field").checked) {
+    drawStreaks(now);
+    drawRings(now);
+    drawLightning(now);
+  }
+  status(now);
+}
+
+function status(now) {
+  const cooldown = Math.max(0, state.cooldownUntil - now) / 60;
+  const text = {
+    idle: "Idle: standby glow, lamps blinking",
+    detecting: `Tachyon detection at ${Math.round(+$("detector").value * 100)}% detector power`,
+    charging: `Charging: ${Math.round(chargeFill(now) * 100)}% (buzz step ${state.charge?.step ?? "–"} of 20)`,
+    warp: `Warp-${state.level}${state.level < +$("level").value ? " (accelerating)" : ""}: streaks ${state.streaks.length}, anomalies ${state.anomalies.length}`
+  }[state.drive];
+  $("status").textContent = cooldown > 0 && state.drive !== "warp" ? `${text}. Cooldown ${cooldown.toFixed(1)} s` : text;
+}
+
+function refreshButtons() {
+  for (const b of document.querySelectorAll("[data-state]")) b.classList.toggle("on", b.dataset.state === state.drive);
+  $("charge").classList.toggle("on", state.drive === "charging");
+  $("abort").disabled = state.drive !== "charging";
+  $("disengage").disabled = state.drive !== "warp";
+}
+
+function resize() {
+  Z = +$("zoom").value;
+  W = Math.round(1100 * Math.max(1, Z)); H = Math.round(900 * Math.max(1, Z));
+  if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
+}
+
+let last = performance.now();
+function loop(ms) {
+  const dt = Math.min(0.1, (ms - last) / 1000);
+  last = ms;
+  if (!state.paused) state.time += dt * +$("speed").value;
+  resize();
+  frame();
+  requestAnimationFrame(loop);
+}
+
+document.querySelectorAll("[data-state]").forEach((b) => b.onclick = () => setDrive(b.dataset.state));
+$("charge").onclick = () => setDrive("charging");
+$("abort").onclick = interrupt;
+$("disengage").onclick = () => setDrive("idle");
+$("pause").onclick = () => { state.paused = !state.paused; $("pause").textContent = state.paused ? "▶" : "⏸"; };
+
+load().then(() => {
+  refreshButtons();
+  requestAnimationFrame(loop);
+  window.previewReady = true;
+})
+  .catch((e) => { $("error").textContent = Emulator.params.get("out")
+    ? `${e.message}\n\nRender first, from tools/sprites/:\n  node render.mjs warp-drive --out=out/${Emulator.params.get("out")}`
+    : `${e.message}\n\nServe the repository root over HTTP, from the repository:\n  python3 -m http.server 8792 --bind 127.0.0.1\nthen open http://127.0.0.1:8792/tools/html-emulator/`; });
+</script>

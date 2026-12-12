@@ -98,7 +98,7 @@ Characters walk freely across the concrete basin but cannot pass through the sid
 
 ## 3D model notes
 
-All Stargate sprites (`construction-site`, `assembling-1..5`, `stargate`, `remnants`, icons, and map markers) come from `tools/sprites/lib/stargate-parts.js` and `models/stargate*.js`. Commands are in [`docs/dev/generated-assets.md`](../../docs/dev/generated-assets.md). `tools/sprites/stargate-showcase.html` previews layers and audio.
+All Stargate sprites (`construction-site`, `assembling-1..5`, `stargate`, `remnants`, icons, and map markers) come from `tools/sprites/lib/stargate-parts.js` and `models/stargate*.js`. Commands are in [`docs/dev/generated-assets.md`](../../docs/dev/generated-assets.md). The Stargate emulator, [`tools/html-emulator/stargate/`](../../tools/html-emulator/stargate/index.html), previews layers and audio.
 
 - Vertical structures lean slightly inward (`lean()`) above `y = 0`, so side faces stay readable in orthographic projection.
 - Concrete basin tiles sample vanilla `refined-concrete.png` via `FACTORIO_DATA`.
@@ -178,4 +178,4 @@ Two rules keep the handoff to the open veil smooth:
 - The opening's surface runs at the loop's pace and ends one frame before the loop's first frame.
 - Entity animations run on the game tick, so each veil companion has one variation per frame, each starting the loop at a different frame. `show_veil` picks the variation for its first frame on the tick it places the companion and stops the opening there, so the two never draw together.
 
-`tools/sprites/stargate-showcase.html` (`?out=blender` for the Blender renders) plays the open veil, opening, and closing as the game does.
+The Stargate emulator (`tools/html-emulator/stargate/`, `?out=blender` for the Blender renders) plays the open veil, opening, and closing as the game does.
