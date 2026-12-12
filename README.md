@@ -58,7 +58,7 @@ Full mechanics, formulas, and circuit controls: [Warp Drive manual](warp-drive/R
 
 ## Beyond the Edge: Stargate
 
-✅ Latest version: [0.1.1](https://mods.factorio.com/mod/bte-stargate) (2026-12-10). Works with or without Space Age.
+✅ Latest version: [0.1.2](https://mods.factorio.com/mod/bte-stargate) (2026-12-12). Works with or without Space Age.
 
 Adds planetary gates for instant travel between planets. Gates carry:
 - Characters on foot.

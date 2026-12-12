@@ -1,8 +1,10 @@
 ---------------------------------------------------------------------------------------------------
 Version: 0.1.2
-Date: ????
+Date: 2026-12-12
   Bugfixes:
     - Fixed the game failing to load with Space Age but without Quality. The kit then takes Efficiency Module 3 instead of Quality Module 3, and Experimental Gates no longer requires Quality Module 3.
+  Locale:
+    - New mod description, in the words of the Mod Portal page.
 ---------------------------------------------------------------------------------------------------
 Version: 0.1.1
 Date: 2026-12-10
