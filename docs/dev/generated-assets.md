@@ -44,6 +44,22 @@ To check an SVG diagram as it renders, screenshot it with headless Chrome at its
 - **`gif.mjs` and `file://`:** headless Chrome 157 no longer honours `--allow-file-access-from-files`, so a preview opened over `file://` never sets `window.previewReady` and `gif.mjs` times out after 60 s. Observed on macOS while recording the Growth Facility GIFs; the same page over HTTP was ready at once. Pass `--server=<url>` to load the preview from a static server rooted at `tools/sprites/`. A preview copied out of another output folder (such as `out/blender-revised/`) also needs that folder's `refs/` images.
 - **Overlapping lights in glow layers:** `render.js` captures glow with normal alpha blending, not additive, so a later transparent light replaces an earlier one where they overlap. Observed in game as the Warp Drive's rear spike tips going dark while its warp shock ring's rim passed in front of them. Give the light that must stay visible a higher `material.userData.renderOrder` than the passing effect (the tips use 9 and the ring 8).
 
+## Matching a Sound to a Reference Recording
+
+Used in December 2026 to try to match the Stargate's travel sounds to a screen recording of the show (not shipped: the results were not close enough, and the sounds were reverted). The goal is a new sound with the reference's shape and colour, built from fresh noise, so no recorded audio ends up in the mod.
+
+1. **Extract** the clip and a few seconds around it as 48 kHz mono: `ffmpeg -ss <start> -t <seconds> -i <recording> -ac 1 -ar 48000 clip.wav`. Keep the recording out of the repository.
+2. **Find the background.** Measure the spectrum before and after the effect, where only the room and the score play. Steady tonal peaks present on both sides are music, not the effect. In the Stargate clip they were 196, 247, 311, 440, and 495 Hz.
+3. **Measure the effect** as a band and time table: third-octave bands from 40 Hz to 16 kHz (27 bands) over 20 ms frames, from a 4096-point FFT with a Hann window. Low bands narrower than one FFT bin take the nearest bin. Subtract 1.5 times the background's median power per band, clip at zero, smooth over neighbouring frames and bands with a `(1, 2, 1) / 4` kernel, and store each cell in dB relative to the loudest cell, clipped at -40.
+4. **Rebuild** in the mod's `generate.py` without numpy: one state-variable band filter per band (`q = 4.3`, a third of an octave) over seeded white noise, each scaled by its row of the table, interpolated between frames. White noise through a band filter already carries power in proportion to the band's width, so the table's per-hertz levels need no extra weighting.
+5. **Check** by comparing octave levels and a 20 ms loudness envelope of the result with the clip, then listen in game timing with the emulator's `?sounds=<dir>` option (see [`tools/html-emulator/README.md`](../../tools/html-emulator/README.md)).
+
+Lessons from the first attempt:
+
+- A recording cut by a scene change ends abruptly. Add a decay after the last frame (about 0.12 s per e-fold, faster for higher bands) rather than copying the cut.
+- Steady layers a few dB over the room (in the Stargate clip, a broadband bed from 150 Hz to 1 kHz) read as background noise in game, where the ambience and the gate's hum already fill that range. Leave them out and keep only the swells.
+- Hand-shaped swells (Gaussian envelopes over filtered noise) matched the spectrum within a few decibels but did not sound like the reference. The measured band table came closer. Choose a clip where the effect is loud and isolated, with little score or dialogue over it.
+
 ## Round Geometry Foreshortening
 
 Round parts of the Growth Facility and Warp Drive (tanks, dais, caps, rings, and the activation shockwave) are squashed front to back by `ROUND_DEPTH` (`0.78`), duplicated across `tools/sprites/models/growth-facility.js`, `tools/sprites/models/warp-drive.js`, `tools/sprites/models/warp-field.js`, and `warp-drive/scripts/shockwaves.lua` (which sweeps asteroids along the ring's oval). The renderer keeps ground tiles square to match the game grid, which would otherwise draw flat circles as circles rather than the ovals vanilla Factorio art shows.
