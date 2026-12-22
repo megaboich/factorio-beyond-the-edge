@@ -74,5 +74,11 @@ for vanilla in 0 1; do
     printf 'Stargate runtime test did not emit its pass marker (%s)\n' "$label" >&2
     exit 1
   fi
+
+  BTE_VANILLA=$vanilla "$RUN" run 14000 "$PACKAGE" "$ROOT_DIR/tests/mods/bte-stargate-cost-test" | tee "$TEST_ROOT/cost.log"
+  if ! grep -q 'STARGATE_COST_TEST_PASS' "$TEST_ROOT/cost.log"; then
+    printf 'Stargate travel cost test did not emit its pass marker (%s)\n' "$label" >&2
+    exit 1
+  fi
 done
 printf 'STARGATE_TEST_PASS: all runtime tests\n'

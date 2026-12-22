@@ -18,3 +18,16 @@ local toggles = {
     default_value = false, order = "f"}
 }
 data:extend(toggles)
+
+-- The travel energy cost (scripts/travel_cost.lua). These never alter existing gates, so they stay
+-- out of the settings review and apply at once.
+---@type (ModDoubleSettingPrototype|ModBoolSettingPrototype)[]
+local travel_cost = {
+  {type = "double-setting", name = "bte-stargate-travel-cost", setting_type = "runtime-global",
+    default_value = 0, minimum_value = 0, maximum_value = 1000000, order = "g"},
+  {type = "bool-setting", name = "bte-stargate-travel-cost-distance", setting_type = "runtime-global",
+    default_value = true, order = "h"},
+  {type = "bool-setting", name = "bte-stargate-travel-cost-wait", setting_type = "runtime-global",
+    default_value = false, order = "i"}
+}
+data:extend(travel_cost)

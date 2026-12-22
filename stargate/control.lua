@@ -11,6 +11,8 @@ local Ltn = require("scripts.ltn")
 local Cybersyn = require("scripts.cybersyn")
 local Hazards = require("scripts.hazards")
 local Review = require("scripts.settings_review")
+local TravelCost = require("scripts.travel_cost")
+require("scripts.remote_interface")
 
 -- Enrolled logistic-train dispatcher integrations. Adding a new train manager is a matter of adding
 -- its adapter module here; inactive mods are filtered out at load so vanilla runs pay zero cost.
@@ -116,6 +118,7 @@ local function rebuild()
   Routes.init_storage()
   Progression.apply_settings()
   Progression.discover()
+  TravelCost.rebuild()
   if storage.ltn then
     storage.ltn.links = {}
   end
@@ -295,7 +298,14 @@ script.on_event(defines.events.on_gui_elem_changed, Gui.on_elem_changed)
 script.on_event(defines.events.on_gui_checked_state_changed, function(event_data)
   if not Review.on_checked(event_data) then Gui.on_checked(event_data) end
 end)
-script.on_event(defines.events.on_runtime_mod_setting_changed, Review.setting_changed)
+script.on_event(defines.events.on_runtime_mod_setting_changed, function(event_data)
+  if event_data.setting:find("^bte%-stargate%-travel%-cost") then
+    TravelCost.reset()
+    Gui.update()
+  else
+    Review.setting_changed(event_data)
+  end
+end)
 script.on_event(defines.events.on_gui_switch_state_changed, Gui.on_switch)
 script.on_event(defines.events.on_player_changed_surface, Gui.on_surface_changed)
 script.on_event(defines.events.on_player_controller_changed, function(event_data)
@@ -354,6 +364,6 @@ end)
 -- Lets the headless runtime tests drive what the window does; registered only alongside their helper mods
 -- (and the demo video director in media-posts/, which pairs a gate on camera).
 if script.active_mods["bte-stargate-runtime-test"] or script.active_mods["bte-stargate-ltn-test"]
-  or script.active_mods["bte-stargate-cybersyn-test"] or script.active_mods["bte-video-director"] then
+  or script.active_mods["bte-stargate-cybersyn-test"] or script.active_mods["bte-stargate-cost-test"] or script.active_mods["bte-video-director"] then
   require("scripts.test_interface")(rebuild)
 end

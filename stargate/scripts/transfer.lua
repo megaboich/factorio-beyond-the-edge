@@ -39,6 +39,7 @@
 -- (autopilot), and a unit is commanded EXIT_DISTANCE tiles south.
 local Destinations = require("scripts.destinations")
 local Gate = require("scripts.gate")
+local TravelCost = require("scripts.travel_cost")
 
 local Transfer = {}
 
@@ -455,6 +456,42 @@ local function play_crossing(receiver, entity, position)
   receiver.play_sound({path = "bte-stargate-wagon", position = position})
 end
 
+-- Tells the traveler's players why they stay, at most once in NOTICE_TICKS each, as the gate asks
+-- again on every scan.
+local NOTICE_TICKS = 90
+---@param entity LuaEntity
+---@param message LocalisedString
+local function notify(entity, message)
+  storage.travel_notices = storage.travel_notices or {}
+  for _, watcher in pairs(watching(entity)) do
+    if game.tick >= (storage.travel_notices[watcher.player] or 0) then
+      storage.travel_notices[watcher.player] = game.tick + NOTICE_TICKS
+      game.players[watcher.player].create_local_flying_text({text = message, position = entity.position})
+    end
+  end
+end
+
+-- Takes the traveler's cost from the sending gate. Without enough energy the connection closes and
+-- the traveler stays, or, with the wait setting on, the traveler stays until there is enough.
+---@param entity LuaEntity
+---@param record StargateRecord
+---@param partner StargateRecord
+---@return boolean
+local function pay(entity, record, partner)
+  local cost = TravelCost.quote(record, partner, entity)
+  if cost <= 0 then return true end
+  if TravelCost.waits() and not Gate.affords(record, cost) then
+    local impossible = cost > Gate.travel_limit()
+    notify(entity, {"bte-stargate-gui." .. (impossible and "travel-too-heavy" or "travel-wait"), math.ceil(cost / 1e6),
+      math.floor(Gate.travel_limit() / 1e6)})
+    return false
+  end
+  if Gate.spend(record, cost) then return true end
+  notify(entity, {"bte-stargate-gui.travel-failed", math.ceil(cost / 1e6)})
+  Gate.overdraw(record)
+  return false
+end
+
 ---@param entity LuaEntity
 ---@param record StargateRecord
 function Transfer.start(entity, record)
@@ -464,6 +501,8 @@ function Transfer.start(entity, record)
   end
   local partner = Gate.partner(record)
   if not partner or not allowed(entity, partner.entity.surface) then return end
+  -- An earlier traveler of the same scan may have closed the connection.
+  if not Gate.is_open(record) or not pay(entity, record, partner) then return end
   -- End any arrival run-out still driving this traveller, handing riders back to their characters
   -- before `watching` starts the next gate's departure cutscene.
   stop_exits_for(entity)

@@ -9,7 +9,8 @@ The runner:
 1. Packages the mod and checks that the ZIP excludes `tests/`.
 2. Smoke-tests a fresh save with the package alone.
 3. Runs `stargate/tests/mods/bte-stargate-runtime-test` in a headless save.
-4. Repeats steps 2 and 3 in the base game alone, without Space Age, Quality, and Elevated Rails (`BTE_VANILLA=1`).
+4. Runs `stargate/tests/mods/bte-stargate-cost-test`, the [travel energy cost](#travel-energy-cost) suite.
+5. Repeats steps 2 to 4 in the base game alone, without Space Age, Quality, and Elevated Rails (`BTE_VANILLA=1`).
 
 In the base game the suite uses the base game bill, and the Space Age-only checks do nothing but keep their steps, so the timing stays the same: Aquilo frost, the pentapod strafer, zero gravity, spoilage, and rare quality (`SPACE_AGE`, `STRAFER`, and `RARE` in the helper's `control.lua`).
 
@@ -137,6 +138,17 @@ Ordinary trains with permanent and temporary gate stops take the open two-way co
 - A weak supply cannot cover the test bank's leakage at half charge. The window reports the entire leak. The same supply charges an empty bank without an estimate of time to full charge.
 
 The graphics run (`BTE_RIDER_TEST=1`) checks the status and Activate button on a full disconnected sender. A double-track gate waiting for its downgrade opens without an error. A setting changed at once ticks its box in an open review.
+
+## Travel energy cost
+
+`bte-stargate-cost-test` has its own mod because its map settings apply to every gate. It uses the real 10 GJ capacitors and covers:
+
+- **Costs:** weights of characters, vehicles, creatures, wagons, cargo, and fluids, distance between planets, and the circuit signals. Costs are 0 while the setting is off.
+- **Interface:** quotes, an item weight changed by another mod, and modifiers, including one that answers nonsense and one that asks for a quote itself. A distance source with valid and invalid answers, and a train that waits until the distance shrinks.
+- **Default rules:** a traveler and a train pay once. A gate without enough energy closes, leaves the traveler, and loses exactly one carriage of the train.
+- **Waiting:** a traveler, an automatic train, a manual train, and a train still coming out of another gate wait, then cross whole. A train too heavy for any gate keeps waiting.
+
+The pass marker is `STARGATE_COST_TEST_PASS`.
 
 ## Logistic train layouts
 

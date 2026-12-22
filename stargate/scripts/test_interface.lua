@@ -413,6 +413,19 @@ return function(rebuild)
       store.charge = joules
       store.decay_from = nil
     end,
+    -- Spends a travel cost from the store, and says whether the gate would still let `joules` through.
+    ---@param id integer
+    ---@param joules number
+    ---@return boolean
+    spend = function(id, joules)
+      return Gate.spend(fixture(id), joules)
+    end,
+    ---@param id integer
+    ---@param joules number
+    ---@return boolean
+    affords = function(id, joules)
+      return Gate.affords(fixture(id), joules)
+    end,
     ---@param id integer
     ---@return GateBank
     bank = function(id)

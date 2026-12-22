@@ -14,12 +14,13 @@ local Gate = require("scripts.gate")
 local Railway = require("scripts.railway")
 local Progression = require("scripts.progression")
 local Circuits = require("scripts.circuits")
+local TravelCost = require("scripts.travel_cost")
 
 local Gui = {}
 
 local GATE = "bte-stargate"
 local WINDOW = "bte_stargate_window"
-local LAYOUT_VERSION = 13
+local LAYOUT_VERSION = 14
 local COMPARATORS = {">", "<", "=", "≥", "≤", "≠"}
 local COMPARATOR_INDEX = {
   [">"] = 1,
@@ -54,7 +55,8 @@ local REQUIRED_ELEMENTS = {
   "bte_stargate_name", "bte_stargate_partner_label", "bte_stargate_partner", "bte_stargate_partner_id",
   "bte_stargate_name_id", "bte_stargate_address_use", "bte_stargate_read_use", "bte_stargate_signal_G", "bte_stargate_count_G",
   "bte_stargate_station_label", "bte_stargate_station",
-  "bte_stargate_hazard_box", "bte_stargate_hazard"
+  "bte_stargate_hazard_box", "bte_stargate_hazard",
+  "bte_stargate_travel_row", "bte_stargate_travel_cost"
 }
 for _, side in ipairs({"local", "link"}) do
   for _, part in ipairs({"row", "charge", "energy"}) do
@@ -70,6 +72,7 @@ end
 for _, key in ipairs(Circuits.keys) do
   REQUIRED_ELEMENTS[#REQUIRED_ELEMENTS + 1] = "bte_stargate_signal_" .. key
   REQUIRED_ELEMENTS[#REQUIRED_ELEMENTS + 1] = "bte_stargate_count_" .. key
+  REQUIRED_ELEMENTS[#REQUIRED_ELEMENTS + 1] = "bte_stargate_output_" .. key
 end
 
 -- The window. Saves from before it stopped attaching to the train stop window may still hold it there.
@@ -156,6 +159,15 @@ local function watts(value)
   return {"bte-stargate-gui.watts", string.format("%." .. digits .. "f", value), PREFIXES[index]}
 end
 
+-- `joules` as the game writes energy.
+---@param joules number
+---@return LocalisedString
+local function energy(joules)
+  local amount = watts(joules)
+  ---@cast amount LocalisedString[]
+  return {"bte-stargate-gui.joules", amount[2], amount[3]}
+end
+
 ---@param record StargateRecord
 ---@param partner StargateRecord?
 ---@param reason string?
@@ -215,6 +227,12 @@ local function status(record, partner, reason, signals)
   end
   if record.railway and not partner.railway then
     return "waiting", "status-open", text("status-open-no-trains")
+  end
+  local needed = record.energy_needed
+  if needed then
+    local limit = Gate.travel_limit()
+    return needed > limit and "bad" or "waiting", "status-open",
+      text(needed > limit and "train-too-heavy" or "train-waits", energy(needed), energy(limit))
   end
   if duplex then return "good", "status-open", text("duplex-detail", signals.I, partner.inbound or 0) end
   return "good", "status-open", text("sending-detail", record.inbound or 0, partner.inbound or 0)
@@ -342,6 +360,26 @@ local function endpoint(view, side, record)
   bar.tooltip, energy.tooltip = tip, tip
 end
 
+-- What sending costs from here to the current destination, while the map setting is on.
+---@param view GateView
+---@param record StargateRecord
+---@param partner StargateRecord?
+local function travel_cost(view, record, partner)
+  local shown = TravelCost.enabled()
+  view.bte_stargate_travel_row.visible = shown
+  for _, key in ipairs(Circuits.cost_keys) do view["bte_stargate_output_" .. key].visible = shown end
+  if not shown then return end
+  local label = view.bte_stargate_travel_cost
+  if not partner then
+    label.caption, label.tooltip = text("travel-unknown"), text("need-partner")
+    return
+  end
+  local rates = TravelCost.rates(record, partner)
+  label.caption = text("travel-rate", energy(rates.tonne))
+  label.tooltip = text("travel-tooltip", energy(rates.person), energy(rates.wagon),
+    text(TravelCost.waits() and "travel-waits" or "travel-risk"))
+end
+
 ---@param element LuaGuiElement
 ---@param view GateView
 local function index_elements(element, view)
@@ -440,6 +478,7 @@ local function refresh(player, record)
   -- The other gate's bank matters only when it sends too.
   local sends_back = record.link and record.link.duplex or not record.link and record.duplex
   endpoint(view, "link", sends_back and partner or nil)
+  travel_cost(view, record, partner)
   if view.bte_stargate_keep_charged.state ~= (record.keep_charged == true) then
     view.bte_stargate_keep_charged.state = record.keep_charged == true
   end
@@ -596,6 +635,10 @@ local function energy_panel(parent)
     labels.add({type = "label", name = prefix .. "energy", style = "bold_label"})
     row.add({type = "progressbar", name = prefix .. "charge", style = "production_progressbar"}).style.width = WIDTH - 4
   end
+  local travel = parent.add({type = "flow", name = "bte_stargate_travel_row", direction = "horizontal"})
+  travel.add({type = "label", caption = text("travel-cost")})
+  travel.add({type = "empty-widget"}).style.horizontally_stretchable = true
+  travel.add({type = "label", name = "bte_stargate_travel_cost", style = "bold_label"})
 end
 
 -- Selector and, in station mode, the chosen layout drawn from above with which way trains
@@ -650,7 +693,7 @@ end
 ---@param tags Tags?
 ---@return LuaGuiElement
 local function signal_row(parent, key, caption, tags)
-  local row = parent.add({type = "flow", direction = "horizontal"})
+  local row = parent.add({type = "flow", name = "bte_stargate_output_" .. key, direction = "horizontal"})
   row.style.vertical_align = "center"
   row.style.width = CIRCUIT_WIDTH
   row.add({type = "empty-widget"}).style.horizontally_stretchable = true

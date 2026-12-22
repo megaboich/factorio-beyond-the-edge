@@ -224,6 +224,14 @@ def check_buildings(t):
     t.check("receiving veil holds for three seconds after the last arrival", power and power["data"]["receive_hold_ticks"], 180)
     t.check("a gate stores 10 GJ, upkeep 1 GW, charges at 1 GW, refills at 200 MW",
             power and [power.get("data", {}).get(k) for k in ("capacity", "upkeep", "charge_rate", "refill")], [10e9, 1e9, 1e9, 200e6])
+    cost = t.prototype("mod-data", "bte-stargate-travel-cost")
+    t.check("travel cost weights the README lists, in kg",
+            cost and [cost["data"]["type_weights"].get("character"), cost["data"]["type_weights"].get("spider-vehicle"),
+                      cost["data"]["entity_weights"].get("tank"), cost["data"]["fluid_weight"], cost["data"]["reference_distance"]],
+            [100, 3000, 4000, 0.1, 15000])
+    t.check("vehicles and carriages keep the weights the README lists",
+            [t.raw[kind][name]["weight"] for kind, name in (("car", "car"), ("locomotive", "locomotive"),
+             ("cargo-wagon", "cargo-wagon"), ("fluid-wagon", "fluid-wagon"))], [700, 2000, 1000, 1000])
     # Opening and shutdown never swap walls. Every power/frost state keeps the selected base,
     # below the back veil, with only the upper arch above travellers. The north corners' devices sort
     # with other entities, so what stands behind them is drawn behind them.

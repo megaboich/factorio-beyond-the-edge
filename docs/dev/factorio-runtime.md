@@ -58,6 +58,8 @@ Factorio's local runtime API reference limits `PlaySoundSpecification.volume_mod
 - **Pausing an inserter cleanly:** `disabled_by_script = true` stops an inserter without an alt-mode icon. A whitelist with no filters also stops it, but alt mode draws a red "no" sign on it (graphics-mode recording, Space Lab video).
 - **`is_connected_to_electric_network()` on a dead grid (2.1.25):** For a `secondary-input` `electric-energy-interface` (`bte-stargate-capacitor`), `is_connected_to_electric_network()` returned `false` even when in range of a substation (`electric_network_id = 1`) as long as the network had no power source; placing a solar panel flipped it to `true`. With no pole in range, `electric_network_id` was `nil`. Check `electric_network_id == nil` to distinguish truly off-grid entities from connected grids with zero generation (headless Stargate probe).
 
+- **Units of weight:** `LuaInventory.weight` and `LuaItemPrototype.weight` count grams (an iron plate is 1,000, a rocket lifts 1,000,000), while a vehicle's `LuaEntityPrototype.weight` is in kilograms by comparison (a locomotive is 2,000). Vehicle weights are tuned for driving: a tank is 20,000 and a Spidertron 1. Characters and units have none. Checked in the headless Stargate travel cost suite and the 2.1.28 prototypes.
+
 ## Mod Lifecycle, Isolation, and Math
 
 - **Force merges:** In a 2.1.25 headless test, `game.merge_forces` moved the Stargate entities but left the destination's rail transit technology unresearched. Copy the mod's researched technologies in `on_forces_merging`, while the source force is valid, to keep existing stations usable.

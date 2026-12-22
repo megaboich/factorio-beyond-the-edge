@@ -13,6 +13,8 @@ Date: 2026-12-16
     - The gate window shows the state of the connection, charging rate, time to full charge, incoming and outgoing trips, and why the last connection closed.
     - The "Keep charged when deactivated" option is now "Keep buffer charged". It also works while a gate is receiving.
     - The control panel shows the gate's role: green for sending, red for receiving, and amber for two-way.
+    - Optional travel energy cost (off by default): the sending gate spends stored energy on everything it sends, by weight and distance. If the energy runs out, the connection closes and cuts the train. Another map setting makes travelers and trains wait instead. New circuit signals show the costs.
+    - Other mods can read and change the travel energy cost, and supply the distance between planets.
   Changes:
     - With Space Age, the construction kit takes 50 processing units instead of 16 quantum processors, so it no longer needs research from Aquilo. Without Quality, it takes Speed Module 3 instead of Efficiency Module 3, so it no longer needs research from Gleba.
     - Sending gates cool down for 10% of the time they were open, up to 60 s.

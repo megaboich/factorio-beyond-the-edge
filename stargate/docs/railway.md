@@ -158,7 +158,7 @@ Tests cover a `31`-carriage train across `4` gate pairs, `8`-carriage logistic t
 
 ### Collisions and gate destruction
 
-`Gate.cut_train` handles loss of power at either required end. Compare the leading carriage's bounding box to `RING_PLANE`. Park a carriage whose rear just cleared the plane. Wreck one spanning it, and leave a gap intact. `end_departure` releases the remaining reservations and removes the rear tug. The rear stops in manual mode. The queue and the exit continue normally. A planned shutdown skips this cut entirely.
+`Gate.cut_train` handles loss of power at either required end, and a sending gate that cannot pay for a carriage ([travel energy cost](travel-cost.md)). An unpaid carriage is wrecked even if its rear has cleared the plane. Compare the leading carriage's bounding box to `RING_PLANE`. Park a carriage whose rear just cleared the plane. Wreck one spanning it, and leave a gap intact. `end_departure` releases the remaining reservations and removes the rear tug. The rear stops in manual mode. The queue and the exit continue normally. A planned shutdown skips this cut entirely.
 
 Once accepted at `EDGE`, a train cannot back out.
 

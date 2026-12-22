@@ -1,16 +1,20 @@
 -- The gate owns the visible connectors. A separate hidden combinator publishes readbacks,
 -- so neither condition can stop the assembling machine's hum through vanilla enable/disable.
 local Progression = require("scripts.progression")
+local TravelCost = require("scripts.travel_cost")
 local Circuits = {}
 local RED, GREEN = defines.wire_connector_id.circuit_red, defines.wire_connector_id.circuit_green
 -- D is appended so existing saves keep their published slot order.
-Circuits.keys = {"E", "A", "T", "R", "I", "L", "D"}
+Circuits.keys = {"E", "A", "T", "R", "I", "L", "D", "P", "W", "M"}
+-- The travel energy cost of a person, an empty wagon, and a tonne of cargo. All 0 while the map
+-- setting is off, and hidden from the window.
+Circuits.cost_keys = {"P", "W", "M"}
 
 -- The signal of `key` (G for the address, or an output key): the player's choice, or nil when they
 -- cleared it. A gate that never chose one uses the virtual signal of the same letter.
 -- Shared and read-only: callers must not change them.
 local DEFAULTS = {}
-for _, key in ipairs({"G", "E", "A", "T", "R", "I", "L", "D"}) do
+for _, key in ipairs({"G", "E", "A", "T", "R", "I", "L", "D", "P", "W", "M"}) do
   DEFAULTS[key] = {type = "virtual", name = "signal-" .. key}
 end
 
@@ -125,6 +129,13 @@ function Circuits.init(record)
   end
 end
 
+-- Whole megajoules, rounded up and kept within what a signal can carry.
+---@param joules number
+---@return integer
+local function signal_megajoules(joules)
+  return math.min(2147483647, math.ceil(joules / 1e6))
+end
+
 ---@param record StargateRecord
 ---@param energy number
 ---@param values table<string,number>?
@@ -141,6 +152,16 @@ function Circuits.values(record, energy, values)
   values.R = start and (link.limit and math.max(0, link.limit / 60 - elapsed) or -1) or 0
   values.I = record.inbound or 0
   values.L = start and math.floor((game.tick - (record.crossed or start)) / 60) or 0
+  values.P, values.W, values.M = 0, 0, 0
+  if TravelCost.enabled() then
+    -- A connection another gate opened leads to that gate, whatever this one has selected.
+    local to = link and storage.gates[link.from == record.unit_number and link.to or link.from] or partner
+    if to and to.entity.valid then
+      -- Rounded up, so a train that seems affordable is.
+      local rates = TravelCost.rates(record, to)
+      values.P, values.W, values.M = signal_megajoules(rates.person), signal_megajoules(rates.wagon), signal_megajoules(rates.tonne)
+    end
+  end
   return values
 end
 
@@ -277,7 +298,7 @@ function Circuits.read(record, research)
   local passive = record.address_on == false and record.activate_on == false and record.deactivate_on == false
   if passive then
     record.address, record.stop, record.start = nil, nil, nil
-    -- An idle gate with no destination, arrivals or whole MJ has seven zero outputs.
+    -- An idle gate with no destination, arrivals or whole MJ has only zero outputs.
     -- Don't look for wires or build a private network to publish nothing. An existing
     -- publisher must still clear its previous values and detect disconnection.
     if not reads or (not record.publisher and not record.link and not record.partner

@@ -41,6 +41,7 @@ This also rules out show terms the mod does not use (see the table below), quote
 | Passing through a gate | **cross**, **pass through**, **crossing** (noun), **in transit** | teleport, warp, jump (in descriptions), step through (for trains or vehicles) | Characters walk, vehicles drive, and trains pass through. "Step" applies only to characters. |
 | Anything that crosses | **traveler** for characters and vehicles; **train** and **carriage** for rolling stock | object, entity | `I` "Incoming objects" is an existing circuit label and stays as it is. |
 | Energy store | **capacitor bank** or **capacitors**; **charge**; **stored energy** (GUI) | battery, accumulator | The shared model is the [power bank](../../docs/power.md). Use "power bank" only in technical docs. |
+| Energy spent on crossings | **travel energy cost**; "the gate **spends** stored energy" | fee, toll, price, fuel | Weights are in tonnes (t), rates in MJ per tonne. |
 | Time limit | **operating time** | duration, uptime | Matches the technology names. |
 | Rest after shutdown | **cooldown** | recharge time | |
 | Rail feature | **train station mode**, **station gate**, **single track**, **double track** | rail gate, train gate | |

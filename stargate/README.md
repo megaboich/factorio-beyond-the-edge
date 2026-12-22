@@ -173,6 +173,11 @@ After **Stargate circuit control** research, red and green wires connect to the 
 | `I` | Incoming travelers and carriages still in transit. A vehicle and its crew count as one. |
 | `L` | Seconds since the last crossing in either direction, or since opening if there was none. |
 | `D` | Gate ID of the destination, or 0 without one. |
+| `P` | Energy cost of sending one character without cargo, in MJ. |
+| `W` | Energy cost of sending one empty cargo wagon, in MJ. |
+| `M` | Energy cost of each tonne of cargo, in MJ. |
+
+`P`, `W`, and `M` are 0 unless the [travel energy cost](#travel-energy-cost) is turned on.
 
 **Tip:** An open gate stays open without traffic. Set **Deactivate if** to `L>60` to close it after a minute without a crossing.
 
@@ -204,6 +209,9 @@ A frozen gate cannot charge or send, its stored charge leaks away, and its light
 | **Allow multiple gates per planet** | On | Players can build more than one gate per planet. Turning it off destroys every gate except the oldest on each planet. |
 | **Allow unlimited operation** | On | Connections can stay open with no time limit. Otherwise, they close after 38 minutes at most. |
 | **Cheat: easy research for gate features** | Off | Every upgrade costs only tier 1 science packs. |
+| **Travel energy cost (MJ per tonne)** | 0 | The sending gate spends stored energy on everything it sends. 0 turns the cost off. See [Travel energy cost](#travel-energy-cost). |
+| **Travel energy cost rises with distance** | On | Longer space routes cost more. |
+| **Wait for enough travel energy** | Off | Travelers and trains wait until the sending gate has enough energy, so a train is never cut. |
 
 Turning off an "Allow" setting hides its research and takes the feature away from existing gates. Completed research works again when the setting is turned back on.
 
@@ -229,6 +237,39 @@ In two-way mode, these figures apply to each gate.
 The bank charges only from spare power, so it does not slow down the factory. Several gates on one grid share the spare power. Leakage rises with the charge, so a weak supply never fills the bank. For example, a steady **10 MW** can only sustain **2 GJ**. A full charge needs more than **50 MW**.
 
 If generation falls short while the gate is open, the bank covers the difference. The connection closes when the bank is empty. The gate must then recharge to the full **10 GJ** before it can open again. Accumulators on the grid also discharge into an open gate.
+
+### Travel energy cost
+
+This is an optional challenge, off by default. The **Travel energy cost** map setting makes the sending gate spend stored energy on every character, vehicle, creature, and carriage, by weight. **100 MJ per tonne** is a good start. At that rate:
+
+| Traveler or carriage | Weight | Cost |
+| --- | --- | --- |
+| Character without cargo | 0.1 t | 10 MJ |
+| Car | 0.7 t | 70 MJ |
+| Spidertron | 3 t | 300 MJ |
+| Tank | 4 t | 400 MJ |
+| Locomotive | 2 t | 200 MJ |
+| Empty cargo wagon | 1 t | 100 MJ |
+| Cargo wagon with 4,000 iron plates | 5 t | 500 MJ |
+| Full fluid wagon | 6 t | 600 MJ |
+
+- **Cargo:** Items weigh the same as in a rocket. Fuel, ammunition, and items in a character's inventory count too. Equipment in a grid and the crew of a vehicle or train are free.
+- **Distance:** The cost follows the shortest space route. It is the same for routes up to 15,000 km, such as Nauvis to Vulcanus. Nauvis to Aquilo is 45,000 km and costs three times as much. Mods that move planets can supply the current distance instead.
+- **Refilling:** An open gate refills its capacitors at up to 200 MW. At 100 MJ per tonne, this pays for 2 t per second.
+
+The gate does not check the cost before a crossing. If the stored energy runs out:
+
+- The connection closes.
+- A character, vehicle, or creature stays at the sending gate.
+- A train is cut. The carriage in the ring is destroyed with its cargo. The carriages behind it stop at the gate, and those already through still arrive.
+
+**Tip:** Build a depot before the gate and let each train go by circuit signals. Read the train's contents and compare its cost with the stored energy `E`. A loaded wagon costs `W` plus `M` for each tonne of cargo.
+
+With the **Wait for enough travel energy** map setting on, nothing is lost:
+
+- Travelers stay outside until the gate has enough energy.
+- A train waits at the entry signal until the gate has enough energy for the whole train. The train then pays before its first carriage crosses.
+- The gate always keeps 1 GJ for its upkeep. A train that costs more than about 9 GJ can never cross, and the gate window says so.
 
 Formulas, decay curves, and sharing charts: [Power bank mechanics](../docs/power.md).
 
@@ -268,7 +309,7 @@ A train goes wherever the gate is connected when it enters. If **Nauvis Gate** i
 - **Crossing:** Trains enter at full speed, one carriage at a time. They keep their cargo, fuel, equipment, drivers, train group, and schedule. An automatic train heads for its next stop as soon as its first carriage is out.
 - **Long trains:** A train can be longer than the track between two gates and pass through several gates at once.
 - **Blocked exits:** If an arriving train stops before its last carriage is out, the gate pushes it forward. If the train cannot move, the carriages still crossing are destroyed with their cargo.
-- **Shutdown:** A train that has started to cross finishes its crossing. If the sending gate runs out of power instead, the carriage halfway through the ring is destroyed. The carriages behind it stop at the gate, and those already through still arrive.
+- **Shutdown:** A train that has started to cross finishes its crossing. If the sending gate runs out of energy instead, the carriage halfway through the ring is destroyed. The carriages behind it stop at the gate, and those already through still arrive.
 - **Gate destruction:** If the sending gate is destroyed, carriages in transit still arrive. If the receiving gate is destroyed, they are lost with their cargo. Their drivers land together at a random place on a planet they have visited.
 
 **Tip:** On the arrival side, place the first rail signal, junction, or station at least the length of your longest train past the gate.
@@ -306,7 +347,7 @@ With [Cybersyn 2](https://mods.factorio.com/mod/cybersyn2) (0.6.1 or newer) inst
 ## Compatibility and technical details
 
 - **Dependencies:** `base >= 2.1.0`. Optional: `space-age >= 2.1.0`, `LogisticTrainNetwork >= 2.7.1`, and `cybersyn2 >= 0.6.1`.
-- **Other mods:** Overhaul mods can replace the construction materials, kit recipe, and research costs. Site deliveries are rounded up to whole stacks.
+- **Other mods:** Overhaul mods can replace the construction materials, kit recipe, and research costs. Site deliveries are rounded up to whole stacks. Mods can also change the weights and the [travel energy cost](docs/travel-cost.md).
 - **Saves from 0.1:** Gate pairings, station tracks, and circuit conditions are kept, together with the research the gates already use.
 - **Technical references:**
   - [Architecture](docs/architecture.md): entities, layers, collision, power, and [sounds](docs/architecture.md#gate-sounds).

@@ -15,6 +15,7 @@ local Routes = require("scripts.routes")
 local Transfer = require("scripts.transfer")
 local Parking = require("scripts.rail_parking")
 local Riders = require("scripts.rail_riders")
+local TravelCost = require("scripts.travel_cost")
 
 ---@class GateCar
 ---@field car LuaEntity
@@ -71,6 +72,9 @@ local Riders = require("scripts.rail_riders")
 ---@field jammed boolean?
 ---@field led boolean?
 ---@field pushing boolean?
+---@field prepaid boolean? The whole train's travel cost was taken as it started.
+---@field paid integer? The carriage whose cost was taken last, by unit number.
+---@field unpaid boolean? The gate ran out of energy on the carriage in the ring.
 
 local Railway = {}
 
@@ -911,6 +915,55 @@ local function carriages(train, chain)
   return count
 end
 
+-- Every carriage that will go into the gate with `train`: its own, those of the transfers behind it
+-- still in transit, and those still waiting to enter the gates before that.
+---@param train LuaTrain
+---@param chain GateTrain?
+---@return LuaEntity[]
+local function all_carriages(train, chain)
+  local cars, seen = {}, {}
+  ---@param car LuaEntity
+  local function add(car)
+    if car.valid and car.name ~= TUG and not seen[car.unit_number] then
+      seen[car.unit_number] = true
+      cars[#cars + 1] = car
+    end
+  end
+  for _, car in pairs(train.carriages) do add(car) end
+  while chain do
+    for i = chain.next_out, chain.sent do
+      if chain.queue[i] then add(chain.queue[i].car) end
+    end
+    if chain.car and chain.car.valid and chain.car.train then
+      for _, car in pairs(chain.car.train.carriages) do add(car) end
+    end
+    local behind
+    for _, transfer in pairs(storage.rail_transfers) do
+      if transfer.forward == chain then behind = transfer end
+    end
+    chain = behind
+  end
+  return cars
+end
+
+-- With the wait setting on, whether the sending gate has the energy for the whole train. If not, it
+-- notes how much the train waits for, which keeps the entry signal red until there is enough.
+---@param record StargateRecord
+---@param target StargateRecord
+---@param train LuaTrain
+---@param chain GateTrain?
+---@return boolean, number
+local function affordable(record, target, train, chain)
+  if not (TravelCost.enabled() and TravelCost.waits()) then return true, 0 end
+  local cost = TravelCost.quote_all(record, target, all_carriages(train, chain))
+  if cost <= 0 or Gate.affords(record, cost) then
+    record.energy_needed = nil
+    return true, cost
+  end
+  record.energy_needed = cost
+  return false, cost
+end
+
 -- Takes `train` into `record`'s gate. Returns false, leaving it be, if limbo has not a parking slot
 -- for each of its carriages; the gate then waits for that many (record.slots_needed).
 ---@param record StargateRecord
@@ -920,6 +973,8 @@ end
 ---@param chain GateTrain?
 ---@return boolean
 local function start(record, target, train, car, chain)
+  local enough, cost = affordable(record, target, train, chain)
+  if not enough then return false end
   local transfer = {
     from = record.entity.unit_number, to = target.entity.unit_number, car = car,
     delay = LIMBO_TICKS, queue = {}, next_out = 1, sent = 0
@@ -932,6 +987,10 @@ local function start(record, target, train, car, chain)
     return false
   end
   record.slots_needed = nil
+  if cost > 0 then
+    Gate.spend(record, cost)
+    transfer.prepaid = true
+  end
   local schedule = train.get_schedule()
   -- A held train came in automatic; one handed on from another transfer (`chain`) is driven by the
   -- script, and came in as that transfer's train did.
@@ -1022,8 +1081,9 @@ local restore_schedule, drop_tug
 ---@param train LuaTrain
 ---@param record StargateRecord
 ---@param open boolean?
+---@param target StargateRecord?
 ---@return 'wait'|'take'|'jam'|nil, GateTrain?
-local function hand_over(train, record, open)
+local function hand_over(train, record, open, target)
   local transfer = arrival(train)
   if not transfer or transfer.to == record.entity.unit_number then
     return nil
@@ -1047,6 +1107,12 @@ local function hand_over(train, record, open)
       train.manual_mode, train.speed = true, 0
       return "wait", transfer
     end
+  end
+  if ok and target and not affordable(record, target, train, transfer) then
+    -- It cannot be refused while it is still coming out, so it stands until there is enough energy.
+    transfer.waiting_at = record.unit_number
+    train.manual_mode, train.speed = true, 0
+    return "wait", transfer
   end
   return ok and "take" or "jam", transfer
 end
@@ -1088,6 +1154,15 @@ function Railway.check()
           ready = exit_clear(target) and Parking.free() >= (record.slots_needed or 1)
         end
       end
+      if record.energy_needed then
+        -- Nothing waits any more, or the train has only to be taken: both open the entrance again.
+        if not (rail.valid and rail.trains_in_block > 0) or not (TravelCost.enabled() and TravelCost.waits())
+            or Gate.affords(record, record.energy_needed) then
+          record.energy_needed = nil
+        else
+          ready = false
+        end
+      end
       if record.entry_open ~= ready then
         local control = record.entry_control
         if control and control.valid then
@@ -1117,7 +1192,7 @@ function Railway.check()
           local candidate = train and car.bounding_box.left_top.y <= edge_y and not in_transfer(train)
           if candidate then
             ---@cast train LuaTrain
-            over, chain = hand_over(train, record, open)
+            over, chain = hand_over(train, record, open, open and target or nil)
           end
           local held = train and held_trains()[train.id]
           local automatic = train and (not train.manual_mode or held)
@@ -1153,6 +1228,10 @@ function Railway.check()
               -- The partner cannot take a train: stopped here, or it would drive on into the ring
               -- towards the station behind it.
               hold(train, record)
+            elseif record.energy_needed then
+              -- Driven by hand past an entrance that was open a moment ago: stop it before the ring.
+              train.speed = 0
+              sync_train_block(record, false, rail)
             end
           end
         end
@@ -1758,7 +1837,8 @@ local function end_departure(transfer, car)
   end
 end
 
--- Power loss is the only shutdown that interrupts an admitted departure. The engine may
+-- Running out of energy, for the upkeep or for a carriage's travel cost, is the only shutdown that
+-- interrupts an admitted departure. The carriage that could not be paid for is lost. The engine may
 -- have moved one more rear edge past the plane since step_in last ran. Park it first.
 ---@param record StargateRecord
 function Gate.cut_train(record)
@@ -1771,7 +1851,7 @@ function Gate.cut_train(record)
         if box.left_top.y < plane then
           local rest = front.get_connected_rolling_stock(defines.rail_direction.front)
             or front.get_connected_rolling_stock(defines.rail_direction.back)
-          if box.right_bottom.y > plane or not park(transfer, record, front) then
+          if transfer.unpaid or box.right_bottom.y > plane or not park(transfer, record, front) then
             wreck(record, front, front.position)
           end
           front = rest
@@ -1985,6 +2065,15 @@ local function step_in(transfer, record, target, train, speed, handed)
     local rest = front.get_connected_rolling_stock(defines.rail_direction.front)
     if not rest or rest == front then
       rest = front.get_connected_rolling_stock(defines.rail_direction.back)
+    end
+    -- Each carriage pays as it goes into limbo, once even if parking it has to be tried again.
+    if fits and delay > 0 and not transfer.prepaid and transfer.paid ~= front.unit_number then
+      if not Gate.spend(record, TravelCost.quote(record, target, front)) then
+        transfer.unpaid = true
+        Gate.overdraw(record) -- cuts this train
+        return
+      end
+      transfer.paid = front.unit_number
     end
     local gone = fits and park(transfer, record, front)
     if gone then

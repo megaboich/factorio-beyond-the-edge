@@ -8,7 +8,7 @@ The [manual](README.md) and [technical references](docs/) describe the current m
 
 ### Later proposals
 
-- **Travel energy cost** (7). Revisit separately after the 0.2.0 gate changes. Opening cost could scale with distance, and travel cost with the mass of travelers, vehicles, wagons, and cargo. Destination and estimated cost signals could help sort trains. One player suggested 10 GW upkeep instead of 1 GW.
+- **Opening cost and upkeep** (7). Opening cost could scale with distance. One player suggested 10 GW upkeep instead of 1 GW.
 - **Travel volume setting.** Consider a separate setting only if more requests come in after the quieter crossing sounds of 0.2.0.
 - **Optional auto-sleep** (1). Consider a built-in idle timer as a convenience. Leave it off by default. The `L` signal already covers circuit-controlled shutdown.
 
