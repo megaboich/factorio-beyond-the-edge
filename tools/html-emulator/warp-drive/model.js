@@ -2,6 +2,8 @@
 // shockwaves.lua, and anomalies.lua run them, with their constants and the prototypes' values from
 // game-data.json. Time is in ticks. No DOM or Pixi here: tests run it in Node with a seeded random.
 /** @import { Bounds, Point, Rgb, SoundEvent } from "../common/types.ts" */
+/** @import { Beam } from "../common/beam.js" */
+import { createBeam } from "../common/beam.js";
 import { rgb, sheetData } from "../common/game-data.js";
 import { clamp, smoothstep } from "../common/math.js";
 import data from "./game-data.json" with { type: "json" };
@@ -19,9 +21,11 @@ const ANOMALY_MARGIN = 40;
 
 /** @typedef {"idle" | "detecting" | "charging" | "warp"} Drive */
 /** @typedef {{ spike: Point, targets: Point[] }} Route */
-/** @typedef {{ born: number, ticks: number, from: Point, to: Point, flash: number, seed: number }} Arc */
+/** @typedef {{ born: number, ticks: number, beam: Beam, flash: number }} Arc */
 /** @typedef {{ born: number, life: number, color: Rgb }} Ring */
-/** @typedef {{ born: number, x: number, y: number, seed: number }} Strike */
+/** @typedef {{ points: Point[], from: number }} Branch a line of a bolt, and where along the bolt (0 to 1) it leaves it */
+/** @typedef {{ x: number, y: number, picture: number }} Streamer */
+/** @typedef {{ born: number, x: number, y: number, top: Point, bolt: Point[], branches: Branch[], streamers: Streamer[] }} Strike */
 /** @typedef {{ born: number, x: number, y: number, speed: number, picture: number }} Streak */
 /** @typedef {{ born: number, life: number, x: number, y: number, vx: number, vy: number, shape: number,
  *   scaleFrom: number, scaleTo: number, hue: number, hueShift: number, stretch: number, turn: number, spin: number }} Anomaly */
@@ -188,7 +192,7 @@ function tenTicks(state, now) {
     if (random() < R.ARC_CHANCE) addArc(state, null, null, R.MIN_TICKS + Math.floor(random() * (R.MAX_TICKS - R.MIN_TICKS + 1)));
     if (random() < W.LIGHTNING_DRIVE_STRIKE_CHANCE) {
       const angle = random() * Math.PI * 2, distance = W.LIGHTNING_DRIVE_RADIUS * Math.sqrt(random());
-      state.strikes.push({ born: now, x: distance * Math.cos(angle), y: distance * Math.sin(angle), seed: random() * 1e6 });
+      state.strikes.push(createStrike(random, now, distance * Math.cos(angle), distance * Math.sin(angle)));
     }
     spawnStreaks(state, now);
   }
@@ -217,7 +221,7 @@ function addArc(state, route, target, ticks, flash = 0) {
     if (!route) return;
   }
   const to = target ?? route.targets[Math.floor(random() * route.targets.length)];
-  if (to) state.arcs.push({ born: now, ticks, from: route.spike, to, flash, seed: random() * 1e6 });
+  if (to) state.arcs.push({ born: now, ticks, beam: createBeam(random, route.spike, to), flash });
 }
 
 /**
@@ -245,8 +249,51 @@ function chargeArcs(state, now, fill) {
  * @param {Arc} arc
  */
 export function arcLight(arc) {
-  return { x: (arc.from[0] + arc.to[0]) / 2, y: (arc.from[1] + arc.to[1]) / 2, size: 9.375 * (2 + 1.5 * arc.flash),
+  const { from, to } = arc.beam;
+  return { x: (from[0] + to[0]) / 2, y: (from[1] + to[1]) / 2, size: 9.375 * (2 + 1.5 * arc.flash),
     intensity: 0.15 + 0.25 * arc.flash, color: /** @type {Rgb} */ ([0.32, 0.75, 1]) };
+}
+
+// --- lightning: a stand-in for the engine's bolt, whose shape is generated and drawn by a shader.
+/** Ticks until the bolt has grown down to the ground (time_to_damage), and until its white flash is over. */
+export const BOLT = { GROW: 8, FLASH: 12 };
+/** The ground streamers' pictures, frames, and ticks per frame (sprites/lightning-streamers.webp). */
+export const STREAMER = { pictures: 8, frames: 12, ticksPerFrame: 3 };
+
+/**
+ * A line from a to b, bent by moving each half's midpoint sideways, `levels` times.
+ * @param {() => number} random @param {Point} a @param {Point} b @param {number} levels @param {number} bend share of the length
+ * @returns {Point[]}
+ */
+function jagged(random, a, b, levels, bend) {
+  let points = [a, b];
+  for (let level = 0; level < levels; level++) {
+    points = points.flatMap((p, i) => {
+      const q = points[i + 1];
+      if (!q) return [p];
+      const o = (random() - 0.5) * 2 * bend;
+      return [p, /** @type {Point} */ ([(p[0] + q[0]) / 2 - (q[1] - p[1]) * o, (p[1] + q[1]) / 2 + (q[0] - p[0]) * o])];
+    });
+  }
+  return points;
+}
+
+/** @param {() => number} random @param {number} born @param {number} x @param {number} y @returns {Strike} */
+function createStrike(random, born, x, y) {
+  const [ox = 0, oy = 0] = PROTOTYPES.lightning.source_offset;
+  /** @type {Point} */
+  const top = [x + ox + (random() - 0.5) * 8, y + oy];
+  const bolt = jagged(random, top, [x, y], 6, 0.16);
+  const branches = Array.from({ length: 9 }, () => {
+    const from = 0.15 + random() * 0.75, start = bolt[Math.round(from * (bolt.length - 1))] ?? top;
+    const angle = Math.PI / 2 + (random() < 0.5 ? -1 : 1) * (0.25 + random() * 0.6), length = 1.2 + random() * 2.8;
+    return { from, points: jagged(random, start, [start[0] + Math.cos(angle) * length, start[1] + Math.sin(angle) * length], 4, 0.2) };
+  });
+  const streamers = Array.from({ length: 6 }, () => {
+    const angle = random() * Math.PI * 2, distance = 2 + random() * 4;
+    return { x: x + Math.cos(angle) * distance, y: y + Math.sin(angle) * distance, picture: Math.floor(random() * STREAMER.pictures) };
+  });
+  return { born, x, y, top, bolt, branches, streamers };
 }
 
 // --- streaks: the game's density of one per WARP_STREAK_TILES over the effect field (here the view).
@@ -342,6 +389,9 @@ export function anomalyLook(state, a) {
     turn: (a.turn + a.spin * age) % 1, x: a.x, y: a.y, alpha };
 }
 
+/** The engine draws the particles fainter than their sheet: measured on screenshots of the game, the brightest streaks add about 0.6 of it. */
+const STREAK_STRENGTH = 0.6;
+
 /**
  * How a streak looks now: one row of the sheet played once over its life, fading at the end.
  * @param {State} state
@@ -353,7 +403,7 @@ export function streakLook(state, s) {
   if (!picture) throw new Error("no streak pictures");
   return { frame: picture.shape * picture.frame_count + Math.min(picture.frame_count - 1, Math.floor(age * picture.animation_speed)),
     tint: rgb(picture.tint, "streak"), scale: picture.scale, x: s.x, y: s.y + age * s.speed,
-    alpha: Math.min(1, (life - age) / PROTOTYPES.streak.fade_away_duration) };
+    alpha: STREAK_STRENGTH * Math.min(1, (life - age) / PROTOTYPES.streak.fade_away_duration) };
 }
 
 /** @param {State} state @param {Ring} ring */
@@ -363,11 +413,15 @@ export function ringLook(state, ring) {
   return { visible: progress >= 0, scale: (S.START + (reach - S.START) * progress) / S.RING, alpha: Math.min(1, (1 - progress) / S.FADE), tint: ring.color };
 }
 
-/** @param {State} state @param {Strike} s */
+/**
+ * How a strike looks now: how far its bolt has grown, whether it flashes, and how much is left of it after that.
+ * @param {State} state @param {Strike} s
+ */
 export function strikeLook(state, s) {
-  const { effect_duration, source_offset, cloud } = PROTOTYPES.lightning;
+  const { effect_duration, cloud } = PROTOTYPES.lightning;
   const age = state.now - s.born;
-  return { age, top: /** @type {Point} */ ([s.x + (source_offset[0] ?? 0), s.y + (source_offset[1] ?? 0)]),
+  return { age, grown: Math.min(1, (age + 1) / BOLT.GROW), flash: age >= BOLT.GROW && age < BOLT.FLASH,
+    fade: age < BOLT.FLASH ? 1 : 1 - (age - BOLT.FLASH) / (effect_duration - BOLT.FLASH),
     cloudFrame: Math.floor(age * cloud.frame_count / effect_duration), cloudScale: cloud.scale, cloudTint: rgb(cloud.tint, "cloud") };
 }
 

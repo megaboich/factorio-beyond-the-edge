@@ -1,17 +1,18 @@
 // Warp Drive emulator: the view over model.js. The hull, lamps, overlays, shockwaves, anomalies,
-// streaks, lightning clouds, and sounds follow the game (game-data.json). The arc and lightning
-// bolts are vanilla engine graphics, drawn here as stand-in jagged lines.
+// streaks, lightning clouds, and sounds follow the game (game-data.json). The arcs are the game's Tesla
+// beam (common/beam.js). The lightning bolt is an engine shader, drawn here as a stand-in.
 /** @import { Model, Point, Rgb } from "../common/types.ts" */
 /** @import { Painter } from "../common/painter.js" */
 /** @import { Action, Choice, Slider, Toggle } from "../common/ui.js" */
 /** @import { Texture } from "pixi.js" */
-/** @import { Drive, State } from "./model.js" */
-import { loadFloor, loadModel } from "../common/assets.js";
+/** @import { Drive, State, Strike } from "./model.js" */
+import { loadFloor, loadModel, loadSprites } from "../common/assets.js";
 import { SoundBank } from "../common/audio.js";
+import { BEAM_SPRITES, drawBeam } from "../common/beam.js";
 import { starsTexture } from "../common/ground.js";
 import { seeded } from "../common/math.js";
 import { startEmulator } from "../common/shell.js";
-import { PROTOTYPES, SHEET_DATA, anomalyLook, arcLight, createModel, interrupt, overlays, ringLook, setDrive, status,
+import { BOLT, PROTOTYPES, SHEET_DATA, STREAMER, anomalyLook, arcLight, createModel, interrupt, overlays, ringLook, setDrive, status,
   streakLook, strikeLook, update } from "./model.js";
 
 // The view in tiles from the drive's centre; the platform floor (sprites/platform.webp) covers 20 by 16 tiles of it, space the rest.
@@ -19,11 +20,14 @@ import { PROTOTYPES, SHEET_DATA, anomalyLook, arcLight, createModel, interrupt, 
 const BOUNDS = { left: -16, top: -18, right: 16, bottom: 18 };
 const P = PROTOTYPES;
 const LAMP_SPEED = SHEET_DATA["warp-drive-lamps"]?.animation_speeds[0] ?? 0.0625;
-// Stand-in colours for the engine's arc beam and lightning bolt.
-/** @type {Rgb} */
-const ARC_BLUE = [150 / 255, 210 / 255, 1];
-/** @type {Rgb} */
-const BOLT_BLUE = [170 / 255, 200 / 255, 1];
+// The stand-in lightning's colours.
+/** @type {Record<"CYAN" | "PALE" | "WHITE" | "MAGENTA" | "VIOLET", Rgb>} */
+const { CYAN, PALE, WHITE, MAGENTA, VIOLET } = { CYAN: [0.15, 0.6, 1], PALE: [0.6, 0.88, 1], WHITE: [1, 0.96, 1], MAGENTA: [0.85, 0.3, 1],
+  VIOLET: [0.45, 0.32, 0.9] };
+
+// The recorded loop starts on a first frame of the 64-tick warp overlay. In this one (with the capture's
+// fixed seed) five arcs start and end, and no lightning strikes, so nothing is cut where it repeats.
+const CRUISE_START = 64 * 46;
 
 const sounds = new SoundBank("warp-drive/resources/audio", [P.sounds.activation, P.sounds.deactivation, P.hum.file,
   ...P.sounds.background, ...P.sounds.buzz, ...P.sounds.failed]);
@@ -35,6 +39,8 @@ let drive;
 let field;
 /** @type {Awaited<ReturnType<typeof loadFloor>>} */
 let platform;
+/** @type {Awaited<ReturnType<typeof loadSprites<typeof BEAM_SPRITES[number] | "lightning-streamers">>>} */
+let sprites;
 /** @type {Texture} */
 let stars;
 /** @type {{ drive: Choice<Drive>, actions: Record<"charge" | "abort" | "disengage", Action>, detector: Slider,
@@ -57,40 +63,70 @@ function refresh() {
   ui.actions.disengage.setDisabled(state.drive !== "warp");
 }
 
-/** @param {number} seed */
-function rng(seed) {
-  let s = Math.floor(seed) % 2147483647 || 1;
-  return () => (s = (s * 16807) % 2147483647) / 2147483647;
-}
+/** Ribbons in one glowing line. */
+const RIBBONS = 7;
 
 /** @param {Rgb} c */
 const hex = (c) => (Math.round(c[0] * 255) << 16) | (Math.round(c[1] * 255) << 8) | Math.round(c[2] * 255);
 
 /**
- * A jagged bolt from a to b (screen tiles), with a new shape every two ticks.
+ * A glowing line as a stack of soft-edged ribbons. It narrows to `tip` of its width at the last point.
  * @param {Painter} painter
- * @param {Point} a
- * @param {Point} b
- * @param {number} seed
- * @param {number} width
- * @param {number} alpha
+ * @param {Point[]} points
+ * @param {number} width of the whole glow, in tiles
+ * @param {number} alpha in the middle
  * @param {Rgb} color
- * @param {number} jitter
+ * @param {number} [tip]
  */
-function bolt(painter, a, b, seed, width, alpha, color, jitter) {
-  const r = rng(seed);
-  const segments = Math.max(4, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.25));
-  const nx = -(b[1] - a[1]), ny = b[0] - a[0], len = Math.hypot(nx, ny) || 1;
-  /** @type {number[]} */
-  const points = [a[0], a[1]];
-  for (let i = 1; i < segments; i++) {
-    const t = i / segments, o = (r() - 0.5) * 2 * jitter * Math.sin(Math.PI * t) * Math.min(3, len);
-    points.push(a[0] + (b[0] - a[0]) * t + nx / len * o, a[1] + (b[1] - a[1]) * t + ny / len * o);
+function glowLine(painter, points, width, alpha, color, tip = 1) {
+  if (points.length < 2 || alpha <= 0) return;
+  const shape = painter.shape("add"), last = points.length - 1;
+  // The sideways direction at each point, from its neighbours.
+  const normals = points.map((_, i) => {
+    const a = points[Math.max(0, i - 1)] ?? [0, 0], b = points[Math.min(last, i + 1)] ?? [0, 0];
+    const dx = b[0] - a[0], dy = b[1] - a[1], length = Math.hypot(dx, dy) || 1;
+    return [-dy / length, dx / length];
+  });
+  for (let k = 1; k <= RIBBONS; k++) {
+    /** @param {number} side */
+    const edge = (side) => points.map(([x, y], i) => {
+      const half = side * width / 2 * (k / RIBBONS) ** 1.6 * (1 + (tip - 1) * i / last), [nx = 0, ny = 0] = normals[i] ?? [];
+      return [x + nx * half, y + ny * half];
+    });
+    shape.poly([...edge(1), ...edge(-1).reverse()].flat()).fill({ color: hex(color), alpha: alpha / RIBBONS });
   }
-  points.push(b[0], b[1]);
-  const shape = painter.shape("add");
-  for (const [w, a2, c] of /** @type {[number, number, Rgb][]} */ ([[width * 4, alpha * 0.25, color], [width * 1.6, alpha * 0.7, color], [width * 0.6, alpha, [1, 1, 1]]])) {
-    shape.poly(points, false).stroke({ width: w, color: hex(c), alpha: a2, join: "round", cap: "round" });
+}
+
+/**
+ * Lightning in the colours of the engine's shader (space-age/prototypes/entity/explosions.lua): cyan
+ * while it grows down, a white and magenta flash as it hits, then violet as it fades. Widths and
+ * timing are matched by eye to screenshots of the game taken every other tick.
+ * @param {Painter} painter
+ * @param {State} s
+ * @param {Strike} strike
+ */
+function lightning(painter, s, strike) {
+  const { age, grown, flash, fade } = strikeLook(s, strike);
+  const shown = strike.bolt.slice(0, Math.ceil(grown * strike.bolt.length));
+  for (const { points, from } of strike.branches) {
+    if (from > grown) continue;
+    glowLine(painter, points, 0.4, 0.45 * fade * fade, CYAN, 0.3);
+    glowLine(painter, points, 0.09, 0.9 * fade * fade, PALE, 0.3);
+  }
+  if (flash) {
+    glowLine(painter, shown, 1.5, 0.75, MAGENTA, 0.35);
+    glowLine(painter, shown, 0.6, 1.6, WHITE, 0.3);
+  } else if (age < BOLT.GROW) {
+    glowLine(painter, shown, 0.9, 0.5, CYAN, 0.5);
+    glowLine(painter, shown, 0.16, 0.9, PALE, 0.5);
+  } else {
+    glowLine(painter, shown, 1, 0.45 * fade, VIOLET, 0.6);
+    glowLine(painter, shown, 0.4, 0.8 * fade ** 3, CYAN, 0.6);
+    glowLine(painter, shown, 0.13, 0.9 * fade ** 5, PALE, 0.6);
+  }
+  const frame = Math.floor(age / STREAMER.ticksPerFrame);
+  for (const { x, y, picture } of strike.streamers) {
+    painter.sheet(sprites["lightning-streamers"], picture * STREAMER.frames + Math.min(frame, STREAMER.frames - 1), { x, y, blend: "add", glow: true });
   }
 }
 
@@ -114,7 +150,7 @@ function drawScene(painter, s) {
   painter.sheet(d.lamps, now * LAMP_SPEED);
   for (const arc of s.arcs) {
     if (arc.flash) painter.light(arcLight(arc));
-    bolt(painter, arc.from, arc.to, arc.seed + Math.floor(now / 2), 0.05, 0.9, ARC_BLUE, 0.18);
+    drawBeam(painter, sprites, arc.beam, now - arc.born);
   }
   if (!ui.field.value) return;
   for (const streak of s.streaks) {
@@ -128,20 +164,8 @@ function drawScene(painter, s) {
   }
   for (const strike of s.strikes) {
     const look = strikeLook(s, strike);
-    painter.sheet(f.nebula, look.cloudFrame, { tint: look.cloudTint, scale: look.cloudScale / 0.5, x: look.top[0], y: look.top[1] });
-    // Stand-in for the engine's bolt: visible for its first 14 ticks, flickering.
-    if (look.age < 14 && Math.floor(look.age / 2) % 3 !== 2) {
-      const fade = 1 - look.age / 14;
-      bolt(painter, look.top, [strike.x, strike.y], strike.seed, 0.09, fade, BOLT_BLUE, 0.12);
-      const r = rng(strike.seed + 7);
-      for (let i = 0; i < 2; i++) {
-        const t = 0.3 + r() * 0.5;
-        /** @type {Point} */
-        const from = [strike.x + (r() - 0.5) * 2, look.top[1] + (strike.y - look.top[1]) * t];
-        bolt(painter, from, [from[0] + (r() - 0.5) * 6, from[1] + 2 + r() * 4], strike.seed + i, 0.05, 0.7 * fade, BOLT_BLUE, 0.15);
-      }
-      painter.glow({ x: strike.x, y: strike.y, radius: 3, alpha: 0.35 * fade, color: [160 / 255, 190 / 255, 1] });
-    }
+    painter.sheet(f.nebula, look.cloudFrame, { tint: look.cloudTint, scale: look.cloudScale / 0.5, x: strike.top[0], y: strike.top[1] });
+    lightning(painter, s, strike);
   }
 }
 
@@ -152,12 +176,13 @@ void startEmulator({
   renderCommand: "node render.mjs warp-drive",
 
   async load() {
-    [drive, field, platform] = await Promise.all([
+    [drive, field, platform, sprites] = await Promise.all([
       loadModel({ model: "warp-drive", prefix: "warp-drive/graphics/entity/warp-drive/warp-drive", fallback: true, data: SHEET_DATA,
         layers: ["shadow", "main", "interior", "glow-standby", "glow-charge", "glow-warp", "lamps"] }),
       loadModel({ model: "warp-field", prefix: "warp-drive/graphics/entity/warp-field/warp-field", fallback: true, data: SHEET_DATA,
         layers: ["shockwave", "nebula", "anomaly", "streak"] }),
-      loadFloor("platform")
+      loadFloor("platform"),
+      loadSprites([...BEAM_SPRITES, "lightning-streamers"])
     ]);
     stars = starsTexture(BOUNDS);
   },
@@ -213,13 +238,16 @@ void startEmulator({
   capture() {
     return {
       meta: drive.meta,
-      periods: { idle: 32, detecting: 32, charging: 32, warp: 128 },
+      // Indices are ticks. `cruise` is one 64-tick loop of the warp overlay, after the entry shockwaves have gone.
+      fps: 60,
+      periods: { idle: 32, detecting: 32, charging: 32, warp: 128, cruise: 64 },
       // Each recording replays the drive from tick 0 with a fixed seed, so frames are repeatable.
       show(variant, index) {
         state = createModel(seeded(1), BOUNDS);
-        const start = variant === "charging" ? 300 : 0;
+        const start = variant === "charging" ? 300 : variant === "cruise" ? CRUISE_START : 0;
+        const next = /** @type {Drive} */ (variant === "cruise" ? "warp" : variant);
         for (let t = 0; t <= start + index; t++) {
-          if (t === 0 && variant !== "idle") setDrive(state, /** @type {Drive} */ (variant));
+          if (t === 0 && next !== "idle") setDrive(state, next);
           update(state, t);
         }
         state.sounds.length = 0;

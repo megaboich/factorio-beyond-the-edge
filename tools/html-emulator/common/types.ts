@@ -171,6 +171,8 @@ export interface CaptureHooks {
   meta: ModelMeta;
   /** Frames in one loop of each recordable variant. */
   periods: Record<string, number>;
+  /** Indices per second, when they are not the sheets' building frames. */
+  fps?: number;
   /** Set the scene to `variant` at game frame `index` and return the game time to draw. */
   show(variant: string, index: number): number;
   /** Console helpers for manual inspection, published on `window`; each draws one frame. */
@@ -210,7 +212,7 @@ declare global {
     /** Set once the page has loaded, for `gif.mjs` and the tests. */
     previewReady?: boolean;
     /** Canvas size and scale, for `gif.mjs`. */
-    previewInfo?: { W: number; H: number; TILE: number; periods: Record<string, number> };
+    previewInfo?: { W: number; H: number; TILE: number; periods: Record<string, number>; fps?: number };
     /** Renders one recorded frame, for `gif.mjs` and the visual tests. */
     showFrame?: (variant: string, index: number) => void;
   }

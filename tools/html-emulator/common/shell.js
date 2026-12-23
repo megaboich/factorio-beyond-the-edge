@@ -214,7 +214,7 @@ export async function startEmulator(spec) {
     const hooks = capture ? spec.capture?.() : undefined;
     if (hooks) {
       layout();
-      window.previewInfo = { W: renderer.width, H: renderer.height, TILE: CAPTURE_PIXELS_PER_TILE, periods: hooks.periods };
+      window.previewInfo = { W: renderer.width, H: renderer.height, TILE: CAPTURE_PIXELS_PER_TILE, periods: hooks.periods, fps: hooks.fps };
       window.SPRITE_META = hooks.meta;
       window.showFrame = (variant, index) => {
         clock.time = hooks.show(variant, index);
