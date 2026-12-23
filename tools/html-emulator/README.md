@@ -37,7 +37,9 @@ The frame rate shows in the top right corner of the view, as `FPS: 60`. While a 
 
 On a phone (a window up to 760 pixels wide), the view fills the screen and the quick actions sit below it. The menu button at the top right opens every other control. Escape closes it.
 
-The Stargate page draws trains, rails, the character, and the tank from the base game's sprites. `sprites/extract.mjs` flattens each object into a single still picture, with lighter shadows than the game's. It also takes the Tesla chain beam frames from Space Age (`sprites/tesla-chain.webp`) for the charge arcs, and copies the arcs' zap sound (`sprites/electric-large-close.ogg`). **Activate** plays the game's sequence: the bank charges with strikes (shortened to 4 s), discharges for 1 s with strikes at their fastest and yellow lamps, then the arcs stop and the kawoosh forms.
+The Stargate page draws trains, rails, the character, and the tank from the base game's sprites. `sprites/extract.mjs` flattens each object into a single still picture, with lighter shadows than the game's. It also takes the Tesla chain beam from Space Age for the charge arcs (`sprites/tesla-chain.webp`, with the sparks at its two ends in `tesla-start.webp` and `tesla-end.webp`), and copies the arcs' zap sound (`sprites/electric-large-close.ogg`). **Activate** plays the game's sequence: the bank charges with strikes (shortened to 4 s), discharges for 1 s with strikes at their fastest and yellow lamps, then the arcs stop and the kawoosh forms.
+
+The Warp Drive's arcs are the same beam, drawn by the same code (`common/beam.js`). The game draws a lightning bolt with a shader, so the page draws a stand-in in its colours and timing, over the game's own ground streamers (`sprites/lightning-streamers.webp`).
 
 Only the Stargate has a **Night** switch. The Warp Drive and the Growth Facility stand on space platforms, where it is always day. As in the game, game lights such as the Warp Drive's charge flashes therefore do not show there.
 

@@ -4,6 +4,8 @@
 // Time is in game seconds. No DOM or Pixi here: tests run it in Node.
 /** @import { LightOptions, Rgb, SoundEvent } from "../common/types.ts" */
 /** @import { Carriage, Direction, GateLook, GateState, Phase, Rails, Train, Transfer, TransferPose, Traveller, TravellerSplash } from "./types.ts" */
+/** @import { Beam } from "../common/beam.js" */
+import { createBeam } from "../common/beam.js";
 import { rgb, sheetData } from "../common/game-data.js";
 import { frameAt, smoothstep } from "../common/math.js";
 import data from "./game-data.json" with { type: "json" };
@@ -131,14 +133,9 @@ export const TIPS = Array.from({ length: 9 }, (_, i) => {
 const PAIRS = TIPS.flatMap((_, i) => [3, 4].map((offset) => [i, (i + offset) % 9]));
 /** @typedef {[number, number]} Point */
 /**
- * One strike: the four beams of charge_arcs.lua bolt(), each cut by the engine into 1-tile segments
- * (the Tesla chain beam's desired_segment_length) with a random body and start frame.
- * @typedef {{ from: Point, to: Point, segments: { body: number, start: number }[] }} Beam
+ * One strike: the four beams of charge_arcs.lua bolt().
  * @typedef {{ born: number, from: Point, to: Point, beams: Beam[] }} Arc
  */
-/** The Tesla chain beam's bodies, and its frames at one per two ticks (sprites/tesla-chain.webp). */
-export const CHAIN = { bodies: 6, frames: 20, ticksPerFrame: 2 };
-
 /**
  * A jagged bolt from a to b as charge_arcs.lua bolt(): three bends at about each quarter, pushed
  * sideways by 3.5 to 10 % of the length, alternately left and right, the last beam ending on b.
@@ -156,12 +153,7 @@ function boltBeams(state, a, b) {
     sign = -sign;
   }
   points.push(b);
-  return points.slice(1).map((to, i) => {
-    const from = points[i] ?? a;
-    const count = Math.max(1, Math.round(Math.hypot(to[0] - from[0], to[1] - from[1])));
-    return { from, to, segments: Array.from({ length: count }, () => ({
-      body: Math.floor(random() * CHAIN.bodies), start: Math.floor(random() * CHAIN.frames) })) };
-  });
+  return points.slice(1).map((to, i) => createBeam(random, points[i] ?? a, to));
 }
 
 /** How full the bank is: rising while charging, full from the discharge on. @param {State} state */

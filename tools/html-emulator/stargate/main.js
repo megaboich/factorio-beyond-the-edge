@@ -11,31 +11,22 @@
 /** @import { Arc, Burst } from "./model.js" */
 import { REPO, loadFloor, loadModel, loadSprites, loadTexture, makeSheet, params, request } from "../common/assets.js";
 import { SoundBank } from "../common/audio.js";
+import { BEAM_SPRITES, drawBeam } from "../common/beam.js";
 import { frameAt, parseVariant, seeded } from "../common/math.js";
 import { rgbNumber } from "../common/painter.js";
 import { startEmulator } from "../common/shell.js";
-import { CHAIN, CONSOLE, LAMP, PROTOTYPES, SCRIPTS, SHEET_DATA, TRAIN, VEIL_DY, VEIL_FPS, activate, arcLight, buildView, consoleState, createModel, gateLook, isComplete, isHumming,
+import { CONSOLE, LAMP, PROTOTYPES, SCRIPTS, SHEET_DATA, TRAIN, VEIL_DY, VEIL_FPS, activate, arcLight, buildView, consoleState, createModel, gateLook, isComplete, isHumming,
   setDirection, setGate, setPhase, startBuild, startTrain, startTransfer, status, trainLanes, trainView, transferPose, update, veilLight, veilTime } from "./model.js";
 
 const TILE = 64;
 /**
- * A charging strike as the engine draws its beams: each 1-tile segment one frame of the Tesla chain
- * beam (sprites/tesla-chain.webp), stretched to the segment and turned along it, additive and glowing.
+ * A charging strike: its four beams, one after the other.
  * @param {Painter} painter
  * @param {Arc} arc
  * @param {number} time game seconds
  */
 function arcBeams(painter, arc, time) {
-  const step = Math.floor((time - arc.born) * 60 / CHAIN.ticksPerFrame);
-  for (const beam of arc.beams) {
-    const dx = beam.to[0] - beam.from[0], dy = beam.to[1] - beam.from[1];
-    const n = beam.segments.length, turn = Math.atan2(dy, dx) / (2 * Math.PI);
-    beam.segments.forEach(({ body, start }, i) => {
-      const t = (i + 0.5) / n;
-      painter.sheet(sprites["tesla-chain"], body * CHAIN.frames + (start + step) % CHAIN.frames, {
-        x: beam.from[0] + dx * t, y: beam.from[1] + dy * t, scaleX: Math.hypot(dx, dy) / n, turn, blend: "add", glow: true });
-    });
-  }
+  for (const beam of arc.beams) drawBeam(painter, sprites, beam, (time - arc.born) * 60);
 }
 /**
  * The ambient light at midnight (daytime 0.5) on Nauvis, as the lightmap's base. Fitted to a Factorio
@@ -147,7 +138,7 @@ let state;
 /** @type {Awaited<ReturnType<typeof loadFloor>>} */
 let grass;
 const SPRITES = /** @type {const} */ (["locomotive-north", "locomotive-south", "cargo-wagon", "character-north", "character-south",
-  "tank-north", "tank-south", "rail", "tesla-chain"]);
+  "tank-north", "tank-south", "rail", ...BEAM_SPRITES]);
 /** @type {Record<typeof SPRITES[number], Sheet>} */
 let sprites;
 /** @type {{ phase: Choice<Phase>, build: Action, gate: Choice<GateState>, direction: Choice<Direction>,
