@@ -18,6 +18,7 @@
 # count and stopped by a generated helper mod, which raises the error BTE_RUN_STOP after TICKS.
 # Only one run at a time can use the directory. BTE_VANILLA=1 runs without the built-in Space Age,
 # Quality, and Elevated Rails mods, from a base save of its own (base-vanilla.zip) made without them.
+# BTE_UI_SCALE=1.25 sets the UI scale of a graphics run, for checking windows on a small screen.
 set -euo pipefail
 
 FACTORIO_BIN="${FACTORIO_BIN:-/Applications/factorio.app/Contents/MacOS/factorio}"
@@ -43,6 +44,9 @@ if ! mkdir "$LOCK" 2>/dev/null; then
 fi
 trap 'rm -rf "$LOCK"' EXIT
 printf '[path]\nread-data=__PATH__system-read-data__\nwrite-data=%s\n' "$WRITE" > "$CONFIG"
+if [[ -n "${BTE_UI_SCALE:-}" ]]; then
+  printf '[interface]\nui-scale-mode=manual-pixels\ncustom-ui-scale=%s\n' "$BTE_UI_SCALE" >> "$CONFIG"
+fi
 
 fill_mods() {
   rm -rf "$MODS"

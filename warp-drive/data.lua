@@ -2,6 +2,7 @@ require("prototypes.items")
 require("prototypes.entities")
 require("prototypes.recipes")
 require("prototypes.technologies")
+require("prototypes.gui")
 
 -- Every drive sound uses the game-effects mixer. The "ambient" category is the music slider,
 -- which defaults to a third of game effects and made charging nearly inaudible.

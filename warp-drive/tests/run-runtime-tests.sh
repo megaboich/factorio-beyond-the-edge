@@ -41,14 +41,30 @@ if unzip -Z1 "$PACKAGE" | grep -q '/tests/'; then
   exit 1
 fi
 
+cp "$PACKAGE" "$PLATFORM_MODS/"
+cp -R "$ROOT_DIR/tests/mods/aaa-bte-warp-drive-speed-test" "$PLATFORM_MODS/"
+cp -R "$ROOT_DIR/tests/mods/bte-warp-drive-runtime-test" "$PLATFORM_MODS/"
+
+# Only a graphics run has a player, so the drive window is checked in one: by the platform test's
+# player steps, then by the window's own test.
+if [[ "${BTE_GUI_TEST:-0}" == "1" ]]; then
+  "$RUN" graphics 4010 "$PLATFORM_MODS"/* | tee "$TEST_ROOT/platform.log"
+  grep -q 'WARP_TEST_PASS: detector, duplicate' "$TEST_ROOT/platform.log"
+  "$RUN" graphics 260 "$PACKAGE" "$ROOT_DIR/tests/mods/bte-warp-drive-gui-test" | tee "$TEST_ROOT/gui.log"
+  grep -q 'WARP_GUI_PASS' "$TEST_ROOT/gui.log"
+  # Again on a small screen, with a mod that adds many groups of items.
+  BTE_UI_SCALE=1.25 "$RUN" graphics 260 "$PACKAGE" "$ROOT_DIR/tests/mods/bte-warp-drive-many-signals-test" \
+    "$ROOT_DIR/tests/mods/bte-warp-drive-gui-test" | tee "$TEST_ROOT/gui-small.log"
+  grep -q 'WARP_GUI_PASS' "$TEST_ROOT/gui-small.log"
+  printf 'WARP_TEST_PASS: all window tests\n'
+  exit 0
+fi
+
 cp "$PACKAGE" "$BASIC_MODS/"
 "$RUN" run 120 "$BASIC_MODS"/*
 printf 'WARP_TEST_PASS: fresh-save smoke test\n'
 
-cp "$PACKAGE" "$PLATFORM_MODS/"
-cp -R "$ROOT_DIR/tests/mods/aaa-bte-warp-drive-speed-test" "$PLATFORM_MODS/"
-cp -R "$ROOT_DIR/tests/mods/bte-warp-drive-runtime-test" "$PLATFORM_MODS/"
-"$RUN" run 3950 "$PLATFORM_MODS"/* | tee "$TEST_ROOT/platform.log"
+"$RUN" run 4010 "$PLATFORM_MODS"/* | tee "$TEST_ROOT/platform.log"
 
 if ! grep -q 'WARP_TEST_PASS: detector, duplicate, warp visuals, asteroid suppression, ramp, speed grace, reserve, warnings, lockout, circuit condition, revocation, and relocation paths completed' "$TEST_ROOT/platform.log"; then
   printf 'Platform runtime test did not emit its pass marker\n' >&2

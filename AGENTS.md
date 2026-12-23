@@ -66,7 +66,9 @@ Keep names stable once published; renaming breaks existing saves without migrati
 - Independent mods require only `base >= 2.1.0` and `space-age >= 2.1.0` and must load, run, and pass validation alone. Stargate makes Space Age optional and must also pass in the base game alone (`BTE_VANILLA=1`). Homecoming Journey is the explicit exception: it hard-requires `bte-spacelab`, `bte-warp-drive`, `bte-mechanoids`, and `bte-stargate`.
 - Cross-mod integration between independent mods stays optional (`? <mod>`). Prefer checking live capabilities over mod names, and use explicit remote interfaces or events rather than another mod's private `storage`.
 - Mods are packaged in isolation and cannot reference another mod's files or share Lua modules. Duplicate small helpers instead of adding a shared library mod.
-- The one shared module is `power_bank.lua`: `warp-drive/scripts/power_bank.lua` is the original and `stargate/scripts/power_bank.lua` is a verbatim copy. Edit the original, copy it over, verify `diff` is empty, run both runtime suites, and regenerate `docs/power/` with `python3 tools/power-charts.py`.
+- Shared modules exist as verbatim copies. Edit the original, copy it over, verify `diff` is empty, and run both runtime suites:
+  - `circuit_signals.lua` (wires, publishing, and comparing), `circuit_gui.lua` (the circuit network section of a window), and `circuit_picker.lua` (the dialog for a signal or a constant): the originals are in `stargate/scripts/`, the copies in `warp-drive/scripts/`. Also run both window tests, `BTE_GUI_TEST=1 ./warp-drive/tests/run-runtime-tests.sh` and `BTE_RIDER_TEST=1 ./stargate/tests/run-runtime-tests.sh`.
+  - `power_bank.lua`: `warp-drive/scripts/power_bank.lua` is the original and `stargate/scripts/power_bank.lua` is the copy. Also regenerate `docs/power/` with `python3 tools/power-charts.py`.
 
 ## Runtime Architecture and Code Comments
 
@@ -91,6 +93,8 @@ Build and install mods into `~/Library/Application Support/factorio/mods` (overr
 ./make.sh spacelab        # build and install one or more mods by directory name
 ```
 
+**Install before reporting:** After any change to a mod, install it with `./make.sh <mod>` before telling the user about it, even while the long test suites still run. The user tests in the real game. State in the report that the build is installed, and whether the tests have passed.
+
 `make.sh` packages `<name>_<version>` and excludes `tests/`, `docs/`, `VISION.md`, `PLAN.md`, `.git`, `.claude`, `.DS_Store`, ZIPs, and Mod Portal rejected script extensions (`.exe`, `.bat`, `.ps1`, `.sh`, `.py`).
 
 The [LuaLS check](docs/dev/lua-static-checking.md) runs before each Factorio test suite. Annotate named function parameters and return values. Type saved records, prototype builders, and remote interfaces at their boundaries. Keep the stage and mod workspaces isolated.
@@ -98,10 +102,11 @@ The [LuaLS check](docs/dev/lua-static-checking.md) runs before each Factorio tes
 Run the relevant validation suites after changes, and run `git diff --check` before finishing:
 
 ```sh
-./tests/run-all-tests.sh               # Lua, prototypes, runtime, dispatchers, and browser emulators
+./tests/run-all-tests.sh               # Lua, prototypes, runtime, windows (opens the game), dispatchers, and browser emulators
 ./tests/check-lua.py                    # static checks only; accepts one or more mod directory names
 ./tests/run-prototype-tests.sh          # resolved data.raw and locale for vanilla, each mod alone, and all together
 ./warp-drive/tests/run-runtime-tests.sh # Warp Drive runtime suite (WARP_TEST_PASS / WARP_TEST_FAIL)
+BTE_GUI_TEST=1 ./warp-drive/tests/run-runtime-tests.sh # Warp Drive window, with a player (opens the game)
 ./stargate/tests/run-runtime-tests.sh   # Stargate runtime suite (STARGATE_TEST_PASS / STARGATE_TEST_FAIL)
 ./stargate/tests/run-ltn-tests.sh       # after changes to scripts/ltn.lua, routes.lua, or railway.lua
 ./stargate/tests/run-cybersyn-tests.sh  # after changes to scripts/cybersyn.lua, routes.lua, or railway.lua

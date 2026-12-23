@@ -246,6 +246,8 @@ Run `BTE_RIDER_TEST=1 ./stargate/tests/run-runtime-tests.sh` to run only the gra
 
 The headless suite has no player, so this is the only run that builds the settings review window. Before the crossings, the test turns off two-way travel as if under Mod settings. The review must open, scroll only the settings list, and offer **Cancel** beside **Apply**. **Cancel** must close it and keep the applied value. Run this test after any change to `scripts/settings_review.lua`.
 
+The test also opens the window of a gate with a wired combinator (A = 7, B = 5). It checks the green condition row, a condition between two signals, and the signal or constant dialog. A screenshot is in `script-output/stargate-gui/`. Run this test after any change to `scripts/gui.lua`, `scripts/circuit_gui.lua`, or `scripts/circuit_picker.lua`.
+
 1. Skip the departure cutscene 15 ticks into the wait. The player must watch the unpowered receiver without leaving limbo early. At tick 55 the test invokes the leave and join handlers. The camera must release the character on logout and resume the arrival shot on return. On arrival the gate window must show **Receiving only** and disable **Activate**. Check that the window shows the local gate's circuit ID, previews its surface, and reports the steady receiving veil.
 2. Enter while in remote view. Switch back to the character during the wait. The camera must show the receiver and the original character must be seated after arrival.
 3. Ride normally until the camera changes surface. Destroy the receiving gate. The player must regain control of the same character on foot, outside limbo.

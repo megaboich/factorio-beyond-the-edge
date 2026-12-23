@@ -7,7 +7,8 @@ Date: 2026-12-16
     - A receiving gate needs no power. Only the sending gate can close a one-way connection. If something is still in transit, the receiving gate closes 3 s after the last arrival.
     - Each gate has its own destination. A busy gate can be selected, but activation is only possible once its connection has closed.
     - Players can build only one gate per surface until Multiple gates per surface is researched.
-    - Circuit control: select a destination by gate ID, activate and deactivate the gate by separate conditions, and read its charge, timers, traffic, and destination. Every signal can be changed.
+    - Circuit control: select a destination by gate ID, activate and deactivate the gate by separate conditions, and read its charge, timers, traffic, and destination. Every signal can be changed. Conditions compare a signal with a second signal or a constant, and their row turns green while they are true.
+    - The gate window is wider and has the same two panels as the Warp Drive window. Each panel scrolls by itself.
     - New map settings: Deadly opening burst, two-way travel, double tracks, multiple gates per planet, unlimited operation, and Cheat: easy research for gate features. A review window previews how a change affects existing gates.
     - Deadly opening burst (off by default): each opening kills characters, biters, and other creatures, and destroys vehicles, trains, and most buildings on the gate and up to 6 tiles in front of it.
     - The gate window shows the state of the connection, charging rate, time to full charge, incoming and outgoing trips, and why the last connection closed.

@@ -88,7 +88,7 @@ local Hazards = require("scripts.hazards")
 ---@field address_on boolean?
 ---@field read_on boolean?
 ---@field circuit_signals table<string, SignalID|false> Owned by Circuits. False means cleared.
----@field publisher StargatePublisher?
+---@field publisher CircuitPublisher?
 ---@field cool_until integer?
 ---@field cooldown integer?
 ---@field ignite_at integer?

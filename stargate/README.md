@@ -161,7 +161,7 @@ During a connection, the control panel in the bottom left corner of the gate sho
 After **Stargate circuit control** research, red and green wires connect to the gate next to the control panel in the bottom left corner. Every signal below can be changed in the gate window.
 
 - **Set destination by signal:** The destination signal (`G` by default) chooses a gate by ID. For example, `G=3` chooses the gate with ID 3. It does not open the gate. Without a signal, the gate keeps the destination chosen by hand. A new value takes effect once the gate is no longer connected.
-- **Activate if** and **Deactivate if:** Each compares a signal with a number. For example, `X>0` activates the gate and `Y>0` closes the connection. Deactivation takes priority. An open connection stays open when `X` disappears. While `X` stays on, the gate reopens after each cooldown.
+- **Activate if** and **Deactivate if:** Each compares a signal with a second signal or a constant. The row turns green while the condition is true. To choose the second signal or the constant, click the right slot. A right click clears it. For example, `X>0` activates the gate and `Y>0` closes the connection. Deactivation takes priority. An open connection stays open when `X` disappears. While `X` stays on, the gate reopens after each cooldown.
 - **Read stargate signals:** The gate outputs these values:
 
 | Default signal | Value |

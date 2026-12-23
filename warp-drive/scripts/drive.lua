@@ -1,4 +1,5 @@
 local Anomalies = require("scripts.anomalies")
+local CircuitSignals = require("scripts.circuit_signals")
 local Shockwaves = require("scripts.shockwaves")
 local Visuals = require("scripts.visuals")
 
@@ -13,22 +14,17 @@ local Visuals = require("scripts.visuals")
 ---@field comparator string?
 ---@field constant integer?
 
+---@class LegacyWarpOutputs
+---@field [string] SignalID|boolean|nil `output_<reading>_enabled` and `output_<reading>_signal`, with a prefix in tags.
+
 ---@class WarpTags
 ---@field bte_warp_drive_activate WarpConditionInput?
 ---@field bte_warp_drive_deactivate WarpConditionInput?
 ---@field bte_warp_drive_detector_start WarpConditionInput?
 ---@field bte_warp_drive_detector_stop WarpConditionInput?
----@field bte_warp_drive_output_warp_enabled boolean?
----@field bte_warp_drive_output_distance_enabled boolean?
----@field bte_warp_drive_output_speed_enabled boolean?
----@field bte_warp_drive_output_charge_enabled boolean?
----@field bte_warp_drive_output_tachyon_density_enabled boolean?
+---@field bte_warp_drive_read_on boolean?
+---@field bte_warp_drive_output_signals table<string,SignalID|false>?
 ---@field bte_warp_drive_mode WarpMode?
----@field bte_warp_drive_output_warp_signal SignalID?
----@field bte_warp_drive_output_distance_signal SignalID?
----@field bte_warp_drive_output_speed_signal SignalID?
----@field bte_warp_drive_output_charge_signal SignalID?
----@field bte_warp_drive_output_tachyon_density_signal SignalID?
 
 ---@class WarpCondition : WarpConditionInput
 ---@field enabled boolean
@@ -60,29 +56,19 @@ local Visuals = require("scripts.visuals")
 ---@field detector_start WarpCondition
 ---@field detector_stop WarpCondition
 ---@field detector_on boolean
----@field output_warp_enabled boolean
----@field output_charge_enabled boolean
----@field output_tachyon_density_enabled boolean
----@field output_distance_enabled boolean
----@field output_speed_enabled boolean
----@field output_warp_signal SignalID
----@field output_charge_signal SignalID
----@field output_tachyon_density_signal SignalID
----@field output_distance_signal SignalID
----@field output_speed_signal SignalID
+---@field read_on boolean? Whether the drive publishes its readings. Nil means yes.
+---@field output_signals table<string,SignalID|false>? Chosen signal per reading. False means cleared, nil the default.
+---@field publisher CircuitPublisher?
 ---@field bank PowerBankState?
 ---@field power_options PowerBankOptions?
 ---@field power_options_buf PowerBankOptions?
 ---@field animation LuaEntity?
 ---@field circuit_output LuaEntity?
----@field wired_output LuaEntity?
 ---@field detector LuaEntity?
 ---@field support LuaEntity?
 ---@field charge LuaEntity?
 ---@field field_hum LuaEntity?
 ---@field power LuaEntity?
----@field output_section LuaLogisticSection?
----@field last_signals table<string,number>?
 ---@field last_distance number?
 ---@field warp_level number?
 ---@field requested_warp_level number?
@@ -141,10 +127,8 @@ local Visuals = require("scripts.visuals")
 ---@field enabled boolean?
 ---@field circuit_enabled boolean?
 ---@field empty_engage_signal_migrated boolean?
----@field output_detector_power_enabled boolean?
 ---@field circuit_first_signal SignalID?
 ---@field circuit_second_signal SignalID?
----@field output_detector_power_signal SignalID?
 ---@field circuit_comparator string?
 ---@field circuit_constant integer?
 
@@ -171,22 +155,17 @@ local PRACTICAL_TECH = "bte-practical-warp-drive"
 local CHARGE_JOULES_PER_KG = 100
 local TICKS_PER_SECOND = 60
 local WARP_BOOST_PER_LEVEL = 10
-local WARP_LEVEL_SIGNAL = {type = "virtual", name = "signal-W"}
-local DISTANCE_SIGNAL = {type = "virtual", name = "signal-D"}
-local CHARGE_SIGNAL = {type = "virtual", name = "signal-C"}
-local SPEED_SIGNAL = {type = "virtual", name = "signal-S"}
-local TACHYON_DENSITY_SIGNAL = {type = "virtual", name = "signal-T"}
-local CIRCUIT_COMPARATORS = {">", "<", "=", "≥", "≤", "≠"}
-local CIRCUIT_COMPARATOR_INDEX = {
-  [">"] = 1,
-  ["<"] = 2,
-  ["="] = 3,
-  ["≥"] = 4,
-  [">="] = 4,
-  ["≤"] = 5,
-  ["<="] = 5,
-  ["≠"] = 6,
-  ["!="] = 6
+-- The drive's readings by the letter of their default signal: warp level, distance to the destination,
+-- charge of the reserve, speed, and tachyon density. Only the density exists before Practical research.
+Drive.OUTPUT_KEYS = {"W", "D", "C", "S", "T"}
+local OUTPUT_DEFAULTS = CircuitSignals.defaults(Drive.OUTPUT_KEYS)
+-- Until 0.2.1 each reading had its own switch and signal field. The flag is the switch's default.
+local LEGACY_OUTPUTS = {
+  W = {"output_warp", true},
+  D = {"output_distance", false},
+  C = {"output_charge", true},
+  S = {"output_speed", true},
+  T = {"output_tachyon_density", false}
 }
 -- The comparator that is true exactly when the keyed one is false.
 local INVERSE_COMPARATORS = {
@@ -268,24 +247,123 @@ function Drive.get(platform_index)
   return Drive.records()[platform_index]
 end
 
----@param value number
----@return integer
-local function clamp_int32(value)
-  return math.max(-2147483648, math.min(2147483647, math.floor(value)))
-end
-
---- A copy of an activate or deactivate circuit condition with every field normalized.
+--- A copy of an activate or deactivate circuit condition with every field normalized. A condition on a
+--- signal whose item or quality no longer exists is switched off, because reading it raises an error.
 ---@param condition WarpConditionInput?
 ---@return WarpCondition
 function Drive.normalize_condition(condition)
   condition = type(condition) == "table" and condition or {}
+  local first, second = condition.first_signal, condition.second_signal
+  local missing = false
+  if first and not CircuitSignals.valid(first) then
+    first, missing = nil, true
+  end
+  if second and not CircuitSignals.valid(second) then
+    second, missing = nil, true
+  end
   return {
-    enabled = condition.enabled == true,
-    first_signal = condition.first_signal,
-    comparator = CIRCUIT_COMPARATORS[CIRCUIT_COMPARATOR_INDEX[condition.comparator] or 1],
-    second_signal = condition.second_signal,
-    constant = clamp_int32(tonumber(condition.constant) or 0)
+    enabled = condition.enabled == true and not missing,
+    first_signal = first,
+    comparator = CircuitSignals.COMPARATORS[CircuitSignals.COMPARATOR_INDEX[condition.comparator] or 1],
+    second_signal = second,
+    constant = CircuitSignals.clamp(tonumber(condition.constant) or 0)
   }
+end
+
+-- Signal choices in the current format, from the separate fields of an older record or blueprint.
+-- An output that was switched off becomes a cleared one.
+---@param source LegacyWarpOutputs
+---@param prefix string
+---@return table<string,SignalID|false>
+local function legacy_output_signals(source, prefix)
+  local signals = {}
+  for key, legacy in pairs(LEGACY_OUTPUTS) do
+    local on = source[prefix .. legacy[1] .. "_enabled"]
+    if on == nil then
+      on = legacy[2]
+    end
+    local signal = source[prefix .. legacy[1] .. "_signal"]
+    ---@cast signal SignalID?
+    signals[key] = on and (signal or OUTPUT_DEFAULTS[key]) or false
+  end
+  return signals
+end
+
+---@param signals table<string,SignalID|false>?
+---@return table<string,SignalID|false>
+local function normalize_output_signals(signals)
+  local normalized = {}
+  for _, key in ipairs(Drive.OUTPUT_KEYS) do
+    local signal = signals and signals[key]
+    if signal and not CircuitSignals.valid(signal) then
+      signal = false
+    end
+    normalized[key] = signal
+  end
+  return normalized
+end
+
+-- The record's signal choices. Converts an older record on first use, because a save can be reloaded
+-- without a version change that would rebuild it.
+---@param record WarpRecord
+---@return table<string,SignalID|false>
+local function output_signals(record)
+  if not record.output_signals then
+    local fields = record --[[@as LegacyWarpOutputs]]
+    record.output_signals = normalize_output_signals(
+      fields.output_warp_signal and legacy_output_signals(fields, "") or nil)
+    for _, legacy in pairs(LEGACY_OUTPUTS) do
+      fields[legacy[1] .. "_enabled"], fields[legacy[1] .. "_signal"] = nil, nil
+    end
+    fields.output_detector_power_enabled, fields.output_detector_power_signal = nil, nil
+    fields.wired_output, fields.output_section, fields.last_signals = nil, nil, nil
+  end
+  return record.output_signals
+end
+
+--- The signal the drive publishes the reading `key` on, or nil when the player cleared it.
+---@param record WarpRecord
+---@param key string
+---@return SignalID?
+function Drive.output_signal(record, key)
+  local chosen = output_signals(record)[key]
+  if chosen == false then
+    return nil
+  end
+  return chosen or OUTPUT_DEFAULTS[key]
+end
+
+---@param record WarpRecord
+---@param key string
+---@param signal SignalID?
+function Drive.set_output_signal(record, key, signal)
+  output_signals(record)[key] = signal or false
+  if record.publisher then
+    record.publisher.slots = nil
+  end
+end
+
+---@param record WarpRecord
+---@return boolean
+function Drive.reads(record)
+  return record.read_on ~= false
+end
+
+---@param record WarpRecord
+---@return boolean
+function Drive.wired(record)
+  local red, green = CircuitSignals.wires(record.entity, record.publisher)
+  return red or green
+end
+
+--- The value of `signal` for the drive's conditions: the connected wires added up, with the drive's own
+--- readings counted once. Without wires, only the drive's own readings.
+---@param record WarpRecord
+---@param signal SignalID
+---@return integer
+function Drive.input(record, signal)
+  local red, green = CircuitSignals.wires(record.entity, record.publisher)
+  return CircuitSignals.read(record.entity, record.publisher, signal, red, green)
 end
 
 -- Earlier versions had one mutually exclusive choice between automatic control and a single
@@ -302,7 +380,7 @@ local function migrate_legacy_engagement(record)
     first = nil
   end
   local circuit = record.circuit_enabled == true
-  local comparator = CIRCUIT_COMPARATORS[CIRCUIT_COMPARATOR_INDEX[record.circuit_comparator] or 1]
+  local comparator = CircuitSignals.COMPARATORS[CircuitSignals.COMPARATOR_INDEX[record.circuit_comparator] or 1]
   ---@type WarpConditionInput
   local condition = {
     enabled = circuit,
@@ -341,9 +419,7 @@ function Drive.normalize_record(record, entity, platform)
   record.surface = entity.surface
   record.platform = platform
   record.platform_index = platform.index
-  record.wired_output = nil
-  record.output_section = nil
-  record.last_signals = nil
+  record.publisher = nil
   record.name_tagged = nil
   if record.activate == nil then
     migrate_legacy_engagement(record)
@@ -359,19 +435,7 @@ function Drive.normalize_record(record, entity, platform)
   if record.detector_on == nil then
     record.detector_on = record.mode == "detector"
   end
-  record.output_warp_enabled = record.output_warp_enabled ~= false
-  record.output_warp_signal = record.output_warp_signal or WARP_LEVEL_SIGNAL
-  record.output_distance_enabled = record.output_distance_enabled == true
-  record.output_distance_signal = record.output_distance_signal or DISTANCE_SIGNAL
-  record.output_charge_enabled = record.output_charge_enabled ~= false
-  record.output_charge_signal = record.output_charge_signal or CHARGE_SIGNAL
-  record.output_speed_enabled = record.output_speed_enabled ~= false
-  record.output_speed_signal = record.output_speed_signal or SPEED_SIGNAL
-  record.output_tachyon_density_enabled = record.output_tachyon_density_enabled == true
-  record.output_tachyon_density_signal = record.output_tachyon_density_signal
-    or TACHYON_DENSITY_SIGNAL
-  record.output_detector_power_enabled = nil
-  record.output_detector_power_signal = nil
+  record.output_signals = normalize_output_signals(output_signals(record))
   record.state = record.state or "idle"
   record.cooldown_until = record.cooldown_until or 0
   record.last_distance = platform.distance
@@ -436,9 +500,7 @@ local function destroy_circuit_output(record)
   end
   if record then
     record.circuit_output = nil
-    record.wired_output = nil
-    record.output_section = nil
-    record.last_signals = nil
+    record.publisher = nil
   end
 end
 
@@ -626,34 +688,19 @@ function Drive.ensure_animation(record)
   return companion
 end
 
----@param source LuaEntity
----@param target LuaEntity
----@param wire_id defines.wire_connector_id
-local function connect_circuit_wire(source, target, wire_id)
-  -- Internal script-origin wires make the composite independent of player wire reach while
-  -- retaining the controller's visible connectors for external red and green networks.
-  local source_connector = source.get_wire_connector(wire_id, true)
-  local target_connector = target.get_wire_connector(wire_id, true)
-  if source_connector and target_connector then
-    source_connector.connect_to(target_connector, false, defines.wire_origin.script)
-  end
-end
-
 ---@param record WarpRecord
----@return LuaEntity?
+---@return CircuitPublisher?
 function Drive.ensure_circuit_output(record)
   local output, created = create_companion(record, "circuit_output", CIRCUIT_OUTPUT_NAME)
-  if output and (created or record.wired_output ~= output) then
-    local entity = record and record.entity
-    if entity and entity.valid then
-      connect_circuit_wire(entity, output, defines.wire_connector_id.circuit_red)
-      connect_circuit_wire(entity, output, defines.wire_connector_id.circuit_green)
-      record.wired_output = output
-      record.output_section = nil
-      record.last_signals = nil
-    end
+  if not output then
+    return nil
   end
-  return output
+  local publisher = record.publisher
+  if created or not publisher or publisher.entity ~= output or not publisher.section.valid then
+    publisher = CircuitSignals.create_publisher(record.entity, output)
+    record.publisher = publisher
+  end
+  return publisher
 end
 
 ---@param record WarpRecord
@@ -665,16 +712,8 @@ function Drive.serialize_settings(record)
     bte_warp_drive_deactivate = Drive.normalize_condition(record.deactivate),
     bte_warp_drive_detector_start = Drive.normalize_condition(record.detector_start),
     bte_warp_drive_detector_stop = Drive.normalize_condition(record.detector_stop),
-    bte_warp_drive_output_warp_enabled = record.output_warp_enabled,
-    bte_warp_drive_output_warp_signal = record.output_warp_signal,
-    bte_warp_drive_output_distance_enabled = record.output_distance_enabled,
-    bte_warp_drive_output_distance_signal = record.output_distance_signal,
-    bte_warp_drive_output_charge_enabled = record.output_charge_enabled,
-    bte_warp_drive_output_charge_signal = record.output_charge_signal,
-    bte_warp_drive_output_speed_enabled = record.output_speed_enabled,
-    bte_warp_drive_output_speed_signal = record.output_speed_signal,
-    bte_warp_drive_output_tachyon_density_enabled = record.output_tachyon_density_enabled,
-    bte_warp_drive_output_tachyon_density_signal = record.output_tachyon_density_signal
+    bte_warp_drive_read_on = Drive.reads(record),
+    bte_warp_drive_output_signals = normalize_output_signals(output_signals(record))
   }
 end
 
@@ -727,20 +766,12 @@ function Drive.apply_settings(record, tags)
   for _, key in ipairs(CONDITION_KEYS) do
     record[key] = Drive.normalize_condition(tags["bte_warp_drive_" .. key])
   end
-  record.output_warp_enabled = tags.bte_warp_drive_output_warp_enabled ~= false
-  record.output_warp_signal = tags.bte_warp_drive_output_warp_signal or WARP_LEVEL_SIGNAL
-  record.output_distance_enabled = tags.bte_warp_drive_output_distance_enabled == true
-  record.output_distance_signal = tags.bte_warp_drive_output_distance_signal or DISTANCE_SIGNAL
-  record.output_charge_enabled = tags.bte_warp_drive_output_charge_enabled ~= false
-  record.output_charge_signal = tags.bte_warp_drive_output_charge_signal or CHARGE_SIGNAL
-  record.output_speed_enabled = tags.bte_warp_drive_output_speed_enabled ~= false
-  record.output_speed_signal = tags.bte_warp_drive_output_speed_signal or SPEED_SIGNAL
-  record.output_tachyon_density_enabled = tags.bte_warp_drive_output_tachyon_density_enabled == true
-  ---@cast record LegacyWarpRecord
-  record.output_tachyon_density_signal = tags.bte_warp_drive_output_tachyon_density_signal
-    or TACHYON_DENSITY_SIGNAL
-  record.output_detector_power_enabled = nil
-  record.output_detector_power_signal = nil
+  record.read_on = tags.bte_warp_drive_read_on ~= false
+  record.output_signals = normalize_output_signals(tags.bte_warp_drive_output_signals
+    or legacy_output_signals(tags --[[@as LegacyWarpOutputs]], "bte_warp_drive_"))
+  if record.publisher then
+    record.publisher.slots = nil
+  end
   return true
 end
 
@@ -923,121 +954,50 @@ function Drive.rebuild()
   end
 end
 
--- Scratch arrays for output-signal diffing so unchanged updates allocate nothing and skip C++ writes.
-local SLOT_SIGNALS = {}
-local SLOT_VALUES = {}
-local SLOT_FILTER = {value = {type = "virtual", name = "signal-W", quality = "normal"}, min = 0}
-
 -- The controller owns visible circuit connectors while a hidden constant combinator owns
 -- their values, allowing lifecycle repair without replacing player-created wires.
 ---@param record WarpRecord
 ---@param platform LuaSpacePlatform
 ---@param get_tachyon_density number|(fun(platform:LuaSpacePlatform):number)
 function Drive.update_output_signals(record, platform, get_tachyon_density)
-  local output = Drive.ensure_circuit_output(record)
-  if not output then
+  local publisher = Drive.ensure_circuit_output(record)
+  if not publisher then
     return
   end
-  local section = record.output_section
-  if not (section and section.valid) then
-    local behavior = output.get_or_create_control_behavior()
-    ---@cast behavior LuaConstantCombinatorControlBehavior?
-    section = behavior and (behavior.get_section(1) or behavior.add_section())
-    if not section then
-      return
-    end
-    record.output_section = section
-    record.last_signals = nil
+  if not Drive.reads(record) then
+    CircuitSignals.silence(publisher)
+    return
   end
-  local count = 0
+  if not publisher.slots then
+    CircuitSignals.configure(publisher, Drive.OUTPUT_KEYS, record, Drive.output_signal)
+  end
+  local values = publisher.values
+  local density = type(get_tachyon_density) == "function" and get_tachyon_density(platform) or get_tachyon_density
+  ---@cast density number
+  values.T = CircuitSignals.clamp(math.max(0, density or 0))
   local practical = record.practical_cached
   if practical == nil then
     local tech = platform.force.technologies[PRACTICAL_TECH]
     practical = tech ~= nil and tech.researched
   end
-  if practical and record.output_warp_enabled ~= false then
-    count = count + 1
-    SLOT_SIGNALS[count] = record.output_warp_signal or WARP_LEVEL_SIGNAL
-    SLOT_VALUES[count] = record.state == "warp" and clamp_int32(record.warp_level or 1) or 0
-  end
-  if practical and record.output_distance_enabled then
-    local remaining_distance = 0
-    local connection = platform.space_connection
-    if connection then
-      local distance = platform.distance
-      if distance then
-        remaining_distance = (record.direction < 0 and distance or 1 - distance) * connection.length
-      end
-    end
-    count = count + 1
-    SLOT_SIGNALS[count] = record.output_distance_signal or DISTANCE_SIGNAL
-    SLOT_VALUES[count] = clamp_int32(math.max(0, math.ceil(remaining_distance)))
-  end
-  if record.output_charge_enabled ~= false then
+  if practical then
+    values.W = record.state == "warp" and CircuitSignals.clamp(record.warp_level or 1) or 0
+    local connection, distance = platform.space_connection, platform.distance
+    local remaining = connection and distance
+      and (record.direction < 0 and distance or 1 - distance) * connection.length or 0
+    values.D = CircuitSignals.clamp(math.max(0, math.ceil(remaining)))
     local charge = record.bank and record.bank.charge or record.reserve_energy or 0
     local required = platform.weight * CHARGE_JOULES_PER_KG
-    count = count + 1
-    SLOT_SIGNALS[count] = record.output_charge_signal or CHARGE_SIGNAL
-    SLOT_VALUES[count] = required > 0 and math.min(100, math.floor(charge / required * 100)) or 0
-  end
-  if practical and record.output_speed_enabled ~= false then
+    values.C = required > 0 and math.min(100, math.floor(charge / required * 100)) or 0
     local speed = (platform.speed or 0) * TICKS_PER_SECOND
     if record.state == "warp" then
       speed = speed * WARP_BOOST_PER_LEVEL * (record.warp_level or 1)
     end
-    count = count + 1
-    SLOT_SIGNALS[count] = record.output_speed_signal or SPEED_SIGNAL
-    SLOT_VALUES[count] = clamp_int32(math.max(0, speed))
+    values.S = CircuitSignals.clamp(math.max(0, speed))
+  else
+    values.W, values.D, values.C, values.S = nil, nil, nil, nil
   end
-  if record.output_tachyon_density_enabled then
-    local density = type(get_tachyon_density) == "function" and get_tachyon_density(platform) or get_tachyon_density
-    ---@cast density number
-    count = count + 1
-    SLOT_SIGNALS[count] = record.output_tachyon_density_signal or TACHYON_DENSITY_SIGNAL
-    SLOT_VALUES[count] = clamp_int32(math.max(0, density or 0))
-  end
-
-  local prev = record.last_signals
-  if prev and prev.v == 2 and prev[1] == count then
-    local same = true
-    for index = 1, count do
-      local base = 1 + (index - 1) * 4
-      local sig = SLOT_SIGNALS[index]
-      local sig_type = sig.type or "item"
-      local sig_quality = sig.quality or "normal"
-      if prev[base + 1] ~= sig_type or prev[base + 2] ~= sig.name
-          or prev[base + 3] ~= sig_quality or prev[base + 4] ~= SLOT_VALUES[index] then
-        same = false
-        break
-      end
-    end
-    if same then
-      return
-    end
-  end
-
-  local prev_count = prev and prev[1] or 5
-  prev = prev or {}
-  prev.v = 2
-  prev[1] = count
-  local filter_val = SLOT_FILTER.value
-  for index = 1, count do
-    local sig = SLOT_SIGNALS[index]
-    local sig_type = sig.type or "item"
-    local sig_quality = sig.quality or "normal"
-    local val = SLOT_VALUES[index]
-    local base = 1 + (index - 1) * 4
-    prev[base + 1], prev[base + 2], prev[base + 3], prev[base + 4] = sig_type, sig.name, sig_quality, val
-    filter_val.type = sig_type
-    filter_val.name = sig.name
-    filter_val.quality = sig_quality
-    SLOT_FILTER.min = val
-    section.set_slot(index, SLOT_FILTER)
-  end
-  for index = count + 1, prev_count do
-    section.clear_slot(index)
-  end
-  record.last_signals = prev
+  CircuitSignals.publish(publisher, values)
 end
 
 return Drive

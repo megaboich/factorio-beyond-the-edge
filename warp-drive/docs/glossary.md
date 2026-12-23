@@ -19,7 +19,7 @@ Use these texts word for word. When one changes, update every place listed with 
 | Concept | Use | Avoid | Notes |
 | --- | --- | --- | --- |
 | The building | **Warp Drive**, or **drive** after the first mention | core, reactor, engine | "Engine" is easily confused with thrusters. |
-| The two modes | **operating mode**: **Tachyon detector (science boost)** and **Warp drive** | experimental mode, practical mode | These are the GUI labels. The short forms are "detector" and "warp mode". |
+| The two modes | **operating mode**: **Warp drive** and **Tachyon detector (science boost)** | experimental mode, practical mode | These are the GUI labels. **Warp drive** comes first. The short forms are "detector" and "warp mode". |
 | Starting warp | **engage**, **enter warp** | activate, jump, breach subspace | **Engage warp drive** is the GUI button. |
 | Ending warp | **disengage**, **leave warp** | deactivate, drop out, exit | **Disengage** is the GUI button. |
 | What the drive does | **lets the platform enter subspace**, **lets it stay in subspace** | moves, carries, propels the platform | Thrusters move the platform. The drive opens the way into subspace and keeps the platform there, which multiplies its speed. |
@@ -35,7 +35,8 @@ Use these texts word for word. When one changes, update every place listed with 
 | Effect on Practical Warp Drive | **research bonus**, **bonus** | acceleration, multiplier (except in formulas) | |
 | Effect on other research | **science boost**, **boost** | Tachyon Science Boost | Available after **Practical Warp Drive** research. |
 | Laboratories that receive the bonus | **laboratories on the platform**, **onboard laboratories**, **laboratories on planets** | local branch, relay branch, remote transfer | "Relay" appears only as the name of a factor in the formula. |
-| Circuit outputs | **output**, **signal** | telemetry | The GUI section is **Read Signals**. |
+| Circuit conditions | **Engage if**, **Disengage if**, **Start detector if**, **Stop detector if**, **Start boost if**, **Stop boost if** | "if condition" | These are the GUI labels, in the same form as **Activate if** in Stargate. |
+| Circuit outputs | **output**, **signal** | telemetry | The GUI checkbox is **Read warp drive signals**. The GUI section is **Circuit network**. |
 
 ## Describing what the mod does
 

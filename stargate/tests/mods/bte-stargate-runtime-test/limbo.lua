@@ -250,6 +250,86 @@ end
 
 -- Optional graphics run with a real player. Bare characters cannot reproduce the ghost controller
 -- left by a skipped cross-surface cutscene, or the return from remote view during the wait.
+-- The circuit section of an open gate window: two signals in a condition, the green row, and the signal or
+-- constant dialog. `lone.gate` gets A = 7 and B = 5.
+---@param player LuaPlayer
+---@param lone table
+---@param expect fun(label:string,actual:unknown,expected:unknown)
+local function circuit_window(player, lone, expect)
+  local id = lone.gate.unit_number
+  local since = game.tick - lone.waiting
+  ---@param name string
+  ---@return SignalID
+  local function letter(name) return {type = "virtual", name = "signal-" .. name} end
+  if since == 6 then
+    local p = lone.gate.position
+    local input = assert(lone.gate.surface.create_entity({name = "constant-combinator", position = {p.x + 8, p.y + 8}, force = "player"}))
+    local behavior = input.get_or_create_control_behavior()
+    ---@cast behavior LuaConstantCombinatorControlBehavior
+    local section = assert(behavior.get_section(1) or behavior.add_section())
+    section.set_slot(1, {value = {type = "virtual", name = "signal-A", quality = "normal"}, min = 7})
+    section.set_slot(2, {value = {type = "virtual", name = "signal-B", quality = "normal"}, min = 5})
+    local red = defines.wire_connector_id.circuit_red
+    lone.gate.get_wire_connector(red, true).connect_to(input.get_wire_connector(red, true))
+    lone.input = input
+    call("write_condition_values", id, letter("A"), 2, "6", "activate")
+    call("write_condition_values", id, letter("A"), 1, "9", "deactivate")
+    return
+  end
+  local window = player.gui.screen.bte_stargate_window
+  local second = element(window, "bte_stargate_deactivate_second")
+  ---@param name string
+  ---@param target LuaGuiElement?
+  ---@param kind defines.events
+  ---@param button defines.mouse_button_type?
+  local function event(name, target, kind, button)
+    call("gui_event", name, {name = kind, player_index = player.index, element = target, button = button})
+  end
+  ---@param key string
+  ---@return string
+  local function row(key) return element(window, "bte_stargate_" .. key .. "_row").style.name end
+  if since == 40 then
+    -- Without an exact height the panels collapse to nothing.
+    expect("the panels have a height", element(window, "bte_stargate_body").style.minimal_height >= 240, true)
+    expect("A < 6 is false", row("activate"), "decider_combinator_condition_frame")
+    expect("A > 9 is false", row("deactivate"), "decider_combinator_condition_frame")
+    expect("the constant is in the slot", element(window, "bte_stargate_deactivate_second_count").caption, "9")
+    event("on_click", second, defines.events.on_gui_click)
+    local dialog = player.gui.screen.bte_stargate_picker
+    ---@param parent LuaGuiElement
+    ---@return LuaGuiElement?
+    local function slot(parent)
+      if parent.tags.circuit_picker == "signal" and parent.tags.name == "signal-B" then return parent end
+      for _, child in pairs(parent.children) do
+        local found = slot(child)
+        if found then return found end
+      end
+    end
+    event("on_click", slot(dialog), defines.events.on_gui_click)
+    expect("the dialog closes after a choice", player.gui.screen.bte_stargate_picker, nil)
+    expect("the gate window stays open", window.valid and player.opened == window, true)
+    expect("the condition compares two signals", call("state", id).deactivate.second_signal.name, "signal-B")
+    expect("A > B turns the row green", row("deactivate"), "decider_combinator_fulfilled_condition_frame")
+    expect("and shows B", element(window, "bte_stargate_deactivate_second_count").caption, "5")
+  elseif since == 41 then
+    game.take_screenshot({player = player, surface = player.surface, position = player.position,
+      resolution = player.display_resolution, show_gui = true, path = "stargate-gui/circuit.png"})
+  elseif since == 60 then
+    expect("the gate obeys the second signal", call("field", id, "stop"), true)
+    event("on_click", second, defines.events.on_gui_click, defines.mouse_button_type.right)
+    expect("a right click clears the second signal", call("state", id).deactivate.second_signal, nil)
+    event("on_click", second, defines.events.on_gui_click)
+    local field = element(player.gui.screen.bte_stargate_picker, "bte_stargate_picker_constant")
+    ---@cast field -nil
+    field.text = "99999999999"
+    event("on_picker_event", field, defines.events.on_gui_confirmed)
+    expect("a huge constant clamps to int32", call("state", id).deactivate.constant, 2147483647)
+    call("set_circuit", id, "activate_on", false)
+    call("set_circuit", id, "deactivate_on", false)
+    lone.input.destroy()
+  end
+end
+
 ---@param player LuaPlayer
 ---@param layout fun(case:GateTrialSpec):GateTrial
 ---@param expect fun(label:string,actual:unknown,expected:unknown)
@@ -284,11 +364,13 @@ function Limbo.player_tick(player, layout, expect)
     player.opened = lone.gate
     lone.waiting = game.tick
   end
+  if lone and lone.waiting and game.tick > lone.waiting + 5 then circuit_window(player, lone, expect) end
   if lone and lone.waiting and game.tick == lone.waiting + 5 then
     local window = player.gui.screen.bte_stargate_window
     local layout = window and element(window, "bte_stargate_station")
     expect("1.1: a double-track gate opens while double tracks are off", layout ~= nil, true)
     expect("1.1: and shows its layout", layout and layout.selected_index, 3)
+  elseif lone and lone.waiting and game.tick == lone.waiting + 61 then
     player.opened = nil
     call("set_field", lone.gate.unit_number, "railway", "single")
     call("set_setting", "allow-double-track", true)

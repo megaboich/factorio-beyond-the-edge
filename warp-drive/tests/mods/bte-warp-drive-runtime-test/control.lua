@@ -1,3 +1,4 @@
+local CircuitSignals = require("__bte-warp-drive__/scripts/circuit_signals")
 local Drive = require("__bte-warp-drive__/scripts/drive")
 local Gui = require("__bte-warp-drive__/scripts/gui")
 local Research = require("__bte-warp-drive__/scripts/research")
@@ -28,7 +29,7 @@ local PHASE_DEADLINES = {
   post_warp_lockout = 950,
   circuit_and_revocation = 30,
   relocation = 30,
-  audit_regressions = 50
+  audit_regressions = 110
 }
 
 ---@param name string
@@ -43,6 +44,7 @@ local function phase_elapsed()
   return game.tick - storage.runtime_test.started_at
 end
 
+-- What the drive publishes on the signal `name`, or nil without one. A reading of 0 has no slot.
 ---@param name string
 ---@return number?
 local function circuit_signal(name)
@@ -180,11 +182,45 @@ local function assert_research_gui_snapshot(frame, record)
   end
 end
 
+-- The drive's own record. This mod's copy of the Drive module has a separate `storage`.
+---@param platform LuaSpacePlatform
+---@return WarpRecord
+local function live_record(platform)
+  local record = remote.call("bte-warp-drive-runtime-test", "record", platform.index)
+  ---@cast record WarpRecord?
+  return assert(record)
+end
+
+-- Runs the drive's own window handler, as after a player's edit.
+---@param name string
+---@param event {name:defines.events?,player_index:integer,element:LuaGuiElement?}
+local function gui_event(name, event)
+  event.name = event.name or defines.events[name]
+  ---@cast event {name:defines.events,player_index:integer,element:LuaGuiElement?,button:defines.mouse_button_type?}
+  remote.call("bte-warp-drive-runtime-test", "gui_event", name, event)
+end
+
+-- Opens the window of `drive` from a remote view of its platform, as a player does.
+---@param player LuaPlayer
+---@param drive LuaEntity
+---@return LuaGuiElement
+local function open_window(player, drive)
+  if player.controller_type == defines.controllers.cutscene then
+    player.exit_cutscene()
+  end
+  if player.surface ~= drive.surface or player.controller_type ~= defines.controllers.remote then
+    player.set_controller({type = defines.controllers.remote, surface = drive.surface, position = drive.position})
+  end
+  player.opened = drive
+  return player.gui.screen.bte_warp_drive_window
+end
+
 local A_SIGNAL = {type = "virtual", name = "signal-A"}
 local B_SIGNAL = {type = "virtual", name = "signal-B"}
 
--- Drive tags with the default outputs and the given conditions, keyed activate, deactivate,
--- detector_start, and detector_stop; omitted conditions are disabled.
+-- Drive tags with all outputs on and the given conditions, keyed activate, deactivate,
+-- detector_start, and detector_stop; omitted conditions are disabled. The outputs use the separate
+-- fields of blueprints made before 0.2.1, which the drive must keep reading.
 ---@param conditions table<string,WarpConditionInput>?
 ---@return Tags
 local function drive_tags(conditions)
@@ -403,9 +439,11 @@ script.on_init(function()
       or blueprint_tags.bte_warp_drive_activate.constant ~= 73
       or blueprint_tags.bte_warp_drive_deactivate.comparator ~= "="
       or blueprint_tags.bte_warp_drive_deactivate.enabled ~= false
-      or blueprint_tags.bte_warp_drive_output_warp_enabled ~= false
-      or blueprint_tags.bte_warp_drive_output_tachyon_density_signal.name ~= "signal-T"
-      or blueprint_tags.bte_warp_drive_output_detector_power_signal ~= nil then
+      or blueprint_tags.bte_warp_drive_read_on ~= true
+      or not blueprint_tags.bte_warp_drive_output_signals
+      or blueprint_tags.bte_warp_drive_output_signals.W ~= false
+      or blueprint_tags.bte_warp_drive_output_signals.D.name ~= "signal-D"
+      or blueprint_tags.bte_warp_drive_output_signals.T ~= false then
     fail("blueprint did not serialize the complete drive configuration")
   end
   local ghosts = blueprint.build_blueprint({
@@ -491,12 +529,12 @@ script.on_nth_tick(10, function()
       local value = row.add({type = "label", caption = "345,000 km (8%)"})
       value.style.width = 320
       if scroll.type ~= "scroll-pane" or scroll.style.maximal_height < 300
-        or content.style.width ~= 512 or label.style.width ~= 160
-        or value.style.width ~= 320 then
+        or content.style.minimal_width ~= 512 or label.style.minimal_width ~= 160
+        or value.style.minimal_width ~= 320 then
         fail("bounded content and 33/67 status columns could not be created")
       end
       frame.destroy()
-      player.opened = drive
+      open_window(player, drive)
     end
   elseif phase == "detector_gui" and elapsed == 20 then
     local player = game.players[1]
@@ -513,21 +551,20 @@ script.on_nth_tick(10, function()
       local travel = find_gui_element(frame, "bte_warp_drive_travel")
       local warp_locked = find_gui_element(frame, "bte_warp_drive_warp_locked")
       local requirements = find_gui_element(frame, "bte_warp_drive_requirements")
-      local circuit_state = find_gui_element(frame, "bte_warp_drive_detector_start_state")
-      local activate = find_gui_element(frame, "bte_warp_drive_detector_start_enabled")
-      local deactivate = find_gui_element(frame, "bte_warp_drive_detector_stop_enabled")
-      local warp_activate = find_gui_element(frame, "bte_warp_drive_activate_header")
+      local circuit_state = find_gui_element(frame, "bte_warp_drive_detector_start_row")
+      local activate = find_gui_element(frame, "bte_warp_drive_detector_start_use")
+      local deactivate = find_gui_element(frame, "bte_warp_drive_detector_stop_use")
+      local warp_activate = find_gui_element(frame, "bte_warp_drive_warp_circuit_panel")
       local start = find_gui_element(frame, "bte_warp_drive_boost_start")
       local stop = find_gui_element(frame, "bte_warp_drive_boost_stop")
       local warp_controls = find_gui_element(frame, "bte_warp_drive_warp_controls")
       local boost_controls = find_gui_element(frame, "bte_warp_drive_boost_controls")
-      local warp_output = find_gui_element(frame, "bte_warp_drive_output_warp_enabled")
-      local distance_output = find_gui_element(frame, "bte_warp_drive_output_distance_enabled")
-      local charge_output = find_gui_element(frame, "bte_warp_drive_output_charge_enabled")
-      local speed_output = find_gui_element(frame, "bte_warp_drive_output_speed_enabled")
-      local density_output = find_gui_element(frame,
-        "bte_warp_drive_output_tachyon_density_enabled")
-      if not mode_switch or mode_switch.switch_state ~= "left" or mode_switch.enabled
+      local warp_output = find_gui_element(frame, "bte_warp_drive_signal_W")
+      local distance_output = find_gui_element(frame, "bte_warp_drive_signal_D")
+      local charge_output = find_gui_element(frame, "bte_warp_drive_signal_C")
+      local speed_output = find_gui_element(frame, "bte_warp_drive_signal_S")
+      local density_output = find_gui_element(frame, "bte_warp_drive_signal_T")
+      if not mode_switch or mode_switch.switch_state ~= "right" or mode_switch.enabled
         or not detector_panel or not detector_panel.visible
         or not warp_panel or warp_panel.visible
         or not status_text or (status_text.caption[1] ~= "bte-warp-drive.header-detecting"
@@ -537,7 +574,7 @@ script.on_nth_tick(10, function()
         or travel.caption[2][1] ~= "bte-warp-drive.travel-speed"
         or not warp_locked or not warp_locked.visible
         or not requirements or requirements.visible
-        or not circuit_state or circuit_state.sprite ~= "utility/status_inactive"
+        or not circuit_state or circuit_state.style.name ~= "decider_combinator_condition_frame"
         or not activate or activate.state
         or type(activate.caption) ~= "table"
         or activate.caption[1] ~= "bte-warp-drive.research-detector-start-condition"
@@ -556,10 +593,10 @@ script.on_nth_tick(10, function()
         or not density_output or not density_output.parent.visible then
         fail("research GUI did not open in detector mode with research-mode controls")
       end
-      local platform_record = Drive.get(platform.index)
+      local platform_record = live_record(platform)
       ---@cast platform_record -nil
       assert_research_gui_snapshot(frame, platform_record)
-      local default_first = find_gui_element(frame, "bte_warp_drive_activate_first_signal")
+      local default_first = find_gui_element(frame, "bte_warp_drive_activate_signal")
       if platform_record.activate.first_signal ~= nil
           or not default_first or default_first.elem_value ~= nil then
         fail("new drive preselected a circuit engagement signal")
@@ -572,7 +609,7 @@ script.on_nth_tick(10, function()
       }
       for _, requirement_name in pairs(requirement_rows) do
         local row = find_gui_element(frame, requirement_name .. "_row")
-        if not row or row.style.top_margin ~= 0 or row.style.bottom_margin ~= 0 then
+        if not row or (row.style.top_margin or 0) ~= 0 or (row.style.bottom_margin or 0) ~= 0 then
           fail("warp checklist rows did not use uniform vertical spacing")
         end
       end
@@ -609,41 +646,22 @@ script.on_nth_tick(10, function()
       if not settings_lab then
         fail("could not place laboratory on settings platform for local branch check")
       end
-      player.opened = storage.settings_drive
+      open_window(player, storage.settings_drive)
       local settings_frame = player.gui.screen.bte_warp_drive_window
       local activate = settings_frame and find_gui_element(settings_frame,
-        "bte_warp_drive_activate_enabled")
+        "bte_warp_drive_activate_use")
       local deactivate = settings_frame and find_gui_element(settings_frame,
-        "bte_warp_drive_deactivate_enabled")
+        "bte_warp_drive_deactivate_use")
       local first = settings_frame and find_gui_element(settings_frame,
-        "bte_warp_drive_activate_first_signal")
+        "bte_warp_drive_activate_signal")
       local comparator = settings_frame and find_gui_element(settings_frame,
         "bte_warp_drive_activate_comparator")
       local second = settings_frame and find_gui_element(settings_frame,
-        "bte_warp_drive_activate_second_signal")
-      local constant = settings_frame and find_gui_element(settings_frame,
-        "bte_warp_drive_activate_constant")
-      local warp_toggle = settings_frame and find_gui_element(settings_frame,
-        "bte_warp_drive_output_warp_enabled")
-      local warp_signal = settings_frame and find_gui_element(settings_frame,
-        "bte_warp_drive_output_warp_signal")
-      local distance_toggle = settings_frame and find_gui_element(settings_frame,
-        "bte_warp_drive_output_distance_enabled")
-      local distance_signal = settings_frame and find_gui_element(settings_frame,
-        "bte_warp_drive_output_distance_signal")
-      local charge_toggle = settings_frame and find_gui_element(settings_frame,
-        "bte_warp_drive_output_charge_enabled")
-      local charge_signal = settings_frame and find_gui_element(settings_frame,
-        "bte_warp_drive_output_charge_signal")
-      local speed_toggle = settings_frame and find_gui_element(settings_frame,
-        "bte_warp_drive_output_speed_enabled")
-      local speed_signal = settings_frame and find_gui_element(settings_frame,
-        "bte_warp_drive_output_speed_signal")
-      local density_toggle = settings_frame and find_gui_element(settings_frame,
-        "bte_warp_drive_output_tachyon_density_enabled")
-      local density_signal = settings_frame and find_gui_element(settings_frame,
-        "bte_warp_drive_output_tachyon_density_signal")
-      local settings_record = Drive.get(settings_platform.index)
+        "bte_warp_drive_activate_second")
+      local read = settings_frame and find_gui_element(settings_frame, "bte_warp_drive_read_use")
+      local warp_signal = settings_frame and find_gui_element(settings_frame, "bte_warp_drive_signal_W")
+      local distance_signal = settings_frame and find_gui_element(settings_frame, "bte_warp_drive_signal_D")
+      local settings_record = live_record(settings_platform)
       ---@cast settings_record -nil
       assert_research_gui_snapshot(settings_frame, settings_record)
       if Research.branch(platform.surface) ~= "relay"
@@ -655,108 +673,102 @@ script.on_nth_tick(10, function()
         or not first or first.elem_value.name ~= "signal-A"
         or not comparator or comparator.selected_index ~= 5
         or not second or second.elem_value.name ~= "signal-B"
-        or not constant or constant.text ~= "73"
-        or not warp_toggle or warp_toggle.state
-        or not warp_signal or warp_signal.elem_value.name ~= "signal-Z"
-        or not distance_toggle or not distance_toggle.state
-        or not distance_signal or distance_signal.elem_value.name ~= "signal-D"
-        or not charge_toggle or charge_toggle.state
-        or not charge_signal or charge_signal.elem_value.name ~= "signal-C"
-        or not speed_toggle or not speed_toggle.state
-        or not speed_signal or speed_signal.elem_value.name ~= "signal-S"
-        or not density_toggle or density_toggle.state
-        or not density_signal or density_signal.elem_value.name ~= "signal-T" then
+        or settings_record.activate.constant ~= 73
+        or not read or not read.state
+        or not warp_signal or warp_signal.elem_value ~= nil
+        or not distance_signal or distance_signal.elem_value.name ~= "signal-D" then
         fail("settings paste did not preserve the complete normalized configuration")
       end
-      warp_toggle.state = true
-      ---@cast warp_toggle -nil
+      ---@cast read -nil
       ---@cast deactivate -nil
       ---@cast first -nil
       ---@cast warp_signal -nil
       ---@cast comparator -nil
-      ---@cast constant -nil
-      Gui.handlers.on_gui_checked_state_changed({
-        player_index = player.index,
-        element = warp_toggle
-      })
-      if not settings_record.output_warp_enabled
-          or not settings_record.activate.enabled or settings_record.deactivate.enabled then
-        fail("output toggle changed drive engagement")
-      end
+      ---@cast second -nil
       deactivate.state = true
-      Gui.handlers.on_gui_checked_state_changed({
+      gui_event("on_gui_checked_state_changed", {
         player_index = player.index,
         element = deactivate
       })
+      settings_record = live_record(settings_platform)
       if not settings_record.deactivate.enabled or not settings_record.activate.enabled then
         fail("enabling the deactivate condition changed the activate condition")
       end
       first.elem_value = nil
-      Gui.handlers.on_gui_elem_changed({
+      gui_event("on_gui_elem_changed", {
         player_index = player.index,
         element = first
       })
-      warp_signal.elem_value = nil
-      Gui.handlers.on_gui_elem_changed({
+      warp_signal.elem_value = {type = "virtual", name = "signal-W"}
+      gui_event("on_gui_elem_changed", {
         player_index = player.index,
         element = warp_signal
       })
+      settings_record = live_record(settings_platform)
       if settings_record.activate.first_signal ~= nil
           or first.elem_value ~= nil
-          or settings_record.output_warp_signal.name ~= "signal-W"
-          or warp_signal.elem_value.name ~= "signal-W" then
-        fail("cleared circuit condition signal was not empty or output signal lost its default")
+          or not CircuitSignals.same(warp_signal.elem_value, Drive.output_signal(settings_record, "W")) then
+        fail("cleared circuit condition signal was not empty or an output did not take its new signal")
       end
       comparator.selected_index = 6
-      Gui.handlers.on_gui_selection_state_changed({
+      gui_event("on_gui_selection_state_changed", {
         player_index = player.index,
         element = comparator
       })
+      settings_record = live_record(settings_platform)
       if settings_record.activate.comparator ~= "≠" then
         fail("comparator selection did not map to the stored operator")
       end
+      -- The second slot opens the signal or constant dialog over the window.
+      gui_event("on_gui_click", {player_index = player.index, element = second})
+      local constant = find_gui_element(player.gui.screen.bte_warp_drive_picker, "bte_warp_drive_picker_constant")
+      ---@cast constant -nil
       constant.text = "2147483648"
-      Gui.handlers.on_gui_text_changed({
-        player_index = player.index,
-        element = constant
-      })
-      if settings_record.activate.constant ~= 2147483647 then
+      gui_event("on_picker_event", {name = defines.events.on_gui_confirmed, player_index = player.index, element = constant})
+      settings_record = live_record(settings_platform)
+      if settings_record.activate.constant ~= 2147483647 or settings_record.activate.second_signal
+          or player.gui.screen.bte_warp_drive_picker or not settings_frame.valid then
         fail("circuit constant text was not clamped to int32")
       end
+      gui_event("on_gui_click", {player_index = player.index, element = second})
+      constant = find_gui_element(player.gui.screen.bte_warp_drive_picker, "bte_warp_drive_picker_constant")
+      ---@cast constant -nil
       constant.text = "-2147483649"
-      Gui.handlers.on_gui_confirmed({
-        player_index = player.index,
-        element = constant
-      })
+      gui_event("on_picker_event", {name = defines.events.on_gui_confirmed, player_index = player.index, element = constant})
+      settings_record = live_record(settings_platform)
       if settings_record.activate.constant ~= -2147483648
-          or constant.text ~= "-2147483648" then
+          or second.tooltip ~= "-2147483648" then
         fail("confirmed circuit constant was not clamped and normalized")
       end
-      Gui.handlers.on_display_changed({player_index = player.index})
+      gui_event("on_display_changed", {player_index = player.index})
       local body = find_gui_element(settings_frame, "bte_warp_drive_body")
-      local expected_height = math.max(240, math.min(460,
-        player.display_resolution.height / player.display_scale - 340))
+      local expected_height = math.max(240, math.min(500,
+        player.display_resolution.height / player.display_scale - 280))
       if not body or body.style.minimal_height ~= expected_height then
         fail("display change did not update GUI height")
       end
       local close = assert(find_gui_element(settings_frame, "bte_warp_drive_close"))
-      Gui.handlers.on_gui_click({player_index = player.index, element = close})
+      gui_event("on_gui_click", {player_index = player.index, element = close})
       if player.gui.screen.bte_warp_drive_window then
         fail("close handler did not destroy the Warp Drive GUI")
       end
-      player.opened = drive
+      open_window(player, drive)
       local closed = player.gui.screen.bte_warp_drive_window
-      Gui.handlers.on_gui_closed({player_index = player.index, element = closed})
+      gui_event("on_gui_closed", {player_index = player.index, element = closed})
       if player.gui.screen.bte_warp_drive_window then
         fail("GUI-closed handler did not destroy the Warp Drive GUI")
       end
-      player.opened = drive
-      Gui.handlers.on_player_changed_surface({player_index = player.index})
+      open_window(player, drive)
+      -- The game raises on_player_changed_surface once this handler returns; checked in the next step.
+      player.set_controller({type = defines.controllers.remote, surface = settings_platform.surface})
+    end
+  elseif phase == "detector_gui" and elapsed == 30 then
+    local player = game.players[1]
+    if player then
       if player.gui.screen.bte_warp_drive_window then
-        fail("surface-change handler did not destroy the Warp Drive GUI")
+        fail("leaving the drive's surface did not destroy the Warp Drive GUI")
       end
-      player.opened = drive
-      local stale = player.gui.screen.bte_warp_drive_window
+      local stale = open_window(player, drive)
       local stale_route = stale and find_gui_element(stale, "bte_warp_drive_route")
       if not stale_route then
         fail("could not create the stale GUI fixture")
@@ -764,7 +776,6 @@ script.on_nth_tick(10, function()
       ---@cast stale_route -nil
       stale_route.destroy()
     end
-  elseif phase == "detector_gui" and elapsed == 30 then
     if circuit_signal("signal-D") ~= nil
         or circuit_signal("signal-T") ~= math.floor(Research.tachyon_density(platform)) then
       fail("research mode did not suppress distance while reading tachyon density")
@@ -1073,7 +1084,7 @@ script.on_nth_tick(10, function()
         local disengage_button = find_gui_element(frame, "bte_warp_drive_disengage")
         local destination = find_gui_element(frame, "bte_warp_drive_requirement_travel")
         local acceleration_icon = find_gui_element(frame, "bte_warp_drive_requirement_acceleration_icon")
-        local density_signal = find_gui_element(frame, "bte_warp_drive_output_tachyon_density_signal")
+        local density_signal = find_gui_element(frame, "bte_warp_drive_signal_T")
         if caption("bte_warp_drive_status_text") ~= "bte-warp-drive.active-warp-level"
           or caption("bte_warp_drive_status_detail") ~= "bte-warp-drive.header-warp-detail"
           or visible("bte_warp_drive_status_progress")
@@ -1097,11 +1108,11 @@ script.on_nth_tick(10, function()
           or caption("bte_warp_drive_requirement_speed") ~= "bte-warp-drive.requirement-speed-value"
           or not destination or not string.find(tostring(destination.caption[2]),
             "[space-location=shattered-planet]", 1, true)
-          or caption("bte_warp_drive_activate_enabled") ~= "bte-warp-drive.activate-condition"
-          or caption("bte_warp_drive_deactivate_enabled") ~= "bte-warp-drive.deactivate-condition"
-          or caption("bte_warp_drive_detector_start_enabled") ~= "bte-warp-drive.detector-start-condition"
+          or caption("bte_warp_drive_activate_use") ~= "bte-warp-drive.activate-condition"
+          or caption("bte_warp_drive_deactivate_use") ~= "bte-warp-drive.deactivate-condition"
+          or caption("bte_warp_drive_detector_start_use") ~= "bte-warp-drive.detector-start-condition"
           or not visible("bte_warp_drive_boost_controls")
-          or not visible("bte_warp_drive_output_distance_enabled_row")
+          or not visible("bte_warp_drive_signal_D_row")
           or not density_signal or density_signal.elem_value.name ~= "signal-T" then
           fail("practical GUI did not show warp in the header and the warp field in Warp mode")
         end
@@ -1246,7 +1257,7 @@ script.on_nth_tick(10, function()
     end
   elseif phase == "speed_grace" and elapsed == 620 then
     local support = charge_buffers(platform)
-    if #support ~= 1 or circuit_signal("signal-W") ~= 0 then
+    if #support ~= 1 or (circuit_signal("signal-W") or 0) ~= 0 then
       fail("sustained low speed did not exit warp after five seconds")
     end
     local player = game.players[1]
@@ -1288,13 +1299,12 @@ script.on_nth_tick(10, function()
       if frame then
         frame.destroy()
       end
-      player.opened = drive
+      open_window(player, drive)
       local cooldown = find_gui_element(player.gui.screen.bte_warp_drive_window,
         "bte_warp_drive_requirement_cooldown")
       if not cooldown or type(cooldown.caption) ~= "table"
           or cooldown.caption[1] ~= "bte-warp-drive.requirement-cooldown-waiting"
-          or type(cooldown.caption[2]) ~= "number"
-          or cooldown.caption[2] ~= math.ceil(590 / 60) then
+          or tonumber(cooldown.caption[2]) ~= math.ceil(590 / 60) then
         fail("re-entry lockout did not display whole seconds rounded up")
       end
     end
@@ -1409,7 +1419,7 @@ script.on_nth_tick(10, function()
   elseif phase == "reserve_brownout" and elapsed == 130 then
     local support = charge_buffers(platform)
     local charge = charge_buffers(platform)
-    if #support ~= 1 or #charge ~= 1 or reserve_energy(platform) ~= 0 or circuit_signal("signal-W") ~= 0 then
+    if #support ~= 1 or #charge ~= 1 or reserve_energy(platform) ~= 0 or (circuit_signal("signal-W") or 0) ~= 0 then
       fail("20 % warp support reserve did not deplete after two seconds of outage")
     end
     set_reserve_energy(platform, 1)
@@ -1532,8 +1542,8 @@ script.on_nth_tick(10, function()
       local charge_progress = find_gui_element(frame, "bte_warp_drive_status_progress")
       local required_charge = platform.weight * 100
       local charge_ratio = reserve_energy(platform) / required_charge
-      if not power or type(power.caption) ~= "table"
-        or power.caption[1] ~= "bte-warp-drive.field-power-charging"
+      local power_text = power and power.caption
+      if type(power_text) ~= "string" or not string.find(power_text, "^%[font=default%-bold%][%d.]+%[/font%] [kMG]W$")
         or not power_icon or power_icon.sprite ~= "utility/status_yellow"
         or not acceleration_row or acceleration_row.visible
         or not status_icon or status_icon.sprite ~= "utility/status_yellow"
@@ -1574,7 +1584,7 @@ script.on_nth_tick(10, function()
     })
   elseif phase == "post_warp_lockout" and elapsed == 940 then
     local sound = sound_state(platform)
-    if sound.state == "warp" or circuit_signal("signal-W") ~= 0
+    if sound.state == "warp" or (circuit_signal("signal-W") or 0) ~= 0
         or sound.last_exit_reason ~= "circuit-deactivate" then
       fail("a true disengage condition did not drop out of warp: state=" .. tostring(sound.state)
         .. " reason=" .. tostring(sound.last_exit_reason))
@@ -1594,7 +1604,7 @@ script.on_nth_tick(10, function()
     storage.circuit_section.clear_slot(1)
     local player = game.players[1]
     if player then
-      player.opened = drive
+      open_window(player, drive)
     end
   elseif phase == "circuit_and_revocation" and elapsed == 20 then
     storage.circuit_section.set_slot(1, {
@@ -1615,9 +1625,8 @@ script.on_nth_tick(10, function()
     local player = game.players[1]
     if player then
       local state = find_gui_element(player.gui.screen.bte_warp_drive_window,
-        "bte_warp_drive_detector_start_state")
-      if not state or state.sprite ~= "utility/status_working"
-        or type(state.tooltip) ~= "table" or state.tooltip[1] ~= "bte-warp-drive.condition-true" then
+        "bte_warp_drive_detector_start_row")
+      if not state or state.style.name ~= "decider_combinator_fulfilled_condition_frame" then
         fail("signal-to-signal circuit condition A > B was not shown as satisfied")
       end
     end
@@ -1637,11 +1646,11 @@ script.on_nth_tick(10, function()
     local player = game.players[1]
     if player then
       local frame = player.gui.screen.bte_warp_drive_window
-      local first = find_gui_element(frame, "bte_warp_drive_detector_stop_first_signal")
+      local first = find_gui_element(frame, "bte_warp_drive_detector_stop_signal")
       local comparator = find_gui_element(frame, "bte_warp_drive_detector_stop_comparator")
-      local second = find_gui_element(frame, "bte_warp_drive_detector_stop_second_signal")
-      local threshold = find_gui_element(frame, "bte_warp_drive_detector_stop_constant")
-      local state = find_gui_element(frame, "bte_warp_drive_detector_stop_state")
+      local second = find_gui_element(frame, "bte_warp_drive_detector_stop_second")
+      local threshold = find_gui_element(frame, "bte_warp_drive_detector_stop_second_count")
+      local state = find_gui_element(frame, "bte_warp_drive_detector_stop_row")
       local start = find_gui_element(frame, "bte_warp_drive_boost_start")
       ---@cast first -nil
       ---@cast threshold -nil
@@ -1649,8 +1658,8 @@ script.on_nth_tick(10, function()
       ---@cast second -nil
       ---@cast comparator -nil
       if first.elem_value.name ~= "signal-A" or comparator.selected_index ~= 2
-        or second.elem_value ~= nil or not threshold.visible or threshold.text ~= "8"
-        or not state or state.sprite ~= "utility/status_working"
+        or second.elem_value ~= nil or threshold.caption ~= "8"
+        or not state or state.style.name ~= "decider_combinator_fulfilled_condition_frame"
         or start.enabled or start.tooltip[1] ~= "bte-warp-drive.start-detector-blocked-deactivate" then
         fail("signal-to-constant circuit condition A < 8 was not shown as satisfied")
       end
@@ -1753,31 +1762,31 @@ script.on_nth_tick(10, function()
     -- 3. Read Signals preserve non-normal quality and item signals with nil type.
     game.forces["player"].technologies["bte-practical-warp-drive"].researched = true
     local tags = drive_tags()
-    tags.bte_warp_drive_output_distance_enabled = false
+    tags.bte_warp_drive_output_warp_enabled = false
+    tags.bte_warp_drive_output_charge_enabled = false
     tags.bte_warp_drive_output_speed_enabled = false
-    tags.bte_warp_drive_output_tachyon_density_enabled = false
-    tags.bte_warp_drive_output_warp_signal = {type = "virtual", name = "signal-W", quality = "legendary"}
-    tags.bte_warp_drive_output_charge_signal = {name = "iron-plate", quality = "uncommon"}
+    tags.bte_warp_drive_output_distance_signal = {type = "virtual", name = "signal-D", quality = "legendary"}
+    tags.bte_warp_drive_output_tachyon_density_signal = {name = "iron-plate", quality = "uncommon"}
     script.raise_script_revive({entity = storage.drive, tags = tags})
   elseif phase == "audit_regressions" and elapsed == 20 then
     local output = platform.surface.find_entities_filtered({name = "bte-warp-drive-circuit-output"})[1]
     local section = output and output.get_or_create_control_behavior().get_section(1)
     local s1 = section and section.get_slot(1)
     local s2 = section and section.get_slot(2)
-    if not s1 or not s1.value or s1.value.name ~= "signal-W" or s1.value.quality ~= "legendary" then
-      fail("Read Signals stripped legendary quality from signal-W: " .. serpent.line(s1))
+    if not s1 or not s1.value or s1.value.name ~= "signal-D" or s1.value.quality ~= "legendary" then
+      fail("Read Signals stripped legendary quality from signal-D: " .. serpent.line(s1))
     end
     if not s2 or not s2.value or s2.value.type ~= "item" or s2.value.name ~= "iron-plate"
         or s2.value.quality ~= "uncommon" then
       fail("Read Signals did not preserve uncommon item signal with nil type: " .. serpent.line(s2))
     end
-    -- Changing only a signal's quality must invalidate last_signals and update the combinator slot.
+    -- Changing only a signal's quality must update the combinator slot.
     local tags = drive_tags()
-    tags.bte_warp_drive_output_distance_enabled = false
+    tags.bte_warp_drive_output_warp_enabled = false
+    tags.bte_warp_drive_output_charge_enabled = false
     tags.bte_warp_drive_output_speed_enabled = false
-    tags.bte_warp_drive_output_tachyon_density_enabled = false
-    tags.bte_warp_drive_output_warp_signal = {type = "virtual", name = "signal-W", quality = "rare"}
-    tags.bte_warp_drive_output_charge_signal = {name = "iron-plate", quality = "uncommon"}
+    tags.bte_warp_drive_output_distance_signal = {type = "virtual", name = "signal-D", quality = "rare"}
+    tags.bte_warp_drive_output_tachyon_density_signal = {name = "iron-plate", quality = "uncommon"}
     script.raise_script_revive({entity = storage.drive, tags = tags})
   elseif phase == "audit_regressions" and elapsed == 30 then
     local output = platform.surface.find_entities_filtered({name = "bte-warp-drive-circuit-output"})[1]
@@ -1910,6 +1919,10 @@ script.on_nth_tick(10, function()
         entity = cloned,
         tags = drive_tags({activate = {enabled = true, first_signal = A_SIGNAL, comparator = ">", constant = 4321}})
       })
+      -- In remote view the game ignores a switch to the cutscene controller, so this step stands on
+      -- the platform.
+      player.exit_remote_view()
+      player.set_controller({type = defines.controllers.god})
       player.teleport({0, 0}, platform.surface)
       player.opened = storage.drive
       local frame = player.gui.screen.bte_warp_drive_window
@@ -1917,19 +1930,90 @@ script.on_nth_tick(10, function()
         fail("could not open drive GUI for paste/cutscene regression test")
       end
       storage.drive.copy_settings(cloned, player)
-      local act_const = find_gui_element(frame, "bte_warp_drive_activate_constant")
-      if not act_const or act_const.text ~= "4321" then
-        fail("on_entity_settings_pasted did not update open GUI constant text: got "
-          .. tostring(act_const and act_const.text))
+      local act_const = find_gui_element(frame, "bte_warp_drive_activate_second")
+      if not act_const or act_const.tooltip ~= "4321" then
+        fail("on_entity_settings_pasted did not update open GUI constant: got "
+          .. serpent.line(act_const and act_const.tooltip))
       end
+      -- The game raises on_player_controller_changed once this handler returns; checked in the next step.
       player.set_controller({
         type = defines.controllers.cutscene,
         waypoints = {{position = {0, 0}, transition_time = 60, time_to_wait = 60}}
       })
+    end
+
+    -- 7. A record saved before 0.2.1 had a switch and a signal per output. Outputs that were off become
+    -- cleared pickers, and outputs that were on keep their signal. A new drive publishes everything.
+    local audit_drive = storage.drive
+    local old_record = {activate = {}, output_warp_enabled = false, output_warp_signal = {type = "virtual", name = "signal-W"},
+      output_charge_enabled = true, output_charge_signal = {name = "iron-plate"},
+      output_speed_enabled = true, output_speed_signal = {name = "bte-removed-item"},
+      output_distance_enabled = false, last_signals = {}}
+    local upgraded = Drive.normalize_record(old_record, audit_drive, audit_drive.surface.platform)
+    if Drive.output_signal(upgraded, "W") or Drive.output_signal(upgraded, "D") or Drive.output_signal(upgraded, "T")
+        or Drive.output_signal(upgraded, "S")
+        or not CircuitSignals.same(Drive.output_signal(upgraded, "C"), {name = "iron-plate"})
+        or old_record.output_warp_enabled ~= nil or old_record.output_charge_signal ~= nil or old_record.last_signals ~= nil
+        or not Drive.reads(upgraded) then
+      fail("an older record did not keep its output choices: " .. serpent.line(upgraded.output_signals))
+    end
+    local fresh = Drive.normalize_record({}, audit_drive, audit_drive.surface.platform)
+    for _, key in ipairs(Drive.OUTPUT_KEYS) do
+      if not CircuitSignals.same(Drive.output_signal(fresh, key), {type = "virtual", name = "signal-" .. key}) then
+        fail("a new drive did not publish " .. key .. " on its default signal")
+      end
+    end
+    -- A condition on a removed signal is switched off instead of raising an error on every update.
+    local removed = Drive.normalize_condition({enabled = true, first_signal = A_SIGNAL, second_signal = {name = "bte-removed-item"}})
+    if removed.enabled or removed.second_signal then
+      fail("a condition on a removed signal stayed on")
+    end
+
+    -- 8. A condition on one of the drive's own readings counts it once, although the drive publishes
+    -- it on both wire colors.
+    local audit_platform = storage.drive.surface.platform
+    remote.call("bte-warp-drive-runtime-test", "set_mode", audit_platform.index, "detector")
+    storage.own_density = math.floor(Research.tachyon_density(audit_platform))
+    local own = drive_tags({detector_stop = {enabled = true,
+      first_signal = {type = "virtual", name = "signal-T"}, comparator = ">",
+      constant = math.floor(storage.own_density * 1.5)}})
+    own.bte_warp_drive_mode = "detector"
+    script.raise_script_revive({entity = storage.drive, tags = own})
+    remote.call("bte-warp-drive-runtime-test", "stop_detector", audit_platform.index)
+  elseif phase == "audit_regressions" and elapsed == 60 then
+    local player = game.players[1]
+    if player then
       if player.gui.screen.bte_warp_drive_window ~= nil then
         fail("entering cutscene did not close bte_warp_drive_window")
       end
       player.exit_cutscene()
+    end
+    if circuit_signal("signal-T") ~= storage.own_density
+        or not remote.call("bte-warp-drive-runtime-test", "start_detector", platform.index) then
+      fail("a condition on the drive's own tachyon density counted the reading twice")
+    end
+    -- 9. Readings that share a signal are added up.
+    local shared = drive_tags()
+    shared.bte_warp_drive_output_signals = {W = false, D = {name = "iron-plate"}, C = false, S = false, T = {name = "iron-plate"}}
+    script.raise_script_revive({entity = storage.drive, tags = shared})
+  elseif phase == "audit_regressions" and elapsed == 80 then
+    ---@cast platform ConnectedTestPlatform
+    local expected = storage.own_density + math.ceil((1 - platform.distance) * platform.space_connection.length)
+    local sum = circuit_signal("iron-plate")
+    if not sum or math.abs(sum - expected) > 100 or circuit_signal("signal-S") then
+      fail("two readings on one signal gave " .. tostring(sum) .. ", expected about " .. expected)
+    end
+    -- 10. Without the read switch, the drive publishes nothing.
+    local silent = drive_tags()
+    silent.bte_warp_drive_read_on = false
+    script.raise_script_revive({entity = storage.drive, tags = silent})
+  elseif phase == "audit_regressions" and elapsed == 100 then
+    local output = platform.surface.find_entities_filtered({name = "bte-warp-drive-circuit-output"})[1]
+    local section = output and output.get_or_create_control_behavior().get_section(1)
+    for index = 1, section and section.filters_count or 0 do
+      if section.get_slot(index).value then
+        fail("the drive published a reading while reading was switched off")
+      end
     end
 
     log("WARP_TEST_PASS: detector, duplicate, warp visuals, asteroid suppression, ramp, speed grace, reserve, warnings, lockout, circuit condition, revocation, and relocation paths completed")

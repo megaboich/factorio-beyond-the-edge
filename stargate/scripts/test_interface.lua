@@ -1,4 +1,5 @@
 local Gate = require("scripts.gate")
+local CircuitSignals = require("scripts.circuit_signals")
 local Circuits = require("scripts.circuits")
 local Gui = require("scripts.gui")
 local Transfer = require("scripts.transfer")
@@ -223,11 +224,20 @@ return function(rebuild)
     ---@param constant_text string
     ---@param key string
     write_condition_values = function(id, signal, comparator_index, constant_text, key)
-      Gui.write_condition_values(fixture(id), signal, comparator_index, constant_text, key)
+      key = key or "activate"
+      Gui.set_condition(fixture(id), key, "first_signal", signal)
+      Gui.set_condition(fixture(id), key, "comparator", CircuitSignals.COMPARATORS[comparator_index])
+      Gui.set_condition(fixture(id), key, "constant", CircuitSignals.parse_constant(constant_text) or 0)
       -- Tests write a condition to use it, as a player ticks its box.
       Gui.use_condition(fixture(id), key or "activate", true)
     end,
     selection_changed = Gui.on_selection_changed,
+    -- Runs a window handler, as after a player's edit.
+    ---@param name string
+    ---@param event {name:defines.events,player_index:integer,element:LuaGuiElement?}
+    gui_event = function(name, event)
+      Gui[name](event)
+    end,
     -- Opens a gate's window as a click would; graphics probes screenshot it.
     ---@param player_index integer
     ---@param id integer

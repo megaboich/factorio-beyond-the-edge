@@ -129,7 +129,7 @@ def diagram(mode):
     return b"".join(rows)
 
 
-def hazard_stripe(width=376, height=6, period=16):
+def hazard_stripe(width=484, height=6, period=16):
     """Diagonal matte amber-yellow and charcoal hazard stripe for the blast-area placard."""
     yellow = (229, 176, 30, 255)
     black = (32, 30, 26, 255)
@@ -168,7 +168,7 @@ def main():
         path.write_bytes(png(diagram(mode)))
         print(path)
     stripe_path = OUTPUT_DIRECTORY / "hazard-stripe.png"
-    stripe_path.write_bytes(png(hazard_stripe(), 376, 6))
+    stripe_path.write_bytes(png(hazard_stripe(), 484, 6))
     print(stripe_path)
 
 

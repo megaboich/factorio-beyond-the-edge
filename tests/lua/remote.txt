@@ -17,6 +17,9 @@
 ---@overload fun(interface:'bte-warp-drive-runtime-test', method:'set_mode', platform:integer, mode:'detector'|'warp'):boolean
 ---@overload fun(interface:'bte-warp-drive-runtime-test', method:'engage'|'disengage'|'start_detector'|'stop_detector', platform:integer):boolean
 ---@overload fun(interface:'bte-warp-drive-runtime-test', method:'inject_legacy_travel_map')
+---@overload fun(interface:'bte-warp-drive-runtime-test', method:'record', platform_index:integer):table?
+---@overload fun(interface:'bte-warp-drive-runtime-test', method:'gui_event', name:string, event:{name:defines.events,player_index:integer,element:LuaGuiElement?,button:defines.mouse_button_type?})
+---@overload fun(interface:'bte-stargate-test', method:'gui_event', name:string, event:{name:defines.events,player_index:integer,element:LuaGuiElement?,button:defines.mouse_button_type?})
 ---@overload fun(interface:'bte-stargate-test', method:'state', id:integer):GateTestState
 ---@overload fun(interface:'bte-stargate-test', method:'station', id:integer):LuaEntity
 ---@overload fun(interface:'bte-stargate-test', method:'charge'|'take_charge', id:integer):number

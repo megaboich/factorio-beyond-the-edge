@@ -19,7 +19,7 @@ local hazard_stripe = {
   type = "sprite",
   name = "bte-stargate-hazard-stripe",
   filename = "__bte-stargate__/graphics/gui/hazard-stripe.png",
-  width = 376,
+  width = 484,
   height = 6,
   flags = {"gui-icon"}
 }

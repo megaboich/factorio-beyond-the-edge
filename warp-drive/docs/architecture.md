@@ -54,4 +54,12 @@ Tachyon detection, warp charging, and warp support all share `bte-warp-drive-pow
 
 ## Circuit terminal and GUI synchronization
 
-Red and Green circuit wire connection points (`wire = {-1.29, 2.6}` / `{-1.47, 2.6}`) match the projected insulator tips of the 3D model's southwest terminal (`shift = (x, z - y * cot 50°)`). Opening the controller entity intercepts Factorio's default combinator window to render `bte_warp_drive_window` (`scripts/gui.lua`, versioned via `layout_version`) unless the player's cursor holds a circuit wire, blueprint, or planner tool. Open windows refresh once per second when idle and every `10` ticks while charging or warping.
+Red and Green circuit wire connection points (`wire = {-1.29, 2.6}` / `{-1.47, 2.6}`) match the projected insulator tips of the 3D model's southwest terminal (`shift = (x, z - y * cot 50°)`). `scripts/circuit_signals.lua`, `scripts/circuit_gui.lua`, and `scripts/circuit_picker.lua` are verbatim copies of Stargate's modules. The first wires the hidden combinator, publishes readings, and reads and compares signals. The second builds and refreshes the **Circuit network** section. The third is the dialog that sets the right side of a condition to a signal or a constant (see [Stargate's architecture](../../stargate/docs/architecture.md)). `scripts/drive.lua` owns the drive's choices:
+
+- `record.output_signals` maps each reading (`W`, `D`, `C`, `S`, `T`) to a signal. `false` means cleared, and `nil` means the default virtual signal of the same letter. `record.read_on` switches publishing.
+- `record.publisher` holds the combinator, its section, and the last values sent. Readings that share a signal are added up. A value of `0` has no slot. The window shows `publisher.values`, which are the values on the wires.
+- The combinator is wired to both colors, so a sum of red and green contains each own reading twice. `Drive.input` takes one copy off, or reads a single color when only one is connected. Without wires, conditions still see the drive's own readings.
+- Records and blueprints from before 0.2.1 have an `output_<reading>_enabled` and an `output_<reading>_signal` field per reading. `legacy_output_signals` in `drive.lua` converts both. A switched-off output becomes a cleared one.
+- `Drive.normalize_condition` and `normalize_output_signals` drop signals whose prototype no longer exists.
+
+Opening the controller entity intercepts Factorio's default combinator window to render `bte_warp_drive_window` (`scripts/gui.lua`, versioned via `layout_version`) unless the player's cursor holds a circuit wire, blueprint, or planner tool. Open windows refresh once per second when idle and every `10` ticks while charging or warping.

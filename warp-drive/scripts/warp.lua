@@ -1,5 +1,6 @@
 local Anomalies = require("scripts.anomalies")
 local Arcs = require("scripts.arcs")
+local CircuitSignals = require("scripts.circuit_signals")
 local Drive = require("scripts.drive")
 local PowerBank = require("scripts.power_bank")
 local Shockwaves = require("scripts.shockwaves")
@@ -190,41 +191,18 @@ local function practical_researched(force)
 end
 
 -- True when a condition is enabled, has a first signal, and holds on the summed red and green
--- networks. A disabled or incomplete condition is never true.
+-- networks (Drive.input). A disabled or incomplete condition is never true.
 ---@param record WarpRecord
 ---@param condition WarpCondition
 ---@return boolean
 local function condition_true(record, condition)
-  if not condition or not condition.enabled or not condition.first_signal then
-    return false
-  end
   local entity = record.entity
-  if not entity or not entity.valid then
+  if not condition or not condition.enabled or not entity or not entity.valid then
     return false
   end
-  local first = entity.get_signal(
-    condition.first_signal,
-    defines.wire_connector_id.circuit_red,
-    defines.wire_connector_id.circuit_green
-  )
-  local second = condition.second_signal and entity.get_signal(
-    condition.second_signal,
-    defines.wire_connector_id.circuit_red,
-    defines.wire_connector_id.circuit_green
-  ) or math.floor(condition.constant or 0)
-  local comparator = condition.comparator or ">"
-  if comparator == ">" then
-    return first > second
-  elseif comparator == "<" then
-    return first < second
-  elseif comparator == "=" then
-    return first == second
-  elseif comparator == "≥" then
-    return first >= second
-  elseif comparator == "≤" then
-    return first <= second
-  end
-  return first ~= second
+  return CircuitSignals.holds(condition, function(signal)
+    return Drive.input(record, signal)
+  end)
 end
 
 ---@param record WarpRecord
