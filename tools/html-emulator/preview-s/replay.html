@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0c1117">
+<meta name="robots" content="noindex">
+<title>Stargate opening: S replay</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0c1117;color:#edf7fd;font:15px/1.3 system-ui,sans-serif;-webkit-text-size-adjust:100%}main{margin:auto;max-width:980px;padding:12px max(10px,env(safe-area-inset-left)) max(14px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-right))}h1{font-size:20px;margin:0}header,section{display:flex;align-items:center;gap:6px;margin-bottom:8px}header{justify-content:space-between}button,select{font:600 15px system-ui;touch-action:manipulation;color:inherit;background:#192734;border:1px solid #334653;border-radius:8px;min-height:44px;padding:6px 8px;flex:1}select{flex:none;font-size:16px}button[aria-pressed=true],#play{color:#052230;background:#87e0f5}button:disabled{opacity:.4}output{font-size:14px;color:#a9d9ec;font-variant-numeric:tabular-nums}figure{display:grid;place-items:center;margin:0 0 4px;background:#060b10;border-radius:8px;overflow:hidden}canvas{max-width:100%;height:auto;max-height:53vh;max-height:53svh;object-fit:contain;display:block;touch-action:manipulation}input{display:block;width:100%;accent-color:#87e0f5;height:40px;margin:0}p{color:#b3c7d4;font-size:13px;text-align:center;margin:8px auto}#prev,#next{flex:0 0 48px;font-size:20px}#views{display:flex;gap:6px}#views button{font-size:14px}small{font-size:12px;color:#9fc8da}#mode{flex:1.8}video{position:fixed;top:0;left:0;pointer-events:none;width:1px;height:1px;opacity:.01}
+@media(orientation:landscape) and (max-height:540px){main{display:grid;grid-template-columns:1fr 275px;gap:10px;align-items:center;min-height:100svh}figure{grid-column:1;grid-row:1/4}canvas{max-height:92svh}header{grid-column:2}p{display:none}h1{font-size:17px}button{min-height:40px}section,header{margin-bottom:5px}}
+</style>
+<main>
+<header><h1>Stargate · S</h1><output id="time">00 · 0.00 s</output></header>
+<figure><canvas id="panel" width="512" height="776" aria-label="Stargate opening. Tap to play or pause."></canvas></figure>
+<div>
+<section><select id="mode" aria-label="View"><option value="day">Day</option><option value="night">Night</option><option value="side">Side view</option></select><button id="zoom" aria-pressed="false">Zoom</button><button id="loop" aria-pressed="false">Neck loop</button></section>
+<input type="range" id="seek" min="0" max="53" step="1" value="0" aria-label="Frame">
+<section><button id="prev" aria-label="Previous frame">‹</button><button id="play">Play</button><button id="next" aria-label="Next frame">›</button><select id="speed" aria-label="Speed"><option value="1">1×</option><option value="0.5">0.5×</option><option value="0.25">0.25×</option></select></section>
+<section><button data-f="7">Launch</button><button data-f="20">Hold</button><button data-f="30">Return</button><button data-f="48">Open</button></section>
+<p id="caption">Tap the gate to pause. <a style="color:#87e0f5" href="./?activate">Full emulator with sound</a></p>
+<noscript><a href="day.mp4">Play the opening</a></noscript>
+</div></main>
+<video id="clip" preload="auto" playsinline muted loop></video>
+<script>
+const $=id=>document.getElementById(id), v=$('clip'), canvas=$('panel'), ctx=canvas.getContext('2d',{alpha:false});
+let pos=0,playing=!matchMedia('(prefers-reduced-motion: reduce)').matches,zoom=false,repeat=false,mode='day',last=-1;
+function display(f){pos=f;$('time').textContent=String(f).padStart(2,'0')+' · '+(f/15).toFixed(2)+' s';$('seek').value=f}
+function draw(){
+ if(v.readyState<2||v.seeking)return;
+ const z=zoom&&mode!=='side',x=z?106:0,y=z?164:0,w=z?300:v.videoWidth,h=z?335:v.videoHeight;
+ if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
+ ctx.drawImage(v,x,y,w,h,0,0,w,h);
+}
+const clips=new Map();
+async function load(){
+ const next=$('mode').value;
+ mode=next;$('zoom').disabled=mode==='side';v.pause();last=-1;
+ // Keep the complete clip for frame stepping even when a viewer cannot request byte ranges.
+ if(!clips.has(next))clips.set(next,fetch(next+'.mp4').then(r=>{
+  if(!r.ok)throw Error(r.status);return r.blob();
+ }).then(blob=>URL.createObjectURL(blob)).catch(()=>next+'.mp4'));
+ const url=await clips.get(next);
+ if(mode===next){v.src=url;v.load()}
+}
+function go(f){display((f+54)%54);if(v.readyState>=1)v.currentTime=(pos+.1)/15}
+function run(on){playing=on;$('play').textContent=on?'Pause':'Play';if(!on){v.pause();return}if(repeat&&(pos<13||pos>28))go(13);v.playbackRate=Number($('speed').value);v.play().catch(e=>{if(e.name!=='AbortError')run(false)})}
+function seek(f){run(false);go(f)}
+v.onloadedmetadata=()=>{go(pos);if(playing)run(true)};v.onseeked=draw;v.onloadeddata=draw;
+v.onerror=()=>{$('caption').textContent='This preview could not play the video. Try a browser that supports H.264.'};
+function tick(){if(playing&&!v.paused&&!v.seeking){const f=Math.min(53,Math.floor(v.currentTime*15+.0001));if(repeat&&f>28)go(13);else if(f!==last){last=f;display(f);draw()}}requestAnimationFrame(tick)}
+for(const btn of document.querySelectorAll('[data-f]'))btn.onclick=()=>seek(+btn.dataset.f);
+$('play').onclick=canvas.onclick=()=>run(!playing);$('prev').onclick=()=>seek(pos-1);$('next').onclick=()=>seek(pos+1);$('seek').oninput=e=>seek(+e.target.value);
+$('zoom').onclick=()=>{zoom=!zoom;$('zoom').setAttribute('aria-pressed',String(zoom));draw()};$('loop').onclick=()=>{repeat=!repeat;$('loop').setAttribute('aria-pressed',String(repeat));if(repeat){go(13);run(true)}};
+$('mode').onchange=load;$('speed').onchange=()=>v.playbackRate=Number($('speed').value);v.muted=true;load();tick();
+</script></html>
