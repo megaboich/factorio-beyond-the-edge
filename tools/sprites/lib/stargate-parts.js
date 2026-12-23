@@ -22,7 +22,8 @@
 // The finished model isolates these lamps as neutral masks for the cyan and red status tints.
 // The finished gate also holds the veil, the active portal's light (tag "veil", see veil() and drawVeil()).
 import * as THREE from "three";
-import { BALL_HEIGHT, hasCapacitor, hasDrum, machinery, ROUND_DEPTH, wreckage } from "./stargate-machines.js";
+import { BALL_HEIGHT, ROUND_DEPTH, WEAR } from "./machines.js";
+import { hasCapacitor, hasDrum, machinery, wreckage } from "./stargate-machines.js";
 import { factorioTexture, textured } from "./textures.js";
 import { beam, faceted, part, tube } from "./geometry.js";
 
@@ -111,18 +112,6 @@ function neonProfile() {
   return new THREE.CanvasTexture(canvas);
 }
 
-// How each kind of surface has been used. The gate is new, advanced machinery in daily service, so it
-// is maintained rather than derelict: oil and dust in the gaps, edges handled bright, a few scuffs in
-// the enamel, and next to no rust. blender.py's weather() reads these; WebGL drafts show plain colours.
-const WEAR = {
-  steel: { rust: 0.05, grime: 0.45, edge: 0.6, dust: 0.1 },
-  dark: { grime: 0.4, edge: 0.5, dust: 0.12, bare: [0.3, 0.27, 0.23] },
-  kerb: { rust: 0.1, grime: 0.5, edge: 0.5, dust: 0.25 },
-  paint: { chips: 0.12, grime: 0.5, edge: 0.5, dust: 0.08 },
-  hose: { grime: 0.55, dust: 0.08 },
-  pipe: { grime: 0.5 },
-  floor: { grime: 0.4 }
-};
 const worn = (material, wear) => { material.userData.wear = wear; return material; };
 const keepUV = (material) => { material.userData.keepUV = true; return material; };
 

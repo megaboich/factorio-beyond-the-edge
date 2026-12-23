@@ -1,4 +1,10 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.1.2
+Date: 2026-12-22
+  Graphics:
+    - Redrew the Growth Facility with stronger contrast, sage enamel panels, light wear, and clearer glass. The side benches now carry pumps, tanks, hoses, and wiring.
+    - New item and technology icons that show the building.
+---------------------------------------------------------------------------------------------------
 Version: 0.1.1
 Date: 2026-12-10
   Graphics:

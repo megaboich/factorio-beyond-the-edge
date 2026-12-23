@@ -4,6 +4,7 @@
 // Units are tiles; x east, y up, z south.
 import * as THREE from "three";
 import { faceted } from "../lib/geometry.js";
+import { BALL_HEIGHT } from "../lib/machines.js";
 
 const R = 4.3; // east and west point distance, as on the building
 const FLAT = 4.05;
@@ -38,14 +39,16 @@ export default {
     const root = new THREE.Group();
     const material = (color, roughness = 0.5, metalness = 0.5, extra = {}) =>
       new THREE.MeshStandardMaterial({ color, roughness, metalness, ...extra });
-    const dark = material(0x3a3f46, 0.55, 0.6);
-    const frame = material(0x5d646c, 0.4, 0.75);
-    const trim = material(0xa9b0b6, 0.35, 0.8);
-    const hazard = material(0xd9a423, 0.5, 0.3);
+    const dark = material(0x3a3a39, 0.5, 0.55);
+    const frame = material(0x6f6e6a, 0.4, 0.7);
+    const trim = material(0xa39f96, 0.35, 0.75);
+    const sage = material(0x5f7a69, 0.4, 0.15);
+    const paint = material(0xb3ad9b, 0.4, 0.1);
+    const brass = material(0x9a7a3e, 0.35, 0.75);
     // Lit and shaded like a liquid column, with a little glow so it stays saturated.
     const fluid = material(0x36c94c, 0.3, 0, { emissive: 0x139a2c, emissiveIntensity: 0.7 });
     const tankGlass = material(0xffffff, 0.04, 0, { transparent: true, opacity: 0.18, depthWrite: false, envMapIntensity: 3 });
-    const lid = material(0x2c3036, 0.45, 0.6);
+    const lid = material(0x32312f, 0.45, 0.6);
     const beacon = material(0x400808, 0.3, 0, { emissive: 0xff3b2a, emissiveIntensity: 2.5 });
     const glass = material(0x9fd8cc, 0.05, 0, { transparent: true, opacity: 0.16, depthWrite: false });
     const add = (geometry, mat, position = [0, 0, 0], order = 0) => {
@@ -61,9 +64,20 @@ export default {
       add(geometry, mat, [(from.x + to.x) / 2, (from.y + to.y) / 2, (from.z + to.z) / 2]).lookAt(to);
     };
 
-    // Plinth with a hazard band, and the deck.
-    add(hexPrism(1.0, PLINTH - 0.2), dark, [0, (PLINTH - 0.2) / 2, 0]);
-    add(hexPrism(1.01, 0.2), hazard, [0, PLINTH - 0.1, 0]);
+    // Plinth: a dark footing under a band of sage enamel, and the deck.
+    add(hexPrism(1.06, 0.3), dark, [0, 0.15, 0]);
+    add(hexPrism(1.0, PLINTH - 0.4), sage, [0, 0.3 + (PLINTH - 0.4) / 2, 0]);
+    add(hexPrism(1.02, 0.1), dark, [0, PLINTH - 0.05, 0]);
+    // The nutrient tanks behind the hall, and the fan housings in front of it.
+    for (const side of [-1, 1]) {
+      add(new THREE.CylinderGeometry(1.0, 1.1, 0.4, 24), dark, [side * 3.6, 0.2, -3.1]);
+      add(new THREE.CylinderGeometry(0.85, 0.85, 3.2, 32), paint, [side * 3.6, 1.9, -3.1]);
+      add(new THREE.SphereGeometry(0.85, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, BALL_HEIGHT, 1), paint, [side * 3.6, 3.5, -3.1]);
+      for (const y of [1.1, 3.2]) add(new THREE.CylinderGeometry(0.9, 0.9, 0.2, 32), dark, [side * 3.6, y, -3.1]);
+      add(new THREE.CylinderGeometry(0.25, 0.3, 0.3, 16), brass, [side * 3.6, 4.2, -3.1]);
+      add(new THREE.BoxGeometry(1.5, 1.0, 1.4), frame, [side * 3.6, 0.5, 3.0]);
+      add(new THREE.CylinderGeometry(0.55, 0.55, 0.08, 24), lid, [side * 3.6, 1.02, 3.0]);
+    }
     add(hexPrism(0.95, 0.04), lid, [0, PLINTH + 0.02, 0]);
 
     // Seven tanks: glowing fluid columns with dark bases and caps.
@@ -88,7 +102,7 @@ export default {
       bar(corner(i, 0.98, EAVE), corner(i + 1, 0.98, EAVE), 0.13, frame);
       bar(corner(i, 0.98, EAVE), apex, 0.1, trim);
     }
-    add(new THREE.CylinderGeometry(0.35, 0.4, 0.22, 6), dark, [0, APEX + 0.05, 0]);
+    add(new THREE.CylinderGeometry(0.4, 0.48, 0.26, 6), brass, [0, APEX + 0.05, 0]);
     add(new THREE.SphereGeometry(0.2, 16, 8), beacon, [0, APEX + 0.25, 0]);
     return root;
   }
