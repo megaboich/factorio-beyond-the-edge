@@ -27,7 +27,7 @@ local GUI_BOOST_START = "bte_warp_drive_boost_start"
 local GUI_BOOST_STOP = "bte_warp_drive_boost_stop"
 local GUI_READ = "bte_warp_drive_read_use"
 local GUI_CLOSE = "bte_warp_drive_close"
-local LAYOUT_VERSION = 28
+local LAYOUT_VERSION = 29
 local LEFT_WIDTH = CircuitGui.LEFT_WIDTH
 ---@type CircuitGuiConfig
 local CIRCUIT = {prefix = "bte_warp_drive_"}
@@ -46,8 +46,10 @@ local ACTION_BUTTON_WIDTH = (LEFT_WIDTH - 24 - ACTION_BUTTON_GAP) / 2
 local ACTION_BUTTON_HEIGHT = 32
 local STATUS_LABEL_WIDTH = 190
 local STATUS_VALUE_WIDTH = LEFT_WIDTH - 24 - STATUS_LABEL_WIDTH - 12
-local DENSITY_GRAPH_COLUMNS = 48
-local DENSITY_GRAPH_BAR_WIDTH = 10
+local DENSITY_GRAPH_COLUMNS = 40
+-- A multiple of 4, so each column is a whole number of pixels at 75%, 125%, and 150% UI scale and the
+-- chart stays as wide as its labels.
+local DENSITY_GRAPH_BAR_WIDTH = 12
 local DENSITY_GRAPH_HEIGHT = 44
 local DENSITY_GRAPH_LINE_THICKNESS = 4
 -- Non-linear horizontal axis (u = t^3): places 100k km near 30% width and 500k km right at the
@@ -257,18 +259,11 @@ end
 ---@param parent LuaGuiElement
 local function add_density_graph(parent)
   local container = parent.add({type = "flow", name = "bte_warp_drive_density_graph", direction = "vertical"})
-  container.style.top_margin = 4
   container.style.bottom_margin = 4
   container.style.vertical_spacing = 2
-  local header = container.add({type = "flow", direction = "horizontal"})
-  header.style.width = LEFT_WIDTH - 24
-  local title = header.add({type = "label", caption = {"bte-warp-drive.density-graph-title"}})
-  title.style.font_color = {0.75, 0.75, 0.75}
-  local spacer = header.add({type = "empty-widget"})
-  spacer.style.horizontally_stretchable = true
-  header.add({type = "label", name = "bte_warp_drive_density_graph_position", caption = ""})
-
+  add_status_row(container, "bte_warp_drive_density_graph_position", {"bte-warp-drive.density-graph-position"})
   local plot_frame = container.add({type = "frame", style = "deep_frame_in_shallow_frame"})
+  plot_frame.style.top_margin = 4
   local bars = plot_frame.add({type = "flow", name = "bte_warp_drive_density_graph_bars", direction = "horizontal"})
   bars.style.horizontal_spacing = 0
   bars.style.padding = 4
@@ -303,23 +298,16 @@ local function add_density_graph(parent)
     end
   end
 
+  -- Distances only, at the chart's start, middle, and end. Each bar's tooltip gives the density there.
   local axis = container.add({type = "flow", direction = "horizontal"})
-  axis.style.width = LEFT_WIDTH - 24
-  local keys = {
-    "density-graph-axis-start",
-    "density-graph-axis-100k",
-    "density-graph-axis-knee",
-    "density-graph-axis-mid",
-    "density-graph-axis-end"
-  }
-  for index, key in ipairs(keys) do
-    if index > 1 then
-      local gap = axis.add({type = "empty-widget"})
-      gap.style.horizontally_stretchable = true
-    end
-    local label = axis.add({type = "label", caption = {"bte-warp-drive." .. key}})
+  axis.style.horizontal_spacing = 0
+  for _, spot in ipairs({{"start", "left"}, {"middle", "center"}, {"end", "right"}}) do
+    local label = axis.add({type = "label", name = "bte_warp_drive_density_graph_" .. spot[1]})
+    label.style.width = math.floor((DENSITY_GRAPH_COLUMNS * DENSITY_GRAPH_BAR_WIDTH + 8) / 3)
+    label.style.horizontal_align = spot[2]
     label.style.font_color = {0.6, 0.6, 0.6}
   end
+  axis.bte_warp_drive_density_graph_start.caption = {"bte-warp-drive.density-graph-start"}
 end
 
 ---@param parent LuaGuiElement
@@ -549,6 +537,7 @@ local REQUIRED_ELEMENTS = {
   GUI_READ,
   "bte_warp_drive_detector_heading", "bte_warp_drive_signal_multiplier",
   "bte_warp_drive_density_graph", "bte_warp_drive_density_graph_position",
+  "bte_warp_drive_density_graph_middle", "bte_warp_drive_density_graph_end",
   "bte_warp_drive_density_graph_bars", "bte_warp_drive_signal_section",
   "bte_warp_drive_detector_speed", "bte_warp_drive_detector_power_multiplier",
   "bte_warp_drive_tachyon_rate", "bte_warp_drive_research_heading", "bte_warp_drive_research_status",
@@ -946,16 +935,19 @@ local function render_detector(view, record, snapshot, research_snapshot)
     local t = u ^ (1 / DENSITY_GRAPH_X_EXPONENT)
     active_col = math.max(1, math.min(DENSITY_GRAPH_COLUMNS,
       math.floor(t * DENSITY_GRAPH_COLUMNS) + 1))
-    view.bte_warp_drive_density_graph_position.caption = {"bte-warp-drive.density-graph-position-final",
-      format_km(final_distance), format_km(final_length)}
+    view.bte_warp_drive_density_graph_position.caption = {"bte-warp-drive.density-graph-position-value",
+      format_km(final_distance)}
   else
-    view.bte_warp_drive_density_graph_position.caption = {"bte-warp-drive.density-graph-position-inner",
-      format_km(research_snapshot.progress_km or 0)}
+    view.bte_warp_drive_density_graph_position.caption = {"bte-warp-drive.density-graph-not-reached"}
   end
+  local length = final_length > 0 and final_length or 4000000
+  view.bte_warp_drive_density_graph_middle.caption = {"bte-warp-drive.density-graph-distance",
+    format_km(math.floor(0.5 ^ DENSITY_GRAPH_X_EXPONENT * length + 0.5))}
+  view.bte_warp_drive_density_graph_end.caption = {"bte-warp-drive.density-graph-distance", format_km(length)}
   for index = 1, DENSITY_GRAPH_COLUMNS do
     local bar = view["bte_warp_drive_density_bar_" .. index]
     local fraction = ((index - 0.5) / DENSITY_GRAPH_COLUMNS) ^ DENSITY_GRAPH_X_EXPONENT
-    local sample_km = math.floor(fraction * (final_length > 0 and final_length or 4000000) + 0.5)
+    local sample_km = math.floor(fraction * length + 0.5)
     local sample_density = Research.final_stretch_density(fraction)
     if active_col and index == active_col then
       bar.style.color = GRAPH_COLOR_ACTIVE

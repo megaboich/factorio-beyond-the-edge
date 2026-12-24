@@ -164,7 +164,7 @@ local function assert_research_gui_snapshot(frame, record)
   local graph = frame and find_gui_element(frame, "bte_warp_drive_density_graph")
   local graph_pos = frame and find_gui_element(frame, "bte_warp_drive_density_graph_position")
   local bar1 = frame and find_gui_element(frame, "bte_warp_drive_density_bar_1")
-  local bar48 = frame and find_gui_element(frame, "bte_warp_drive_density_bar_48")
+  local last_bar = frame and find_gui_element(frame, "bte_warp_drive_density_bar_40")
   if not snapshot or not branch or type(branch.caption) ~= "table"
       or branch.caption[1] ~= "bte-warp-drive.branch-" .. snapshot.branch then
     fail("research GUI branch did not match its module snapshot")
@@ -176,8 +176,8 @@ local function assert_research_gui_snapshot(frame, record)
     fail("research GUI bonus estimate did not match its module snapshot")
   end
   if not graph or not graph.visible or not graph_pos or type(graph_pos.caption) ~= "table"
-      or not bar1 or not bar48
-      or #bar1.parent.children < 2 or #bar48.parent.children < 2 then
+      or not bar1 or not last_bar
+      or #bar1.parent.children < 2 or #last_bar.parent.children < 2 then
     fail("research GUI did not render the final-route tachyon density line chart")
   end
 end

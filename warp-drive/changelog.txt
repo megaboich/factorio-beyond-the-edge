@@ -10,6 +10,7 @@ Date: 2026-12-22
     - The row of a circuit condition turns green while the condition is true, as in the decider combinator.
     - One slot sets the right side of a circuit condition to a signal or a constant. It opens a dialog like the one of the decider combinator.
     - One checkbox, Read warp drive signals, replaces the checkbox of each output. Clear a signal to leave that output out. Outputs that were off stay off.
+    - The labels of the tachyon density chart are shorter and no longer cut off. The chart shows distances only, and the density at each point is in its tooltip.
     - New drives send all outputs. Distance to destination and tachyon density were off before.
   Bugfixes:
     - Conditions counted the drive's own signals twice. A condition such as C > 50 was true at a charge of 26 %. Check conditions that use the drive's own signals.
