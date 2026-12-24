@@ -17,6 +17,8 @@ The prototype tests (`tests/run-prototype-tests.sh`) also check Stargate in the 
 
 The helper's `data-final-fixes.lua` shortens the build to 240 ticks, gives the site one spare unfiltered slot, and shrinks the gate's power figures ([architecture.md](architecture.md)). The pass marker is `STARGATE_TEST_PASS`. Failures use `error("STARGATE_TEST_FAIL: ...")`.
 
+For changes to the opening, also run `node tools/sprites/tests/kawoosh-motion.mjs` and `npm --prefix tools/html-emulator test` from the repository root. The [motion test](kawoosh.md#how-the-foam-returns) follows the same spray patches through the turn. The browser suite compares the rendered frames, rail visibility, and the handover to the open gate. The headless game tests below cover the strike and its timing.
+
 ### Keeping steps independent of timing
 
 Each step is `{ticks, function}`: it runs that many ticks after the previous one. Gates scan every 3 ticks and check power every 60, so a fixed wait can land a tick or two either side of an event depending on the tick the step starts on. Rules:
@@ -51,6 +53,7 @@ The Stargate suites run [LuaLS](../../docs/dev/lua-static-checking.md) before st
 - Headless runs have no audio. The opening probe checks that the machine stays in `working` status on every tick from charging through the open veil. A precharged gate must work during discharge. A disengaged gate must stay disabled while topping up.
 - `receiving.lua` checks the one-way receiver at ticks 59, 60, 252, 311, and 312. Overlapping trips share one opening and veil. Without `keep_charged`, the receiver draws nothing even between trips. With `keep_charged`, it keeps its own buffer full with zero upkeep draw. The fade starts `180` ticks after the last arrival.
 - Nothing is destroyed at ignition. At tick 64, when the column reaches full length, the burst destroys a character, a car with its driver, and a wagon. The rear strip and station survive. Then walkers approach both sides of the barrier. Neither can enter. A train already past the signal stays held through shutdown.
+- Chests at the sending gate mark the edges of the four rows south of the gate. The first three are 6 tiles wide. The fourth is 4 tiles wide. A chest on the fifth row survives. At the receiving gate a chest in the last row dies, and only the ghost inside the burst disappears.
 - A Spidertron on autopilot and a pentapod approach a second receiving gate from opposite sides. They cannot step across the veil. A new trip during the fade restarts formation with one barrier. The Spidertron can cross after shutdown.
 - Emergency landing searches skip chunks that are all water and respect the edges of bounded surfaces.
 - Power sharing (`SHARE`: three gates beside a 300 MW load with 100 MW spare).

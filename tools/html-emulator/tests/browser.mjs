@@ -21,13 +21,13 @@ const UPDATE = process.argv.includes("--update");
 /** Mean difference per channel (0 to 255), and the share of pixels allowed to differ by more than 24. */
 const TOLERANCE = { mean: 1.5, over: 0.005 };
 
-const SMOKE = ["", "spacelab/", "warp-drive/", "stargate/", "stargate/?activate"];
+const SMOKE = ["", "spacelab/", "warp-drive/", "stargate/", "stargate/?activate", "stargate/?kawoosh"];
 const CLICK_THROUGH = ["spacelab/", "warp-drive/", "stargate/"];
 /** Page address, then the recorded frames: [variant, frame]. */
 /** @type {[string, [string, number][]][]} */
 const VISUAL = [
   ["stargate/?capture", [["active", 5], ["active@double,night", 12], ["closing", 6]]],
-  ["stargate/?capture&activate", [["activating", 3], ["activating", 20]]],
+  ["stargate/?capture&activate", [["activating", 3], ["activating", 20], ["activating@double", 41]]],
   ["spacelab/?capture", [["bte-biter-egg-incubation", 4], ["bte-yumako-cultivation", 9]]],
   ["warp-drive/?capture", [["idle", 10], ["charging", 20], ["warp", 90]]]
 ];
@@ -68,7 +68,20 @@ function report(name, problems) {
 try {
   for (const path of SMOKE) {
     const { tab, problems } = await open(path);
-    if (path) await tab.waitForTimeout(800);
+    if (path === "stargate/?kawoosh") {
+      // This shortcut draws the opening on the very first animation frame.
+      await tab.waitForFunction(() => document.querySelector(".status")?.textContent?.includes("forming the veil"), null, { timeout: 4000 })
+        .catch(() => problems.push("did not start at the first ripple"));
+    } else if (path) await tab.waitForTimeout(800);
+    if (path === "stargate/?activate") {
+      // Both mist passes must share one download. The four short veil sheets have
+      // their own baked opacity, so a preview over the active veil is not equivalent.
+      const files = await tab.evaluate(() => performance.getEntriesByType("resource")
+        .map(entry => new URL(entry.name).pathname).filter(file => /kawoosh.*\.(png|webp|json)$/.test(file)).sort());
+      const expected = ["", "-cover-veil-back", "-cover-veil-front", "-glow-veil-back", "-glow-veil-front"]
+        .map(suffix => `/stargate/graphics/entity/stargate/stargate-kawoosh${suffix}.png`).sort();
+      if (files.join() !== expected.join()) problems.push(`expected the five game opening sheets, got ${files.join(", ")}`);
+    }
     report(`smoke ${path || "index"}`, problems);
     await tab.close();
   }
@@ -207,7 +220,12 @@ try {
         // Unlit: the lamps turn from yellow to cyan as the veil settles, as in the game.
         for (const layout of ["double,unlit", "double,night,unlit"]) for (const f of [45, 46, 47, 48]) {
           const a = pixels(`activating@${layout}`, f), b = pixels(`active@${layout}`, f % 48);
-          if (!a.every((v, i) => v === b[i])) errors.push(`frame ${f} (${layout}) differs from the open veil`);
+          // The game's covers switch from 32 to 64 px per tile. This costs 0.15 levels
+          // on frames 45 to 47. A one-frame wave error costs over 8. Frame 48 is exact.
+          let sum = 0;
+          for (let i = 0; i < a.length; i++) if (i % 4 !== 3) sum += Math.abs((a[i] ?? 0) - (b[i] ?? 0));
+          const mean = sum / (copy.width * copy.height * 3);
+          if (mean > (f === 48 ? 0 : 0.25)) errors.push(`frame ${f} (${layout}) differs from the open veil by ${mean.toFixed(3)} levels`);
         }
         return errors;
       });

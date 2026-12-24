@@ -75,7 +75,7 @@ const SPEC = {
   headPos:    [0.2, 0.95, 0.01, "Shape (gate radii)"],
   headR:      [0.2, 1.4, 0.01, "Shape (gate radii)"],
   capStart:   [0.3, 0.98, 0.01, "Shape (gate radii)"],
-  capFlat:    [1, 6, 0.1, "Shape (gate radii)"],
+  capFlat:    [1, 6, 0.05, "Shape (gate radii)"],
   lipSize:    [0, 0.5, 0.01, "Shape (gate radii)"],
   droop:      [0, 1, 0.01, "Shape (gate radii)"],
   arms:       [0, 12, 1, "Vortex"],
@@ -84,7 +84,7 @@ const SPEC = {
   spin:       [-6, 6, 0.1, "Vortex"],
   foldAmp:    [0, 0.2, 0.005, "Surface"],
   foldCount:  [0, 12, 0.5, "Surface"],
-  noiseAmp:   [0, 0.3, 0.005, "Surface"],
+  noiseAmp:   [0, 0.3, 0.001, "Surface"],
   noiseScale: [0.5, 10, 0.1, "Surface"],
   noiseFlow:  [0, 3, 0.05, "Surface"],
   swell:      [0, 0.2, 0.005, "Surface"],
@@ -96,14 +96,14 @@ const SPEC = {
   tintDepth:  [0.1, 5, 0.05, "Material"],
   cloud:      [0, 1.5, 0.01, "Material"],
   cover:      [0, 1, 0.01, "Material"],
-  puffs:      [0, 600, 1, "Steam"],
+  puffs:      [0, 1000, 1, "Steam"],
   puffSize:   [0.05, 1, 0.01, "Steam"],
   steam:      [0, 1.5, 0.01, "Steam"],
   puffFlow:   [0, 2, 0.01, "Steam"],
   froth:      [0, 1, 0.01, "Steam"],
   cloudScale: [0.5, 8, 0.1, "Material"],
   cloudFlow:  [0, 2, 0.01, "Material"],
-  coreScale:  [0.5, 1, 0.01, "Material"],
+  coreScale:  [0.5, 1, 0.005, "Material"],
   glow:       [0, 3, 0.01, "Material"],
   gateLight:  [0, 40, 0.5, "Material"],
   bloom:      [0, 2, 0.01, "Material"],
@@ -202,9 +202,9 @@ const inputs = {};
     if (g !== group) { group = g; $("params").insertAdjacentHTML("beforeend", `<h3>${g}</h3>`); }
     $("params").insertAdjacentHTML("beforeend", `<div class="row"><label>${k}</label><input type="range" id="p_${k}" min="${min}" max="${max}" step="${step}"><span id="v_${k}"></span></div>`);
     const el = $("p_" + k); inputs[k] = el;
-    el.oninput = () => { P[k] = +el.value; $("v_" + k).textContent = (+el.value).toFixed(2); save(); };
+    el.oninput = () => { P[k] = +el.value; $("v_" + k).textContent = el.value; save(); };
   } }
-const syncUI = () => { for (const k in inputs) { inputs[k].value = P[k]; $("v_" + k).textContent = (+P[k]).toFixed(2); } };
+const syncUI = () => { for (const k in inputs) { inputs[k].value = P[k]; $("v_" + k).textContent = String(P[k]); } };
 syncUI();
 for (const b of document.querySelectorAll("[data-preset]")) b.onclick = () => { preset(b.dataset.preset); syncUI(); save(); };
 for (const b of document.querySelectorAll("[data-cam]")) b.onclick = () => setCam(b.dataset.cam);

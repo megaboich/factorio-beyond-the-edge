@@ -108,7 +108,8 @@ To close the connection, press **Deactivate**. In one-way mode, this is only pos
 
 ### Opening hazard
 
-With the **Deadly opening burst** map setting on (it is off by default), every opening is dangerous at both gates. The burst covers the gate, except its two back (north) rows, and an area 8 tiles wide and 6 tiles long in front of it (south).
+With the **Deadly opening burst** map setting on (it is off by default), every opening is dangerous at both gates. The burst covers the gate except for its two back (north) rows. It extends 4 tiles in front of the gate (south). The first three rows are 6 tiles wide and the last row is 4 tiles wide, all centered on the gate.
+
 - **Killed:** characters, biters, and other creatures.
 - **Destroyed:** vehicles, trains, buildings, construction ghosts, and trees.
 - **Spared:** flooring, rails, rail signals, and low objects such as belts, pipes, lamps, and combinators.
@@ -198,7 +199,7 @@ A frozen gate cannot charge or send, its stored charge leaks away, and its light
 
 | Setting | Default | Effect |
 | --- | --- | --- |
-| **Deadly opening burst** | Off | On the gate and up to 6 tiles in front of it, the opening burst kills characters, biters, and other creatures, and destroys vehicles, trains, buildings, and trees. |
+| **Deadly opening burst** | Off | On the gate and up to 4 tiles in front of it, the opening burst kills characters, biters, and other creatures, and destroys vehicles, trains, buildings, and trees. |
 | **Allow two-way travel** | On | Paired gates can send in both directions. |
 | **Allow double tracks** | On | Two-way station gates can use separate arrival and departure tracks. |
 | **Allow multiple gates per planet** | On | Players can build more than one gate per planet. Turning it off destroys every gate except the oldest on each planet. |

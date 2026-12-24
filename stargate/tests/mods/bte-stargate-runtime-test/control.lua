@@ -45,6 +45,7 @@
 ---@field exposed LuaEntity?
 ---@field front LuaEntity?
 ---@field ghost LuaEntity?
+---@field safe_ghost LuaEntity?
 ---@field aside LuaEntity?
 ---@field start integer?
 ---@field burst LuaRenderObject?
@@ -778,15 +779,17 @@ local steps = {
     expect("a linked receiver cannot change its destination", call("pair", b.unit_number, a.unit_number), false)
     storage.safe = surface().create_entity({name = "character", position = {1, -4.25}, force = "player"})
     storage.exposed = surface().create_entity({name = "character", position = {2, -3.75}, force = "player"})
-    -- The plume is 8 tiles wide and 6 deep (y 8 to 14) without its two far corner tiles.
+    -- The gate is centered at (1, 1). Check both sides of the steps in the rounded front.
     ---@param name string
     ---@param x number
     ---@param y number?
     ---@return LuaEntity?
     local function put(name, x, y) return surface().create_entity({name = name, position = {x, y}, force = "player"}) end
     storage.plume = {lamp = put("small-lamp", 1.5, 5.5), combinator = put("constant-combinator", -1.5, 5.5),
-      edge = put("wooden-chest", 3.5, 13.5), deep = put("wooden-chest", -2.5, 8.5),
-      left = put("wooden-chest", -2.5, 13.5), right = put("wooden-chest", 4.5, 13.5)}
+      shoulder = put("wooden-chest", -1.5, 8.5), side = put("wooden-chest", -2.5, 8.5),
+      edge = put("wooden-chest", 3.5, 10.5), beyond = put("wooden-chest", 4.5, 10.5),
+      tip = put("wooden-chest", 2.5, 11.5), end_row = put("wooden-chest", 0.5, 12.5),
+      left = put("wooden-chest", -1.5, 11.5), right = put("wooden-chest", 3.5, 11.5)}
   end},
 
   {9, function()
@@ -825,8 +828,10 @@ local steps = {
     call("harmless_kawoosh", true)
     local plume = storage.plume
     expect("lamps and combinators on the platform survive the burst", plume.lamp.valid and plume.combinator.valid, true)
-    expect("the plume reaches 6 tiles out and 4 to each side", plume.edge.valid or plume.deep.valid, false)
-    expect("the plume's far corners are safe", plume.left.valid and plume.right.valid, true)
+    expect("the burst starts 6 tiles wide", not plume.shoulder.valid and plume.side.valid, true)
+    expect("the third row is still 6 tiles wide", not plume.edge.valid and plume.beyond.valid, true)
+    expect("the fourth row narrows to 4 tiles", not plume.tip.valid and plume.left.valid and plume.right.valid, true)
+    expect("the fifth row in front of the gate is safe", plume.end_row.valid, true)
     for _, entity in pairs(plume) do
       if entity.valid then entity.destroy() end
     end

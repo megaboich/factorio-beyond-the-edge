@@ -143,7 +143,11 @@ The Stargate view keeps two sound handles. `isHumming` controls one loop across 
 
 Each page's `capture()` defines its variants. A variant is a state name with optional flags after `@`, such as `active@night,double` on the Stargate. `show` rebuilds the model with a fixed seed, so a frame always looks the same. An index is one building frame, unless `capture()` gives its own `fps`: the Warp Drive counts game ticks. Its `cruise` variant is the README GIF's loop, 64 ticks of steady warp.
 
-For the [Stargate opening](../../stargate/docs/kawoosh.md#how-the-five-layers-fit-together), use `?capture&activate` to fit the whole column. `showFrame("activating@double", 20)` draws the composite. `showBurst(20)` draws just the normal pass on transparency for measuring alpha. It has half the emitted colour. In the complete scene the same sheet draws a second time additively. Both passes draw above the arch and below the front veil. `veilAlpha` supplies one weight per frame for all four veil layers.
+For the [Stargate opening](../../stargate/docs/kawoosh.md#how-the-five-layers-fit-together), use `?capture&activate` to fit the whole column. `showFrame("activating@double", 20)` draws the composite. `showBurst(20)` draws just the normal pass on transparency for measuring alpha. It has half the emitted color. In the complete scene the same sheet draws a second time additively. Both passes draw above the arch and below the front veil.
+
+`loadOpening` loads the five game PNGs. The two animation prototypes supply the final frame rectangles and shifts after `entities.lua` adjusts the covers. `game-data/spec.js` subtracts the gate's center from the shifts, leaving the six-pixel veil correction in place. It converts the two shared `frame_sequence` arrays to zero-based indices. `gateLook` advances both at `KAWOOSH.frames / KAWOOSH.ticks` frames per tick. The four veil sheets hold a blank frame through frame 37. The active loop starts at `VEIL_FORM_TICKS` (192 ticks), before the extra hold in the prototypes.
+
+Only `?kawoosh=local` reads the unbaked render and applies `veilAlpha` to the active veil at runtime. Compare frame 16 for reach, 20 to 32 for the [motion of the spray](../../stargate/docs/kawoosh.md#how-the-foam-returns), and 45 to 48 for the change to the ordinary loop.
 
 ## Tests
 
@@ -157,9 +161,9 @@ From `tools/html-emulator/`, after `npm install`:
 | `npm test` | All three. |
 | `npm run references` | Rewrites the visual references after an intended change. |
 
-The browser tests serve the repository themselves. Visual references are half-size JPEG frames. Each new frame is encoded the same way before comparing, so an unchanged render compares as identical. A frame fails at a mean difference above 1.5 out of 255, or with more than 0.5% of pixels off by more than 24. A 6-pixel shift of the veil fails four of the five Stargate frames. On a failure the frame and its reference are written to `tests/output/`.
+The browser tests serve the repository themselves. Visual references are half-size JPEG frames. Each new frame is encoded the same way before comparing, so an unchanged render compares as identical. A frame fails at a mean difference above 1.5 out of 255, or with more than 0.5% of pixels off by more than 24. The opening references cover ignition, full extension, and the handover on two tracks. On a failure the frame and its reference are written to `tests/output/`.
 
-The Stargate checks also read full-resolution pixels. Switching between one and two tracks at a fixed frame measures [rail visibility](../../stargate/docs/kawoosh.md#rail-visibility-at-full-extension) independently of the moving mist. The final three opening frames and the first active frame must match the same phase of the settled veil exactly on two tracks, by day and at night.
+The Stargate checks verify that activation requests each of the five game PNGs once. They also read full-resolution pixels. Switching between one and two tracks at a fixed frame measures [rail visibility](../../stargate/docs/kawoosh.md#rail-visibility-at-full-extension) independently of the moving mist. On two tracks, by day and at night, frames 45 to 47 must match the settled veil within 0.25 levels of mean absolute RGB difference. This allows for the change in cover resolution. Frame 48 must match active frame 0 exactly.
 
 The unit tests found a bug in the original emulator: it played a 21st charge buzz on the tick the charge completed. In `warp.lua` the drive enters warp first on that tick, so no buzz plays.
 

@@ -1,6 +1,6 @@
 // The Stargate's state over time: construction, the gate's states, a walk through, and a train
 // through a station gate, as scripts/gate.lua, transfer.lua, and railway.lua run them, with their
-// constants from game-data.json. The opening uses the burst timing from kawoosh.json.
+// constants and animation sequences from game-data.json.
 // Time is in game seconds. No DOM or Pixi here: tests run it in Node.
 /** @import { LightOptions, Rgb, SoundEvent } from "../common/types.ts" */
 /** @import { Carriage, Direction, GateLook, GateState, Phase, Rails, Train, Transfer, TransferPose, Traveller, TravellerSplash } from "./types.ts" */
@@ -88,10 +88,14 @@ function travellerSplash(state, y, ticks) {
 
 const SPLASH_LIGHT = { scale: 3.5, intensity: 0.9, color: /** @type {Rgb} */ ([0.3, 0.85, 1]), ticks: 48 };
 
-/** @typedef {{ frameCount: number, fps: number, veilAlpha: readonly number[] }} Burst */
+// gate.lua holds the last frame for an extra slot to cover the gate update interval.
+// The open veil takes over at VEIL_FORM_TICKS, before that slot starts.
+const burstSpeed = G.KAWOOSH.frames / G.KAWOOSH.ticks;
+const GAME_BURST = { frameCount: G.VEIL_FORM_TICKS * burstSpeed, fps: 60 * burstSpeed };
+/** @typedef {{ frameCount: number, fps: number, veilAlpha?: readonly number[] }} Burst */
 
-/** @param {Burst} burst the opening's timing and veil handover */
-export function createModel(burst) {
+/** @param {Burst} [burst] Only a local render supplies opacity weights for the active veil. */
+export function createModel(burst = GAME_BURST) {
   return {
     burst,
     time: 0,
@@ -327,11 +331,14 @@ export function gateLook(state) {
   switch (state.gate) {
     case "activating": {
       const { fps, frameCount, veilAlpha } = state.burst;
-      const burst = Math.min(frameCount - 1, frameAt(since, fps));
-      return { alpha: Math.min(1, since / 0.35), burst, veilAlpha: veilAlpha[burst] ?? 0 };
+      const slot = Math.min(frameCount - 1, frameAt(since, fps));
+      if (veilAlpha) return { alpha: veilAlpha[slot] ?? 0, burst: slot };
+      const burst = PROTOTYPES.opening.burst_sequence[slot], veilFrame = PROTOTYPES.opening.veil_sequence[slot];
+      if (burst === undefined || veilFrame === undefined) throw new Error(`Missing opening frame ${slot}`);
+      return { alpha: 1, burst, veilFrame };
     }
     case "active": return { alpha: 1 };
-    case "closing": return { alpha: 1, veilAlpha: closingAlpha(since) };
+    case "closing": return { alpha: closingAlpha(since) };
     default: return { alpha: 0 };
   }
 }

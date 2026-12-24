@@ -214,8 +214,9 @@ function Receiving.tick(expect)
     test.car.set_driver(test.driver)
     test.safe = walker(s, 2, -5)
     test.exposed = s.create_entity({name = "cargo-wagon", position = {1, 7}, direction = defines.direction.north, force = "player"})
-    test.front = s.create_entity({name = "wooden-chest", position = {1.5, 13.5}, force = "player"})
-    test.ghost = s.create_entity({name = "entity-ghost", inner_name = "wooden-chest", position = {-2.5, 10.5}, force = "player"})
+    test.front = s.create_entity({name = "wooden-chest", position = {1.5, 11.5}, force = "player"})
+    test.ghost = s.create_entity({name = "entity-ghost", inner_name = "wooden-chest", position = {-1.5, 10.5}, force = "player"})
+    test.safe_ghost = s.create_entity({name = "entity-ghost", inner_name = "wooden-chest", position = {-2.5, 10.5}, force = "player"})
     test.aside = s.create_entity({name = "wooden-chest", position = {6.5, 10.5}, force = "player"})
   elseif not test.start then
     if not effect(s, "kawoosh") then
@@ -243,10 +244,12 @@ function Receiving.tick(expect)
     if t == 63 then
       expect("nothing is destroyed before the column strikes", test.front.valid and test.car.valid, true)
     elseif t == 64 then
-      expect("the burst reaches 6 tiles out of the front", test.front.valid, false)
+      expect("the burst reaches 4 tiles out of the front", test.front.valid, false)
+      expect("a ghost beside the rounded front survives", test.safe_ghost.valid, true)
+      test.safe_ghost.destroy()
       expect("the burst leaves no ghosts to rebuild in its path", test.ghost.valid
-        or s.count_entities_filtered({type = "entity-ghost", area = {{-6, -4}, {8, 14}}}), 0)
-      expect("the front plume is 8 tiles wide", test.aside.valid, true)
+        or s.count_entities_filtered({type = "entity-ghost", area = {{-6, -4}, {8, 12}}}), 0)
+      expect("a building beyond the side of the burst survives", test.aside.valid, true)
       test.aside.destroy()
       expect("burst destroys exposed vehicles", not test.car.valid, true)
       expect("caught people die when the column strikes", test.inside.valid or test.driver.valid, false)

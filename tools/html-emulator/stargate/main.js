@@ -1,13 +1,11 @@
 // Stargate emulator: the view over model.js. Every look of the gate on one page, with the game's
-// own sprites and sounds. Activate plays the complete opening (kawoosh.webp, see
-// stargate/docs/kawoosh.md). The finished gate is drawn in the game's layers: the floor under
+// own sprites and sounds. The finished gate is drawn in the game's layers: the floor under
 // everything, the building (with the lights below the ring's top), the back veil, travellers and
 // trains, the upper arc with its own lights, then the front veil and the effects over it.
 /** @import { Bounds, Model, Rgb, Sheet, SheetMeta, SheetOptions, SoundHandle } from "../common/types.ts" */
 /** @import { Painter } from "../common/painter.js" */
 /** @import { Action, Choice, Slider, Toggle } from "../common/ui.js" */
 /** @import { BurstJson, Carriage, Direction, GateLook, GateState, Phase, Rails, Traveller } from "./types.ts" */
-/** @import { Texture } from "pixi.js" */
 /** @import { Arc, Burst } from "./model.js" */
 import { REPO, loadFloor, loadModel, loadSprites, loadTexture, makeSheet, params, request } from "../common/assets.js";
 import { SoundBank } from "../common/audio.js";
@@ -129,8 +127,8 @@ function playSounds() {
 }
 /** @type {Record<ModelName, Model>} */
 const models = /** @type {Record<ModelName, Model>} */ ({});
-/** @type {Sheet} */
-let burstSheet;
+/** @type {Awaited<ReturnType<typeof loadOpening>>} */
+let opening;
 /** @type {Sheet} */
 let travellerFlash;
 /** @type {ReturnType<typeof createModel>} */
@@ -146,22 +144,31 @@ let sprites;
  *   night: Toggle, grass: Toggle, shadow: Toggle, lights: Toggle, red: Toggle }} */
 let ui;
 
-// Load the burst from the source used by the game bake. The gate and veil come from the mod.
-// ?kawoosh=local reads the renderer's latest sheet directly while tuning a new candidate.
-/** @returns {Promise<Burst>} */
-async function loadBurst() {
-  const local = params.get("kawoosh") === "local";
-  const path = local ? "../../sprites/out/stargate-kawoosh" : "kawoosh";
-  // The picture is requested with its metadata, so the loading count is complete from the start.
-  const [json, texture] = await Promise.all([/** @type {Promise<BurstJson>} */ (request(`${path}.json`, "json")),
-    loadTexture(local ? `${path}-kawoosh.png` : `${path}.webp`)]);
-  const meta = local ? json.sheets?.kawoosh : json.sheet;
-  const veilAlpha = local ? json.sheets?.["cover-veil-front"]?.preview?.opacity : json.veilAlpha;
-  if (!meta || !veilAlpha || veilAlpha.length !== meta.frame_count) throw new Error(`${path}.json has no burst sheet or veil handover`);
-  // The first pass sets coverage. The second adds light in drawScene.
-  burstSheet = makeSheet(texture, meta, { blend: "normal", glow: true });
-  if (BURST_ROOM) BOUNDS.bottom = Math.ceil(meta.shift[1] * TILE + meta.height * (meta.halfRes ? 1 : 0.5) + 40) / TILE;
-  return { frameCount: meta.frame_count, fps: json.fps, veilAlpha };
+/** The resolved opening shifts include VEIL_DY. @param {typeof PROTOTYPES.opening.burst} layout */
+async function openingSheet({ sheet, width, height, line_length, dx, dy }) {
+  const data = SHEET_DATA[sheet];
+  if (!data) throw new Error(`${sheet}: not in game-data.json`);
+  const texture = await loadTexture(`${REPO}stargate/graphics/entity/stargate/${sheet}.png`);
+  return makeSheet(texture, { width, height, line_length, shift: [dx, dy], frame_count: data.frame_count,
+    pixelsPerTile: 32 / data.scale }, data);
+}
+
+/** @returns {Promise<{ burst: Sheet, back: Sheet[], front: Sheet[], preview?: Burst }>} */
+async function loadOpening() {
+  if (params.get("kawoosh") === "local") {
+    // Before baking, the renderer supplies the opacity of the ordinary veil on each frame.
+    const path = "../../sprites/out/stargate-kawoosh";
+    const [json, texture] = await Promise.all([/** @type {Promise<BurstJson>} */ (request(`${path}.json`, "json")),
+      loadTexture(`${path}-kawoosh.png`)]);
+    const meta = json.sheets.kawoosh, veilAlpha = json.sheets["cover-veil-front"]?.preview?.opacity;
+    if (!meta || !veilAlpha || veilAlpha.length !== meta.frame_count) throw new Error(`${path}.json has no burst sheet or veil handover`);
+    const burst = makeSheet(texture, { ...meta, shift: [meta.shift[0], meta.shift[1] + VEIL_DY] }, { glow: true });
+    return { burst, back: [], front: [], preview: { frameCount: meta.frame_count, fps: json.fps, veilAlpha } };
+  }
+  const layers = PROTOTYPES.opening;
+  const [burst, back, front] = await Promise.all([openingSheet(layers.burst),
+    Promise.all(layers.back.map(openingSheet)), Promise.all(layers.front.map(openingSheet))]);
+  return { burst, back, front };
 }
 
 /**
@@ -185,9 +192,13 @@ function sheet(painter, model, layer, frame = 0, options = {}) {
  * @param {number} t veil loop time in seconds
  */
 function veilPart(painter, part, look, t) {
-  if (look.alpha <= 0 || look.veilAlpha === 0) return;
+  if (look.veilFrame !== undefined) {
+    for (const layer of opening[part]) painter.sheet(layer, look.veilFrame);
+    return;
+  }
+  if (look.alpha <= 0) return;
   const frame = look.burst ?? frameAt(t, VEIL_FPS);
-  const alpha = look.veilAlpha ?? 1;
+  const alpha = look.alpha;
   sheet(painter, "stargate", `cover-veil-${part}`, 0, { alpha });
   sheet(painter, "stargate", `glow-veil-${part}`, frame, { alpha });
 }
@@ -303,8 +314,8 @@ function drawScene(painter) {
   }
   if (look.burst !== undefined) {
     // The mist stores half its emitted colour. Add the light without covering the rails twice.
-    painter.sheet(burstSheet, look.burst, { y: VEIL_DY });
-    painter.sheet(burstSheet, look.burst, { y: VEIL_DY, blend: "add" });
+    painter.sheet(opening.burst, look.burst, { blend: "normal" });
+    painter.sheet(opening.burst, look.burst, { blend: "add" });
   }
   // The upper arch stays between the two veil parts, even during the handover.
   if (complete) veilPart(painter, "front", look, t);
@@ -343,8 +354,8 @@ void startEmulator({
 
   async load() {
     // Every file is requested at once, so the loading count does not grow part way.
-    const [burst, lanes, flash] = await Promise.all([
-      loadBurst(),
+    const [loadedOpening, lanes, flash] = await Promise.all([
+      loadOpening(),
       loadLanes("stargate/graphics/entity/stargate/stargate"),
       loadTexture(`${REPO}stargate/graphics/glow/traveller-splash.png`),
       loadFloor("grass").then((floor) => { grass = floor; }),
@@ -359,7 +370,10 @@ void startEmulator({
     travellerFlash = makeSheet(flash, { width: flash.height, height: flash.height, shift: [0, 0],
       line_length: sheet.frame_count, frame_count: sheet.frame_count, halfRes: true }, sheet);
     addLamps(models.stargate, lanes);
-    state = createModel(burst);
+    opening = loadedOpening;
+    const { meta, pixelsPerTile } = opening.burst;
+    if (BURST_ROOM) BOUNDS.bottom = Math.ceil((meta.shift[1] + meta.height / (2 * pixelsPerTile)) * TILE + 40) / TILE;
+    state = createModel(opening.preview);
   },
 
   controls(panel) {
@@ -458,12 +472,12 @@ void startEmulator({
         ui.lights.value = !flags.has("unlit");
         setGate(state, /** @type {GateState} */ (name), 0);
         state.sounds.length = 0;
-        return index / meta.fps;
+        return index / (name === "activating" ? state.burst.fps : meta.fps);
       },
       extras: {
         // The burst alone on a transparent canvas, for alpha measurements (stargate/docs/kawoosh.md).
         showBurst(painter, frame = 0) {
-          painter.sheet(burstSheet, frame, { y: VEIL_DY });
+          painter.sheet(opening.burst, frame, { blend: "normal" });
         }
       }
     };

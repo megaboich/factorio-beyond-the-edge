@@ -2,13 +2,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { seeded } from "../common/math.js";
-import kawoosh from "./kawoosh.json" with { type: "json" };
 import { ARRIVE_AT, CHARGE_SECONDS, CLOSING_SECONDS, DISCHARGE_SECONDS, PROTOTYPES, RING_Z, SCRIPTS, TRIP_SECONDS, activate, buildView, closingAlpha, consoleState, createModel, gateLook, setGate,
   isHumming, setDirection, setPhase, startBuild, startTrain, startTransfer, trainView, transferPose, update, veilLight, veilTime } from "./model.js";
 
-/** @returns {import("./model.js").Burst} */
-const burst = () => ({ frameCount: kawoosh.sheet.frame_count, fps: kawoosh.fps, veilAlpha: kawoosh.veilAlpha });
-const model = () => Object.assign(createModel(burst()), { random: seeded(3) });
+const model = () => Object.assign(createModel(), { random: seeded(3) });
 /** @param {ReturnType<typeof model>} state @param {number} to @param {number} [step] */
 const run = (state, to, step = 1 / 60) => { for (let t = state.time + step; t <= to + 1e-9; t += step) update(state, t); };
 /** @param {ReturnType<typeof model>} state */
@@ -48,7 +45,7 @@ test("the hum runs from the start of charging through the open veil until shutdo
   const state = model();
   assert.equal(isHumming(state), false);
   setGate(state, "charging");
-  const open = CHARGE_SECONDS + DISCHARGE_SECONDS + state.burst.frameCount / state.burst.fps;
+  const open = CHARGE_SECONDS + DISCHARGE_SECONDS + SCRIPTS.gate.VEIL_FORM_TICKS / 60;
   for (let tick = 0; tick <= (open + 1) * 60; tick++) {
     update(state, tick / 60);
     assert.ok(isHumming(state), `hum stopped during ${state.gate} at tick ${tick}`);
@@ -114,16 +111,26 @@ test("a one-way crossing shows the sending gate, then the receiving gate", () =>
   assert.deepEqual(seen("duplex"), ["duplex"]);
 });
 
-test("only the mist forms behind the crest, then the veil takes over during recoil", () => {
+test("the baked veil holds its blank frame through frame 37, then advances once per mist frame", () => {
   const state = model();
   setGate(state, "activating");
-  run(state, 2 / 15);
-  assert.equal(gateLook(state).veilAlpha, 0);
-  run(state, 41 / 15);
-  const look = gateLook(state);
-  assert.ok((look.veilAlpha ?? 0) > 0 && (look.veilAlpha ?? 0) < 1);
-  run(state, 45 / 15);
-  assert.equal(gateLook(state).veilAlpha, 1);
+  for (let frame = 0; frame < 48; frame++) {
+    update(state, frame / 15);
+    assert.deepEqual(gateLook(state), { burst: frame, veilFrame: Math.max(0, frame - 37), alpha: 1 });
+  }
+  update(state, 48 / 15);
+  assert.deepEqual(gateLook(state), { alpha: 1 }, "the held slot is already the active loop");
+  assert.equal(veilTime(state), 0);
+});
+
+test("a local render uses its own timing and veil opacity until it is baked", () => {
+  const state = createModel({ frameCount: 3, fps: 10, veilAlpha: [0, 0.4, 1] });
+  setGate(state, "activating");
+  assert.deepEqual(gateLook(state), { burst: 0, alpha: 0 });
+  update(state, 0.1);
+  assert.deepEqual(gateLook(state), { burst: 1, alpha: 0.4 });
+  update(state, 0.3);
+  assert.equal(state.gate, "active");
 });
 
 test("shutdown: the close sound, the rippling veil and its light fading over 60 ticks, then closed", () => {
@@ -135,9 +142,9 @@ test("shutdown: the close sound, the rippling veil and its light fading over 60 
   setGate(state, "closing");
   assert.equal(CLOSING_SECONDS, 1);
   assert.equal(veilTime(state), loop, "the veil keeps its loop as it fades");
-  assert.equal(gateLook(state).veilAlpha, 1);
+  assert.equal(gateLook(state).alpha, 1);
   run(state, 1.5);
-  assert.ok(Math.abs((gateLook(state).veilAlpha ?? 0) - 0.5) < 0.05, "half faded halfway");
+  assert.ok(Math.abs(gateLook(state).alpha - 0.5) < 0.05, "half faded halfway");
   assert.ok((veilLight(state)?.intensity ?? 0) > 0, "the light fades with it");
   assert.equal(closingAlpha(CLOSING_SECONDS), 0);
   run(state, 1.98);

@@ -27,7 +27,7 @@ export type Blend = "normal" | "add" | "multiply";
 export interface SheetData {
   /** The largest frame count any prototype gives the sheet. */
   frame_count: number;
-  /** Factorio scale: 0.5 for sheets at 64 px per tile, 1 for 32 px per tile. */
+  /** Factorio scale: 0.5 for 64 px per tile, 1 for 32, and 2 for 16. */
   scale: number;
   blend: "normal" | "add";
   /** `draw_as_glow`: drawn at full brightness at night. */
@@ -50,12 +50,12 @@ export interface SheetMeta {
   line_length: number;
   /** Frames in the sheet. */
   frame_count: number;
-  /** Set on sheets stored at 32 px per tile (Factorio scale 1); the rest are 64 (scale 0.5). */
+  /** Set on sheets stored at 32 px per tile (Factorio scale 1). The default is 64. */
   halfRes?: boolean;
   /** Where frame 0 starts in its file, for a sheet cut out of a larger one (Factorio `x`, `y`); 0 by default. */
   x?: number;
   y?: number;
-  /** Pixels per tile of a picture from sprites/, which overrides `halfRes`. */
+  /** Explicit resolution, for example for the opening burst or sprites/. Overrides `halfRes`. */
   pixelsPerTile?: number;
   /** For a picture from sprites/: where its body starts north of the entity's centre, in tiles (negative). */
   north?: number;
@@ -72,7 +72,7 @@ export interface ModelMeta {
 /** One sheet ready to draw: its layout, how the game blends it, and one texture per frame. */
 export interface Sheet {
   meta: SheetMeta;
-  /** Pixels per tile at which the sheet is stored: 64, or 32 for half-resolution sheets. */
+  /** Pixels per tile at which the sheet is stored. */
   pixelsPerTile: number;
   /** The blend mode the prototypes give it. */
   blend: "normal" | "add";

@@ -51,7 +51,7 @@ The gate starts humming as it charges. The same loop plays at a fixed volume thr
 
 **Activate** plays the complete opening once. The rim lights up and the centre flares as the veil forms. The burst pulls back, rebounds, and settles into the active veil. Press **Activate** to replay it. The **Speed** slider slows the motion for inspection. A track makes the veil's transparency easier to judge.
 
-The [activation demo](http://127.0.0.1:8791/tools/html-emulator/stargate/?activate) uses the same source as the game's opening. The WebP carries the moving mist from ignition through recoil. Its JSON gives the strength of the active veil on each frame. The mod supplies the gate, active veil, and shutdown. See the [design history and reproduction steps](../../stargate/docs/kawoosh.md) before replacing the two files.
+The [activation demo](http://127.0.0.1:8791/tools/html-emulator/stargate/?activate) uses the five PNG sheets in the mod. The burst plays at 16 pixels per tile. Four shorter sheets bring back the veil as the mist returns through the ring. The [opening guide](../../stargate/docs/kawoosh.md) explains how to render a new version and check it in the game and the emulator.
 
 ### Stargate crossings
 
@@ -61,7 +61,7 @@ Use **Train speed** to compare slow and fast crossings. Above 30 tiles/s, each w
 
 ## Principles
 
-- **The game's files.** By default each page loads the same PNG sheets the mod ships (`<mod>/graphics/`) and reads each sheet's size, offset, and frame layout from the `.lua` file next to it, as the prototypes do with `util.sprite_load`. Sounds come from `<mod>/resources/audio/`. The Stargate activation described above is the exception.
+- **The game's files.** By default each page loads the PNG sheets the mod ships (`<mod>/graphics/`). It reads the layout from the `.lua` file next to each sheet. For the Stargate opening, several sheets share one layout file, so the page reads the final sizes, offsets, and frame sequences from Factorio's resolved prototypes in `game-data.json`. Sounds come from `<mod>/resources/audio/`.
 - **The game's rules, read from the game.** Each page's `game-data.json` holds the constants of the mod's scripts and the values of its resolved prototypes: frame counts, blend modes, glow flags, tints, animation speeds, timings, and sounds. `npm run game-data` regenerates it with Factorio, and the tests fail when it is stale. Draw order and the few values the mod does not define stay in the page code, each with a comment.
 - **Game time.** Animations run at 60 ticks a second, and frame timing follows the prototype's `animation_speed`. The Speed slider scales game time.
 - **Night as in the game.** At night the world is multiplied by a lightmap of the ambient colour, the game's lights, and every `draw_as_glow` layer, as Factorio does. Compared with a game screenshot at midnight, the Stargate's colours match to within two levels out of 255.
@@ -77,7 +77,8 @@ Add these to a page's address:
 | `?out=<dir>` | Loads `render.mjs` output from `tools/sprites/out/<dir>/` instead of the mod, to preview renders before exporting. `?out=.` reads `tools/sprites/out/` itself. |
 | `?sounds=<dir>` | Plays sounds from `<dir>` (relative to the page), under the mod's file names, to audition new sounds before replacing the mod's files. |
 | `?activate` | Stargate only: plays the activation on page load. |
-| `?kawoosh=local` | Stargate only: reads the latest burst PNG and metadata from `tools/sprites/out/` while tuning the animation. `?out=` still selects the gate artwork. |
+| `?kawoosh` | Stargate only: starts the game's opening at the first ripple, skipping the charge and discharge. |
+| `?kawoosh=local` | Stargate only: previews the latest 32-pixel-per-tile render from `tools/sprites/out/` before baking it. `?out=` selects the gate artwork separately. |
 | `?capture` | Waits for scripted frames instead of playing, and exposes `showFrame(variant, frame)` for `tools/sprites/gif.mjs --showcase` and the visual tests. Stargate variants take flags, such as `active@night,double`, and the Stargate also exposes `showBurst` for the burst alone. Use `?capture&activate` to inspect the full burst frame by frame. |
 
 `tools/sprites/out/` is a local cache that can lag behind the mod. An old render there once drew the Stargate's veil at twice its size, so check the default mode before judging a render.

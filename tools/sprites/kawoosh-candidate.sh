@@ -1,24 +1,12 @@
 #!/bin/zsh
 # Usage: ./kawoosh-candidate.sh <label> [frame=16] [norender]
-#        ./kawoosh-candidate.sh --demo   (publish the current render to the HTML emulator)
 # Renders the kawoosh model and keeps frame <frame> over grass as
 # tools/sprites/out/kawoosh-candidates/<nn>-<label>.png (never deleted), plus a copy of lib/kawoosh.js.
 set -eo pipefail
 cd "${0:A:h}"
-if [[ "$1" == --demo ]]; then
-  # Keep the overlay and the exact veil weights for both the emulator and the game bake.
-  target=../html-emulator/stargate/kawoosh
-  cwebp -quiet -q 91 -alpha_q 100 -m 5 -mt out/stargate-kawoosh-kawoosh.png -o $target.webp
-  python3 - "$target.json" <<'PY'
-import json, sys
-with open('out/stargate-kawoosh.json') as source:
-    meta = json.load(source)
-veil = meta['sheets']['cover-veil-front']['preview']
-with open(sys.argv[1], 'w') as dest:
-    json.dump(dict(fps=meta['fps'], sheet=meta['sheets']['kawoosh'], veilAlpha=veil['opacity']), dest, indent=2)
-    dest.write('\n')
-PY
-  exit 0
+if [[ -z "$1" || "$1" == -* ]]; then
+  echo "Usage: ./kawoosh-candidate.sh <label> [frame] [norender]. Preview with ?kawoosh=local or bake with node kawoosh-bake.mjs." >&2
+  exit 1
 fi
 export FACTORIO_DATA="$HOME/Library/Application Support/Steam/steamapps/common/Factorio/factorio.app/Contents/data"
 [[ "$3" == "norender" ]] || node render.mjs stargate-kawoosh 2>&1 | grep -v "^\s*at " | tail -1

@@ -1,6 +1,8 @@
 # Kawoosh: Stargate activation
 
-**Approved for Stargate 0.2.0: candidate 48 (`48-denser-middle`), 14 December 2026.** The kawoosh is the formation of the event horizon. A white crest draws mist across the opening. The same mist surges out, folds back into the ring, and settles into the active veil.
+**Accepted for Stargate 0.2.0: X, December 24, 2026.** A white crest runs from the rim to the center of the opening. The veil stretches into a foamy head on a narrow neck. The sides draw inward first. The outer spray lingers and drifts across the returning surface. The center passes behind the ring, rebounds once, and settles into the active veil.
+
+The effect is procedural. Three.js builds a surface of revolution, shades it in WebGL, and places 840 seeded patches of spray on it. A browser renders the sequence offline. Factorio plays the resulting images. Neither the game nor the browser emulator runs a fluid simulation. The [motion equations](#timeline-kawooshstatep-t) control the surface, while [the current and shear](#how-the-foam-returns) move the texture across it.
 
 [Install and check](#install-and-check) · [Timeline](#timeline-in-the-preview-model) · [Opening sound](#opening-sound) · [Closing sound](#closing-sound) · [Layer order and opacity](#how-the-five-layers-fit-together) · [Game assets](#game-asset-how-the-kawoosh-sheet-is-made) · [Reproduce and compare](#reproduce-and-compare) · [Experiment history](#experiment-history)
 
@@ -14,7 +16,7 @@ The game artwork is already in `stargate/graphics/entity/stargate/`. From the re
 
 For a quicker replay, run `npm --prefix tools/html-emulator run serve` from the repository root. Open [the activation demo](http://127.0.0.1:8791/tools/html-emulator/stargate/?activate). Choose **Two tracks** and press **Activate**. The emulator first charges the bank with arcs (shortened to 4 s) and discharges for 1 s with arcs at their fastest. The arcs then stop and the opening starts. Use `?kawoosh` instead of `?activate` to start at the first ripple. Use **Night** and the **Speed** slider to inspect the return.
 
-| Ignition, frame 3 | Full extension, frame 20 | Settled veil at night, loop frame 12 |
+| Ignition, frame 3 | Start of the return, frame 20 | Settled veil at night, loop frame 12 |
 | --- | --- | --- |
 | ![White crest closing over blue mist](../../tools/html-emulator/tests/reference/stargate-activate-activating-3.jpg) | ![Mist column extending from the ring](../../tools/html-emulator/tests/reference/stargate-activate-activating-20.jpg) | ![Two tracks visible through the lower half of the active veil](../../tools/html-emulator/tests/reference/stargate-active-double-night-12.jpg) |
 
@@ -22,16 +24,15 @@ For a quicker replay, run `npm --prefix tools/html-emulator run serve` from the 
 
 | Change | Source | Next step |
 | --- | --- | --- |
-| Column shape, ignition mask, churning mist, steam, or recoil | `vortex` preset, `kawooshState`, and shaders in [lib/kawoosh.js](../../tools/sprites/lib/kawoosh.js) | [Render the burst](#render-a-candidate), publish the overlay locally with `--demo`, then [bake](#rebaking-and-checking). |
-| Rail visibility, projected brightness, or timing of the handover | `gateDepth` and `VEIL_ALPHA` in [models/stargate-kawoosh.js](../../tools/sprites/models/stargate-kawoosh.js) | Render, run `--demo`, and bake. Changes to `VEIL_ALPHA` need a full model render. |
-| Active veil colors, waves, or cover gradient | `veilValue`, `veilFront`, and `VEIL_BACK` in [lib/stargate-parts.js](../../tools/sprites/lib/stargate-parts.js) | [Refresh the gate effects](../../docs/dev/generated-assets.md#sprite-renderer-and-tooling-notes), then render the burst and rebuild both outputs. |
-| Already selected [WebP](../../tools/html-emulator/stargate/kawoosh.webp), [JSON](../../tools/html-emulator/stargate/kawoosh.json), or exported veil sheets | Inputs to [kawoosh-bake.mjs](../../tools/sprites/kawoosh-bake.mjs) | Bake and install. |
-| Draw order or playback | [prototypes/entities.lua](../prototypes/entities.lua), [scripts/gate.lua](../scripts/gate.lua), and the [emulator](../../tools/html-emulator/stargate/) | Check both render paths against the same wave frames. |
+| Column shape, ignition mask, churning mist, steam, or recoil | `vortex` preset, `kawooshState`, and shaders in [lib/kawoosh.js](../../tools/sprites/lib/kawoosh.js) | [Render the burst](#render-a-candidate), inspect it with `?kawoosh=local`, then [bake and check](#rebaking-and-checking). |
+| Rail visibility, projected brightness, or timing of the handover | `gateDepth` and `VEIL_ALPHA` in [models/stargate-kawoosh.js](../../tools/sprites/models/stargate-kawoosh.js) | Render and bake. Changes to `VEIL_ALPHA` need a full model render. |
+| Active veil colors, waves, or cover gradient | `veilValue`, `veilFront`, and `VEIL_BACK` in [lib/stargate-parts.js](../../tools/sprites/lib/stargate-parts.js) | [Refresh the gate effects](../../docs/dev/generated-assets.md#sprite-renderer-and-tooling-notes), then render and bake the burst. |
+| Draw order or playback | [prototypes/entities.lua](../prototypes/entities.lua), [scripts/gate.lua](../scripts/gate.lua), and the [emulator](../../tools/html-emulator/stargate/) | Regenerate `game-data.json` and check both render paths against the same wave frames. |
 | [Opening sound](#opening-sound) | `OPEN_RUSH` and `opening_resonances` in [generate.py](../resources/audio/generate.py) | Run `python3 stargate/resources/audio/generate.py --only stargate-open` from the repository root. |
 | [Closing sound](#closing-sound) | `CLOSE_RUSH` and `generate_close` in [generate.py](../resources/audio/generate.py) | Run `python3 stargate/resources/audio/generate.py --only stargate-close`. |
 | [Playback gains](architecture.md#gate-sounds) | [prototypes/entities.lua](../prototypes/entities.lua) | Run `npm --prefix tools/html-emulator run game-data` and [check the mix](testing.md#checking-the-sound-mix). |
 
-The portable reference is the WebP and JSON together with the four active veil sheets. The raw WebP only contains the moving mist and crest at half brightness. View the composite to judge color. The `series` preset and numbered snapshots in `tools/sprites/out/` are local experiments.
+The game and emulator use the same five [opening sheets](../graphics/entity/stargate/). The raw `stargate-kawoosh.png` contains the moving mist and crest at half brightness. View the composite to judge color. The `series` preset and numbered snapshots in `tools/sprites/out/` are local experiments.
 
 ### What to preserve
 
@@ -67,6 +68,15 @@ The event horizon pushes out of the ring as a misty column of water. It holds fo
   - 0:42–0:44: series, gate lying flat
   - 0:53–0:55: series, side view
 
+### Measuring the four short clips
+
+The December 23 and 24 study used four additional local files: `original-kawoosh-extract.mp4` (24000/1001 fps), `side_kawoosh.mp4`, `kawoosh_visual_from_top.mp4`, and `front_kawhoosh.mp4` (24 fps). Each has its own time origin. Frame numbers below start at zero. The clips supplied measurements and visual references only. The renderer does not read them.
+
+1. **Reach.** In the first clip, crop to `1440:618:240:230` with ffmpeg. The lower part of the opening is outside the shot. Fit an ellipse to the bright inner boundary before the burst obscures it (frames 17 and 22). The fitted center is near `(914, 405)`, with axes about 782 and 318 px. Use the long axis as one opening diameter. Scan the leading edge between rows 250 and 462, requiring at least 12 bright blue samples in a column to reject isolated spray. At frame 46 (1.92 s) the edge is near x = 109. Varying the blue threshold from 116 to 205 moves it from 108 to 111. The projected reach is `(914 − 109) / 782 ≈ 1.03` diameters.
+2. **Viewpoint.** The axis ratio of about 0.406 sets the approximate angle of an orthographic view. In the sandbox, aim from `(9.14, 0, 5.36)` at `(0, 0, 1.3)`. Scale each view by its opening diameter and measure from the center to the visible tip, including the rounded front. D, E, and F measured 1.34, 1.19, and 1.07 diameters at frame 20. The lens and perspective of the film are unknown. These are screen measurements, not axial lengths.
+3. **Width.** The overhead shot loses the tip at full reach. In the 1300 × 1040 study crop, measure across the neck at x = 320 and the body at x = 780. The ratio changes from `511 / 556 ≈ 92%` at 1.00 s to `440 / 604 ≈ 73%` at 1.38 s. The camera moves, so use the ratio within each frame. The narrowest point moves as well. Use this as a guide to the change in shape.
+4. **Light and return.** The front view shows an uneven crescent on the upper left. The side view separates the shaded neck from the rolling shoulder. In the original extract, compare frames 46, 53, 57, and 61. The front breaks up and thins while it is still extended. The outside starts returning before the tip disappears.
+
 ## Observations from the footage
 
 - **Forming:** about 0.3–0.5 s. A bright ring moves from the rim to the center. A dark funnel shows in the middle of the pool (4.9 s). Then a white flash fills the gate for 1–2 frames.
@@ -82,9 +92,9 @@ The event horizon pushes out of the ring as a misty column of water. It holds fo
 
 - **The burst is the veil:** the event horizon itself stretches out, and it settles back into the active veil.
 - **No rotation** (`spin` 0). A fixed, slight spiral remains (`twist` 0.15).
-- **Shape:** a thick vortex as wide as the opening at its base. The head (`headR` 0.95) is wider than the neck. The front is flat and rounded (`capFlat` 3). Earlier values were `headR` 0.82 and `capFlat` 2.1.
-- **Length:** 2.70 gate radii, about 12.6 tiles from the ring. It was first 3.38 and was shortened by 20 percent.
-- **Look:** a pale icy, see-through mist core under soft white steam. No deep saturated blue, no ice, no solid surface.
+- **Shape:** the base fills the opening. The neck narrows as the head rolls forward. The rim stays fixed throughout the return.
+- **Length:** 2.10 opening radii, about 9.77 tiles along the centerline. The camera projects the lower part of the rounded head farther south. At frame 16 the baked sprite reaches 11.39 tiles south of the gate center at 50% opacity.
+- **Look:** pale mist with fine white foam. The base stays light. The shadows under the crest give the moving front depth.
 - **Drawing:** the moving burst and each half of the veil use normal blending for coverage and additive blending for light. The sandbox approximates the flat pool. Judge the final color in the emulator.
 - **Motion:** every part keeps moving, like the veil. A pattern that looks fine paused looks wrong in motion if its structure stands still.
 
@@ -103,9 +113,9 @@ Veil formation takes 48 frames at 15 fps (3.2 s). Frame numbers start at 0. Fram
 | Phase | Time (s) | Frames | What happens |
 | --- | --- | --- | --- |
 | Ignition | 0–0.40 | 0–6 | The center lights up as the rim fills. The light peaks at frame 6. |
-| Burst | 0.40–1.05 | 6–15 | The light moves forward with the water and fades by frame 10. The column grows with `burstEase` 3. |
-| Hold | 1.05–1.50 | 16–22 | Full length, churning. |
-| Pull-back | 1.50–2.50 | 23–37 | `ext` drops to zero and `dome` rises. Foam thins as the center approaches the gate plane. |
+| Burst | 0.40–1.05 | 6–15 | The light moves forward with the water and fades by frame 10. The column grows with `burstEase` 2.2. |
+| Hold | 1.05–1.20 | 16–17 | Full length. Frame 16 is the strike. The shoulder keeps rolling. |
+| Pull-back | 1.20–2.50 | 18–37 | Frame 18 starts at full length. The sides draw in, the current reverses at 1.375 s, and the tip breaks into trailing spray. |
 | Recoil | 2.50–3.10 | 38–46 | The center dips 0.30 gate radii behind the ring, then returns 0.11 radii in front. |
 | Handover | 2.47–3.00 | 37–45 | The covers and lights take over during recoil. |
 | Active veil | 3.00–3.20 | 45–47 | The veil alone. The next frame is frame 0 of its loop. |
@@ -118,7 +128,9 @@ The phase boundaries fall between samples. Frame 6 is both the last masked frame
 
 The game and emulator play `stargate-open.ogg` once, on the first ripple after discharge. The blast belongs to ignition. The whoosh follows the column out and back. The [generator](../resources/audio/generate.py) fits both to the animation by moving the sound's keyframes while keeping the measured pitches. The two reference clips below supplied measurements only. Rebuilding the sounds requires neither clip.
 
-| Reference (`kawoosh_sound_ref.mp4`) | Animation | Sound |
+X keeps the existing audio. The sound envelope turns at 1.50 s, 0.30 s after the surface starts to shorten. At that point the tip still has about 93% of its reach. The first ripple, the passage through the ring at 2.50 s, and the echo retain their original timing.
+
+| Reference (`kawoosh_sound_ref.mp4`) | Sound timeline | Sound |
 | --- | --- | --- |
 | 0.03–0.60 s | 0–0.40 s | A sharp blast sweeps down in frequency over a low note near 65 Hz. |
 | 0.60–1.70 s | 0.40–1.50 s | The spray grows louder as the column launches. The roar drops from about 330 to 160 Hz at full extension. |
@@ -148,26 +160,50 @@ The game and emulator play the closing sound at 0.64 volume, 20% below the openi
 
 ## Current technique (in detail)
 
-The sandbox and sprite model share the motion, geometry, and shaders in `tools/sprites/lib/kawoosh.js`. The sprite preview and emulator both composite the finished layers from the model's metadata.
+The sandbox and sprite model share the motion, geometry, and shaders in `tools/sprites/lib/kawoosh.js`. The sprite preview uses the model's metadata. The emulator reads the opening layout and sequences from the resolved game prototypes.
 
 ### Timeline: `kawooshState(P, t)`
 
-`ext` is the length fraction. `pull` measures progress through retraction. `dome` rounds the shape, and `settle` controls the transition to the veil. `bend` is the signed depth of the center during recoil. Positive depth points south, out of the gate. Negative depth is behind the ring. All lengths below are in gate radii unless marked otherwise.
+`ext` is the length fraction. `pull` measures progress through retraction. `dome` thins the spray and changes its distribution. `shape` in `update` controls the actual dome profile. `settle` controls the transition to the veil. `bend` is the signed depth of the center during recoil. Positive depth points south, out of the gate. Negative depth is behind the ring. All lengths below are in gate radii unless marked otherwise.
 
-Each phase uses its own progress `k` from 0 to 1. The preset durations in seconds are `tRipple = 0.4`, `tBurst = 0.65`, `tHold = 0.45`, `tRetract = 1`, and `tFade = 0.6`.
+Each phase uses its own progress `k` from 0 to 1. The preset durations in seconds are `tRipple = 0.4`, `tBurst = 0.65`, `tHold = 0.15`, `tRetract = 1.3`, and `tFade = 0.6`.
 
-1. **Launch.** `ext = 1 − (1 − k)³`. The fast start carries the flare forward. The zero end speed lets the column reach full length without a sudden stop.
+1. **Launch.** `ext = 1 − (1 − k)^2.2`. The fast start carries the flare forward. The zero end speed lets the column reach full length without a sudden stop.
 2. **Hold.** `ext = 1`. The noise, waves, and steam keep moving. The spiral stays fixed.
-3. **Pull-back.** `ext = 1 − k² × (1 + (2 − slope) × (1 − k))`. The column starts at rest and accelerates through the ring. The end slope is `2π × recoil × tRetract / (length × tFade)`, capped at 3 to keep the return monotonic. Without a recoil phase the slope is zero.
+3. **Pull-back.** `ext = 1 − k² × (1 + (2 − slope) × (1 − k) + 1.34 × (1 − k)²)`. The end slope is `2π × recoil × tRetract / (length × tFade)`, capped at 3. Without a recoil phase the slope is zero. The extra `1.34 × k² × (1 − k)²` shortens the middle of the return without altering either endpoint or either endpoint velocity. At 2 s, 63% of the centerline length remains.
 4. **Recoil.** `ext = 0` and `bend = −recoil × sin(2πk) × (1 − k)`. The preset uses `recoil = 0.4`. The center crosses the plane at about −4.19 radii per second on both sides of the transition. One damped cycle gives a deep hollow, a smaller rebound, and zero speed at rest. Restarting from zero speed would put a pause at the plane.
 
-The current `flow` is separate from the tip speed. It follows elapsed time until the pull-back. During it, subtract `tRetract × pull²` from elapsed time. This slows the current to zero halfway through the pull, then reverses it. After the pull, `flow` continues decreasing at one second per second. Changing the sign of absolute time instead would jump to a different noise pattern. The state depends only on sample time, so scrubbing in either direction reproduces the same frame.
+### How the foam returns
+
+The motion of the surface and the motion of the material on it have separate clocks. X keeps U's geometry and timing. U drove the fine spray, swells, and underlying mist with the same reversing `flow`. Even with a changing silhouette, individual patches retraced their launch paths. X adds a depth-dependent displacement and lateral movement. All terms are functions of sample time and a stable seed. Scrubbing backwards or rendering frames out of order gives the same result.
+
+```js
+// t is in seconds from the first ripple. b = 1.05, c = 1.20 for vortex.
+const turn = Math.max(0, t - b - .055), span = .54;
+const flow = t - (turn < span ? turn * turn / span : 2 * turn - span);
+const age = Math.max(0, t - c);
+const shear = age * age / (age + .17);
+```
+
+The current starts slowing at 1.105 s, reverses at 1.375 s, and reaches inward speed 1 at 1.645 s. `shear` starts at zero with zero slope, so there is no jump at frame 18. For a card with seed `q`, compute:
+
+```js
+const eddy = Math.sin(3 * q.th + q.u * 4.5 + .72 * t);
+const travel = q.u + (flow + shear * (.08 + 1.20 * q.depth + .18 * eddy))
+  * P.puffFlow * (.7 + .6 * q.depth);
+const u = travel - Math.floor(travel);
+const lateral = shear * (.50 * eddy + .25 * Math.sin(q.phase + 1.8 * t)) * (1 - .55 * settle);
+```
+
+`q.depth` ranges from 0 near the inside to 1 on the outside. The inner cards move back first. Outer cards can continue toward the tip relative to the shortening surface. `lateral` adds radians to the original angle and sway. Nearby seeds share a turn, and their phases prevent a rigid rotation. In the mist shader, three low-frequency noise samples displace the billow coordinates by `shear × (1 − settle) × (1.8, 1.8, 2.4) × drift`. The veil waves keep running forward throughout.
+
+To check the difference, match cards by their seeded phase before and after reversal. At 0.90 and 1.85 s, `flow` is 0.90 in both U and X. Divide each card's axial position by the instantaneous burst length at each time, then take the absolute difference. The median was about 1% for U and 14.1% for X (516 matched cards). The [motion test](../../tools/sprites/tests/kawoosh-motion.mjs) takes the centers of cards with strength above 0.33 in both samples and discards jumps over half a length at the wrap. It includes the small displacement of the spray ahead of the crest. It does not measure velocity in tiles per second.
 
 ### Why the dome changes shape
 
-Shortening the outgoing column alone would leave its neck and shoulder on a nearly flat sheet. Instead, `dome` blends the radius towards `baseR × sqrt(1 − u²)` over the last 80 percent of the pull. The first part of the return keeps the head visible. The last part can flatten into a full disc.
+Shortening the outgoing column alone would carry a round head all the way back to the ring. X blends the profile toward `sheet = baseR × sqrt(1 − u²) × (1 − 0.53 × smoothstep(0.07, 0.95, u))` with weight `draw = 0.84 × smoothstep(0, 0.73, pull)`. This widens the attachment and narrows the front. `shape = smoothstep(0.59, 1, pull)` then blends the result into a full dome of radius `baseR × sqrt(1 − u²)`. At launch the same dome starts flat and gives way to the normal profile over 1.5 radii of extension.
 
-The axial coordinate initially varies as `u`. Over the last 17 percent of the pull, `surfaceZ` changes that factor to `u³`. On the unit dome this is `(1 − r²)^(3/2)`, where `r` is distance from the center. Both displacement and slope vanish at the rim. The center can therefore travel behind the ring without pulling the edge loose. Only `bend` becomes negative. Keeping the column length nonnegative avoids reversing the skin or restarting the spray. The mesh remains visible through the zero crossing.
+The axial coordinate initially varies as `u`. Over the last 34 percent of the pull, `surfaceZ` changes that factor to `u³`. On the unit dome this is `(1 − r²)^(3/2)`, where `r` is distance from the center. Both displacement and slope vanish at the rim. The center can therefore travel behind the ring without pulling the edge loose. Only `bend` becomes negative. Keeping the column length nonnegative avoids reversing the skin or restarting the spray. The mesh remains visible through the zero crossing.
 
 | Frame | Center relative to the gate plane | What to look for |
 | --- | --- | --- |
@@ -180,10 +216,11 @@ The axial coordinate initially varies as `u`. Over the last 17 percent of the pu
 
 ### Shape: lathe mesh
 
-- `profile(P, u, dome)` gives the radius along the burst (`u` from 0 at the gate to 1 at the front). `baseR` is 1. The neck narrows to 0.86 at `u = 0.28`. The head grows towards 0.95 at `u = 0.55`. The cap starts at `u = 0.3` and uses `capFlat = 3` to round the shoulder without making the nose pointed.
-- The mesh (140 × 112) carries grooves (`arms`, `armDepth`, `twist`) and noise lumps (`noiseAmp` 0.05, `noiseScale` 3), which flow over time (`noiseFlow` 0.5) so the outline churns.
-- The three grooves (`armDepth = 0.07`) and displacement start at zero and build over the first 16 percent of the column. The mist starts at the full opening radius. Its vertex shader tapers it to `coreScale = 0.97` over the first 0.4 gate radii. Previously the deepest groove at the base left only `0.97 × 0.93 = 0.9021` of the radius. Raising opacity could not fill that missing geometry.
-- Broad swells (`swell` 0.065) travel along the column and roll over its head. Their displacement falls to zero at the gate. The grooves and swells smooth out as the dome flattens.
+- `profile(P, u, shape, roll, draw)` gives the radius along the burst (`u` from 0 at the gate to 1 at the front). `baseR` is 1. At `u = 0.24` the radius reaches `0.72 − 0.285 × roll`. It stays there until `u = 0.24 + 0.115 × roll`, then grows toward `0.68 + 0.035 × roll` at `u = 0.58 + 0.095 × roll`. The cap starts at `u = 0.61 + 0.05 × roll` with exponent `capFlat = 2.65`. These are profile controls before the return blend and displacement.
+- `roll` multiplies a smooth rise between 0.6925 and 1.455 s by a fall between 3.5% and 51% of the pull. The two overlap. The shoulder continues rolling after maximum reach. `peel` rises over 4% to 35% of the pull and falls over 57% to 88%. It increases displacement toward the tip and separates the trailing spray from the surface.
+- The mesh (140 × 112) carries grooves (`arms`, `armDepth`, `twist`) and noise lumps (`noiseAmp` 0.042, `noiseScale` 5), which flow over time (`noiseFlow` 0.75) so the outline churns.
+- The three grooves (`armDepth = 0.045`) and displacement start at zero and build over the first 16 percent of the column. The mist starts at the full opening radius. Its vertex shader tapers it to `coreScale = 0.985` over the first 0.4 gate radii. Previously the deepest groove at the base left only `0.97 × 0.93 = 0.9021` of the radius. Raising opacity could not fill that missing geometry.
+- Broad swells (`swell` 0.04) travel along the column and roll over its head. Their displacement falls to zero at the gate. The grooves and swells smooth out as the dome flattens.
 - The folds (`foldAmp`) are now 0. They were ruled out as a cause of stripes, but they are not needed.
 - Average the normals at the two ends of each angular row. The tip ring shares one averaged normal from the preceding row. Both steps hide shading seams. The swells use Cartesian coordinates so the tip vertices coincide.
 
@@ -194,13 +231,15 @@ The skin adds a faint sheen. `opacity` starts at 0.1 and falls with `1 − settl
 ### Mist core (`cloud`, ShaderMaterial on the same lathe mesh)
 
 - **Drawing:** back side, see-through, no depth writes, clipping chunks included.
-- **Billows:** smooth `fbm` noise (`cloudScale` 2.6, `cover` 0.8). A second sample toward the light `(-0.65, 1, 0.35)` shades the underside. The lathe normals point inward, so the shader reverses them for lighting.
-- **Colors:** blue shadows `(0.14, 0.33, 0.56)` and pale highlights `(0.51, 0.72, 0.93)` under the white mist. The crests catch cyan light.
+- **Billows:** smooth `fbm` noise (`cloudScale` 4.6, `cover` 0.85). A second sample toward the light `(-0.65, 1, 0.35)` shades the underside. The lathe normals point inward, so the shader reverses them for lighting.
+- **Foam:** `frontLight` sets the brightness and the strength of the white flecks on both the mist and the spray. The lower spray overlaps the head in the game view. Its fill light falls off earlier to preserve the blue folds behind the bright crest.
+- **Colors:** `surgeColor` starts with the veil's cover `(6, 40, 60) / 255` plus `1.6 × (0.12, 0.62, 0.95) × v`. Light varies `v` from 0.115 to 0.445. The shader adds up to 0.021 green and mixes toward `(0.94, 0.98, 1)` where air and bubbles scatter light. This keeps the foam close to the veil's 200° hue. The white ignition crest is separate.
+- **Blue rim:** `gate` is the projected coordinate on the opening. The radius for the base light uses `length((gate.x, max(gate.y, 0)))`. This lets the light continue down the neck. Noise shifts the edge slightly. The light tapers between 0.53 and 0.84 radii, leaving roughly the outer quarter blue. Near the lower rim the outgoing spray and base light both fade. Taking their maximum alone left a blue band. Blend up to 63% toward `spray + (1 − spray) × base`. `throat` fills up to 35% of the remaining contrast in the shaded neck and fades out before the head. This is a color adjustment. Rail visibility is controlled separately.
 - **Waves:** `veilWaves` samples `veilValue` from `lib/stargate-parts.js` into a 160 × 160 single-channel texture for each loop frame. Both the sandbox and the preview use it. The shader stretches the pool across the length of the column. Two scales of noise bend the crests. During recoil the crests crowd towards the hollow, then spread back out as the center rises.
-- **Opacity:** `cloud` (1.3) sets the density. The base alpha is `density × mix(0.38, 0.62, billow) × smoothstep(0, 0.65, facing)`. Highlights and moving specks add opacity up to 0.96. As the pool forms, the top becomes denser than the bottom to preserve the track below. The baked opening texture would make the pool opaque.
+- **Opacity:** `cloud` (1.45) sets the density. The base alpha is `density × mix(0.38, 0.62, billow) × smoothstep(0, 0.65, facing)`. At full extension the minimum is `(0.70 + 0.15 × billow) × smoothstep(0, 0.43, facing)`. Highlights and moving specks add opacity up to 0.96. As the pool forms, the top becomes denser than the bottom to preserve the track below. The baked opening texture would make the pool opaque.
 - **Contact with the ring:** grazing angles make the sides of the column almost transparent. `seal` gives the core the veil's projected depth near the rim. Its weight falls away between 0.07 and 0.46 radii along the column. It also fades as the total reach drops from 0.60 to 0.12 radii. The sprite model sets the final opacity after the steam is drawn.
-- **Fraying:** `fray = 0.7 × dome × (1 − settle)` opens ragged gaps at the head. The base stays attached to the ring.
-- **Flow:** `cloudFlow` 1.2 carries the billows and specks with the reversing current.
+- **Fraying:** `fray = (0.7 × dome + 0.37 × peel) × (1 − settle)` opens ragged gaps at the head. An early version exposed the deck through the center as the surface turned edge-on. `taut` maintains a minimum opacity of `0.82 + 0.10 × billow` inside 0.45 projected radii, tapering to zero at 0.96. It fades away as reach falls from 0.87 to 0.12 radii.
+- **Flow:** `cloudFlow` 1.85 carries the billows and specks with the reversing current.
 
 ### Why the waves stay in step
 
@@ -212,13 +251,13 @@ The moving sheet approaches `(0.085, 0.55, 0.86)` before the handover. Its shadi
 
 ### Steam (`puffMesh`, InstancedMesh of camera-facing cards)
 
-- **Count and size:** `puffs` 235, `puffSize` 0.33 of the local radius (at least 0.6 radius), opacity factor `steam` 0.78.
-- **Cards:** the vertex shader turns each card to face the camera. The fragment shader draws a round fade, broken into wisps by `fbm`, and shades the card as a sphere. `lightView` turns the light into view space in `onBeforeRender`. Colors run from `(0.33, 0.51, 0.71)` to `(0.96, 0.98, 1)`.
+- **Count and size:** `puffs` 840, `puffSize` 0.18 of the local radius (at least 0.6 radius), opacity factor `steam` 0.8.
+- **Cards:** the vertex shader turns each card to face the camera. The fragment shader draws a round fade, broken into wisps by `fbm`, and shades the card as a sphere. `lightView` turns the light into view space in `onBeforeRender`. Colors run from `(0.16, 0.31, 0.56)` to `(0.97, 0.99, 1)`.
 - **Sorting and depth:** cards are sorted back to front for the 50° camera (by `y × 0.766 + z × 0.643`) and drawn with `depthTest: false`.
-- **Stream:** each card rides from the gate to the front and is reborn at the gate (`puffFlow` 0.45, speed varied by `depth`). `life` fades the card in and out at the ends of its path. The same seeded placement and per-card attributes reproduce the pattern even when depth sorting changes the draw order.
+- **Stream:** each card rides from the gate to the front and is reborn at the gate (`puffFlow` 0.36, speed varied by `depth`). `life` fades the card in and out at the ends of its path. The same seeded placement and per-card attributes reproduce the pattern even when depth sorting changes the draw order.
 - **Sway and breathing:** each card sways around the column (±0.15 rad) and breathes (±8 percent), each with its own random `phase`.
 - **Changing wisps:** the seed follows the card through depth sorting. The pattern evolves with `time` instead of jumping when a card moves.
-- **Pull-back:** `froth` (0.72) blends the mist into short bright arcs on the billows. Fine grain breaks those arcs into droplets. The spray follows the same depth curve as the water. The lag term is `0.35 × sin(π × pull) × pull`, weighted by `depth²`. The previous full lag threw spray beyond the rim. The inner cards thin first, so the same number of overlapping cards does not turn the shrinking dome white. The last foam clears during the dip.
+- **Pull-back:** the foam strength rises from `0.12 + 0.52 × roll` to `froth` (0.88). Fine grain breaks the bright arcs into droplets. The lag term is `0.22 × sin(π × pull) × pull`, weighted by `depth²`. Its radial contribution is 0.12 times that value and the axial contribution is `0.88 × u` times it. Near the tip `slip` adds `peel × smoothstep(0.47, 0.97, u) × (0.37 × depth³ − 0.21 × (1 − depth))` to the axial position. Outer droplets run ahead while inner droplets drain. `inner` brings some cards closer to the axis and `drain` reduces the density at the head. The last foam clears during the dip.
 - **Sandbox:** the sliders are in the Steam section.
 
 ### Flash
@@ -258,40 +297,39 @@ The two halves of the active veil each have a dark cover and an additive light. 
 | 45–47 | Full disc at full strength. | Fully transparent. |
 | 48 onward | Continue with frame 0 of the ordinary active loop. | No burst. |
 
-The deck and lower lamps are below the back veil. Travelers, the upper arch, its lamps, and the mist are between the two halves, in that order. Putting the mist behind the arch cuts the steam off where the arch ends. The emulator adds the gate's six-pixel vertical correction to all five layers.
+The deck and lower lamps are below the back veil. Travelers, the upper arch, its lamps, and the mist are between the two halves, in that order. Putting the mist behind the arch cuts the steam off where the arch ends. The resolved shifts of all five opening layers include the gate's six-pixel vertical correction.
 
 ### How the mist hides the rails
 
 `gateDepth` in the [sprite model](../../tools/sprites/models/stargate-kawoosh.js) runs after the water, crest, and steam are composited. It works on the full image before cropping and downsampling. Coordinates are relative to the gate opening. The center is `(0, 0)` and the top is `(0, 1)`. Use projected height rather than the height of a mesh vertex. Otherwise the transparent band moves over the rails as the mesh bends.
 
 1. **Find the flat veil's depth.** The back cover has opacity `B = 0.5`. The front cover has opacity `F = veilFront(y)`, a smooth rise from zero at `y = −0.8` to one at `y = 0.8`. Together they transmit `T = (1 − B)(1 − F)` of the background. The lower edge transmits half, the center a quarter, and the upper edge none. The lights add color without hiding more track.
-2. **Keep the depth of the billows.** At full extension, use the denser of the composited mist and the flat veil. Forcing the mist to the veil's opacity would expose the track through the thickest part of the column. The weight `m = smoothstep(0, 0.58, ext)` reaches one at frame 9 and falls back to zero over frames 32 to 38. The crest, flare, and spray outside the opening keep their own falloff.
+2. **Keep the depth of the billows.** At full extension, use the denser of the composited mist and the flat veil. Forcing the mist to the veil's opacity would expose the track through the thickest part of the column. The weight `m = smoothstep(0, 0.58, ext)` reaches one at frame 10 and falls back to zero over frames 31 to 38. The crest, flare, and spray outside the opening keep their own falloff.
 3. **Thicken just the middle.** For opacity `a`, the final adjustment is `a + (1 − a) × 0.2 × m × mask`. This removes a fifth of the remaining transparency. A pixel at 90% opacity rises to 92%. The mask tapers from 0.36 to 0.56 radii above and below the center, and from 0.68 to 0.96 radii towards the rim. At ignition and during recoil `m = 0`, so this adjustment has no effect.
 4. **Transfer coverage to the real covers.** At veil weight `w`, the returning covers transmit `(1 − wB)(1 − wF)`. The mist must supply the remaining opacity `1 − T / ((1 − wB)(1 − wF))`. For example, at the center on frame 41, `w = 0.5`. Each cover transmits 75%. The mist transmits `0.25 / 0.75²`, or about 44.4%. The three layers together still transmit 25%. At `w = 1` the mist clears completely. This also avoids division by zero at the opaque top.
 
 **Brightness is separate from coverage.** Normal blending alone would dim the billows over the lower track. The mist sheet stores half the emitted color. Draw it twice, first normally and then additively. The second pass adds light without hiding more of the track. `preview.gain = 2` does the same in the sprite preview. As the mist thickens, the pool's extra light fades out in premultiplied color space. This preserves shading in overlapping clouds.
 
-The hole is centered at `(0, VEIL_Z − RING.cy × cot(50°))` in projected tiles relative to the building center. Its horizontal radius is `4.65 × (1 − 0.82 × fill)`. Multiply that radius by `cot(50°)` for the vertical radius. At 64 px per tile the opening has radii of about 297.6 and 249.7 px. In the emulator's default capture the center is near `(550, 506)`. The extra canvas height goes below the building. Centering the building in the taller canvas would waste space above it and cut off the tip below.
+The hole is centered at `(0, VEIL_Z − RING.cy × cot(50°))` in projected tiles relative to the building center before applying `VEIL_DY`. Its horizontal radius is `4.65 × (1 − 0.82 × fill)`. Multiply that radius by `cot(50°)` for the vertical radius. At 64 px per tile the opening has radii of about 297.6 and 249.7 px. In the emulator's default capture the center is near `(550, 546)` after the six-pixel correction. The extra canvas height goes below the building.
 
-### Portable reference files
+### Reference files for X
 
-`./kawoosh-candidate.sh --demo` reads `out/stargate-kawoosh.json` and `out/stargate-kawoosh-kawoosh.png`. It encodes the overlay with `cwebp -q 91 -alpha_q 100 -m 5 -mt` to preserve the opacity gradient. The JSON stores `fps`, the sheet description, and `veilAlpha` from the cover's preview. Keep the WebP and JSON together. The four veil images come from the selected gate artwork.
+The [bake](../../tools/sprites/kawoosh-bake.mjs) reads `out/stargate-kawoosh.json` and `out/stargate-kawoosh-kawoosh.png` from `tools/sprites/`. The four veil images come from the exported gate artwork. Only the local preview (`?kawoosh=local`) reads the renderer output directly in the browser.
 
-The overlay has 48 frames of 398 × 673 px in eight columns and six rows. `halfRes: true` means each frame spans 796 × 1346 px on the 64 px per tile canvas before zoom. Its center is shifted by `(0, 4.828125)` tiles. Read these values from the metadata on subsequent renders. The crop changes with the spray.
+The overlay has 48 frames of 363 × 545 px in eight columns and six rows. `halfRes: true` means each frame spans 726 × 1090 px on the 64 px per tile canvas before zoom. Its center is shifted by `(0.140625, 3.453125)` tiles. Read these values from the metadata on subsequent renders. The crop changes with the spray.
 
-These SHA-256 values identify the approved 0.2.0 artwork. The WebP is 2,762,966 bytes. The main game sheet is 11,118,894 bytes. The local snapshot of `lib/kawoosh.js` alone cannot reproduce the result: the final opacity and light adjustments live in the sprite model.
+These SHA-256 values identify X. The main game sheet is 2,195,842 bytes. The local snapshot of `lib/kawoosh.js` alone cannot reproduce the result: the final opacity and light adjustments live in the sprite model.
 
 ```text
-6f9bbf9846a3c6460138205735894b5e56ce15c1861541e5fa5f218cb1d094bb  tools/sprites/lib/kawoosh.js
-6dde1ab456c63a4748962c213a7d0f071a4b48f50488227eb4e1b6ab67009feb  tools/sprites/models/stargate-kawoosh.js
-66d13c309e54fd3e4e27465e41504652fc015f059983c2dbc5794c54723f14d0  tools/html-emulator/stargate/kawoosh.webp
-76f0a2764801ed0e2db9e68b3c76d65df0a11e6ffafe3b1a4e0ef7ccb8215e8c  tools/html-emulator/stargate/kawoosh.json
-9a05b47c4a5f0c733aeb1129c5de57d9b5c9b5d70eb447745f2fea068db26bba  stargate/graphics/entity/stargate/stargate-kawoosh.png
+351be62070f7d8fbea2500786578250d460133d47e6088accb6aecc1416ab91a  tools/sprites/lib/kawoosh.js
+32d69b4d35ac26bf11ba907632c2b3c657a2d2fa429680e49c585cdbc77b140a  tools/sprites/models/stargate-kawoosh.js
+3c84208083f15777d6eba62bcc221c5a0317e478fdff8dc09c47cfda4b3d91bf  tools/sprites/out/stargate-kawoosh-kawoosh.png
+f22527e4c670def5f209bed27245044f58bc79d01065f66081dd1f1f27e433ff  stargate/graphics/entity/stargate/stargate-kawoosh.png
 ```
 
 ## Game asset: how the kawoosh sheet is made
 
-The game plays two synchronized animations. The upper arch sits between them. The emulator scales the opacity of the active layers at runtime. The game uses shorter copies with the same opacity already applied to each frame.
+The game and emulator play two synchronized animations. The upper arch sits between them. Four short sheets carry the covers and lights of the veil with the opacity already applied to each frame.
 
 ### Pipeline
 
@@ -301,33 +339,32 @@ tools/sprites/lib/kawoosh.js (vortex preset)
       │  node render.mjs stargate-kawoosh            (in tools/sprites/, WebGL)
       ▼
 tools/sprites/out/stargate-kawoosh-kawoosh.png + stargate-kawoosh.json   (local, not in git)
-      │  ./kawoosh-candidate.sh --demo               (cwebp)
-      ▼
-tools/html-emulator/stargate/kawoosh.webp + kawoosh.json   (committed; the emulator reads these)
-      │  node tools/sprites/kawoosh-bake.mjs         (from the repository root; headless Chrome)
+      │  node tools/sprites/kawoosh-bake.mjs         (repository root, cwebp and headless Chrome)
       │  + stargate/graphics/entity/stargate/stargate-{cover,glow}-veil-{back,front}.png/.lua
       ▼
 stargate/graphics/entity/stargate/stargate-kawoosh*.png + stargate-kawoosh.lua
       │  prototypes/entities.lua: two animations
-      ▼
-scripts/gate.lua: play_kawoosh(record) when the veil starts forming
+      ├── scripts/gate.lua: play_kawoosh(record)
+      └── tools/html-emulator/stargate/: loadOpening() with game-data.json
 ```
 
-`render.mjs` writes the local preview. `kawoosh-candidate.sh --demo` selects the mist and timing for the emulator. `kawoosh-bake.mjs` converts that selection into the game sheets. `./make.sh stargate` packages the game sheets as they are.
+`render.mjs` writes the local preview. `kawoosh-bake.mjs` converts it into the game sheets. `./make.sh stargate` packages those sheets as they are. The emulator loads them from the mod directory. `npm --prefix tools/html-emulator run game-data` extracts their layout and frame sequences from Factorio's prototype dump.
 
 ### Inputs
 
 | Input | What the bake takes from it |
 | --- | --- |
-| `kawoosh.webp` | The burst overlay: 48 frames of 398 × 673 px, eight a row, at 32 px a tile (`halfRes`). Lossy WebP, so the game sheet carries the same encoding as the emulator. |
-| `kawoosh.json` | `sheet` (size, `line_length`, `shift` of `(0, 4.828125)` tiles) and `veilAlpha` (one weight per frame). |
+| `out/stargate-kawoosh-kawoosh.png` | The burst overlay: 48 frames of 363 × 545 px, eight a row, at 32 px a tile (`halfRes`). |
+| `out/stargate-kawoosh.json` | `sheets.kawoosh` (size, `line_length`, `shift` of `(0.140625, 3.453125)` tiles) and `sheets["cover-veil-front"].preview.opacity` (one weight per frame). |
 | `stargate-cover-veil-back.png`, `stargate-cover-veil-front.png` | The veil's two dark covers: one picture each, full resolution (64 px a tile), normal blending. |
 | `stargate-glow-veil-back.png`, `stargate-glow-veil-front.png` | The veil's two lights: the 48-frame wave loop, half resolution (32 px a tile), additive. |
 | The four `.lua` files beside them | The bake reads `width`, `height`, and `line_length`. The game reads `shift` directly from these files. |
 
 ### What the bake does for frame `f`
 
-1. Decode the WebP and scale each frame to half size: 199 × 337 px, 16 px a tile, drawn at scale 2. The shaders already cut the hole at ignition.
+X was approved after a WebP encoding step. To preserve its exact colors, the bake runs `cwebp -q 91 -alpha_q 100 -m 5 -mt` in memory before scaling the mist. Alpha stays lossless. With `cwebp` 1.6.0 and the same Chrome build, all five output PNGs matched X byte for byte. The bake writes no WebP file. Playback uses the five PNGs.
+
+1. Scale each decoded mist frame to half size, rounding both dimensions up: 182 × 273 px, 16 px a tile, drawn at scale 2. The shaders already cut the hole at ignition.
 2. For each veil layer, keep one blank frame for frames 0 to 37. Store frames 38 to 47 in the next ten slots. Use the single picture for a cover and wave frame `f` for a light. Multiply each by `veilAlpha[f]`.
 3. Scale the covers to half size as well (32 px a tile, drawn at scale 1). Keep the lights at their size (32 px a tile), so they match the live veil exactly. Keep every layer's shift and blend mode, and keep each frame centered. Flattening the lights onto a transparent canvas with `lighter` also adds alpha. It makes the track disappear just before the loop starts.
 
@@ -340,11 +377,11 @@ The light frame used is `f` itself. The veil loop and the burst both have 48 fra
 
 ### Resolution
 
-The burst and the covers are stored at half the resolution of their sources, which cut the opening's video memory from about 84 MB to about 25 MB (uncompressed RGBA) and the burst sheet from 11 MB to 3.2 MB.
+The burst and the covers are stored at half the resolution of their sources. The opening uses about 23 MB of video memory (uncompressed RGBA).
 
 | Sheet | Pixels a tile | Frame | Video memory |
 | --- | --- | --- | --- |
-| `stargate-kawoosh.png` | 16 | 199 × 337 | 13 MB |
+| `stargate-kawoosh.png` | 16 | 182 × 273 | 9.54 MB |
 | `stargate-kawoosh-cover-veil-*.png` | 32 | 294 × 250 and 294 × 215 | 7 MB |
 | `stargate-kawoosh-glow-veil-*.png` | 32 | 296 × 219 and 296 × 218 | 6 MB |
 
@@ -360,9 +397,10 @@ This was checked in game with a graphics probe that screenshotted the same openi
 
 ### Rebaking and checking
 
-Run from the repository root. The bake uses Google Chrome through `playwright-core`. Install the emulator dependencies once with `npm --prefix tools/html-emulator ci`. On a Steam-only Mac, set [`FACTORIO_BIN` and `FACTORIO_DATA`](../../docs/dev/testing-and-probes.md#without-applicationsfactorioapp-steam-only-macos) first. The Factorio checks share one working directory. Run them in order.
+First [render the candidate](#render-a-candidate). The bake needs `cwebp` and Google Chrome through the sprite renderer's `playwright-core`. Install the emulator dependencies once with `npm --prefix tools/html-emulator ci`. On a Steam-only Mac, set [`FACTORIO_BIN` and `FACTORIO_DATA`](../../docs/dev/testing-and-probes.md#without-applicationsfactorioapp-steam-only-macos) first. Run these commands from the repository root. The Factorio checks share one working directory. Run them in order.
 
 ```sh
+node tools/sprites/tests/kawoosh-motion.mjs
 node tools/sprites/kawoosh-bake.mjs
 npm --prefix tools/html-emulator run game-data
 npm --prefix tools/html-emulator test
@@ -373,8 +411,9 @@ git diff --check
 ```
 
 - **Inspect the mist alone.** Crop frames from the sheet with ffmpeg, frame `f` at column `f % 8` and row `f // 8`. The raw mist stores half its light. For example, frames 3 (iris), 12 (column), and 42 (handover) side by side:
-  `ffmpeg -i stargate-kawoosh.png -filter_complex "[0]crop=199:337:597:0[a];[0]crop=199:337:796:337[b];[0]crop=199:337:398:1685[c];[a][b][c]hstack=3" -frames:v 1 check.png`
-- **Prototype suite.** Checks both opening animations, the blend modes, the 49 sequence entries, the final wave frames, and the sheet sizes.
+  `ffmpeg -i stargate-kawoosh.png -filter_complex "[0]crop=182:273:546:0[a];[0]crop=182:273:728:273[b];[0]crop=182:273:364:1365[c];[a][b][c]hstack=3" -frames:v 1 check.png`
+- **Motion test.** Checks the strike frame, timing, monotone return, velocity through the ring, displacement of individual foam patches, and deterministic scrubbing. Run it after editing the shared generator.
+- **Prototype suite.** Checks both opening animations, the blend modes, the 49 sequence entries, the final wave frames, the sheet sizes, and the scale and position of both mist passes.
 - **Runtime suite.** Checks that the kawoosh and the veil companions never draw together, that lamps stay yellow for the 192 ticks, and that the light rises and settles. It samples ticks 48, 154, 183, and 197.
 - **In game.** Compare the final frames against the same gate 192 ticks later. Use the same light and lamp color in both shots. At night even two identical gates can light each other differently.
 
@@ -382,11 +421,23 @@ git diff --check
 
 - **Frame count.** The bake, the prototype (`VEIL_FRAMES`), `KAWOOSH`, and `VEIL_FORM_TICKS` all assume 48 frames at 4 ticks. The veil loop is also 48 frames. If the first fully settled frame changes, update `VEIL_LIGHT_STEADY` in `scripts/gate.lua`. Frame 45 starts at tick 180.
 - **Veil artwork.** A new veil render (`node render.mjs stargate ... --export`) needs a rebake. If the cover gradient or the waves change, render the mist again too.
-- **Determinism.** The bake runs in Chrome's 2D canvas. The same Chrome version gives the same bytes. Another version may differ slightly in compression or rounding without any visible change.
+- **Determinism.** Use the same `cwebp` and Chrome versions for byte comparisons. Other versions may differ slightly in compression or rounding without any visible change.
 
 ## Experiment history
 
 Candidate numbers refer to local snapshots in `tools/sprites/out/kawoosh-candidates/` (ignored by Git). A numbered PNG shows one frame over a flat background. Its `NN-label.kawoosh.js` records the shared effect code at the time. It does not include the model, renderer, or compositor. Copying an old module over the current one can break imports or pair the wrong veil timing with the burst. Use the tables below for the history. Numbers can skip because earlier versions of the script counted unrelated PNGs. Attempts before candidate 01 have no snapshots.
+
+### From candidate 48 to X
+
+The lettered comparisons used synchronized clips at 15 fps. The game views load the baked PNG at 16 px per tile into the emulator. They use a fixed canvas across versions so a shorter sprite cannot change the apparent size of the building. The side view uses the sandbox. Each replay adds six open frames to the 48-frame formation. All variants of a view occupy one video frame. The phone player draws the requested rectangles on a canvas, so switching versions preserves time. These clips are review material only.
+
+| Versions | What changed | Decision |
+| --- | --- | --- |
+| A to D | A was candidate 48. B narrowed it. C used smaller, denser patches. D kept C's head and brightened the dark neck. | Keep the fine spray. Judge the projected overlap in the game view. |
+| D to H | E and F tested shorter centerlines. G and H narrowed F's body by another 10% and 20%. | Keep F's 2.1 radii and H's width. |
+| H to S | Restore the moving neck. Take the blue from the active veil, lighten the foam (N), extend it to the center (Q), and blend the overlapping regions (S). | Leave blue at the rim. Remove the horizontal band through the neck without whitening the head. |
+| S to V | S's rounded head hung at full length and returned as a large drop. T turned earlier. U drew in the sides and let the front break up. V tapered to a point more quickly. | Keep U's outline, 0.15 s hold, and 1.30 s pull. |
+| U, W, X, Y | W kept the current moving outward on the contracting surface. X let the inner mist turn before the spray. Y added stronger circulating eddies. | X preserved U's composition and broke the visible reversal of the foam. Check this at normal speed before stepping through frames. |
 
 ### Materials and look
 
@@ -471,10 +522,12 @@ Changing the track layout while keeping the wave frame fixed isolates the backgr
 | Wide glow (45) | 11.91 | Not sampled | 2.90 |
 | Mist ignition (46) | 0.7 | 9.54 | 18.43 |
 | Dense column (47) | 0.6 | 3.2 | 3.0 |
-| **Approved (48)** | **0.6** | **2.6** | **3.0** |
+| Denser middle (48) | 0.6 | 2.6 | 3.0 |
+| X, earlier WebP preview | 0.63 | 1.84 | 0.61 |
+| X, baked game PNG in the emulator | 0.69 | 1.90 | 0.67 |
 | Settled veil | 0.57 | 9.44 | 18.43 |
 
-The game sheet gives a second check independent of the track artwork. In each 398 × 673 px mist frame of the full-size sheet (`kawoosh.webp`), sample a 150 × 25 px rectangle starting at `(124, 170)`. Transmission is `1 − mean(alpha) / 255`. At frame 20 it fell from 8.388% in candidate 47 to 6.711% in candidate 48. Across frames 9 to 31 the mean reduction was 19.94%. The alpha in frames 0 to 6 and 38 to 47 was identical between the two versions.
+An earlier check compared candidates 47 and 48 independently of the track artwork. In their 398 × 673 px WebP frames the sample was a 150 × 25 px rectangle starting at `(124, 170)`. Transmission is `1 − mean(alpha) / 255`. At frame 20 it fell from 8.388% in candidate 47 to 6.711% in candidate 48. Across frames 9 to 31 the mean reduction was 19.94%. The alpha in frames 0 to 6 and 38 to 47 was identical between the two versions. Recalculate sample positions from the new crop before comparing other versions.
 
 [Browser regression checks](../../tools/html-emulator/tests/browser.mjs) compare the upper strip with the settled veil to within one level. At frames 11, 20, and 32 the middle strip must show at most 42% of the settled contrast and the lower strip at most 65%. At frames 38, 41, and 43 all three strips must match the active veil within one level.
 
@@ -482,7 +535,7 @@ The game sheet gives a second check independent of the track artwork. In each 39
 
 These are untested options from earlier drafts.
 
-1. **Build-up motion:** the main profile still extends as a whole. In the film the front rolls forward and the sides billow out as it grows. Options:
+1. **Build-up motion:** further options for the rolling head:
    - spawn steam cards at the front during the burst, so the front rolls
    - push the head's radius out ahead of the length (`headR` overshooting during the burst)
    - add a short ring of spray around the rim at the start
@@ -496,10 +549,10 @@ The repository server from [Install and check](#install-and-check) can serve all
 
 | View | Purpose |
 | --- | --- |
-| [Emulator with the selected WebP](http://127.0.0.1:8791/tools/html-emulator/stargate/?activate) | Review the complete activation over the exported gate, with track and lighting controls. This is the reference. |
-| [Emulator with a local PNG](http://127.0.0.1:8791/tools/html-emulator/stargate/?kawoosh=local) | Compare a new candidate over the same gate before replacing the WebP. `?out=` selects gate artwork separately. |
+| [Emulator with the game sheets](http://127.0.0.1:8791/tools/html-emulator/stargate/?activate) | Review the complete activation over the exported gate, with track and lighting controls. This is the reference. |
+| [Emulator with a local PNG](http://127.0.0.1:8791/tools/html-emulator/stargate/?kawoosh=local) | Compare a new candidate over the same gate before baking. `?out=` selects gate artwork separately. |
 | [Sprite preview at frame 20](http://127.0.0.1:8791/tools/sprites/out/stargate-kawoosh-preview.html?variant=kawoosh&frame=20&zoom=0.5) | Compare day and night at a fixed frame. Remove `frame` for playback. `window.showFrame("kawoosh", f)` draws the requested frame into `panel-0` and `panel-1`. |
-| [Sandbox at full extension](http://127.0.0.1:8791/tools/sprites/kawoosh-sandbox.html?preset=vortex&t=1.3&cam=side) | Check the mesh and motion. Other camera names are `front`, `factorio`, and `persp`. Try `t=2.6` and `t=2.933` for the hollow and rebound. The torus can hide the small rebound from exactly side-on. |
+| [Sandbox at full extension](http://127.0.0.1:8791/tools/sprites/kawoosh-sandbox.html?preset=vortex&t=1.1&cam=side) | Check the mesh and motion. Other camera names are `front`, `factorio`, and `persp`. Try `t=2.6` and `t=2.933` for the hollow and rebound. The torus can hide the small rebound from exactly side-on. |
 
 The sandbox saves parameters under `localStorage.kawoosh`. Use the **Vortex preset** button or `?preset=vortex` to avoid inheriting an old experiment. **Copy parameters** exports JSON. Browsers cache ES modules. Reload without the cache after a shader edit. Reset the embedded browser's page zoom with Cmd+0 if the preview looks too small. Copying a freshly rendered image to a new name has helped when the read tool failed to open it.
 
@@ -519,8 +572,7 @@ From `tools/sprites/`:
 
 1. `./kawoosh-candidate.sh <label> [frame] [norender]` saves a numbered still and a copy of the shared module. It needs ffmpeg. For example, `./kawoosh-candidate.sh wide-glow 3 norender` uses the current output without rendering again. The number is local to the machine. The script reads `line_length` and `halfRes` from the sheet metadata. An earlier fixed eight-column crop returned frame 14 for frame 16 on a seven-column sheet.
 2. Compare the selected and local emulator views at normal speed first. Slow playback to inspect the return. Check full frames, a strip of six to nine stages, and consecutive frames during the hold. Compare the side profile with full reference stills if available.
-3. Once a candidate is selected, run `./kawoosh-candidate.sh --demo` in the same directory. This updates the portable WebP and JSON from the existing render. It requires `cwebp`. Reload the ordinary emulator to check the encoded copy as well as the PNG.
-4. Return to the repository root for [rebaking and checking](#rebaking-and-checking). Include the model, shaders, WebP, JSON, five game PNGs, and `stargate-kawoosh.lua` together when recording an artwork change. The local `out/` directory is never packaged.
+3. Once a candidate is selected, return to the repository root for [rebaking and checking](#rebaking-and-checking). Reload the ordinary emulator to check the game sheets. Include changes to the model, shaders, five game PNGs, `stargate-kawoosh.lua`, `game-data.json`, and visual references together. The local `out/` directory is never packaged.
 
 ### Inspect exact frames without a recording
 
@@ -529,7 +581,9 @@ Open [the capture view](http://127.0.0.1:8791/tools/html-emulator/stargate/?capt
 ```js
 window.showFrame("activating", 3);  // white band and growing centre
 window.showFrame("activating", 7);  // first visible column, no cut across the light
-window.showFrame("activating", 20); // full extension, especially the upper sides
+window.showFrame("activating", 16); // first full extension and strike
+window.showFrame("activating", 20); // shoulder turning over
+window.showFrame("activating", 28); // spray falls behind the returning surface
 window.showFrame("activating", 33); // returning foam
 window.showFrame("activating", 39); // hollow
 window.showFrame("activating", 44); // rebound
@@ -538,7 +592,7 @@ window.showFrame("activating", 48); // first ordinary active frame
 window.showFrame("active", 0);      // same image as the previous call
 ```
 
-For the local render, append `&kawoosh=local`. At default zoom, the following browser console check reproduces the end comparison on the currently selected layout and lighting. The view is a WebGL canvas, so the check copies it into a 2D canvas before reading pixels. Repeat with **None**, **One track**, and **Two tracks**, both by day and at night.
+For the local render, append `&kawoosh=local`. At default zoom, the following browser console check measures the mean absolute RGB difference from the same wave frame of the open veil. It turns the lamps off because they change color when the gate opens. The view is a WebGL canvas, so the check copies it into a 2D canvas before reading pixels. Repeat with **None**, **One track**, and **Two tracks**, both by day and at night.
 
 ```js
 {
@@ -546,28 +600,32 @@ For the local render, append `&kawoosh=local`. At default zoom, the following br
   const copy = Object.assign(document.createElement("canvas"), { width: view.width, height: view.height });
   const context = copy.getContext("2d");
   const pixels = (state, frame) => {
-    window.showFrame(state, frame);
+    window.showFrame(`${state}@unlit`, frame);
     context.drawImage(view, 0, 0);
-    return context.getImageData(240, 215, 620, 570).data;
+    return context.getImageData(250, 291, 600, 510).data;
   };
   for (const frame of [45, 46, 47, 48]) {
     const opening = pixels("activating", frame);
     const active = pixels("active", frame % 48);
-    console.log(frame, opening.every((channel, i) => channel === active[i]));
+    let sum = 0;
+    for (let i = 0; i < opening.length; i++) {
+      if (i % 4 !== 3) sum += Math.abs(opening[i] - active[i]);
+    }
+    console.log(frame, sum / (600 * 510 * 3));
   }
 }
 ```
 
-All 24 comparisons returned `true` in Chrome for candidates 46 to 48 with the portable WebP. On two tracks the mean absolute channel difference from the active loop fell from 2.51 at frame 43 to 0.82 at frame 44 and zero at frame 45. At night the figures were 2.98, 0.92, and zero. The cyan light reaches its steady intensity on tick 180 so the surroundings also match throughout the last three frames.
+With the game sheets on two tracks, Chrome measured 0.14 to 0.15 levels out of 255 at frames 45 to 47, by day and at night. The baked covers have half the resolution of the active covers. Substituting the active covers alone reduced the difference to zero. Moving the light one frame back increased it to over 8 levels. The browser test allows 0.25 levels for these three frames and requires zero at frame 48. The cyan light reaches its steady intensity on tick 180.
 
-A Factorio 2.1.25 graphics probe compared the same double track gate one loop apart at 64 px per tile. It held the lamps and light constant. In the 620 × 570 px crop, frames 45 to 47 matched exactly by day. At midnight the mean absolute difference was below 0.014 levels out of 255, with a maximum of two. The change from frame 47 to frame 0 averaged 7.54 by day and 7.24 at midnight, the same as in the active loop to two decimal places. The four baked layers matched the active sprites exactly in premultiplied color and alpha on all three frames.
+An earlier Factorio 2.1.25 graphics probe with full-resolution covers compared the same double track gate one loop apart at 64 px per tile. It held the lamps and light constant. In the 620 × 570 px crop, frames 45 to 47 matched exactly by day. At midnight the mean absolute difference was below 0.014 levels out of 255, with a maximum of two. The change from frame 47 to frame 0 averaged 7.54 by day and 7.24 at midnight, the same as in the active loop to two decimal places. The four baked layers matched the active sprites exactly in premultiplied color and alpha on all three frames.
 
 For a rim measurement, call `showBurst(20)` in the capture view's console. It draws the overlay alone on a transparent canvas, without the opaque ground. Copy the canvas into a 2D canvas as above to read it. Sample the alpha channel at angles 0.5° through 179.5° in 1° steps. Use radii 0.91 to below 0.975 in steps of 0.005. The sample coordinates at default zoom are `floor(550 + 297.6 × r × cos(angle))` and `floor(506 − 249.7 × r × sin(angle))`. Convert the angle to radians first. Divide mean alpha by 255 to compare with the contact measurements above.
 
 ## Files
 
 - **`tools/sprites/lib/kawoosh.js`:** the shared kawoosh: `PRESETS` (`vortex` is current, `series` is an alternative), `kawooshState`, `createKawoosh` (returns `update` and `veilMap`), and `kawooshDuration`.
-- **`tools/html-emulator/stargate/`:** the activation sequence, with `kawoosh.webp` and `kawoosh.json` generated from the selected render.
+- **`tools/html-emulator/stargate/`:** the activation sequence, with the five game sheets and their resolved layouts in `game-data.json`.
 - **`tools/sprites/kawoosh-sandbox.html`:** the live sandbox, with sliders for timing, shape, vortex, surface, material, and steam. It also has presets, cameras, a reference overlay, clay and wireframe modes, bloom, and its own flat pool shader.
 - **`tools/sprites/models/stargate-kawoosh.js`:** the sprite model, projected depth, and handover weights.
 - **`tools/sprites/kawoosh-candidate.sh`:** the candidate script.
@@ -584,5 +642,5 @@ For a rim measurement, call `showBurst(20)` in the capture view's console. It dr
 - **Timing.** The veil forms for 192 ticks after the 60-tick discharge (`VEIL_FORM_TICKS` in [`scripts/gate.lua`](../scripts/gate.lua)): the kawoosh's 48 frames at 4 ticks each. Lamps stay yellow and travelers wait until it ends. `stargate-open.ogg` plays at its start, as in the emulator.
 - **Layers.** `bte-stargate-kawoosh-back` draws the back veil below the arch. `bte-stargate-kawoosh` draws the mist and the front veil above it. Shutdown fades the open veil out over 60 ticks.
 - **Compositing.** [`tools/sprites/kawoosh-bake.mjs`](../../tools/sprites/kawoosh-bake.mjs) keeps the covers and lights separate. The last frame is held one slot, and `show_veil` places the companions on loop frame 0, so the wave carries on across the switch.
-- **Gameplay.** The animation itself harms nothing. With the `bte-stargate-deadly-kawoosh` map setting on, `scripts/hazards.lua` strikes 64 ticks after ignition (see [architecture.md](architecture.md#the-veil)).
+- **Gameplay.** With **Deadly opening burst** on, `scripts/hazards.lua` strikes 64 ticks after ignition (see [architecture.md](architecture.md#the-veil)). For a pixel at `(x, y)` in a baked frame of size `w × h`, its center relative to the gate in tiles is `shift + (0, 6/64) + (x + 0.5 − w/2, y + 0.5 − h/2) / 16`. The gate ends 7 tiles south of center. On frame 16, averaging alpha within 0.125 tiles of each tile center and using 50% as the cutoff gives 6, 6, 6, and 4 covered centers in the next four rows. The fifth row has at most 2% center coverage. The rectangular checks use these widths even as the spray moves. The tip reaching partway into a tile does not by itself make the tile lethal.
 - **Validation.** The prototype suite checks the sheet and frame sequence. The runtime suite checks that the kawoosh and the veil never draw together, the lamp colors, and the veil light over the 192 ticks.

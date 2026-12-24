@@ -15,35 +15,24 @@ local protected = {["rail-signal"] = true, ["rail-chain-signal"] = true, ["rail-
 -- KAWOOSH). Everything caught dies then, in the middle of the burst rather than at ignition.
 local STRIKE = 64
 
--- Footprint except the two northern rows, plus an 8-tile-wide plume 6 tiles out of the front
--- (south) without its two far corner tiles.
----@param x number
----@param y number
----@return number[][],number[][]
-local function zones(x, y)
-  return {{x - 7, y - 5, x + 7, y + 7}, {x - 4, y + 7, x + 4, y + 13}},
-    {{x - 4, y + 12, x - 3, y + 13}, {x + 3, y + 12, x + 4, y + 13}}
+-- Half-width in tiles of each row south of the gate, following the foam on frame 16.
+local PLUME = {3, 3, 3, 2}
+
+---@param burst GateBurst
+---@return BoundingBox
+local function bounds(burst)
+  return {{burst.cx - 7, burst.cy - 5}, {burst.cx + 7, burst.cy + 7 + #PLUME}}
 end
 
+-- Test entity centers, including ghosts. The two northern rows of the gate stay clear.
 ---@param p MapPosition.struct
----@param z number[]
+---@param burst GateBurst
 ---@return boolean
-local function within(p, z)
-  return p.x >= z[1] and p.x < z[3] and p.y >= z[2] and p.y < z[4]
-end
-
----@param p MapPosition.struct
----@param list number[][]
----@param corners number[][]
----@return boolean
-local function inside(p, list, corners)
-  for _, z in ipairs(corners) do
-    if within(p, z) then return false end
-  end
-  for _, z in ipairs(list) do
-    if within(p, z) then return true end
-  end
-  return false
+local function inside(p, burst)
+  local x, y = p.x - burst.cx, p.y - burst.cy
+  if y < -5 or y >= 7 + #PLUME then return false end
+  local half = y < 7 and 7 or PLUME[math.floor(y - 7) + 1]
+  return x >= -half and x < half
 end
 
 -- A caught character is held in place and dies with the gate as the cause when the column
@@ -84,13 +73,11 @@ end
 ---@param burst GateBurst
 ---@return LuaEntity[]
 local function caught(burst)
-  local x, y = burst.cx, burst.cy
-  local list, corners = zones(x, y)
   local found = {}
-  for _, entity in pairs(burst.surface.find_entities_filtered({area = {{x - 7, y - 5}, {x + 7, y + 13}}})) do
+  for _, entity in pairs(burst.surface.find_entities_filtered({area = bounds(burst)})) do
     if entity.valid and entity.destructible and entity ~= burst.gate and not protected[entity.type]
         and not entity.type:match("^elevated%-.*rail") and entity.name ~= "bte-stargate-tug"
-        and inside(entity.position, list, corners) then
+        and inside(entity.position, burst) then
       found[#found + 1] = entity
     end
   end
@@ -162,11 +149,8 @@ local function strike(burst)
   end
   -- die() leaves a ghost of each building it kills, and robots would rebuild it in the burst's
   -- path, so the column also clears every ghost in its zone (old ones and those just left).
-  local x, y = burst.cx, burst.cy
-  local list, corners = zones(x, y)
-  for _, ghost in pairs(burst.surface.find_entities_filtered({area = {{x - 7, y - 5}, {x + 7, y + 13}},
-      type = "entity-ghost"})) do
-    if ghost.valid and inside(ghost.position, list, corners) then ghost.destroy() end
+  for _, ghost in pairs(burst.surface.find_entities_filtered({area = bounds(burst), type = "entity-ghost"})) do
+    if ghost.valid and inside(ghost.position, burst) then ghost.destroy() end
   end
 end
 

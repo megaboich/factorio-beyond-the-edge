@@ -499,6 +499,13 @@ def check_graphics(t):
         layers = transition.get("layers", [transition])
         t.check(f"{name} uses {sheet}", layers[0].get("filename", "").endswith(sheet), True)
         t.check(f"{name} blending", [layer.get("blend_mode", "normal") for layer in layers], modes)
+        if name == "kawoosh":
+            # The damage area follows the visible front of the burst at frame 16. Both passes
+            # must have the same tile scale and the gate's origin and veil corrections.
+            x, y = exported_shift(t, layers[0]["filename"])
+            for layer in layers[:2]:
+                t.check("opening burst pixels per tile", 32 / layer.get("scale", 1), 16)
+                t.check("opening burst aligned with gate center", layer.get("shift"), [x + 1, y + 1 + 6/64])
         for i, layer in enumerate(layers):
             label = f"{name} layer {i}"
             t.check(f"{label} glow", layer.get("draw_as_glow"), True)
