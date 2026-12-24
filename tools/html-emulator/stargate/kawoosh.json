@@ -1,14 +1,14 @@
 {
   "fps": 15,
   "sheet": {
-    "width": 398,
-    "height": 673,
+    "width": 363,
+    "height": 545,
     "frame_count": 48,
     "line_length": 8,
     "halfRes": true,
     "shift": [
-      0,
-      4.828125
+      0.140625,
+      3.453125
     ],
     "span": 1,
     "preview": {

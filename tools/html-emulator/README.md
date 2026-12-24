@@ -51,7 +51,7 @@ The gate starts humming as it charges. The same loop plays at a fixed volume thr
 
 **Activate** plays the complete opening once. The rim lights up and the centre flares as the veil forms. The burst pulls back, rebounds, and settles into the active veil. Press **Activate** to replay it. The **Speed** slider slows the motion for inspection. A track makes the veil's transparency easier to judge.
 
-The [activation demo](http://127.0.0.1:8791/tools/html-emulator/stargate/?activate) uses the same source as the game's opening. The WebP carries the moving mist from ignition through recoil. Its JSON gives the strength of the active veil on each frame. The mod supplies the gate, active veil, and shutdown. See the [design history and reproduction steps](../../stargate/docs/kawoosh.md) before replacing the two files.
+The [activation demo](http://127.0.0.1:8791/tools/html-emulator/stargate/?activate) uses the selected opening (X). The sides pull in first. The inner mist returns through the ring while the outer spray drifts across it. The WebP carries the moving mist from ignition through recoil. Its JSON gives the strength of the active veil on each frame. The game bake downsamples the same WebP from 32 to 16 pixels per tile. The mod supplies the gate, active veil, and shutdown. See the [design history and reproduction steps](../../stargate/docs/kawoosh.md) before replacing the two files.
 
 ### Stargate crossings
 

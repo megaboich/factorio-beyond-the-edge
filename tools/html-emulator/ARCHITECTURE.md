@@ -145,6 +145,8 @@ Each page's `capture()` defines its variants. A variant is a state name with opt
 
 For the [Stargate opening](../../stargate/docs/kawoosh.md#how-the-five-layers-fit-together), use `?capture&activate` to fit the whole column. `showFrame("activating@double", 20)` draws the composite. `showBurst(20)` draws just the normal pass on transparency for measuring alpha. It has half the emitted colour. In the complete scene the same sheet draws a second time additively. Both passes draw above the arch and below the front veil. `veilAlpha` supplies one weight per frame for all four veil layers.
 
+The selected opening (X) is a 48-frame WebP at 32 pixels per tile. `loadBurst` reads its crop and shift from `kawoosh.json`. The renderer has already applied the [return motion and shear](../../stargate/docs/kawoosh.md#how-the-foam-returns). Only the frame index and the four active layer weights change during playback. The game bake downsamples the burst to 16 pixels per tile and applies the weights to short copies of the active layers. Compare frame 16 for reach, 20 to 32 for the motion of the spray, and 45 to 48 for the change to the ordinary loop. A contact sheet alone cannot show whether the spray retraces its path.
+
 ## Tests
 
 From `tools/html-emulator/`, after `npm install`:
