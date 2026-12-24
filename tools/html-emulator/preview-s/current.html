@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0c1117">
+<meta name="robots" content="noindex">
+<title>Stargate · Foam motion</title>
+<style>
+  * { box-sizing:border-box }
+  body { margin:0; background:#0c1117; color:#edf7fd; font:15px/1.4 system-ui,sans-serif; color-scheme:dark }
+  main { width:min(100%,1120px); margin:auto; padding:12px max(10px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left)) }
+  header,section { display:flex; align-items:center; gap:6px; margin-bottom:7px }
+  header { justify-content:space-between }
+  h1 { margin:0; font-size:clamp(18px,3vw,25px); letter-spacing:-.03em }
+  output { color:#b2dbe8; font-variant-numeric:tabular-nums; font-size:14px }
+  button,select { min-width:0; flex:1; background:#182532; color:inherit; font:600 15px system-ui; min-height:44px; border:1px solid #344758; border-radius:9px; padding:5px 8px; touch-action:manipulation }
+  button { cursor:pointer }
+  button:hover { border-color:#81ddf4 }
+  button[aria-pressed=true],#play { background:#87e0f5; color:#052230 }
+  select { font-size:16px; flex:none }
+  #prev,#next { flex:0 0 48px; font-size:22px }
+  figure { margin:0; background:#060a0f; overflow:hidden; border-radius:9px; display:grid; place-items:center }
+  canvas { display:block; max-width:100%; width:auto; height:auto; max-height:59vh; max-height:59svh; object-fit:contain; cursor:pointer; touch-action:manipulation }
+  #seek { accent-color:#87e0f5; width:100%; height:38px; margin:0; display:block }
+  .controls { max-width:670px; margin:8px auto 0 }
+  #legend { min-height:30px; display:flex; align-items:center; justify-content:space-around; color:#a6def1; font-size:13px; text-align:center; gap:3px }
+  #legend span { flex:1 }
+  .summary { max-width:670px; margin:12px auto; font-size:14px; color:#b7c8da }
+  .summary p { margin:6px 0 }
+  strong,a { color:#87e0f5 }
+  video { position:fixed; width:1px; height:1px; left:0; top:0; opacity:.01; pointer-events:none }
+  @media (orientation:landscape) and (max-height:560px) {
+    main { display:grid; grid-template-columns:minmax(0,1fr) 290px; gap:0 12px; padding-block:6px; align-items:center }
+    figure { grid-column:1; grid-row:1/3 }
+    canvas { max-height:94svh }
+    .controls,header { grid-column:2; margin:0; width:100% }
+    .summary { grid-column:1/-1 }
+    button,select { font-size:14px; min-height:40px; padding-inline:5px }
+    h1 { font-size:17px }
+  }
+</style>
+<main>
+  <header><h1>Stargate · Foam motion</h1><output id="clock">00 · 0.00 s</output></header>
+  <figure><canvas id="panel" width="800" height="1112" aria-label="Opening burst. Tap to pause or play."></canvas></figure>
+  <div class="controls">
+    <section id="versions"><button data-pick="all" aria-pressed="true">All</button><button data-pick="U">U</button><button data-pick="W">W</button><button data-pick="X">X</button><button data-pick="Y">Y</button></section>
+    <div id="legend"></div>
+    <section><select id="mode" aria-label="View"><option value="day">Day</option><option value="night">Night</option><option value="side">Side view</option></select><button id="pair" aria-pressed="false">With U</button><button id="repeat" aria-pressed="false">Loop return</button></section>
+    <input type="range" min="0" max="53" step="1" value="0" id="seek" aria-label="Frame">
+    <section><button id="prev" aria-label="Previous frame">‹</button><button id="play">Play</button><button id="next" aria-label="Next frame">›</button><select id="speed" aria-label="Speed"><option value="1">1×</option><option value="0.5">0.5×</option><option value="0.25">0.25×</option></select></section>
+    <section><button data-f="16">Peak</button><button data-f="23">Turn</button><button data-f="28">Pull</button><button data-f="39">Recoil</button></section>
+  </div>
+  <div class="summary">
+    <p>Watch the foam near the tip as the sides draw inward. <strong>With U</strong> shows your choice beside the original. <strong>Loop return</strong> repeats frames 14 to 44.</p>
+    <p><strong>U</strong> reverses the current that moves the foam. The same patches travel back through the neck.</p>
+    <p><strong>W</strong> lets the foam continue toward the tip as the surface pulls back.</p>
+    <p><strong>X</strong> pulls the inner mist back first. The outer spray lingers and drifts sideways.</p>
+    <p><strong>Y</strong> lets nearby patches roll past each other as the surface contracts.</p>
+    <p>These silent previews use U’s 3.2-second timing, colors, and shape. Day and night show game sprites. The side view uses the 3D sandbox. <a href="motion.html#U">Previous motion comparison</a></p>
+  </div>
+</main>
+<video id="clip" playsinline muted loop preload="auto"></video>
+<script>
+const $=id=>document.getElementById(id), video=$('clip'), canvas=$('panel'), ctx=canvas.getContext('2d',{alpha:false});
+const names={U:'Original',W:'Forward drift',X:'Layered return',Y:'Rolling eddies'};
+let paired=false, choice='Y';
+const clips=new Map();
+let pos=0, playing=!matchMedia('(prefers-reduced-motion: reduce)').matches, loop=false, loading=true, mode, selected=[];
+function display(frame){
+  pos=frame;
+  $('clock').textContent=String(pos).padStart(2,'0')+' · '+(pos/15).toFixed(2)+' s';
+  $('seek').value=pos;
+}
+function draw(){
+  if(loading||video.readyState<2||video.seeking)return;
+  const w=video.videoWidth/2,h=video.videoHeight/2;
+  const cols=selected.length===4?(matchMedia('(min-aspect-ratio: 6/5)').matches?4:2):selected.length;
+  const rows=selected.length/cols;
+  if(canvas.width!==cols*w||canvas.height!==rows*h){canvas.width=cols*w;canvas.height=rows*h}
+  for(const [i,id] of selected.entries()){
+    const n='UWXY'.indexOf(id),x=i%cols*w,y=Math.floor(i/cols)*h;
+    ctx.drawImage(video,n%2*w,Math.floor(n/2)*h,w,h,x,y,w,h);
+    if(selected.length>1){
+      const size=mode==='side'?37:46;
+      ctx.fillStyle='#08151de3';ctx.fillRect(x+6,y+6,size*1.3,size*1.3);
+      ctx.fillStyle='#91e7fa';ctx.font=`bold ${size}px system-ui`;ctx.textAlign='center';ctx.fillText(id,x+6+size*.65,y+6+size);
+    }
+  }
+}
+function choose(key){
+  if(key==='U'||key==='all')paired=false;
+  else choice=key;
+  selected=key==='all'?Object.keys(names):paired?['U',key]:[key];
+  $('pair').setAttribute('aria-pressed',String(paired));
+  for(const b of document.querySelectorAll('[data-pick]'))b.setAttribute('aria-pressed',String(b.dataset.pick===key));
+  $('legend').textContent=key==='all'?'Tap a letter to enlarge a version.':selected.map(id=>id+' · '+names[id]).join('   /   ');
+  draw();
+}
+function go(f){display((f+54)%54);if(!loading)video.currentTime=(pos+.1)/15}
+function run(on){
+  playing=on;$('play').textContent=on?'Pause':'Play';
+  if(!on||loading){video.pause();return}
+  if(loop&&(pos<14||pos>44))go(14);
+  video.playbackRate=+$('speed').value;
+  video.play().catch(e=>{if(e.name!=='AbortError')run(false)});
+}
+function seek(f){run(false);go(f)}
+async function load(){
+  const next=$('mode').value;
+  mode=next;loading=true;video.pause();$('clock').textContent='Loading…';
+  const file='current-'+next+'.mp4';
+  if(!clips.has(next))clips.set(next,fetch(file).then(r=>{if(!r.ok)throw Error(r.status);return r.blob()}).then(blob=>URL.createObjectURL(blob)).catch(()=>file));
+  const url=await clips.get(next);
+  if(mode!==next)return;
+  video.onloadedmetadata=()=>{if(mode===next){loading=false;go(pos);run(playing)}};
+  video.src=url;video.load();
+}
+video.onseeked=video.onloadeddata=draw;
+video.onerror=()=>{$('legend').textContent='Could not play the clip. Try opening this page in your phone browser.'};
+function tick(){
+  if(playing&&!loading&&!video.paused&&!video.seeking){
+    const f=Math.min(53,Math.floor(15*video.currentTime+.0001));
+    if(loop&&f>44)go(14);else if(f!==pos){display(f);draw()}
+  }
+  requestAnimationFrame(tick);
+}
+for(const btn of document.querySelectorAll('[data-pick]'))btn.onclick=()=>choose(btn.dataset.pick);
+$('pair').onclick=()=>{paired=!paired;choose(choice)};
+for(const btn of document.querySelectorAll('[data-f]'))btn.onclick=()=>seek(+btn.dataset.f);
+$('play').onclick=canvas.onclick=()=>run(!playing);
+$('prev').onclick=()=>seek(pos-1);$('next').onclick=()=>seek(pos+1);$('seek').oninput=e=>seek(+e.target.value);
+$('repeat').onclick=()=>{loop=!loop;$('repeat').setAttribute('aria-pressed',String(loop));if(loop){go(14);run(true)}};
+$('mode').onchange=load;$('speed').onchange=()=>video.playbackRate=+$('speed').value;
+document.onkeydown=e=>{if(e.target.tagName==='SELECT'||e.metaKey||e.ctrlKey||e.altKey)return;if(e.code==='Space'){e.preventDefault();run(!playing)}if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();seek(pos+(e.key==='ArrowRight'?1:-1))}};
+window.addEventListener('resize',draw);
+const initial=location.hash.slice(1).toUpperCase();
+paired=/^U[WXY]$/.test(initial);
+video.muted=true;choose(paired?initial[1]:Object.hasOwn(names,initial)?initial:'all');load();tick();
+</script>
+</html>
