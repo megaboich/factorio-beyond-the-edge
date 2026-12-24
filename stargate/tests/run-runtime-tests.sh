@@ -51,7 +51,7 @@ if [[ "${BTE_RIDER_TEST:-0}" == "1" || "${BTE_RIDER_TEST:-0}" == "replay" ]]; th
     saves="${BTE_FACTORIO_HOME:-$HOME/Library/Caches/bte-factorio}/write-data/saves"
     base=base.zip
     if [[ "${BTE_VANILLA:-0}" == 1 ]]; then base=base-vanilla.zip; fi
-    for tick in 6 115 322; do
+    for tick in 6 115 214; do
       mkdir "$TEST_ROOT/$tick"
       mv "$saves/_autosave-$prefix$tick.zip" "$TEST_ROOT/$tick/$base"
       BTE_FACTORIO_HOME="$TEST_ROOT/$tick" "$RUN" run 460 "$PACKAGE" "$HELPER" | tee "$TEST_ROOT/$tick.log"

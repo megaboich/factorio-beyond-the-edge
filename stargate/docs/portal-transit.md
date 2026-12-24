@@ -5,7 +5,7 @@ This reference covers two runtime modules:
 - `scripts/transfer.lua`: how characters, crewed vehicles, and autonomous units cross between Stargates.
 - `scripts/destinations.lua`: how interrupted trains find emergency landing sites on visited surfaces.
 
-Train carriages wait on the same limbo surface for at least `312` ticks. Their drivers watch both gates. Destroying the receiver sends all riders still in transit to one emergency landing site. See [Drivers in transit](railway.md#drivers-in-transit) and the [Stargate manual](../README.md).
+Train carriages wait on the same limbo surface for at least `204` ticks. Their drivers watch both gates. Destroying the receiver sends all riders still in transit to one emergency landing site. See [Drivers in transit](railway.md#drivers-in-transit) and the [Stargate manual](../README.md).
 
 ## Entity transfer classes
 
@@ -37,19 +37,19 @@ Under Space Age remote driving, `vehicle.get_driver()` returns a `LuaPlayer` ins
 
 ## Character cutscene choreography
 
-![A 312-tick trip with two camera shots, then the walk out](portal-transit.svg)
+![A 204-tick trip with two camera shots, then the walk out](portal-transit.svg)
 
-`Gate.TRAVEL_TICKS` adds two seconds to the `192`-tick formation. `Gate.enter` chooses the camera cut for each traveler or carriage. A one-way receiver forms its veil on the same tick as its sender (`engage_receiver`), so travelers normally find it open and cut at tick `156`. Only a trip admitted before shutdown that reaches a receiver whose veil has already closed ignites it on demand; that first trip cuts at tick `54`, six ticks before the ignition at tick `60`.
+`Gate.TRAVEL_TICKS` is `204` ticks (`3.4 s`). The camera cuts to the receiver halfway, at tick `102` (`Gate.CUT_TICKS`), for every traveler and carriage. The receiver is [always open](architecture.md#receiving-veil) by then, even if the connection shuts down during the trip.
 
-1. **Departure (`156` or `54` ticks):**
+1. **Departure (`102` ticks):**
    - The character moves to `bte-stargate-limbo`.
    - A `cutscene` controller holds the camera on the origin gate and blocks `WASD` camera drift.
    - A fading cyan halo marks the [entry point](architecture.md#collision-barriers-and-portal-trigger-zone). It forms a tall oval on foot and a circle around a vehicle.
-2. **Arrival (`156` or `258` ticks):**
+2. **Arrival (`102` ticks):**
    - A cutscene camera cannot move to another surface directly. The character is briefly teleported to the destination surface, and a second `cutscene` controller starts on the arrival gate (or the raw landing coordinates).
    - The character returns to limbo in the same tick.
    - The same glow shines on the exit spot, then fades on the traveler as it steps out.
-   - The landing glow starts at tick `252`. The [crossing sounds](#crossing-sounds) play when the traveler appears at tick `312`.
+   - The landing glow starts at tick `144`. The [crossing sounds](#crossing-sounds) play when the traveler appears at tick `204`.
 3. **Run-out (`6.5` tiles south):**
    - The character appears on the south side of the veil. That gate does not send it back until it has been out of the portal for `60` ticks.
    - It walks south through per-tick `walking_state` updates under a tracking cutscene, so held movement keys cannot cut the walk short.

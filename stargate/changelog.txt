@@ -8,17 +8,17 @@ Date: 2026-12-16
     - Each gate has its own destination. A busy gate can be selected, but activation is only possible once its connection has closed.
     - Players can build only one gate per surface until Multiple gates per surface is researched.
     - Circuit control: select a destination by gate ID, activate and deactivate the gate by separate conditions, and read its charge, timers, traffic, and destination. Every signal can be changed. Conditions compare a signal with a second signal or a constant, and their row turns green while they are true.
-    - The gate window is wider and has the same two panels as the Warp Drive window. Each panel scrolls by itself.
+    - The gate window is wider and has the same two panels as the Warp Drive window. Each panel scrolls by itself. The direction, train station, and circuit network controls appear only once they are researched and allowed by the map settings.
     - New map settings: Deadly opening burst, two-way travel, double tracks, multiple gates per planet, unlimited operation, and Cheat: easy research for gate features. A review window previews how a change affects existing gates.
     - Deadly opening burst (off by default): each opening kills characters, biters, and other creatures, and destroys vehicles, trains, and most buildings on the gate and up to 4 tiles in front of it.
-    - The gate window shows the state of the connection, charging rate, time to full charge, incoming and outgoing trips, and why the last connection closed.
+    - The gate window shows the state of the connection, charging rate, time to full charge, incoming and outgoing trips, and why the last connection closed. A timer counts down to the opening, the shutdown, or the end of the cooldown.
     - The "Keep charged when deactivated" option is now "Keep buffer charged". It also works while a gate is receiving.
     - The control panel shows the gate's role: green for sending, red for receiving, and amber for two-way.
   Changes:
     - With Space Age, the construction kit takes 50 processing units instead of 16 quantum processors, so it no longer needs research from Aquilo. Without Quality, it takes Speed Module 3 instead of Efficiency Module 3, so it no longer needs research from Gleba.
     - Sending gates cool down for 10% of the time they were open, up to 60 s.
     - Two-way travel requires power at both gates. Double tracks require two-way mode.
-    - Each crossing takes at least 5.2 s.
+    - Each crossing takes at least 3.4 s.
     - Trains go wherever the gate is connected when they enter. This also applies to LTN and Cybersyn 2 deliveries.
     - Trains that have started to cross finish after a normal shutdown. If the power fails, the carriage halfway through the sending gate is destroyed.
     - If the receiving gate is destroyed, train drivers in transit land together on a visited planet.

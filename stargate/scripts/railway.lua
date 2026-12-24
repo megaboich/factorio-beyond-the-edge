@@ -158,6 +158,8 @@ local GUARD_TICKS = 300
 -- Spidertron. Each parked carriage records its camera cut separately. Transfers saved before
 -- the wait have none (`transfer.delay` nil).
 local LIMBO_TICKS = Gate.TRAVEL_TICKS
+-- How long before its release a parked driver's camera cuts to the partner.
+local CAMERA_HORIZON = LIMBO_TICKS - Gate.CUT_TICKS
 local NORTH = defines.direction.north
 local SIGNAL_OPEN = defines.signal_state.open
 
@@ -836,7 +838,7 @@ local function receiving(target)
 end
 
 -- Index moving stock once per check. A reservation alone must not lower the barrier:
--- the first carriage is still in limbo for 312 ticks after it leaves the sender.
+-- the first carriage is still in limbo for LIMBO_TICKS after it leaves the sender.
 ---@return table<integer,boolean>?
 local function occupied_lanes()
   if not storage.rail_transfers[1] then return nil end
@@ -953,6 +955,8 @@ local function start(record, target, train, car, chain)
   transfer.top = math.min(math.max(top, speed, SPEED), MAX_SPEED)
   storage.rail_transfers[#storage.rail_transfers + 1] = transfer
   storage.rail_receiving[transfer.to] = true
+  Gate.hold(target)
+  transfer.holding = true
   if chain then chain.forward, chain.waiting_at = transfer, nil end
   drive_in(train, leading(train, record), speed)
   return true
@@ -1207,8 +1211,8 @@ local function park(transfer, record, car)
   local receiver = Gate.get(transfer.to)
   -- advance checks the receiver before either side of this train steps.
   ---@cast receiver -nil
-  entry.switch = game.tick + Gate.enter(record, receiver, not transfer.holding)
-  transfer.holding = true
+  entry.switch = game.tick + Gate.CUT_TICKS
+  Gate.enter(record, receiver)
   Riders.board(entry, car, record, transfer.to, delay)
   if neighbours then
     -- Before the carriage goes: the part it was on may hold the train's delivery.
@@ -1735,7 +1739,7 @@ end
 ---@param transfer GateTrain
 local function finish(index, transfer)
   remove_transfer(index, transfer)
-  if transfer.holding then Gate.end_receive(transfer.to) end
+  if transfer.holding then Gate.end_receive(transfer.to, transfer.sent == 0) end
   prune_guards()
   finish_arrived(transfer)
 end
@@ -2039,11 +2043,11 @@ local function step_out(transfer, target, handed, tick)
   local queue = transfer.queue
   local head = transfer.next_out
   local entry = queue[head]
-  if not entry or entry.due > tick + LIMBO_TICKS - 54 then return end
+  if not entry or entry.due > tick + CAMERA_HORIZON then return end
   -- The queue is ordered by due tick. Nothing beyond the camera horizon can be due to flash.
   for i = head, transfer.sent do
     local pending = queue[i]
-    if pending.due > tick + LIMBO_TICKS - 54 then break end
+    if pending.due > tick + CAMERA_HORIZON then break end
     announce(transfer, target, pending, tick)
   end
   if tick < entry.due then return end

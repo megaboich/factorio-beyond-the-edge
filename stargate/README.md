@@ -118,7 +118,9 @@ With the **Deadly opening burst** map setting on (it is off by default), every o
 
 ### Gate window
 
-Selecting a finished gate opens its window. It shows what the gate is doing and why the last connection ended.
+Selecting a finished gate opens its window. The top shows what the gate is doing, or why it cannot activate. A timer counts down to the next change: a full charge, the opening, the shutdown, or the end of the cooldown. During a connection it also shows the other gate and what is in transit. Otherwise it shows why the last connection ended.
+
+**Direction**, **Train station**, and **Circuit network** appear only after their research. A [map setting](#map-settings) that turns two-way travel off also hides **Direction**.
 
 - **Name:** A new gate gets a name such as *Nauvis gate 1*. Its **ID** is a separate number for circuit control. It stays the same when the gate is renamed and is never reused.
 - **Destination:** Chooses the gate to connect to. Each gate keeps its own destination, and several gates can share one. A gate in another connection is marked **Busy**. It can be chosen, but activation is only possible once that connection has closed. In multiplayer, the list shows only gates of the same force.
@@ -181,7 +183,7 @@ After **Stargate circuit control** research, red and green wires connect to the 
 
 Characters and vehicles can move freely through the ring of a closed gate. Only the machinery at its sides blocks them.
 
-Each crossing takes **5.2 s**. Travelers come out facing south and move 6.5 tiles clear of the gate. They must stay out of the ring for 1 s before going back through the same gate.
+Each crossing takes **3.4 s**. Travelers come out facing south and move 6.5 tiles clear of the gate. They must stay out of the ring for 1 s before going back through the same gate.
 
 - **Vehicles:** Cars, tanks, and Spidertrons cross with their crew, cargo, fuel, ammunition, and equipment. They can be driven, driven remotely, or empty.
   - Remote driving ends when the vehicle enters the gate.

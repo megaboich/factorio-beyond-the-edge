@@ -306,41 +306,37 @@ def train_transit():
 
 
 def portal_transit():
-    W, H = 1100, 420
-    tick = 2.1  # pixels a tick
+    W, H = 1100, 340
+    tick = 3  # pixels a tick
     x0 = 120
-    svg = Svg(W, H, "A character's jump through a Stargate as a timeline",
-              "A 312-tick crossing with a camera cut at tick 156, or tick 54 when a trip admitted before "
-              "shutdown reaches a receiver whose veil has closed. The character then walks 6.5 tiles south.")
-    svg.text(30, 40, "A character's jump (timeline in ticks)", "title")
+    svg = Svg(W, H, "A character's trip through a Stargate as a timeline",
+              "The crossing takes 204 ticks. The camera shows the sending gate for 102 ticks, then the "
+              "receiving gate for 102 ticks. The character then walks 6.5 tiles south.")
+    svg.text(30, 40, "A character's trip (timeline in ticks)", "title")
     svg.text(30, 62, "Source: scripts/transfer.lua and scripts/gate.lua. 60 ticks = 1 s.", "sub")
-    lanes = [("Origin", 120), ("Limbo", 190), ("Partner", 260)]
+    lanes = [("Character", 130), ("Camera", 190)]
     for name, y in lanes:
         svg.text(x0 - 14, y + 5, name, "lbl", "end")
-        svg.line(x0, y, x0 + 450 * tick, y, GRID_MAJOR, 1)
-    for t in range(0, 451, 30):
+        svg.line(x0, y, x0 + 315 * tick, y, GRID_MAJOR, 1)
+    for t in range(0, 301, 30):
         x = x0 + t * tick
-        svg.line(x, 95, x, 300, DIM, 0.6, dash="2 5")
-        svg.text(x, 320, str(t), "sm", "middle")
+        svg.line(x, 95, x, 225, DIM, 0.6, dash="2 5")
+        svg.text(x, 245, str(t), "sm", "middle")
 
-    def span(t1, t2, y, color, label, rows=()):
+    def span(t1, t2, y, color, label):
         a, b = x0 + t1 * tick, x0 + t2 * tick
         svg.rect(a, y - 14, b - a, 28, color, color, 1.5, rx=4, opacity=0.18)
         svg.text(a + 8, y + 5, label, "lbl", color=color)
-        for i, row in enumerate(rows):
-            svg.text(a + 8, y + 30 + i * 14, row, "sm")
 
-    svg.line(x0, 120, x0, 120, CYAN)
-    svg.text(x0, 150, "scan every 3 ticks", "sm")
-    span(0, 156, 190, CYAN, "Departure view: 156 ticks")
-    span(156, 312, 190, ARRIVE, "Arrival view: 156 ticks")
-    span(60, 252, 260, ARRIVE, "Receiving burst (late trip only): 192 ticks")
-    span(312, 412, 260, DEPART, "Walk 6.5 tiles south")
-    svg.circle(x0 + 312 * tick, 240, 4, INK, INK)
-    svg.text(x0 + 316 * tick, 236, "arrival at tick 312", "sm")
-    svg.lines(30, H - 52, ["A one-way receiver opens with its sender. Only a trip admitted before shutdown that finds its",
-                           "veil closed ignites it on demand and moves the camera cut to tick 54.",
-                           "Skipping a shot never shortens the 312-tick crossing. Vehicles and carriages use the same clock."])
+    span(0, 204, 130, CYAN, "In transit: 204 ticks (3.4 s)")
+    span(204, 304, 130, DEPART, "Walks 6.5 tiles south")
+    span(0, 102, 190, CYAN, "Sending gate: 102 ticks")
+    span(102, 204, 190, ARRIVE, "Receiving gate: 102 ticks")
+    span(204, 304, 190, DEPART, "Follows the character")
+    svg.circle(x0 + 204 * tick, 104, 4, INK, INK)
+    svg.text(x0 + 208 * tick, 108, "arrival at tick 204", "sm")
+    svg.lines(30, H - 52, ["The receiving gate stays open until the character is out, even if the connection shuts down.",
+                           "Skipping a shot does not shorten the crossing. Vehicles and carriages also take 204 ticks."])
     svg.save("portal-transit.svg")
 
 

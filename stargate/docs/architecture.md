@@ -71,6 +71,8 @@ Shutdown removes the link, closes entry signals, and sets each sender's `cool_un
 
 `CircuitGui.panels` lays out both windows below the header: the building's own controls on the left, the circuit network on the right, each in its own scroll pane. The window sets the exact height of `<prefix>body` for the player's screen.
 
+The Stargate window has only the parts whose research is done and allowed (`Progression.has`). Without circuit control it has no right panel and is as wide as the left one, and `update_body_height` fits the height to the parts shown. Without duplex mode it has no direction switch, and without rail transit no train station section. A gate that still has the feature, such as a two-way gate waiting for its downgrade, keeps its control. `features` tags the window, so it is rebuilt when research or a map setting changes these parts. The header shows the state, one countdown (`countdown`), a sentence, and up to three facts (`fact`).
+
 The dialog rebuilds the game's **Select a signal** with **Or set a constant**, because mods can open only the plain signal picker. The right slot is a locked `choose-elem-button`: it draws the signal, and a click on it opens the dialog. While the dialog is open, it is `player.opened`, and the window ignores its own `on_gui_closed`. The window passes its GUI events to `CircuitPicker.handle` and applies the choice that returns. The search asks for the names of all signals with `request_translations` and keeps them in `storage.circuit_picker[player_index]` until the dialog closes. It lists the prototypes that are loaded, so content of other mods appears without extra code. Mods can add any number of item groups, so the dialog fits itself to the screen: the slots shrink first, and then the tabs scroll.
 
 `scripts/circuits.lua` reads the external red and green wires before processing requests at either end. `G` resolves through `storage.addresses`. The selected destination never implies activation. Deactivation wins over activation. A hidden constant combinator publishes the seven optional signals (`E`, `A`, `T`, `R`, `I`, `L`, and `D`) over script wires. The gate window reads the same values. A legacy enable condition becomes a start condition and its inverse becomes a stop condition.
@@ -234,13 +236,13 @@ With **Deadly opening burst** on, `scripts/hazards.lua` holds characters in the 
 
 ### Receiving veil
 
-`Gate.enter` counts one hold per traveler or train, starting with the first parked carriage. Separately, `inbound` counts individual objects still in limbo for `I`. `record.open` permits departures. `record.receiving` controls the temporary veil and barrier independently.
+`Gate.hold` adds one hold per traveler or train and `Gate.end_receive` removes it. A traveler holds the veil while in limbo. A train holds it from the moment the gate accepts it (`start()` in `railway.lua`) until its tail has cleared the ring. Separately, `Gate.enter` counts individual objects in limbo (`inbound`) for `I`. `record.open` permits departures. `record.receiving` controls the temporary veil and barrier independently.
 
 1. **Forming:** `engage_receiver` runs from `advance_link` on the tick the sender's discharge ends and its veil starts forming. It sets `ignite_at` to that tick, so `advance_receiver` starts the receiver's kawoosh in the same `apply`, ending on the sender's `veil_from`. At ignition `scripts/hazards.lua` tests entity centers against the lethal rows before placing the barrier. A link already open on load (an older save) settles the receiver at once.
 2. **Steady:** Both veils settle together. While the link exists, `Gate.end_receive` sets no idle timer, so the veil stays between arrivals. The receiver cannot close the link: `Gate.set_enabled` refuses a passive gate, and its circuit stop is ignored.
-3. **Closing:** `stop_end` sets `receive_until` to the shutdown tick when nothing is inbound, so the receiver fades with its sender. With trips still inbound, the last `Gate.end_receive` starts the `180`-tick idle timer instead. The normal `60`-tick fade plays, and the barrier stays in place through it.
+3. **Closing:** `stop_end` sets `receive_until` to the shutdown tick when nothing holds the veil, so the receiver fades with its sender. Otherwise the last `Gate.end_receive` starts the `180`-tick idle timer. If an accepted train never sent a carriage, as after a power loss, the fade starts at once. The normal `60`-tick fade plays, and the barrier stays in place through it.
 
-A trip into a closed gate without a link, such as a train still arriving after its pair was cut, keeps the on-demand path: ignition `60` ticks after entry, a single burst for a shared veil, and the idle timer after the last arrival.
+Only a live connection accepts a traveler or a train, and each holds the veil from then on. The receiver is therefore always open for an arrival, and nothing opens it again after a shutdown.
 
 The gate record stores the counts, phase, and deadlines. Rebuild adopts old transfers and preserves their existing deadlines.
 

@@ -22,34 +22,39 @@ local Gui = {}
 
 local GATE = "bte-stargate"
 local WINDOW = "bte_stargate_window"
-local LAYOUT_VERSION = 16
+local LAYOUT_VERSION = 18
 local STATION = "bte-stargate-station"
 -- The station-mode choices, in the drop-down's order; nil is off.
 local MODES = {false, "single", "right", "left"}
 -- The header stays visible when the lower controls need to scroll.
-local PREVIEW_SIZE, HEADER_WIDTH = 176, CircuitGui.PAGE_WIDTH
-local SUMMARY_WIDTH = HEADER_WIDTH - PREVIEW_SIZE - 44
+-- The preview is as large as the Warp Drive window's, so both headers have the same height. It shows
+-- the gate's 14 tiles and the towers' tops, which reach over the footprint's north edge.
+local PREVIEW_SIZE, PREVIEW_TILES, PREVIEW_CENTER_Y = 156, 14.6, 0.7
 -- The left panel's content, clear of its padding and a scrollbar.
 local WIDTH = CircuitGui.LEFT_WIDTH - 36
 local LABEL_WIDTH, LABEL_GAP = 102, 8
 local FIELD_WIDTH = WIDTH - LABEL_WIDTH - LABEL_GAP
 local BUTTON_GAP = 8
 -- The panels' height. The reserved part is the title, the header, and a margin.
-local PAGE_HEIGHT_MIN, PAGE_HEIGHT_MAX, PAGE_HEIGHT_RESERVED = 240, 690, 290
+local PAGE_HEIGHT_MIN, PAGE_HEIGHT_MAX, PAGE_HEIGHT_RESERVED = 240, 690, 270
+-- Without the circuit panel the left one sets the height: its fixed controls, then what else is shown.
+local CONTROLS_HEIGHT, HAZARD_HEIGHT, STATION_HEIGHT, TRACKS_HEIGHT = 310, 90, 80, 170
 local CIRCUIT_WIDTH = CircuitGui.WIDTH
 ---@type CircuitGuiConfig
 local CIRCUIT = {prefix = "bte_stargate_"}
 
 local REQUIRED_ELEMENTS = {
   "bte_stargate_status_light", "bte_stargate_status",
-  "bte_stargate_activate", "bte_stargate_deactivate", "bte_stargate_keep_charged", "bte_stargate_direction",
-  "bte_stargate_title", "bte_stargate_time", "bte_stargate_progress", "bte_stargate_preview",
-  "bte_stargate_activity", "bte_stargate_route", "bte_stargate_last_shutdown",
-  "bte_stargate_partner_notice", "bte_stargate_address", "bte_stargate_circuit_status", "bte_stargate_circuit_body",
+  "bte_stargate_activate", "bte_stargate_deactivate", "bte_stargate_keep_charged",
+  "bte_stargate_direction_label", "bte_stargate_direction",
+  "bte_stargate_title", "bte_stargate_time", "bte_stargate_preview",
+  "bte_stargate_activity", "bte_stargate_facts_line", "bte_stargate_route_label", "bte_stargate_route", "bte_stargate_transit_label",
+  "bte_stargate_transit", "bte_stargate_last_shutdown_label", "bte_stargate_last_shutdown",
+  "bte_stargate_partner_notice", "bte_stargate_address", "bte_stargate_circuit_status", "bte_stargate_right_frame",
   "bte_stargate_circuit_light", "bte_stargate_circuit_notice",
   "bte_stargate_name", "bte_stargate_partner_label", "bte_stargate_partner", "bte_stargate_partner_id",
   "bte_stargate_name_id", "bte_stargate_address_use", "bte_stargate_read_use", "bte_stargate_signal_G", "bte_stargate_count_G",
-  "bte_stargate_station_label", "bte_stargate_station",
+  "bte_stargate_station_section", "bte_stargate_station_label", "bte_stargate_station",
   "bte_stargate_hazard_box", "bte_stargate_hazard"
 }
 for _, side in ipairs({"local", "link"}) do
@@ -108,6 +113,13 @@ local function double_mode(record)
   return record.railway == "right" or record.railway == "left"
 end
 
+-- The research that decides which parts the window has. The window is rebuilt when this changes.
+---@param force LuaForce
+---@return string
+local function features(force)
+  return (Progression.has(force, "circuit-control") and "circuits " or "") .. (Progression.has(force, "duplex") and "two-way" or "")
+end
+
 local TONES = {
   good = {"utility/status_working", "bold_green_label"},
   waiting = {"utility/status_yellow", "bold_orange_label"},
@@ -131,9 +143,8 @@ end
 ---@param record StargateRecord
 ---@param partner StargateRecord?
 ---@param reason string?
----@param signals table<string,number>
 ---@return string,string,LocalisedString
-local function status(record, partner, reason, signals)
+local function status(record, partner, reason)
   if not record.link then
     if record.receiving or Gate.locked(record) or (storage.veil_fades or {})[record.unit_number] then
       return "waiting", "closing", text(Gate.locked(record) and "finishing" or "veil-closing")
@@ -155,7 +166,7 @@ local function status(record, partner, reason, signals)
   if not partner then return "bad", "closing", text("need-partner") end
   if record.passive and record.link.opened then
     local phase = record.ignite_at and "pending" or record.receiving or "standby"
-    return "good", "status-receiving", text("receive-" .. phase, signals.I)
+    return "good", "status-receiving", text("receive-" .. phase)
   end
   local sender = record.passive and partner or record
   local duplex = record.link.duplex
@@ -167,18 +178,15 @@ local function status(record, partner, reason, signals)
     if missing then return "bad", "status-no-power", text("no-power-detail", label(missing)) end
     if duplex and Gate.charge(partner) < Gate.charge(record) then sender = partner end
     local percent = math.floor(Gate.charge(sender) * 100)
-    local state, rate, eta = Gate.charge_state(sender)
+    local state, rate = Gate.charge_state(sender)
     if state == "no-surplus" then
       return "bad", "status-no-surplus", text("no-surplus-detail", label(sender), percent)
     end
     if state == "stalled" then
       return "waiting", "status-stalled", text("stalled-detail", label(sender), percent, watts(rate))
     end
-    if state == "charging" and eta and eta <= 3600 then
-      return "waiting", "status-charging", text("charging-rate", label(sender), percent, watts(rate), clock(eta))
-    end
     if state == "charging" then
-      return "waiting", "status-charging", text("charging-rate-slow", label(sender), percent, watts(rate))
+      return "waiting", "status-charging", text("charging-rate", label(sender), percent, watts(rate))
     end
     return "waiting", "status-charging", text("charging-detail", label(sender), percent)
   end
@@ -188,8 +196,44 @@ local function status(record, partner, reason, signals)
   if record.railway and not partner.railway then
     return "waiting", "status-open", text("status-open-no-trains")
   end
-  if duplex then return "good", "status-open", text("duplex-detail", signals.I, partner.inbound or 0) end
-  return "good", "status-open", text("sending-detail", record.inbound or 0, partner.inbound or 0)
+  if duplex then return "good", "status-open", text("duplex-detail") end
+  return "good", "status-open", text("sending-detail")
+end
+
+-- The time beside the state, worded by what happens when it runs out.
+---@param record StargateRecord
+---@param partner StargateRecord?
+---@param headline string
+---@param signals table<string,number>
+---@return LocalisedString?
+local function countdown(record, partner, headline, signals)
+  if signals.A == 1 then
+    if signals.R < 0 then return text("open-for", clock(signals.T)) end
+    return text("closes-in", clock(signals.R))
+  elseif record.link and record.link.ignition then
+    return text("opens-in", clock(math.ceil(math.max(0, Gate.opening_ticks() - (game.tick - record.link.ignition)) / 60)))
+  elseif headline == "status-charging" and partner then
+    -- The gate that status() names: the sender, or the emptier of two.
+    local sender = record.passive and partner or record
+    if record.duplex and Gate.charge(partner) < Gate.charge(record) then sender = partner end
+    local _, _, eta = Gate.charge_state(sender)
+    if eta and eta <= 3600 then return text("charged-in", clock(eta)) end
+  elseif headline == "cooling" then
+    local ticks = math.max(Gate.cooldown(record), record.duplex and partner and Gate.cooldown(partner) or 0)
+    return text("ready-in", clock(math.ceil(ticks / 60)))
+  end
+end
+
+-- A row of the header: what it is, and its value.
+---@param view GateView
+---@param key string
+---@param visible boolean
+---@param caption LocalisedString
+---@param value LocalisedString
+local function fact(view, key, visible, caption, value)
+  local name, element = view["bte_stargate_" .. key .. "_label"], view["bte_stargate_" .. key]
+  name.visible, element.visible = visible, visible
+  name.caption, element.caption = caption, value
 end
 
 ---@param view GateView
@@ -198,7 +242,7 @@ end
 ---@param reason string?
 ---@param signals table<string,number>
 local function refresh_header(view, record, partner, reason, signals)
-  local tone, headline, activity = status(record, partner, reason, signals)
+  local tone, headline, activity = status(record, partner, reason)
   view.bte_stargate_title.caption = text("title", label(record, true))
   view.bte_stargate_name_id.caption = text("gate-id", record.id)
   view.bte_stargate_status_light.sprite = TONES[tone][1]
@@ -207,41 +251,21 @@ local function refresh_header(view, record, partner, reason, signals)
   title.style = TONES[tone][2]
   title.style.font = "default-large-bold"
   view.bte_stargate_activity.caption = activity
-  local route = not record.link and "paired" or record.link.duplex and "two-way-link" or record.passive and "from" or "to"
-  view.bte_stargate_route.caption = partner and text(route, label(partner)) or text("unpaired")
-  local last = record.last_shutdown
-  local history = last and text("stop-" .. last.reason) or text("no-history")
-  if last and last.seconds > 0 then history = text("after", history, clock(last.seconds)) end
-  view.bte_stargate_last_shutdown.caption = text("last-shutdown", history)
+  view.bte_stargate_time.caption = countdown(record, partner, headline, signals) or ""
 
-  local progress, time
-  if signals.A == 1 then
-    if signals.R < 0 then time = text("unlimited", clock(signals.T))
-    else
-      progress = signals.T / (signals.T + signals.R)
-      time = text("remaining", clock(signals.R))
-    end
-  elseif record.link and partner then
-    if record.link.ignition then
-      local duration = Gate.opening_ticks()
-      local elapsed = game.tick - record.link.ignition
-      progress = math.min(1, elapsed / duration)
-      time = text("remaining", clock(math.ceil(math.max(0, duration - elapsed) / 60)))
-    else
-      local sender = record.passive and partner or record
-      progress = math.min(Gate.charge(sender), record.link.duplex and Gate.charge(partner) or 1)
-    end
-  else
-    local waiting = record.duplex and partner and Gate.cooldown(partner) > Gate.cooldown(record) and partner or record
-    local ticks = Gate.cooldown(waiting)
-    if ticks > 0 then
-      progress = 1 - ticks / waiting.cooldown
-      time = text("cooldown", clock(math.ceil(ticks / 60)))
-    end
-  end
-  view.bte_stargate_progress.visible = progress ~= nil
-  if progress then view.bte_stargate_progress.value = progress end
-  view.bte_stargate_time.caption = time or ""
+  local link = record.link
+  local route = link and (link.duplex and "two-way-with" or record.passive and "receiving-from") or "sending-to"
+  fact(view, "route", link ~= nil and partner ~= nil, text(route), partner and label(partner) or "")
+  local traveling = link ~= nil and link.opened ~= nil or (record.inbound or 0) > 0
+  local incoming, outgoing = record.inbound or 0, link and partner and partner.inbound or 0
+  local traffic = link and link.duplex and "transit-both" or link and not record.passive and "transit-out" or "transit-in"
+  fact(view, "transit", traveling, text("in-transit"), text(traffic, incoming, outgoing))
+  -- How an earlier connection ended says nothing about the current one.
+  local last = not link and record.last_shutdown
+  local history = last and text("stop-" .. last.reason) or ""
+  if last and last.seconds > 0 then history = text("after", history, clock(last.seconds)) end
+  fact(view, "last_shutdown", last ~= nil and last ~= false, text("last-shutdown"), history)
+  view.bte_stargate_facts_line.visible = link ~= nil or traveling or record.last_shutdown ~= nil
 end
 
 ---@param element LuaGuiElement
@@ -345,11 +369,17 @@ end
 -- Each panel scrolls by itself when its content is taller.
 ---@param player LuaPlayer
 ---@param window LuaGuiElement
-local function update_body_height(player, window)
+---@param record StargateRecord
+local function update_body_height(player, window, record)
   local body = find(window, "bte_stargate_body")
   if not body then return end
   local available = math.floor(player.display_resolution.height / player.display_scale - PAGE_HEIGHT_RESERVED)
-  body.style.height = math.max(PAGE_HEIGHT_MIN, math.min(PAGE_HEIGHT_MAX, available))
+  local wanted, force = PAGE_HEIGHT_MAX, record.entity.force
+  if not Progression.has(force, "circuit-control") then
+    wanted = CONTROLS_HEIGHT + (settings.global["bte-stargate-deadly-kawoosh"].value and HAZARD_HEIGHT or 0)
+      + ((Railway.can_enable(force) or record.railway) and STATION_HEIGHT or 0) + (record.railway and TRACKS_HEIGHT or 0)
+  end
+  body.style.height = math.max(PAGE_HEIGHT_MIN, math.min(PAGE_HEIGHT_MAX, wanted, available))
 end
 
 local open
@@ -362,11 +392,11 @@ local function refresh(player, record)
     return
   end
   local view = view_from_frame(window)
-  if not view or window.tags.railway ~= (record.railway or false) then
+  if not view or window.tags.railway ~= (record.railway or false) or window.tags.features ~= features(record.entity.force) then
     open(player, record)
     return
   end
-  update_body_height(player, window)
+  update_body_height(player, window, record)
   -- Sync controls that may change externally (another player, copy-paste, or partner loss).
   local name = view.bte_stargate_name
   if name.text ~= record.name then
@@ -382,8 +412,11 @@ local function refresh(player, record)
   view.bte_stargate_deactivate.enabled = record.link ~= nil and not record.passive
   view.bte_stargate_deactivate.tooltip = record.passive and record.link and text("receiver-cannot-close") or ""
   view.bte_stargate_direction.switch_state = record.duplex and "right" or "left"
-  -- A gate left two-way after the setting was turned off can still switch back to one-way.
-  view.bte_stargate_direction.enabled = not locked and (duplex or record.duplex == true)
+  -- Without two-way travel there is nothing to choose. A gate left two-way after the setting was
+  -- turned off can still switch back to one-way.
+  local directions = duplex or record.duplex == true
+  view.bte_stargate_direction_label.visible, view.bte_stargate_direction.visible = directions, directions
+  view.bte_stargate_direction.enabled = not locked
   view.bte_stargate_direction.tooltip = {duplex and "bte-stargate-gui.direction-tip" or "bte-stargate-gui.need-duplex"}
   endpoint(view, "local", record)
   -- The other gate's bank matters only when it sends too.
@@ -405,12 +438,11 @@ local function refresh(player, record)
   end
   view.bte_stargate_hazard_box.visible = can_activate and settings.global["bte-stargate-deadly-kawoosh"].value == true
   local circuits = Progression.has(force, "circuit-control")
-  view.bte_stargate_circuit_body.visible = circuits
+  view.bte_stargate_right_frame.visible = circuits
   local target = Gate.address(record)
   local busy = target and not (record.link and target == partner) and Gate.locked(target)
   local wired = circuits and Circuits.wired(record)
-  CircuitGui.show_wires(view, CIRCUIT, wired, text(not circuits and "locked" or wired and "wired" or "unwired"))
-  view.bte_stargate_circuit_status.tooltip = not circuits and text("need-circuit") or ""
+  CircuitGui.show_wires(view, CIRCUIT, wired, text(wired and "wired" or "unwired"))
   view.bte_stargate_circuit_notice.visible = busy == true
   ---@cast target -nil
   if busy then view.bte_stargate_circuit_notice.caption = busy_reason(target) end
@@ -440,8 +472,9 @@ local function refresh(player, record)
   view.bte_stargate_partner_label.tooltip = partner_tip
   local can_rail = Railway.can_enable(force)
   local layout_locked = Railway.layout_locked(record)
-  local station_tip = text(layout_locked and "station-busy" or can_rail and "station-tooltip" or "station-locked-tooltip")
-  view.bte_stargate_station.enabled = not layout_locked and (can_rail or record.railway ~= nil)
+  local station_tip = text(layout_locked and "station-busy" or "station-tooltip")
+  view.bte_stargate_station_section.visible = can_rail or record.railway ~= nil
+  view.bte_stargate_station.enabled = not layout_locked
   view.bte_stargate_station.tooltip = station_tip
   view.bte_stargate_station_label.tooltip = station_tip
   local station = view.bte_stargate_station
@@ -485,21 +518,31 @@ local function detail(parent, name, width)
   return text
 end
 
+-- A camera's zoom counts screen pixels, 32 to a tile, while its size follows the UI scale.
+---@param player LuaPlayer
+---@return number
+local function preview_zoom(player)
+  return PREVIEW_SIZE * player.display_scale / (32 * PREVIEW_TILES)
+end
+
+---@param player LuaPlayer
 ---@param window LuaGuiElement
 ---@param entity LuaEntity
-local function header(window, entity)
+---@param width integer
+local function header(player, window, entity, width)
+  local summary = width - PREVIEW_SIZE - 44
   local frame = window.add({type = "frame", name = "bte_stargate_header", direction = "horizontal",
     style = "inside_shallow_frame_with_padding"})
-  frame.style.width = HEADER_WIDTH
+  frame.style.width = width
   local row = frame.add({type = "flow", direction = "horizontal"})
   row.style.horizontal_spacing = 12
   local preview = row.add({type = "frame", style = "deep_frame_in_shallow_frame"})
   local camera = preview.add({type = "camera", name = "bte_stargate_preview",
-    position = {entity.position.x + 1, entity.position.y + 1}, surface_index = entity.surface.index,
-    zoom = PREVIEW_SIZE / (32 * 18)})
+    position = {entity.position.x + 1, entity.position.y + PREVIEW_CENTER_Y}, surface_index = entity.surface.index,
+    zoom = preview_zoom(player)})
   camera.style.size = PREVIEW_SIZE
   local main = row.add({type = "flow", direction = "vertical"})
-  main.style.width = SUMMARY_WIDTH
+  main.style.width = summary
   main.style.vertical_spacing = 4
   local status_row = main.add({type = "flow", direction = "horizontal"})
   status_row.style.vertical_align = "center"
@@ -509,12 +552,15 @@ local function header(window, entity)
   status_row.add({type = "label", name = "bte_stargate_status"})
   status_row.add({type = "empty-widget"}).style.horizontally_stretchable = true
   status_row.add({type = "label", name = "bte_stargate_time", style = "bold_label"})
-  detail(main, "activity", SUMMARY_WIDTH)
-  main.add({type = "progressbar", name = "bte_stargate_progress", style = "production_progressbar",
-    tooltip = text("progress-tooltip")}).style.width = SUMMARY_WIDTH
-  main.add({type = "line"})
-  detail(main, "route", SUMMARY_WIDTH)
-  detail(main, "last_shutdown", SUMMARY_WIDTH).style.font_color = {0.8, 0.8, 0.8}
+  detail(main, "activity", summary)
+  main.add({type = "line", name = "bte_stargate_facts_line"})
+  local facts = main.add({type = "table", column_count = 2})
+  facts.style.horizontal_spacing = 12
+  facts.style.vertical_spacing = 4
+  for _, key in ipairs({"route", "transit", "last_shutdown"}) do
+    facts.add({type = "label", name = "bte_stargate_" .. key .. "_label"}).style.font_color = {0.7, 0.7, 0.7}
+    detail(facts, key, summary - 120)
+  end
 end
 
 ---@param parent LuaGuiElement
@@ -540,6 +586,9 @@ end
 ---@param parent LuaGuiElement
 ---@param record StargateRecord
 local function station_panel(parent, record)
+  parent = parent.add({type = "flow", name = "bte_stargate_station_section", direction = "vertical"})
+  parent.style.vertical_spacing = 6
+  parent.add({type = "line"})
   heading(parent, "station")
   local row = parent.add({type = "flow", direction = "horizontal"})
   row.style.vertical_align = "center"
@@ -559,7 +608,9 @@ local function station_panel(parent, record)
   layout.style.vertical_align = "center"
   local frame = layout.add({type = "frame", style = "deep_frame_in_shallow_frame"})
   frame.add({type = "sprite", sprite = "bte-stargate-station-" .. record.railway})
-  local explanation = layout.add({type = "label", caption = text("station-" .. record.railway .. "-explanation")})
+  local one_way = record.railway == "single" and not record.duplex and not Progression.has(record.entity.force, "duplex")
+  local explanation = layout.add({type = "label",
+    caption = text("station-" .. record.railway .. (one_way and "-one-way" or "") .. "-explanation")})
   explanation.style.single_line = false
   explanation.style.maximal_width = WIDTH - 150 - 10
 end
@@ -570,10 +621,6 @@ local function circuit_panel(panel)
   local notice = detail(panel, "circuit_notice", CIRCUIT_WIDTH)
   notice.style.font_color = {1, 0.72, 0.4}
   notice.visible = false
-  -- Hidden until Circuit control is researched: an unresearched gate reads and writes nothing.
-  local body = panel.add({type = "flow", name = "bte_stargate_circuit_body", direction = "vertical"})
-  body.style.vertical_spacing = 8
-  panel = body
   CircuitGui.switch(panel, "bte_stargate_address_use",
     {caption = text("address-use"), tooltip = text("address-tip"), tags = {use = "address"}})
   local address_row = CircuitGui.signal_row(panel, CIRCUIT, "G", {caption = text("address-signal"), tags = {signal = "G"}})
@@ -599,12 +646,14 @@ end
 open = function(player, record)
   close(player)
   local entity = record.entity
+  -- Without Circuit control, the gate reads and writes nothing, and the window has no circuit panel.
+  local width = Progression.has(entity.force, "circuit-control") and CircuitGui.PAGE_WIDTH or CircuitGui.LEFT_WIDTH
   local window = player.gui.screen.add({type = "frame", name = WINDOW, direction = "vertical"})
-  window.tags = {layout_version = LAYOUT_VERSION, railway = record.railway or false}
+  window.tags = {layout_version = LAYOUT_VERSION, railway = record.railway or false, features = features(entity.force)}
   local titlebar = window.add({type = "flow", direction = "horizontal"})
   titlebar.drag_target = window
   titlebar.add({type = "label", name = "bte_stargate_title", style = "frame_title",
-    ignored_by_interaction = true}).style.maximal_width = HEADER_WIDTH - 60
+    ignored_by_interaction = true}).style.maximal_width = width - 60
   local filler = titlebar.add({type = "empty-widget", style = "draggable_space_header",
     ignored_by_interaction = true})
   filler.style.height = 24
@@ -612,11 +661,11 @@ open = function(player, record)
   titlebar.add({type = "sprite-button", name = "bte_stargate_close", style = "frame_action_button",
     sprite = "utility/close", tooltip = {"gui.close-instruction"}})
 
-  header(window, entity)
+  header(player, window, entity, width)
   local inner, right = CircuitGui.panels(window, CIRCUIT)
   inner.style.vertical_spacing = 6
   inner.style.width = WIDTH + 24
-  update_body_height(player, window)
+  update_body_height(player, window, record)
   circuit_panel(right)
   heading(inner, "operation")
   local actions = inner.add({type = "flow", direction = "horizontal"})
@@ -679,7 +728,7 @@ open = function(player, record)
   name_cell.add({type = "textfield", name = "bte_stargate_name", text = record.name}).style.width = FIELD_WIDTH - 70
   name_cell.add({type = "empty-widget"}).style.horizontally_stretchable = true
   name_cell.add({type = "label", name = "bte_stargate_name_id", style = "bold_label"})
-  grid.add({type = "label", caption = text("direction"), tooltip = text("direction-tip")})
+  grid.add({type = "label", name = "bte_stargate_direction_label", caption = text("direction"), tooltip = text("direction-tip")})
   grid.add({type = "switch", name = "bte_stargate_direction", left_label_caption = text("one"),
     right_label_caption = text("two"), switch_state = "left"})
   grid.add({type = "label", name = "bte_stargate_partner_label", caption = {"bte-stargate-gui.partner"},
@@ -692,7 +741,6 @@ open = function(player, record)
   partner.style.width = FIELD_WIDTH - 70
   cell.add({type = "empty-widget"}).style.horizontally_stretchable = true
   cell.add({type = "label", name = "bte_stargate_partner_id", style = "bold_label"})
-  inner.add({type = "line"})
   station_panel(inner, record)
 
   storage.open_gui[player.index] = entity.unit_number
@@ -807,8 +855,11 @@ end
 function Gui.on_display_changed(event)
   local player = game.players[event.player_index]
   local window = player and window_of(player)
-  if window then
-    update_body_height(player, window)
+  local record = window and shown(event.player_index)
+  if window and record then
+    update_body_height(player, window, record)
+    local preview = find(window, "bte_stargate_preview")
+    if preview then preview.zoom = preview_zoom(player) end
     window.force_auto_center()
   end
 end

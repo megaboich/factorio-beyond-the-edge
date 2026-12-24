@@ -548,9 +548,10 @@ end
 local DECAY_PER_TICK = 1 - PowerBank.LEAK_PER_SECOND / 60
 -- The kawoosh's length (prototypes/entities.lua): 48 frames at 4 ticks each.
 local VEIL_FORM_TICKS = 192
-local RECEIVE_DELAY = 60
-local TRAVEL_TICKS = VEIL_FORM_TICKS + 2 * RECEIVE_DELAY
+-- Every crossing takes 3.4 s. The camera cuts to the receiver halfway.
+local TRAVEL_TICKS = 204
 Gate.TRAVEL_TICKS = TRAVEL_TICKS
+Gate.CUT_TICKS = TRAVEL_TICKS / 2
 
 -- open means passage is available. These deadlines survive saving mid-startup.
 ---@param record StargateRecord
@@ -1125,8 +1126,7 @@ local function show_map(record)
   end
 end
 
--- An inbound trip supplies its own veil, not an ignition pulse. Keep a burst already underway,
--- and keep the gate locked through the entire fade. A new trip during the fade reignites it.
+-- Keep a burst already underway, and keep the gate locked through the entire fade.
 ---@param record StargateRecord
 ---@param now integer
 local function advance_receiver(record, now)
@@ -1180,9 +1180,8 @@ local function advance_activation(record, store, spec, ready, now)
   elseif record.open then
     record.open = ready
     -- Loss of local power or permission during a crossing must not tear down its existing veil.
-    if not record.open and (record.incoming or (storage.rail_receiving and storage.rail_receiving[record.unit_number])) then
+    if not record.open and record.incoming then
       record.receiving = "steady"
-      if not record.incoming then record.receive_until = now + spec.receive_hold_ticks end
       storage.receivers[record.unit_number] = record
     end
   elseif ready and record.link and record.link.ignition and (store.charge or 0) >= cap * FULL then
@@ -1279,23 +1278,21 @@ end
 -- Brings a gate's state and companions up to date, as after a change of station mode.
 Gate.refresh = apply
 
--- A train holds the veil from its first parked carriage through clearance of its tail.
--- Count actual objects separately so a gap between carriages can report I=0.
+-- Keeps the receiver's veil until end_receive. A train holds it from the moment it is accepted
+-- through clearance of its tail: a shutdown before its first carriage passes the ring must not close
+-- the receiver on it. The receiver is always open here, as only a live connection accepts anything.
+---@param record StargateRecord
+function Gate.hold(record)
+  record.incoming = (record.incoming or 0) + 1
+  record.receive_until = nil
+end
+
+-- Count actual objects separately from holds, so a gap between carriages can report I=0.
 ---@param source StargateRecord
 ---@param record StargateRecord
----@param first boolean?
----@return number
-function Gate.enter(source, record, first)
+function Gate.enter(source, record)
   source.crossed = game.tick
   record.inbound = (record.inbound or 0) + 1
-  if first then record.incoming = (record.incoming or 0) + 1 end
-  record.receive_until = nil
-  if not record.open and not record.ignite_at and (not record.receiving or record.receiving == "closing") then
-    record.ignite_at = game.tick + RECEIVE_DELAY
-    storage.receivers[record.unit_number] = record
-    if not record.capacitor.is_connected_to_electric_network() then return RECEIVE_DELAY - 6 end
-  end
-  return Gate.TRAVEL_TICKS / 2
 end
 
 ---@param record StargateRecord
@@ -1306,13 +1303,16 @@ function Gate.leave(record, crossed)
 end
 
 ---@param id integer
-function Gate.end_receive(id)
+---@param unused boolean? nothing came through, so there is no arrival to wait after
+function Gate.end_receive(id, unused)
   local record = Gate.get(id)
   if not (record and record.incoming) then return end
   record.incoming = record.incoming - 1
   if record.incoming == 0 then
     record.incoming = nil
-    if record.receiving and not record.link then record.receive_until = game.tick + power().receive_hold_ticks end
+    if record.receiving and not record.link then
+      record.receive_until = game.tick + (unused and 0 or power().receive_hold_ticks)
+    end
   end
 end
 

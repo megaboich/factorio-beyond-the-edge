@@ -496,10 +496,12 @@ function Transfer.start(entity, record)
     entity.disabled_by_script = true
   end
   record.outgoing = (record.outgoing or 0) + 1
+  Gate.hold(partner)
+  Gate.enter(record, partner)
   storage.transfers[id] = {
     entity = entity, watchers = watchers, from = record.entity.unit_number,
     to = partner.unit_number, start = game.tick, shape = shape, due = game.tick + Gate.TRAVEL_TICKS,
-    switch = game.tick + Gate.enter(record, partner, true),
+    switch = game.tick + Gate.CUT_TICKS,
     origin = origin
   }
 end

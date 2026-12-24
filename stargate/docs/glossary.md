@@ -51,7 +51,7 @@ This also rules out show terms the mod does not use (see the table below), quote
 
 - **Main feature:** gates that players build and what crosses them: characters, vehicles, wildlife, and trains.
 - Name the vehicle types players know: cars, tanks, and Spidertrons. Name wagons only when it matters.
-- Say "instantly" or "arrive at the other gate". Each crossing still takes 5.2 s of cutscene, so do not promise zero travel time in rules text.
+- Say "instantly" or "arrive at the other gate". Each crossing still takes 3.4 s of cutscene, so do not promise zero travel time in rules text.
 - One-way travel is the default and two-way travel is a research upgrade. Say so whenever both modes appear in a summary.
 - For a return trip, say that the connection must close first (by deactivation at the sending gate or at the time limit), and that the other gate then activates.
 - A setup step that activates a gate also gives its power needs: a full 10 GJ charge from spare power at up to 1 GW, then 1 GW while open.

@@ -181,7 +181,7 @@ test("a walk through: entry and exit sounds allow a second before and after the 
   assert.equal(heard.filter(([, f]) => /^stargate-person-[1-6]\.ogg$/.test(f)).length, 2);
   assert.equal(heard.filter(([, f]) => /^stargate-wagon-[1-6]\.ogg$/.test(f)).length, 2);
   const gap = (heard[2]?.[0] ?? 0) - (heard[0]?.[0] ?? 0);
-  assert.equal(TRIP_SECONDS, SCRIPTS.gate.VEIL_FORM_TICKS / 60 + 2);
+  assert.equal(TRIP_SECONDS, 3.4);
   assert.ok(Math.abs(gap - TRIP_SECONDS) < 1 / 30, `gap ${gap}`);
   assert.equal(state.transfer, null, "finished");
 });

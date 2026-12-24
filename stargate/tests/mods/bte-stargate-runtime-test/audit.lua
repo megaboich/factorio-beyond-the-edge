@@ -318,12 +318,12 @@ function Audit.steps(strict)
         call("bank", a.tbb_gate.unit_number).tick, a.sleep_tick)
       feed(a.tbb_gate)
     end},
-    {239, function()
+    {131, function()
       expect("power returning wakes a receiver with keep charged", call("charge", a.tbb_gate.unit_number) > 0.99, true)
       expect("the barrier stays up through the last tick of limbo", a.tbb.count_entities_filtered({name = "bte-stargate-train-block"}), 1)
     end},
     {1, function()
-      expect("the barrier clears at tick 312 even with a manual locomotive against it",
+      expect("the barrier clears at tick 204 even with a manual locomotive against it",
         a.tbb.count_entities_filtered({name = "bte-stargate-train-block"}), 0)
       expect("an obstructed exit cannot keep the train in limbo", #call("parked", a.tba.name), 0)
       local arrived = a.driver.vehicle
@@ -361,7 +361,7 @@ function Audit.steps(strict)
       a.opposing.train.manual_mode = true
       a.opposing.train.speed = 1
     end, ready = function() return not a.front.valid end},
-    {312, function()
+    {204, function()
       local wagon = a.tbb.find_entities_filtered({type = "cargo-wagon"})[1]
       expect("a pushed wagon emerges on time without coupling to the obstruction",
         wagon ~= nil and a.opposing.valid and wagon.train ~= a.opposing.train and math.abs(wagon.train.speed) > 0, true)

@@ -32,6 +32,12 @@
 ---@field spread boolean?
 ---@field flames integer?
 ---@field site LuaSurface?
+---@field follower LuaEntity?
+---@field triggered integer?
+---@field uncrossed boolean?
+---@field lapsed string?
+---@field cleared integer?
+---@field closing integer?
 ---@field old_wrecks LuaEntity[]?
 ---@field spider LuaEntity?
 ---@field unit LuaEntity?
@@ -1006,7 +1012,7 @@ local steps = {
     expect("the light and flash coincide", light and light.x == flash.x and light.y == flash.y, true)
   end},
 
-  {250, function()
+  {142, function()
     local traveller = storage.traveller
     expect("arriving, the traveller is still out of the world", traveller.surface.name, "bte-stargate-limbo")
     local tall = 0
@@ -1141,7 +1147,7 @@ local steps = {
     storage.spider = spider
   end},
 
-  {320, function()
+  {212, function()
     local tank, spider = storage.tank, storage.spider
     expect("the tank crosses to the partner's surface", tank.surface.name, "bte-test-far")
     expect("its driver stays seated", tank.get_driver(), storage.driver)
@@ -1379,6 +1385,9 @@ local steps = {
     end
     direct.idle.destroy()
     storage.direct = nil
+  end, ready = function()
+    -- The check that finds the shortage can come more than 60 ticks after the cut.
+    return storage.direct.n >= DIRECT_JUDGE_TICKS
   end},
 
   -- A train sent towards a partner with no track beyond its own: the locomotive comes out and stops
@@ -2075,7 +2084,7 @@ local steps = {
     expect("each carriage splashes on both gates (" .. tostring(watch.splashes) .. " at once)", (watch.splashes or 0) >= 2, true)
     -- The driver rides the first carriage.
     expect("the first carriage and its driver wait in limbo as long as a traveller on foot (" .. tostring(watch.driver_waited) .. " ticks)",
-      (watch.driver_waited or 0) >= 312 and watch.driver_waited <= 313, true)
+      (watch.driver_waited or 0) >= 204 and watch.driver_waited <= 205, true)
     expect("the whole train has left", ra.count_entities_filtered({type = {"locomotive", "cargo-wagon", "fluid-wagon"}, area = {{-5, 0}, {8, 80}}}), 0)
     local cars = rb.find_entities_filtered({type = {"locomotive", "cargo-wagon", "fluid-wagon"}, area = {{-5, 0}, {8, 80}}})
     expect("the train arrives on the partner's surface", #cars, 3)

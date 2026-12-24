@@ -51,10 +51,10 @@ The Stargate suites run [LuaLS](../../docs/dev/lua-static-checking.md) before st
 - A real combinator selects a destination with `G`. A pulse starts the connection. A stop wins over a held start. After cooldown the held start opens the newly addressed gate. Readbacks cover energy, active state, elapsed time, remaining time, and time since the last crossing.
 - Both gates retain the last shutdown reason. Check circuit deactivation after re-pairing, manual deactivation after 90 seconds, a timeout across a rebuild, and power loss at either end.
 - Headless runs have no audio. The opening probe checks that the machine stays in `working` status on every tick from charging through the open veil. A precharged gate must work during discharge. A disengaged gate must stay disabled while topping up.
-- `receiving.lua` checks the one-way receiver at ticks 59, 60, 252, 311, and 312. Overlapping trips share one opening and veil. Without `keep_charged`, the receiver draws nothing even between trips. With `keep_charged`, it keeps its own buffer full with zero upkeep draw. The fade starts `180` ticks after the last arrival.
+- `receiving.lua` checks the one-way receiver from the shared opening to the end of its fade. Overlapping trips share one opening and veil. Without `keep_charged`, the receiver draws nothing even between trips. With `keep_charged`, it keeps its own buffer full with zero upkeep draw. The fade starts `180` ticks after the last arrival.
 - Nothing is destroyed at ignition. At tick 64, when the column reaches full length, the burst destroys a character, a car with its driver, and a wagon. The rear strip and station survive. Then walkers approach both sides of the barrier. Neither can enter. A train already past the signal stays held through shutdown.
 - Chests at the sending gate mark the edges of the four rows south of the gate. The first three are 6 tiles wide. The fourth is 4 tiles wide. A chest on the fifth row survives. At the receiving gate a chest in the last row dies, and only the ghost inside the burst disappears.
-- A Spidertron on autopilot and a pentapod approach a second receiving gate from opposite sides. They cannot step across the veil. A new trip during the fade restarts formation with one barrier. The Spidertron can cross after shutdown.
+- A Spidertron on autopilot and a pentapod approach a second receiving gate from opposite sides. They cannot step across the veil. The Spidertron can cross after shutdown.
 - Emergency landing searches skip chunks that are all water and respect the edges of bounded surfaces.
 - Power sharing (`SHARE`: three gates beside a 300 MW load with 100 MW spare).
 - Steady-draw mode, on poles and on a global electric network without poles, including the window's power figures. Direct gates and empty switched-off gates leave `storage.active_gates` and rejoin it when power falls short.
@@ -112,7 +112,8 @@ The Stargate suites run [LuaLS](../../docs/dev/lua-static-checking.md) before st
 - `trains_limit = 0` holds automatic trains in `destination_full` until raised.
 - Cloning across surfaces keeps rolling-stock quality, burner progress, equipment shield and battery charge, cargo wagon bar and slot filters, quality items, spoilage, item tags, partial ammo, tool durability, `500 °C` fluid temperature, artillery shells, and temporary stops. It drops source-surface rail records.
 - Destroying a station gate mid-transfer throws a driver on its rails clear. Surviving carriages on both sides return to automatic mode.
-- `limbo.lua` checks independent crossings. A slow train parks without moving and all 11 carriages arrive within one tick of the 312-tick delay. Each parked carriage contributes one to `I`. Removing a destination stop during transit keeps all three carriages coupled through a sharp turn. A locomotive with no path clears the ring after the sender dies.
+- `limbo.lua` checks independent crossings. A slow train parks without moving and all 11 carriages arrive within one tick of the 204-tick delay. Each parked carriage contributes one to `I`. Removing a destination stop during transit keeps all three carriages coupled through a sharp turn. A locomotive with no path clears the ring after the sender dies.
+- End the connection after a train is accepted but before its first carriage passes the ring. After a deactivation the receiver stays open, both carriages arrive, and it closes 3 s later. A second train waiting behind stays at the sender. After a power loss the train stays at the sender and the receiver closes at once.
 - Interrupt an admitted train at timeout, with a carriage spanning the sending veil, and between wagons. Destroy both gates in either order. Verify riders, cargo loss, surviving stock, and free parking capacity.
 - After the slow train releases its first carriage, the helper reconstructs the old dense queue and reservation arrays. Both the next tick's upgrade and a subsequent configuration rebuild must preserve free capacity. The rest of the train must still arrive intact.
 - A lost parking clone releases its rider at the receiver. Destroying a receiver or deleting its surface lands the riders together on foot. Every carriage still in transit leaves a burning wreck at their landing site. All slots return to the pool.
@@ -134,7 +135,7 @@ Ordinary trains with permanent and temporary gate stops take the open two-way co
 - A dialer that leaves a double-track destination returns to one-way, and pairing never turns on two-way travel that the map settings forbid.
 - The review lists an unpaired two-way gate as a change, and one gate per planet removes extra construction sites. A single-world force without research cannot place a second gate.
 - A cloned gate leaves no stray control panel lights. For an unselected station, the dispatcher graph picks the lowest-ID two-way station gate that selected it, ignoring foot gates and one-way stations. A construction site's ghost on an occupied planet is removed when placed.
-- A manual locomotive stops before a closed gate without damage. At a single-track receiver another locomotive stops before the ring during transit. The barrier lifts at tick 312. The arriving locomotive emerges with its driver seated, hits the obstruction, and is wrecked in the ring. The collision leaves no transfer pending.
+- A manual locomotive stops before a closed gate without damage. At a single-track receiver another locomotive stops before the ring during transit. The barrier lifts at tick 204. The arriving locomotive emerges with its driver seated, hits the obstruction, and is wrecked in the ring. The collision leaves no transfer pending.
 - An automatic train pushed by a rear locomotive also emerges on time. Its leading wagon stays separate from the obstructing train. No tug remains after impact.
 - A disconnected sender needs every sending bank full. Two connected gates can wait for either grid to recover. A receiver with `keep_charged` sleeps without power and resumes charging when generation returns.
 - A weak supply cannot cover the test bank's leakage at half charge. The window reports the entire leak. The same supply charges an empty bank without an estimate of time to full charge.
@@ -223,7 +224,7 @@ The prototype suite checks the named sounds and all 18 clips in `resources/audio
 Run `npm --prefix tools/html-emulator test` for event timing, replay, and train speed checks. To listen, run `npm --prefix tools/html-emulator run serve` and open the [Stargate emulator](http://127.0.0.1:8791/tools/html-emulator/stargate/). Keep **Speed** at 1× and **Volume** fixed. Use **Train speed** to change carriage spacing in time without changing pitch.
 
 1. Press **Activate**. Listen for a steady hum under the arcs, the blast, the rush, and the settling echo. Opening the gate for travel must not replay the blast. Press **Activate** again to check that replay adds neither a second hum nor a shutdown sound.
-2. After the echo fades, try **Walk** and **Drive** separately. Each crossing has a splash and a short whoosh. The second pair should coincide with the traveler's appearance, 5.2 s after departure in the emulator.
+2. After the echo fades, try **Walk** and **Drive** separately. Each crossing has a splash and a short whoosh. The second pair should coincide with the traveler's appearance, 3.4 s after departure in the emulator.
 3. Select **One track** and 12 carriages. Try **Train outgoing** and **Train incoming** at 18 and 60 tiles/s. Listen for one whoosh per carriage and continuous bubbling without a jump in volume after the first second. Check the [speed adjustment](railway.md#crossing-sounds) in both directions.
 4. Press **Shut down**. The hum stops at once. The hiss ends with the veil after 1 s. The quiet echo lasts another second.
 
@@ -249,12 +250,12 @@ Run `BTE_RIDER_TEST=1 ./stargate/tests/run-runtime-tests.sh` to run only the gra
 
 The headless suite has no player, so this is the only run that builds the settings review window. Before the crossings, the test turns off two-way travel as if under Mod settings. The review must open, scroll only the settings list, and offer **Cancel** beside **Apply**. **Cancel** must close it and keep the applied value. Run this test after any change to `scripts/settings_review.lua`.
 
-The test also opens the window of a gate with a wired combinator (A = 7, B = 5). It checks the green condition row, a condition between two signals, and the signal or constant dialog. A screenshot is in `script-output/stargate-gui/`. Run this test after any change to `scripts/gui.lua`, `scripts/circuit_gui.lua`, or `scripts/circuit_picker.lua`.
+The test also opens the window of a gate with a wired combinator (A = 7, B = 5). It checks the green condition row, a condition between two signals, and the signal or constant dialog. Before that it reverses research while a window is open: the direction switch, the train station section, and the circuit panel must disappear and return. At the end it turns off two-way travel, which must hide only the direction switch. Screenshots are in `script-output/stargate-gui/`. Run this test after any change to `scripts/gui.lua`, `scripts/circuit_gui.lua`, or `scripts/circuit_picker.lua`.
 
 1. Skip the departure cutscene 15 ticks into the wait. The player must watch the unpowered receiver without leaving limbo early. At tick 55 the test invokes the leave and join handlers. The camera must release the character on logout and resume the arrival shot on return. On arrival the gate window must show **Receiving only** and disable **Activate**. Check that the window shows the local gate's circuit ID, previews its surface, and reports the steady receiving veil.
 2. Enter while in remote view. Switch back to the character during the wait. The camera must show the receiver and the original character must be seated after arrival.
 3. Ride normally until the camera changes surface. Destroy the receiving gate. The player must regain control of the same character on foot, outside limbo.
-4. Walk through the first gate again. Its receiver is already open, so the camera must not cut early on tick 54. Skip the arrival shot. The character must remain in limbo until tick 312. After deactivation, try to select a gate in the second pair. A busy gate can be selected and becomes the destination. The picker explains the competing connection. The notice clears when the second pair closes.
+4. Walk through the first gate again. Skip the arrival shot. The character must remain in limbo until tick 204. After deactivation, try to select a gate in the second pair. A busy gate can be selected and becomes the destination. The picker explains the competing connection. The notice clears when the second pair closes.
 
 Run `BTE_RIDER_TEST=replay ./stargate/tests/run-runtime-tests.sh` to include save and reload checks. The graphics run takes three temporary autosaves during the first crossing. Each runs headlessly from a private cache. The runner checks for a separate `STARGATE_RIDER_REPLAY_PASS` marker for each snapshot.
 
@@ -262,7 +263,7 @@ Run `BTE_RIDER_TEST=replay ./stargate/tests/run-runtime-tests.sh` to include sav
 | ---: | --- |
 | 6 | Only the locomotive has entered. |
 | 115 | All four carriages are parked. |
-| 322 | The locomotive has emerged. The three wagons are still parked. |
+| 214 | The locomotive has emerged. The three wagons are still parked. |
 
 Each replay must restore the original character and seat, four coupled carriages on the destination surface, zero active transfers, and the original free capacity. The default headless suite and `BTE_RIDER_TEST=1` create no autosaves.
 

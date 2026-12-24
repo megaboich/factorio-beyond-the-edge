@@ -135,6 +135,12 @@ return function(rebuild)
     rail_transfers = function()
       return #storage.rail_transfers
     end,
+    -- Whether a train has been accepted from or to this gate and has not finished crossing.
+    ---@param id integer
+    ---@return boolean
+    in_rail_transfer = function(id)
+      return not not Gate.in_rail_transfer(fixture(id))
+    end,
     free_slots = Parking.free,
     -- Recreate the old dense queue and concrete reservations mid-crossing. The next tick must
     -- upgrade them even on a same-version install, without a configuration change.

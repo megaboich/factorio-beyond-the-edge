@@ -40,7 +40,7 @@ A locomotive stopped at the barrier can couple to a clone even when the spawn bo
 
 Waiting trains stay targeted at the departure gate's own `train-stop` behind the red entry signal. Accepted trains are captured at `EDGE` before they reach that stop. Factorio therefore never pathfinds across surfaces early and never raises false "No path" alerts.
 
-The first parked carriage schedules the [receiving veil](architecture.md#receiving-veil). It spans the entire transfer, including gaps between carriages. A one-way receiver cannot take a departure or a handover. An automatic train already past a red signal waits for a new activation.
+An accepted train holds the [receiving veil](architecture.md#receiving-veil) for the entire transfer, from its acceptance at `EDGE` until its tail clears the partner's ring. A shutdown while its first carriage is still driving to the ring does not close the receiver. No further train is accepted after the shutdown. A one-way receiver cannot take a departure or a handover. An automatic train already past a red signal waits for a new activation.
 
 ## Carriage-by-carriage cross-surface cloning
 
@@ -61,7 +61,7 @@ A train is accepted when its front crosses `EDGE` into an eligible gate:
    - destroys it on the origin surface.
 
    The queue entry records the parked carriage, its slot, due tick, camera cut, departure speed, seated driver, and players who had its window open. `next_out` and `sent` bound the live entries. Removing the head clears one slot without shifting the queue.
-3. **Waiting in limbo (`LIMBO_TICKS = 312`):** Each carriage has its own deadline. See [Parking in limbo](#parking-in-limbo).
+3. **Waiting in limbo (`LIMBO_TICKS = 204`):** Each carriage has its own deadline. See [Parking in limbo](#parking-in-limbo).
 4. **Release at the partner (`release()`):** Once a carriage is due and the arrival pocket has room, it is cloned onto the partner's hidden northern rail, one coupling pitch `(joint_distance + connection_distance) / 2` behind the preceding carriage (`7` tiles for vanilla rolling stock), and the parked copy is destroyed. Its driver is seated again and its window reopens for the players who had it open. The arrival splash starts `SPLASH_PEAK_TICKS` before the carriage is due.
 5. **Arrival pace:** `arrival_speed()` divides the distance still needed for the next coupling by the ticks left until that carriage is due. It corrects for actual movement each tick. This keeps an accelerating train on time and a forced push inside the straight pocket. The speed recorded on release (`out_speed`) covers gaps without a future due tick. A clone that failed to couple is discarded before changing the delivery, moving the driver, or destroying the parked original.
 6. **Supersonic coupling guard:**
