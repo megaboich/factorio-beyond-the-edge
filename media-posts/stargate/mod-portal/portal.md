@@ -31,7 +31,7 @@ Build Stargates on your planets and open a wormhole between paired gates. Charac
 
 ### How it works
 
-Research Stargates, build a gate on each planet, and power the sending gate. It needs a lot of energy: a 10 GJ charge to open, then about 1 GW while open. Choose the other gate as the destination and activate it.
+Research **Stargate artifact decryption**, build gates on two planets, and power the sending gate. It needs a lot of energy: a 10 GJ charge to open, then about 1 GW while open. Choose the other gate as the destination and activate it.
 
 At first, you can build one gate per planet. Travel is one-way, and a connection stays open for up to 5 minutes. Research unlocks:
 
@@ -41,7 +41,7 @@ At first, you can build one gate per planet. Travel is one-way, and a connection
 - Circuit control.
 - More than one gate per planet.
 
-This is a late-game mod. With Space Age, Stargates unlock after you mine 10,000 scrap on Fulgora, and construction needs advanced materials.
+This is a late-game mod. Mine 10,000 scrap on Fulgora, or 10,000 stone without Space Age, to find ancient artifacts. Research then decrypts them and unlocks the Stargate. Construction needs advanced materials.
 
 Each gate stores energy in its own capacitors. They provide the discharge that opens the wormhole, and they keep the gate open through short power shortages.
 

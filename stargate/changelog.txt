@@ -2,40 +2,38 @@
 Version: 0.2.0
 Date: 2026-12-16
   Features:
-    - The Stargates technology now unlocks at 10,000 scrap mined on Fulgora, including scrap mined earlier. Without Space Age it still costs science packs. Gates can be paired at once, and gates without a destination no longer open.
-    - Connections are now one-way and stay open for up to 5 minutes. New upgrades in three science tiers add longer or unlimited operating time, circuit control, two-way travel, train stations, double tracks, and more than one gate per surface.
-    - A receiving gate needs no power. Only the sending gate can close a one-way connection. If something is still in transit, the receiving gate closes 3 s after the last arrival.
-    - Each gate has its own destination. A busy gate can be selected, but activation is only possible once its connection has closed.
-    - Players can build only one gate per surface until Multiple gates per surface is researched.
-    - Circuit control: select a destination by gate ID, activate and deactivate the gate by separate conditions, and read its charge, timers, traffic, and destination. Every signal can be changed. Conditions compare a signal with a second signal or a constant, and their row turns green while they are true.
-    - The gate window is wider and has the same two panels as the Warp Drive window. Each panel scrolls by itself. The direction, train station, and circuit network controls appear only once they are researched and allowed by the map settings.
-    - New map settings: Deadly opening burst, two-way travel, double tracks, multiple gates per planet, unlimited operation, and Cheat: easy research for gate features. A review window previews how a change affects existing gates.
-    - Deadly opening burst (off by default): each opening kills characters, biters, and other creatures, and destroys vehicles, trains, and most buildings on the gate and up to 4 tiles in front of it.
-    - The gate window shows the state of the connection, charging rate, time to full charge, incoming and outgoing trips, and why the last connection closed. A timer counts down to the opening, the shutdown, or the end of the cooldown.
-    - The "Keep charged when deactivated" option is now "Keep buffer charged". It also works while a gate is receiving.
-    - The control panel shows the gate's role: green for sending, red for receiving, and amber for two-way.
+    - Gates now start in one-way mode with a 5-minute time limit. Research unlocks two-way travel and longer connections.
+    - New technology, Ancient Stargate artifacts: unlocks after mining 10,000 scrap on Fulgora, or 10,000 stone without Space Age. Earlier mining counts.
+    - New technology, Stargate operating time 1: connections stay open for up to 10 minutes.
+    - New technology, Stargate operating time 2: connections stay open for up to 20 minutes.
+    - New technology, Stargate operating time 3: connections stay open for up to 38 minutes.
+    - New technology, Unlimited Stargate operating time: connections have no time limit.
+    - New technology, Stargate circuit control: circuits can select the destination, activate and deactivate the gate by separate conditions, and read the gate's state.
+    - New technology, Stargate duplex mode: two-way travel. Both gates need power, while in one-way mode only the sending gate does.
+    - New technology, Double track Stargates: separate arrival and departure tracks in two-way mode.
+    - New technology, Multiple gates per surface: more than one gate on a surface.
+    - New gate window with the state of the connection, a timer, charging progress, and the reason why the last connection closed.
+    - New map setting, Deadly opening burst (off by default): the opening burst kills characters and other creatures, and destroys vehicles, trains, and most buildings on the gate and up to 4 tiles in front of it.
+    - New map setting, Allow two-way travel (on by default): paired gates can send in both directions after research.
+    - New map setting, Allow double tracks (on by default): two-way station gates can use separate arrival and departure tracks after research.
+    - New map setting, Allow multiple gates per planet (on by default): players can build more than one gate per planet after research. Turning it off destroys every gate except the oldest on each planet.
+    - New map setting, Allow unlimited operation (on by default): connections can stay open with no time limit after research.
+    - New map setting, Cheat: easy research for gate features (off by default): upgrades cost fewer science packs, and only those of the first tier.
   Changes:
-    - With Space Age, the construction kit takes 50 processing units instead of 16 quantum processors, so it no longer needs research from Aquilo. Without Quality, it takes Speed Module 3 instead of Efficiency Module 3, so it no longer needs research from Gleba.
-    - Sending gates cool down for 10% of the time they were open, up to 60 s.
-    - Two-way travel requires power at both gates. Double tracks require two-way mode.
-    - Each crossing takes at least 3.4 s.
-    - Trains go wherever the gate is connected when they enter. This also applies to LTN and Cybersyn 2 deliveries.
-    - Trains that have started to cross finish after a normal shutdown. If the power fails, the carriage halfway through the sending gate is destroyed.
-    - If the receiving gate is destroyed, train drivers in transit land together on a visited planet.
-    - Closed station gates stop manually driven trains before the ring.
-    - Gates no longer show the frozen and no-power icons. The gate's lights and window show these states.
-    - Saves from 0.1 keep the research their gates already use, and existing circuit conditions keep working.
+    - The Experimental Gates technology is now Stargate artifact decryption and requires Ancient Stargate artifacts. With Space Age, it no longer costs agricultural and cryogenic science packs.
+    - With Space Age, the construction kit no longer needs research from Aquilo or Gleba.
+    - Players can build only one gate per surface until Multiple gates per surface is researched.
+    - Gates without a destination no longer open.
+    - Sending gates cool down after each connection, for up to 60 s.
+    - Closed station gates stop manually driven trains.
+    - If the power fails, the carriage halfway through the sending gate is destroyed. After a normal shutdown, trains finish crossing.
+    - Saves from 0.1 keep their gate pairings, tracks, circuit conditions, and the research their gates already use.
   Graphics:
-    - New opening animation: the kawoosh bursts out of the ring, pulls back, and settles into the open wormhole. It takes 3.2 s instead of 2 s.
-    - The wormhole now fades out over 1 s when the gate closes.
-    - A soft cyan halo marks each crossing.
-    - Destroyed gates explode and burn.
-    - The gate looks closer to the base game: riveted gunmetal plates on the ring, painted towers and control panel, brown hoses, and light wear.
-    - The machinery beside the ring is more varied: a high-voltage transformer, an arc chamber, a field coil, a pressure tank, a solenoid on the east tower, cable trays, and thin wiring.
+    - Redrew the gate in a style closer to the base game.
+    - New opening, closing, and crossing effects. Destroyed gates explode and burn.
+    - The control panel shows whether the gate is sending, receiving, or two-way.
   Sounds:
-    - New opening and closing sounds. The gate hums from charging until shutdown.
-    - New, quieter crossing sounds with six variations. They get quieter still when a train passes at more than 108 km/h.
-    - The train sound now lasts as long as carriages are passing.
+    - New sounds for opening, closing, and crossing, and a hum while the gate is in use.
 ---------------------------------------------------------------------------------------------------
 Version: 0.1.2
 Date: 2026-12-12

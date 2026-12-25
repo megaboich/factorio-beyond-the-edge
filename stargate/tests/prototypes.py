@@ -14,9 +14,10 @@ SPACE_AGE = {
             ("refined-concrete", 100), ("superconductor", 50), ("holmium-plate", 50)],
     "packs": ["automation-science-pack", "logistic-science-pack", "chemical-science-pack",
               "production-science-pack", "utility-science-pack", "space-science-pack",
-              "metallurgic-science-pack", "agricultural-science-pack", "electromagnetic-science-pack",
-              "cryogenic-science-pack"],
-    "prerequisites": [],
+              "metallurgic-science-pack", "electromagnetic-science-pack"],
+    "prerequisites": ["production-science-pack", "utility-science-pack", "metallurgic-science-pack",
+                      "electromagnetic-science-pack"],
+    "discovery": "scrap",
     # Upgrade tiers: the packs each tier adds, and the technologies that unlock them.
     "tiers": [
         (["automation-science-pack", "logistic-science-pack", "chemical-science-pack", "production-science-pack",
@@ -36,6 +37,7 @@ BASE_GAME = {
     "packs": ["automation-science-pack", "logistic-science-pack", "chemical-science-pack",
               "production-science-pack", "utility-science-pack", "space-science-pack"],
     "prerequisites": ["space-science-pack", "speed-module-3", "productivity-module-3", "efficiency-module-3"],
+    "discovery": "stone",
     "tiers": [
         (["automation-science-pack", "logistic-science-pack", "chemical-science-pack", "space-science-pack"], []),
         (["production-science-pack", "utility-science-pack"], []),
@@ -536,13 +538,17 @@ def check_graphics(t):
 
 def check_technology(t):
     first = "bte-stargate-experimental-gates"
-    if PROFILE is BASE_GAME:
-        t.technology(first, count=1000, time=60, packs=STARGATE_PACKS, prerequisites=PREREQUISITES,
-                     unlocks=["bte-stargate-construction-kit"])
-    else:
-        tech = t.prototype("technology", first)
-        t.check("scrap discovery", tech.get("research_trigger", {}).get("type"), "scripted")
-        t.check("scrap unlocks kit", tech["effects"][0].get("recipe"), "bte-stargate-construction-kit")
+    artifacts = "bte-stargate-ancient-artifacts"
+    tech = t.prototype("technology", artifacts)
+    if tech:
+        trigger = tech.get("research_trigger", {})
+        t.check("artifact discovery", trigger.get("type"), "scripted")
+        t.check("artifact discovery text", trigger.get("trigger_description"),
+                ["bte-stargate-technology." + PROFILE["discovery"]])
+        t.check("artifacts have no science cost", tech.get("unit"), None)
+        t.check("artifacts unlock no recipe", tech.get("effects") or [], [])
+    t.technology(first, count=1000, time=60, packs=STARGATE_PACKS, prerequisites=[artifacts] + PREREQUISITES,
+                 unlocks=["bte-stargate-construction-kit"])
     # key: (tier, count, earlier upgrades)
     upgrades = {
         "operating-time-1": (1, 2000, []), "circuit-control": (1, 2000, []), "rail-transit": (1, 3000, []),
@@ -551,7 +557,7 @@ def check_technology(t):
         "unlimited": (3, 5000, ["operating-time-3"]), "multiple-gates": (3, 10000, []),
     }
     tiers = PROFILE["tiers"]
-    names = [first]
+    names = [artifacts, first]
     for key, (tier, cost, requires) in upgrades.items():
         names.append("bte-stargate-" + key)
         packs = [pack for added, _ in tiers[:tier] for pack in added]

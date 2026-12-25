@@ -18,6 +18,16 @@ Use these texts word for word. When one changes, update every place listed with 
 
 > Adds Stargates that open wormholes between planets, for one-way travel or two-way travel after research.
 
+**Artifact technology descriptions.** Used in `strings.cfg` (`[technology-description]`). They hint at the Fulgorans but never name them or their planet, because the technologies also exist without Space Age and other mods can change how they are unlocked. The story stays vague on purpose.
+
+**Ancient Stargate artifacts:**
+
+> Strange machine fragments lie buried in the ground, left behind by an ancient civilization. It mastered electricity, used up everything around it, and then departed. Nobody knows where. A first brief analysis suggests an incredible device: a ring that opens a portal to distant worlds, like a gate to the stars. The records engraved on the fragments are encrypted.
+
+**Stargate artifact decryption:**
+
+> Decrypts the records engraved on the ancient fragments. They describe how the ring opens, how much power it takes, and why it needs a second ring at the other end. They do not say where their authors went. This is enough knowledge to build a Stargate. Pair two gates for one-way travel on foot or in vehicles. A connection stays open for up to 5 minutes.
+
 ## No references to the TV series
 
 Do not mention the films or TV series, and do not compare the mod with them. Avoid phrases such as "as in the series", "like in the show", or "canon". Fans recognize the references on their own, and other players do not need them.

@@ -561,6 +561,15 @@ local function check_chain()
   end
 end
 
+local ARTIFACTS = "bte-stargate-ancient-artifacts"
+-- Sets the force's recorded total of what leads to the artifacts: scrap on Fulgora, or stone.
+---@param force string
+---@param count integer
+local function set_mined(force, count)
+  local where = SPACE_AGE and assert(game.planets["fulgora"].surface) or surface()
+  game.forces[force].get_item_production_statistics(where).set_input_count(SPACE_AGE and "scrap" or "stone", count)
+end
+
 -- Each step runs once, `delay` ticks after the previous one; the mod checks its sites every 30 ticks.
 -- The build lasts 240 ticks (helper data-final-fixes.lua) over six pictures, one every 40 ticks;
 -- on_tick records each picture shown (storage.stages_seen).
@@ -580,18 +589,19 @@ local steps = {
       end
     end
     surface().set_tiles(tiles)
-    if SPACE_AGE then
-      local fulgora = game.planets["fulgora"].create_surface()
-      game.forces["player"].get_item_production_statistics(fulgora).set_input_count("scrap", 9999)
-    end
+    if SPACE_AGE then game.planets["fulgora"].create_surface() end
+    set_mined("player", 9999)
     storage.site = build_site(0)
     local rival = game.create_force("bte-test-rival")
-    if SPACE_AGE then
-      rival.get_item_production_statistics(game.planets["fulgora"].surface).set_input_count("scrap", 10000)
-      call("rebuild")
-      expect("adoption credits scrap already recorded in the save", rival.recipes["bte-stargate-construction-kit"].enabled, true)
-      expect("another force's discovery does not unlock the kit", game.forces["player"].recipes["bte-stargate-construction-kit"].enabled, false)
-    end
+    local veteran = game.create_force("bte-test-veteran")
+    veteran.technologies["bte-stargate-experimental-gates"].researched = true
+    set_mined("bte-test-rival", 10000)
+    call("rebuild")
+    expect("adoption credits mining already recorded in the save", rival.technologies[ARTIFACTS].researched, true)
+    expect("the artifacts alone do not unlock the kit", rival.recipes["bte-stargate-construction-kit"].enabled, false)
+    expect("another force's discovery is not shared", game.forces["player"].technologies[ARTIFACTS].researched, false)
+    expect("a force with the decryption gets the artifacts", veteran.technologies[ARTIFACTS].researched, true)
+    game.merge_forces(veteran, "neutral")
     surface().create_entity({name = SITE, position = {20, 0}, force = rival, raise_built = true})
     expect("site reserves the slot against other forces", #entities(SITE), 1)
     local inventory = assert(storage.site.get_inventory(defines.inventory.chest))
@@ -618,10 +628,8 @@ local steps = {
   end},
 
   {70, function()
-    if SPACE_AGE then
-      expect("9999 scrap is not enough", game.forces["player"].technologies["bte-stargate-experimental-gates"].researched, false)
-      game.forces["player"].get_item_production_statistics(game.planets["fulgora"].surface).set_input_count("scrap", 10000)
-    end
+    expect("9999 mined is not enough", game.forces["player"].technologies[ARTIFACTS].researched, false)
+    set_mined("player", 10000)
     expect("an incomplete site waits", storage.site.valid, true)
     expect("an incomplete site builds nothing", #entities(ASSEMBLING) + #entities(GATE), 0)
     expect("the last material takes exactly the bill", storage.site.insert({name = TIMED[1], count = TIMED[2] * 2}), TIMED[2])
@@ -642,9 +650,11 @@ local steps = {
   end},
 
   {110, function()
-    if SPACE_AGE then
-      expect("10000 scrap unlocks the kit", game.forces["player"].recipes["bte-stargate-construction-kit"].enabled, true)
-    end
+    local force = game.forces["player"]
+    expect("10000 mined finds the artifacts", force.technologies[ARTIFACTS].researched, true)
+    expect("the kit waits for the decryption", force.recipes["bte-stargate-construction-kit"].enabled, false)
+    force.technologies["bte-stargate-experimental-gates"].researched = true
+    expect("the decryption unlocks the kit", force.recipes["bte-stargate-construction-kit"].enabled, true)
     expect("still under construction", #entities(ASSEMBLING), 1)
     expect("no gate yet", #entities(GATE), 0)
   end},

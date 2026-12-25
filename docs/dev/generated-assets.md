@@ -30,6 +30,7 @@ How to shape, color, and finish a building is in [`sprite-modeling.md`](sprite-m
 | `warp-drive/docs/tachyon-density-chart.svg` | `tools/tachyon-chart.py` | `python3 tools/tachyon-chart.py` |
 | `docs/power/*.svg` | `tools/power-charts.py` (simulates `power_bank.lua`'s rules) | `python3 tools/power-charts.py` |
 | `stargate/docs/*.svg` (station layout, train transit, portal transit, multi-hop routing) | `tools/stargate-diagrams.py`, with geometry from `stargate/scripts/railway.lua` and `transfer.lua` | `python3 tools/stargate-diagrams.py` |
+| `stargate/docs/technology-tree.svg` (technology tree in the manual) | `tools/stargate-tech-tree.py`, with names from `strings.cfg`, tiers, costs, and science packs from `technologies.lua`, and embedded icons from `docs/icons/` | `python3 tools/readme-icons.py` if an icon changed, then `python3 tools/stargate-tech-tree.py` |
 | `homecoming-journey/docs/campaign-progression.svg` | `tools/homecoming-progression.py` (standard library only; reusable editorial SVG diagram template) | `python3 tools/homecoming-progression.py` |
 | `homecoming-journey/docs/fulgoran-dictionary.md` | `tools/fulgoran-dictionary.py` (standard library only) | `python3 tools/fulgoran-dictionary.py` |
 | `docs/icons/` (root, shared by every mod README) | `tools/readme-icons.py`, from the game and the mods | `python3 tools/readme-icons.py` |

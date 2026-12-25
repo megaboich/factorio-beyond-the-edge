@@ -1,6 +1,11 @@
 local Progression = {}
 local SPACE_AGE = script.active_mods["space-age"] ~= nil
+local ARTIFACTS = "bte-stargate-ancient-artifacts"
 local FIRST = "bte-stargate-experimental-gates"
+-- What a force mines to find the artifacts. Without a planet, every surface counts.
+---@type {item: string, planet: string?}
+local DISCOVERY = SPACE_AGE and {item = "scrap", planet = "fulgora"} or {item = "stone"}
+local DISCOVERY_COUNT = 10000
 
 -- Research that needs an "allow" map setting. Without it the research counts as missing and
 -- stays hidden.
@@ -122,16 +127,29 @@ function Progression.apply_settings()
   end
 end
 
--- Read the saved lifetime total, including production before the mod was installed.
+-- Reads the saved lifetime totals, including production before the mod was installed.
+---@param force LuaForce
+---@return boolean
+local function artifacts_found(force)
+  if DISCOVERY.planet then
+    local planet = game.planets[DISCOVERY.planet]
+    local surface = planet and planet.surface
+    return surface ~= nil and force.get_item_production_statistics(surface).get_input_count(DISCOVERY.item) >= DISCOVERY_COUNT
+  end
+  local total = 0
+  for _, surface in pairs(game.surfaces) do
+    total = total + force.get_item_production_statistics(surface).get_input_count(DISCOVERY.item)
+    if total >= DISCOVERY_COUNT then return true end
+  end
+  return false
+end
+
+-- A force that already has the decryption (a 0.1 save) gets the artifacts with it.
 function Progression.discover()
-  if not SPACE_AGE then return end
-  local surface = game.planets["fulgora"] and game.planets["fulgora"].surface
-  if not surface then return end
   for _, force in pairs(game.forces) do
-    local tech = force.technologies[FIRST]
-    if tech and not tech.researched and tech.enabled then
-      local stats = force.get_item_production_statistics(surface)
-      if stats and stats.get_input_count("scrap") >= 10000 then force.script_trigger_research(FIRST) end
+    local tech = force.technologies[ARTIFACTS]
+    if tech and not tech.researched and tech.enabled and (force.technologies[FIRST].researched or artifacts_found(force)) then
+      force.script_trigger_research(ARTIFACTS)
     end
   end
 end

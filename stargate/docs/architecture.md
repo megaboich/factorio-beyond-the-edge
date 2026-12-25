@@ -36,7 +36,7 @@ The cross-section is `4` tiles side apron, `2`-tile rail, `2`-tile center median
 
 Each stage replaces the previous entity at the same position. Force, quality, and health fraction carry over (`scripts/construction.lua`, `prototypes/construction.lua`, `data-final-fixes.lua`).
 
-Overhaul mods can replace `data.raw["mod-data"]["bte-stargate-construction-bill"].data.requirements` in the data or data updates stage. Each entry has `name` and `amount`. The final fixes round amounts up to whole stacks. The kit recipe and technologies retain their published names. Space Age discovery needs the `scripted` trigger on `bte-stargate-experimental-gates`.
+Overhaul mods can replace `data.raw["mod-data"]["bte-stargate-construction-bill"].data.requirements` in the data or data updates stage. Each entry has `name` and `amount`. The final fixes round amounts up to whole stacks. The kit recipe and technologies retain their published names. Discovery needs the `scripted` trigger on `bte-stargate-ancient-artifacts`.
 
 1. **Construction Site (`bte-stargate-construction-site`):** A `container`. `data-final-fixes.lua` computes its slot count and item filters from resolved stack sizes and publishes them in the `bte-stargate-construction` `mod-data` prototype.
    - `11` slots: `5` Tungsten Plate, `3` Holmium Plate, `1` Superconductor, and `2` Supercapacitor.
@@ -53,7 +53,7 @@ Overhaul mods can replace `data.raw["mod-data"]["bte-stargate-construction-bill"
 
 ## Progression and connections
 
-`scripts/progression.lua` checks the force's Fulgora scrap production total at initialization, on configuration changes, on force merges, and once per second. The Space Age technology uses a `scripted` trigger. At `10,000` recorded scrap, `script_trigger_research` grants the existing kit recipe. Without Space Age the same technology uses lab research.
+`scripts/progression.lua` checks the force's production total at initialization, on configuration changes, on force merges, and once per second. It counts scrap on Fulgora, or stone on all surfaces without Space Age (`DISCOVERY`). At `10,000`, `script_trigger_research` completes `bte-stargate-ancient-artifacts`, which has a `scripted` trigger. This makes `bte-stargate-experimental-gates` (shown as **Stargate artifact decryption**) available for lab research, and that technology unlocks the kit recipe. The engine does not allow a trigger and a science cost on one technology. A force that already has the decryption, such as one from a 0.1 save, gets the artifacts with it.
 
 Placement checks count live sites, builds, and gates across all forces on the target surface. Construction replacements inherit the original reservation. Adoption never evicts existing gates. `storage.next_address` allocates IDs independently of `unit_number`. The latter remains the internal key for transfers and pairings.
 

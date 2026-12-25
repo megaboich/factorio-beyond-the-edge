@@ -5,45 +5,22 @@
 The mod adds:
 - **Stargates**: permanent buildings that open wormholes to each other.
 - A construction process in two steps. A <img src="../docs/icons/bte-stargate-construction-kit.png" width="24" height="24" alt=""> **Stargate Construction Kit**, which fits in one rocket, places a **Stargate Construction Site**. Once the bulk materials are delivered to the site, it turns into a gate.
-- Ten technologies for construction, operating time, trains, circuit control, and two-way travel.
+- Eleven technologies for construction, operating time, trains, circuit control, and two-way travel.
 
 ## How it works
 
-1. Research **Stargates** and craft one **Stargate Construction Kit** for each gate. If both gates are on the same surface, **Multiple gates per surface** is also required.
-2. Place the kit on a planet to create a **Construction Site**, then deliver the bulk materials to it. The gate assembles itself in 60 s.
-3. In the gate window, select the other gate under **Destination**, then select **Activate**. The sending gate first charges its capacitors to the full **10 GJ** from spare network power, at up to **1 GW**. While the connection is open, it needs another **1 GW**. The receiving gate needs no power.
-4. With the **Deadly opening burst** map setting on, keep both gates and the area in front of them clear while the wormhole forms.
-5. Walk or drive into the open gate. The connection stays open for up to 5 minutes. To return, wait until it closes, either by deactivation at the sending gate or at the time limit. Then activate the other gate.
-6. After **Stargate rail transit** research, a gate can become a train station that sends whole trains to its partner.
+1. Mine **10,000 scrap** on Fulgora, or **10,000 stone** without Space Age. This completes the **Ancient Stargate artifacts** technology, which unlocks further Stargate research.
+2. Research **Stargate artifact decryption** and craft a **Stargate Construction Kit**.
+3. Place the kit on a planet to create a **Construction Site**, then deliver the bulk materials to it. The gate assembles itself in 60 s.
+4. Build a second gate on another planet in the same way, because a gate needs another gate to connect to. Players can build only one gate per planet until **Multiple gates per surface** is researched.
+5. In the gate window, select the other gate under **Destination**, then select **Activate**. The sending gate first charges its capacitors to the full **10 GJ** from spare network power, at up to **1 GW**. While the connection is open, it needs another **1 GW**. The receiving gate needs no power.
+6. With the **Deadly opening burst** map setting on, keep both gates and the area in front of them clear while the wormhole forms.
+7. Walk or drive into the open gate. The connection stays open for up to 5 minutes. To return, wait until it closes, either by deactivation at the sending gate or at the time limit. Then activate the other gate.
+8. After **Stargate rail transit** research, a gate can become a train station that sends whole trains to its partner.
 
 ## Technologies
 
-With Space Age, the **Stargates** technology unlocks once **10,000 <img src="../docs/icons/scrap.png" width="24" height="24" alt=""> scrap** has been mined on Fulgora. Scrap mined before the mod was installed also counts. The technology unlocks only the kit recipe. Its ingredients still need their own research.
-
-The upgrades come in three tiers. Each tier adds science packs to the cost.
-
-| Tier | Science packs with Space Age | Science packs without Space Age |
-| --- | --- | --- |
-| 1 | <img src="../docs/icons/automation-science-pack.png" width="24" height="24" alt=""> Automation, <img src="../docs/icons/logistic-science-pack.png" width="24" height="24" alt=""> Logistic, <img src="../docs/icons/chemical-science-pack.png" width="24" height="24" alt=""> Chemical, <img src="../docs/icons/production-science-pack.png" width="24" height="24" alt=""> Production, <img src="../docs/icons/utility-science-pack.png" width="24" height="24" alt=""> Utility, <img src="../docs/icons/space-science-pack.png" width="24" height="24" alt=""> Space, <img src="../docs/icons/metallurgic-science-pack.png" width="24" height="24" alt=""> Metallurgic, and <img src="../docs/icons/electromagnetic-science-pack.png" width="24" height="24" alt=""> Electromagnetic | <img src="../docs/icons/automation-science-pack.png" width="24" height="24" alt=""> Automation, <img src="../docs/icons/logistic-science-pack.png" width="24" height="24" alt=""> Logistic, <img src="../docs/icons/chemical-science-pack.png" width="24" height="24" alt=""> Chemical, and <img src="../docs/icons/space-science-pack.png" width="24" height="24" alt=""> Space |
-| 2 | Tier 1, plus <img src="../docs/icons/agricultural-science-pack.png" width="24" height="24" alt=""> Agricultural and <img src="../docs/icons/cryogenic-science-pack.png" width="24" height="24" alt=""> Cryogenic | Tier 1, plus <img src="../docs/icons/production-science-pack.png" width="24" height="24" alt=""> Production and <img src="../docs/icons/utility-science-pack.png" width="24" height="24" alt=""> Utility |
-| 3 | Tier 2, plus <img src="../docs/icons/promethium-science-pack.png" width="24" height="24" alt=""> Promethium | Same as tier 2 |
-
-Without Space Age, the **Stargates** technology requires <img src="../docs/icons/technology/space-science-pack.png" width="24" height="24" alt=""> Space Science Pack and the three tier 3 module technologies (Speed, Productivity, and Efficiency Module 3). It costs all six base game science packs.
-
-Each upgrade requires **Stargates** and the technologies that unlock its tier's science packs. The operating time upgrades are researched in order. **Double track Stargates** also requires **Stargate rail transit** and **Stargate duplex mode**.
-
-| Technology | Tier | Cost | Unlocks |
-| --- | --- | --- | --- |
-| <img src="../docs/icons/technology/bte-stargate-experimental-gates.png" width="48" height="48" alt=""> Stargates | | Scrap milestone, or 1,000 × 60 s without Space Age | <img src="../docs/icons/bte-stargate-construction-kit.png" width="24" height="24" alt=""> Stargate Construction Kit, pairing, and one-way travel. |
-| <img src="../docs/icons/technology/bte-stargate-operating-time-1.png" width="48" height="48" alt=""> Stargate operating time 1 | 1 | 2,000 × 60 s | Connections stay open for up to 10 minutes. |
-| <img src="../docs/icons/technology/bte-stargate-circuit-control.png" width="48" height="48" alt=""> Stargate circuit control | 1 | 2,000 × 60 s | Destination selection, conditions, and readouts by circuit. |
-| <img src="../docs/icons/technology/bte-stargate-rail-transit.png" width="48" height="48" alt=""> Stargate rail transit | 1 | 3,000 × 60 s | Single-track stations. |
-| <img src="../docs/icons/technology/bte-stargate-operating-time-2.png" width="48" height="48" alt=""> Stargate operating time 2 | 2 | 3,000 × 60 s | 20 minutes. |
-| <img src="../docs/icons/technology/bte-stargate-duplex.png" width="48" height="48" alt=""> Stargate duplex mode | 2 | 5,000 × 60 s | Two-way travel. |
-| <img src="../docs/icons/technology/bte-stargate-operating-time-3.png" width="48" height="48" alt=""> Stargate operating time 3 | 2 | 4,000 × 60 s | 38 minutes. |
-| <img src="../docs/icons/technology/bte-stargate-double-track.png" width="48" height="48" alt=""> Double track Stargates | 3 | 5,000 × 60 s | Separate arrival and departure tracks in two-way mode. |
-| <img src="../docs/icons/technology/bte-stargate-unlimited.png" width="48" height="48" alt=""> Unlimited Stargate operating time | 3 | 5,000 × 60 s | No time limit. |
-| <img src="../docs/icons/technology/bte-stargate-multiple-gates.png" width="48" height="48" alt=""> Multiple gates per surface | 3 | 10,000 × 60 s | More than one gate on a surface. |
+![Stargate technology tree with the effect, cost, and science packs of each technology](docs/technology-tree.svg)
 
 ## Construction
 

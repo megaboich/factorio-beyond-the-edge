@@ -6,7 +6,8 @@ as `../docs/icons/technology/<prototype-name>.png`, so every mod shares one copy
 resolved prototypes from a --dump-data run of every mod together (so mod prototypes resolve with
 their runtime tints and layers), and composites each icon as the game's GUI draws it: every
 layer scaled, shifted, and tinted, and the whole stack fitted to the square. Items are written
-at 64 px and technologies at 128 px. Icons no README references any more are removed.
+at 64 px and technologies at 128 px. Icons no README references any more are removed, except those that
+tools/stargate-tech-tree.py embeds in the technology tree of the Stargate manual.
 
     python3 tools/readme-icons.py [--dump data-raw-dump.json]
 
@@ -212,7 +213,9 @@ def main():
             if "stack_size" in prototype or kind == "fluid":
                 prototypes.setdefault(name, prototype)
     # One shared set, so the names come from every mod's README and nothing is removed while any still uses it.
-    names = sorted({name for mod in MODS for name in REFERENCE.findall((REPO / mod / "README.md").read_text())})
+    embedded = subprocess.run([sys.executable, str(REPO / "tools" / "stargate-tech-tree.py"), "--icons"],
+                              check=True, capture_output=True, text=True).stdout.split()
+    names = sorted({name for mod in MODS for name in REFERENCE.findall((REPO / mod / "README.md").read_text())} | set(embedded))
     target = REPO / "docs" / "icons"
     (target / "technology").mkdir(parents=True, exist_ok=True)
     missing = [n for n in names if n not in prototypes]

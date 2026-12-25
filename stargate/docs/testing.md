@@ -45,7 +45,7 @@ The Stargate suites run [LuaLS](../../docs/dev/lua-static-checking.md) before st
 - A gate snaps to even coordinates, a rail to odd ones.
 
 **Gates and power**
-- On Fulgora the force's recorded scrap total stays locked at 9,999 and grants the construction kit at 10,000. A second site is blocked without Multiple gates per surface research. Construction sites block rivals. A gate ID is never reused.
+- **Ancient Stargate artifacts** stays locked at a recorded total of 9,999 and completes at 10,000, counting scrap on Fulgora, or stone on all surfaces without Space Age. It does not unlock the construction kit, which needs **Stargate artifact decryption**. A force that already has the decryption gets the artifacts. A second site is blocked without Multiple gates per surface research. Construction sites block rivals. A gate ID is never reused.
 - Paired and station gates from `0.1.0` unlock their technologies automatically on rebuild.
 - Gates pair immediately. They reject changes during activation and outstanding transfers. Any number of gates can select the same destination; a busy one waits until it is free. Gates unpair when a partner dies or changes force. Research carries over on force merges.
 - A real combinator selects a destination with `G`. A pulse starts the connection. A stop wins over a held start. After cooldown the held start opens the newly addressed gate. Readbacks cover energy, active state, elapsed time, remaining time, and time since the last crossing.
