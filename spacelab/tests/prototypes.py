@@ -50,7 +50,9 @@ def check_recipes(t):
                       ("bte-flurolite", 1, 0.05), ("uranium-ore", 1, 0.03)])
 
     t.recipe("bte-ammonia-extraction", time=5, category="cryogenics",
-             ingredients=[("stone", 5), ("water", 100), ("steam", 50)], results=[("ammonia", 10)])
+             ingredients=[("stone", 5), ("water", 100), ("steam", 50)], results=[("ammonia", 8)])
+    t.recipe("bte-coal-ammonia-extraction", time=10, category="cryogenics",
+             ingredients=[("coal", 5), ("calcite", 1), ("steam", 100)], results=[("ammonia", 50)])
     t.recipe("bte-lithium-focused-condensation", time=10, category="cryogenics",
              ingredients=[("bte-flurolite", 1), ("steam", 100)],
              results=[("lithium-brine", 40), ("fluorine", 10)])
@@ -76,7 +78,7 @@ def check_recipes(t):
 
     process_recipes = [
         *STONE_FOCUSED, *FLUROLITE_FOCUSED, "bte-shattered-synthesis",
-        "bte-ammonia-extraction", "bte-lithium-focused-condensation",
+        "bte-ammonia-extraction", "bte-coal-ammonia-extraction", "bte-lithium-focused-condensation",
         "bte-fluorine-focused-condensation", *GROWTH_RECIPES,
     ]
     for name in process_recipes:
@@ -141,11 +143,14 @@ def check_growth_facility_graphics(t, machine):
     t.check("Static hull and shadow retain the 16-frame machine clock", [l.get("repeat_count") for l in layers], [16, 16])
     overlays = [v for v in graphics.get("working_visualisations", []) if "animation" in v]
     building_speed = layers[0].get("animation_speed") if layers else None
+    # The engine plays a crafting machine's animations at half its crafting speed.
+    t.check("Growth Facility building frames per second",
+            building_speed and building_speed * machine.get("crafting_speed", 1) * 0.5 * 60, 7.5)
     t.check("Growth Facility overlays (sprite, tint channel, always drawn, blend, frames, speed vs building)",
             [(v["animation"].get("filename", "").rsplit("growth-facility-", 1)[-1], v.get("apply_recipe_tint"),
               bool(v.get("always_draw")), v["animation"].get("blend_mode", "normal"), v["animation"].get("frame_count"),
               v["animation"].get("animation_speed") / building_speed if building_speed else None) for v in overlays],
-            [(f"fan-{side}.png", None, True, "normal", 10, 30 / 16) for side in ("left", "right")]
+            [(f"fan-{side}.png", None, True, "normal", 10, 60 / 16) for side in ("left", "right")]
             + [("fluid.png", channel, True, "normal", 16, 1.0) for channel, _ in GROWTH_CHANNELS.values()]
             + [("glow-vat.png", channel, True, "additive", 1, 1.0) for channel, _ in GROWTH_CHANNELS.values()]
             + [(f"{sprite}.png", channel, True, "normal", 32, 0.25) for channel, sprite in GROWTH_CHANNELS.values()]
@@ -178,7 +183,7 @@ def check_flurolite(t):
 def check_technologies(t):
     prerequisites = ["promethium-science-pack"]
     t.technology("bte-asteroid-stone-processing", count=1200, time=120, prerequisites=prerequisites,
-                 unlocks=list(STONE_FOCUSED) + ["bte-ammonia-extraction"])
+                 unlocks=list(STONE_FOCUSED) + ["bte-ammonia-extraction", "bte-coal-ammonia-extraction"])
     t.technology("bte-flurolite-processing", count=1200, time=120, prerequisites=prerequisites,
                  unlocks=list(FLUROLITE_FOCUSED) + ["bte-shattered-synthesis", "bte-lithium-focused-condensation",
                                                     "bte-fluorine-focused-condensation"])

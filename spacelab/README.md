@@ -17,7 +17,7 @@ Each technology costs all 12 science packs and requires <img src="../docs/icons/
 
 | Technology | Cost | Unlocks |
 | --- | --- | --- |
-| <img src="../docs/icons/technology/bte-asteroid-stone-processing.png" width="48" height="48" alt=""><br>**Asteroid Stone Processing** | 1,200 × 120 s | Stone-focused crushing and Ammonia Extraction. |
+| <img src="../docs/icons/technology/bte-asteroid-stone-processing.png" width="48" height="48" alt=""><br>**Asteroid Stone Processing** | 1,200 × 120 s | Stone-focused crushing and both ammonia recipes. |
 | <img src="../docs/icons/technology/bte-flurolite-processing.png" width="48" height="48" alt=""><br>**Flurolite Processing** | 1,200 × 120 s | Flurolite-focused crushing, Shattered Synthesis, and both condensation recipes. |
 | <img src="../docs/icons/technology/bte-growth-facility.png" width="48" height="48" alt=""><br>**Growth Facility** | 1,200 × 120 s | The <img src="../docs/icons/bte-growth-facility.png" width="24" height="24" alt=""> Growth Facility and its four recipes. |
 
@@ -43,9 +43,12 @@ Each common asteroid chunk has two new recipes. Stone-focused crushing is faster
 
 | Recipe | Time | Input | Output |
 | --- | --- | --- | --- |
-| **Ammonia Extraction** | 5 s | <img src="../docs/icons/stone.png" width="24" height="24" alt=""> 5 Stone, <img src="../docs/icons/water.png" width="24" height="24" alt=""> 100 Water, <img src="../docs/icons/steam.png" width="24" height="24" alt=""> 50 Steam | <img src="../docs/icons/ammonia.png" width="24" height="24" alt=""> 10 Ammonia |
+| **Ammonia Extraction** | 5 s | <img src="../docs/icons/stone.png" width="24" height="24" alt=""> 5 Stone, <img src="../docs/icons/water.png" width="24" height="24" alt=""> 100 Water, <img src="../docs/icons/steam.png" width="24" height="24" alt=""> 50 Steam | <img src="../docs/icons/ammonia.png" width="24" height="24" alt=""> 8 Ammonia |
+| **Coal Ammonia Extraction** | 10 s | <img src="../docs/icons/coal.png" width="24" height="24" alt=""> 5 Coal, <img src="../docs/icons/calcite.png" width="24" height="24" alt=""> 1 Calcite, <img src="../docs/icons/steam.png" width="24" height="24" alt=""> 100 Steam | <img src="../docs/icons/ammonia.png" width="24" height="24" alt=""> 50 Ammonia |
 | **Lithium-Focused Condensation** | 10 s | <img src="../docs/icons/bte-flurolite.png" width="24" height="24" alt=""> 1 Flurolite, <img src="../docs/icons/steam.png" width="24" height="24" alt=""> 100 Steam | <img src="../docs/icons/lithium-brine.png" width="24" height="24" alt=""> 40 Lithium Brine, <img src="../docs/icons/fluorine.png" width="24" height="24" alt=""> 10 Fluorine |
 | **Fluorine-Focused Condensation** | 10 s | <img src="../docs/icons/bte-flurolite.png" width="24" height="24" alt=""> 1 Flurolite, <img src="../docs/icons/steam.png" width="24" height="24" alt=""> 100 Steam | <img src="../docs/icons/fluorine.png" width="24" height="24" alt=""> 40 Fluorine, <img src="../docs/icons/lithium-brine.png" width="24" height="24" alt=""> 10 Lithium Brine |
+
+On space platforms, the Coal Synthesis recipe from Space Age makes coal from carbon, sulfur, and water.
 
 **Tip:** Both condensation recipes stop when either fluid has no room left. Run one plant with each recipe and use tank levels to decide which one works.
 
@@ -99,7 +102,7 @@ With [Beyond the Edge: Warp Drive](../warp-drive/README.md), laboratories on the
 ## Scientific background
 
 - **Stone:** Asteroids consist largely of silicate rock, which remains as rubble after crushing.
-- **Ammonia:** Some asteroids have ammonia bound in their minerals. Hot water and steam can release it from the crushed rock.
+- **Ammonia:** Some asteroids have ammonia bound in their minerals. Hot water and steam can release it from the crushed rock. Coal also contains nitrogen, and heating it with steam turns part of that nitrogen into ammonia. Calcite provides lime, which frees ammonia bound in salts.
 - **Flurolite:** The name stands for fluoro-spodumene, a fictional mineral. In real rocks called pegmatites, lithium and fluorine also occur together.
 - **Growth Facility:** Each of its 19 vats grows three fruits or one egg per cycle. Ammonia supplies nitrogen, and calcite keeps the acidity stable.
 

@@ -37,7 +37,7 @@
     "always_draw": true,
     "fadeout": false,
     "frame_count": 10,
-    "animation_speed": 0.05859375,
+    "animation_speed": 0.234375,
     "tint": null,
     "blend": "normal",
     "glow": false
@@ -48,7 +48,7 @@
     "always_draw": true,
     "fadeout": false,
     "frame_count": 10,
-    "animation_speed": 0.05859375,
+    "animation_speed": 0.234375,
     "tint": null,
     "blend": "normal",
     "glow": false
@@ -59,7 +59,7 @@
     "always_draw": true,
     "fadeout": false,
     "frame_count": 16,
-    "animation_speed": 0.03125,
+    "animation_speed": 0.0625,
     "tint": [
      0.72,
      0.38,
@@ -74,7 +74,7 @@
     "always_draw": true,
     "fadeout": false,
     "frame_count": 16,
-    "animation_speed": 0.03125,
+    "animation_speed": 0.0625,
     "tint": [
      0.78,
      0.58,
@@ -89,7 +89,7 @@
     "always_draw": true,
     "fadeout": false,
     "frame_count": 16,
-    "animation_speed": 0.03125,
+    "animation_speed": 0.0625,
     "tint": [
      0.86,
      0.65,
@@ -104,7 +104,7 @@
     "always_draw": true,
     "fadeout": false,
     "frame_count": 16,
-    "animation_speed": 0.03125,
+    "animation_speed": 0.0625,
     "tint": [
      0.54,
      0.77,
@@ -119,7 +119,7 @@
     "always_draw": true,
     "fadeout": false,
     "frame_count": 1,
-    "animation_speed": 0.03125,
+    "animation_speed": 0.0625,
     "tint": [
      0.72,
      0.38,
@@ -134,7 +134,7 @@
     "always_draw": true,
     "fadeout": false,
     "frame_count": 1,
-    "animation_speed": 0.03125,
+    "animation_speed": 0.0625,
     "tint": [
      0.78,
      0.58,
@@ -149,7 +149,7 @@
     "always_draw": true,
     "fadeout": false,
     "frame_count": 1,
-    "animation_speed": 0.03125,
+    "animation_speed": 0.0625,
     "tint": [
      0.86,
      0.65,
@@ -164,7 +164,7 @@
     "always_draw": true,
     "fadeout": false,
     "frame_count": 1,
-    "animation_speed": 0.03125,
+    "animation_speed": 0.0625,
     "tint": [
      0.54,
      0.77,
@@ -179,7 +179,7 @@
     "always_draw": true,
     "fadeout": false,
     "frame_count": 32,
-    "animation_speed": 0.0078125,
+    "animation_speed": 0.015625,
     "tint": null,
     "blend": "normal",
     "glow": true
@@ -190,7 +190,7 @@
     "always_draw": true,
     "fadeout": false,
     "frame_count": 32,
-    "animation_speed": 0.0078125,
+    "animation_speed": 0.015625,
     "tint": null,
     "blend": "normal",
     "glow": true
@@ -201,7 +201,7 @@
     "always_draw": true,
     "fadeout": false,
     "frame_count": 32,
-    "animation_speed": 0.0078125,
+    "animation_speed": 0.015625,
     "tint": null,
     "blend": "normal",
     "glow": true
@@ -212,7 +212,7 @@
     "always_draw": true,
     "fadeout": false,
     "frame_count": 32,
-    "animation_speed": 0.0078125,
+    "animation_speed": 0.015625,
     "tint": null,
     "blend": "normal",
     "glow": true
@@ -223,7 +223,7 @@
     "always_draw": false,
     "fadeout": true,
     "frame_count": 16,
-    "animation_speed": 0.0078125,
+    "animation_speed": 0.015625,
     "tint": null,
     "blend": "add",
     "glow": true
@@ -234,7 +234,7 @@
     "always_draw": false,
     "fadeout": true,
     "frame_count": 16,
-    "animation_speed": 0.03125,
+    "animation_speed": 0.0625,
     "tint": null,
     "blend": "add",
     "glow": true
@@ -330,7 +330,7 @@
    "shadow": false,
    "tints": [],
    "animation_speeds": [
-    0.05859375
+    0.234375
    ]
   },
   "growth-facility-fan-right": {
@@ -341,7 +341,7 @@
    "shadow": false,
    "tints": [],
    "animation_speeds": [
-    0.05859375
+    0.234375
    ]
   },
   "growth-facility-fluid": {
@@ -373,7 +373,7 @@
     ]
    ],
    "animation_speeds": [
-    0.03125
+    0.0625
    ]
   },
   "growth-facility-glow-lights": {
@@ -384,7 +384,7 @@
    "shadow": false,
    "tints": [],
    "animation_speeds": [
-    0.03125
+    0.0625
    ]
   },
   "growth-facility-glow-mist": {
@@ -395,7 +395,7 @@
    "shadow": false,
    "tints": [],
    "animation_speeds": [
-    0.0078125
+    0.015625
    ]
   },
   "growth-facility-glow-vat": {
@@ -427,7 +427,7 @@
     ]
    ],
    "animation_speeds": [
-    0.03125
+    0.0625
    ]
   },
   "growth-facility-main": {
@@ -438,7 +438,7 @@
    "shadow": false,
    "tints": [],
    "animation_speeds": [
-    0.03125
+    0.0625
    ]
   },
   "growth-facility-shadow": {
@@ -449,7 +449,7 @@
    "shadow": true,
    "tints": [],
    "animation_speeds": [
-    0.03125
+    0.0625
    ]
   },
   "growth-facility-specimens-biter-egg": {
@@ -460,7 +460,7 @@
    "shadow": false,
    "tints": [],
    "animation_speeds": [
-    0.0078125
+    0.015625
    ]
   },
   "growth-facility-specimens-jellynut": {
@@ -471,7 +471,7 @@
    "shadow": false,
    "tints": [],
    "animation_speeds": [
-    0.0078125
+    0.015625
    ]
   },
   "growth-facility-specimens-pentapod-egg": {
@@ -482,7 +482,7 @@
    "shadow": false,
    "tints": [],
    "animation_speeds": [
-    0.0078125
+    0.015625
    ]
   },
   "growth-facility-specimens-yumako": {
@@ -493,7 +493,7 @@
    "shadow": false,
    "tints": [],
    "animation_speeds": [
-    0.0078125
+    0.015625
    ]
   }
  }

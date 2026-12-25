@@ -26,6 +26,10 @@ Cross-mod rules and engine traps for Factorio 2.1 `data.lua` and `data-final-fix
 - **Frozen alerts and entity types:** The frozen icon is an alert icon placed by `alert_icon_shift` and hidden by `alert_icon_scale = 0`. `icon_draw_specification` moves only alt-mode icons. Only machine types freeze: chests, accumulators, electric energy interfaces, and simple entities never freeze, even when `heating_energy` is set (headless probe on Aquilo).
 - **Overridden entity flags (`no-copy-paste` and `not-selectable-in-game`):** Putting `"no-copy-paste"` or `"not-selectable-in-game"` in `flags` does nothing in the data stage because Factorio's C++ prototype loader overwrites both from `allow_copy_paste` (default `true`) and `selectable_in_game` (default `true`), even though `--dump-data` still lists the raw `flags` strings. Always set `allow_copy_paste = false` and `selectable_in_game = false` directly on the prototype (established via `prototype-api.json` and runtime `LuaEntityPrototype.has_flag` check on Stargate).
 
+## Animation Speed
+
+- **Crafting machines play animations at half their crafting speed:** Frames per tick are `animation_speed * crafting_speed * 0.5`, so a machine with crafting speed 2 plays the prototype value unchanged. Measured on the Growth Facility's fans in 2.1 graphics probes with a screenshot every 2 ticks: multipliers of 0.50, 1.00, 2.0, and 4.5 at crafting speeds 1, 2, 4, and 9, without `perceived_performance`. `WorkingVisualisation::constant_speed` turns the adjustment off, according to the API docs.
+
 ## Prototype Organization and Validation
 
 - **Scripted discovery:** A technology with `research_trigger = {type = "scripted", icon = ..., trigger_description = ...}` can show a custom requirement without a science unit. `LuaForce.script_trigger_research` completes it. A 2.1.25 headless Stargate test set the force's Fulgora scrap statistic to 9,999 and then 10,000. The recipe unlocked only at the threshold. `get_item_production_statistics(surface).get_input_count("scrap")` reports production for that force and surface, without a breakdown by source.

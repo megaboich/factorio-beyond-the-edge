@@ -3,6 +3,11 @@ Version: 0.1.2
 Date: 2026-12-22
   Graphics:
     - Redrew the Growth Facility in a style closer to the base game, with new item and technology icons.
+    - The Growth Facility's animations play faster.
+  Features:
+    - Added the Coal Ammonia Extraction recipe, which turns coal, calcite, and steam into ammonia in the Cryogenic Plant. Asteroid Stone Processing unlocks it.
+  Balancing:
+    - Ammonia Extraction from stone produces 8 ammonia instead of 10. Platforms that rely on it need more stone and Cryogenic Plants for the same amount.
 ---------------------------------------------------------------------------------------------------
 Version: 0.1.1
 Date: 2026-12-10

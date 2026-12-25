@@ -306,10 +306,14 @@ add_recipe({
 
 ---@type ProductPrototype[]
 local ammonia_results = {}
+---@type ProductPrototype[]
+local coal_ammonia_results = {}
 if prototype_exists("fluid", "ammonia") then
-  ammonia_results = {fluid("ammonia", 10)}
+  ammonia_results = {fluid("ammonia", 8)}
+  coal_ammonia_results = {fluid("ammonia", 50)}
 elseif prototype_exists("fluid", "ammoniacal-solution") then
-  ammonia_results = {fluid("ammoniacal-solution", 10)}
+  ammonia_results = {fluid("ammoniacal-solution", 8)}
+  coal_ammonia_results = {fluid("ammoniacal-solution", 50)}
 end
 
 if ammonia_results[1] then
@@ -329,6 +333,27 @@ if ammonia_results[1] then
     enabled = false,
     subgroup = "space-processing",
     order = "z[bte]-a[ammonia-extraction]",
+    allow_productivity = true,
+    always_show_made_in = true,
+    hide_from_signal_gui = false
+  })
+
+  add_recipe({
+    type = "recipe",
+    name = "bte-coal-ammonia-extraction",
+    categories = {"cryogenics"},
+    energy_required = 10,
+    ingredients = {item("coal", 5), item("calcite", 1), fluid("steam", 100)},
+    results = coal_ammonia_results,
+    icons = {
+      recipe_icon_layer(item("coal", 1), 0.62, {0, 0}),
+      recipe_icon_layer(item("calcite", 1), 0.28, {-11, -11}),
+      recipe_icon_layer(fluid("steam", 1), 0.28, {11, -11}),
+      recipe_icon_layer(coal_ammonia_results[1], 0.28, {-11, 11})
+    },
+    enabled = false,
+    subgroup = "space-processing",
+    order = "z[bte]-a[ammonia-extraction]-b[coal]",
     allow_productivity = true,
     always_show_made_in = true,
     hide_from_signal_gui = false

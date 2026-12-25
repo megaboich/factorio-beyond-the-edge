@@ -203,7 +203,7 @@ export default {
     name: side < 0 ? "fan-left" : "fan-right", x: side * 3.5,
     y: 3.5 - (BASE + 0.6) / Math.tan(50 * Math.PI / 180), width: 52, height: 46
   }))},
-  // Matches the game: animation_speed (0.5 / 4) / 4 frames per tick at crafting speed 4, 60 ticks a second.
+  // Matches the building's frame rate in the game (animation_speed in spacelab/prototypes/entities.lua).
   fps: 7.5,
   export: "spacelab/graphics/entity/growth-facility/growth-facility",
   variants: VARIANTS,

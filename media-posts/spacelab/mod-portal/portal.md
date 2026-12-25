@@ -34,7 +34,7 @@ Adds asteroid recipes, the mineral Flurolite, and the Growth Facility, so that s
 - **Shattered Synthesis:** The Crusher turns red promethium asteroid chunks into tungsten ore, with a chance of holmium ore, Flurolite, and uranium ore.
 - **Growth Facility:** Grows 57 Yumako or Jellynut from one seed, and turns one biter or pentapod egg into 19. Products do not spoil while they stay inside.
 - **Science packs in orbit:** Agricultural, cryogenic, electromagnetic, and metallurgic science packs can be crafted on space platforms.
-- **Stone and ammonia:** The Crusher also produces stone from common asteroid chunks. The Cryogenic Plant turns the stone into ammonia.
+- **Stone and ammonia:** The Crusher also produces stone from common asteroid chunks. The Cryogenic Plant turns stone or coal into ammonia.
 - **Flurolite:** A rare mineral from all asteroid chunks. The Cryogenic Plant turns it into lithium brine and fluorine.
 
 Three technologies unlock these features: **Asteroid Stone Processing**, **Flurolite Processing**, and **Growth Facility**.
