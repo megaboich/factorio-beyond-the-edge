@@ -2,21 +2,16 @@
 Version: 0.2.1
 Date: 2026-12-22
   Graphics:
-    - Redrew the Warp Drive with stronger contrast, painted and riveted panels, light wear, ceramic insulators on the spikes, ribbed hoses, a transformer, and visible wiring.
-    - New item and technology icons that show the building.
+    - Redrew the Warp Drive in a style closer to the base game, with new item and technology icons.
   Changes:
-    - Warp drive is now the first operating mode in the drive window.
-    - The circuit network section of the drive window works as in the Stargate window. It shows the current value of every signal and whether a wire is connected.
-    - The row of a circuit condition turns green while the condition is true, as in the decider combinator.
-    - One slot sets the right side of a circuit condition to a signal or a constant. It opens a dialog like the one of the decider combinator.
-    - One checkbox, Read warp drive signals, replaces the checkbox of each output. Clear a signal to leave that output out. Outputs that were off stay off.
-    - The labels of the tachyon density chart are shorter and no longer cut off. The chart shows distances only, and the density at each point is in its tooltip.
-    - New drives send all outputs. Distance to destination and tachyon density were off before.
+    - Reworked the circuit network section of the drive window. It shows the current value of every signal, and conditions turn green while they are true.
+    - One checkbox, Read warp drive signals, replaces the checkbox of each output. Clear a signal to leave that output out. Existing drives keep their outputs, and new drives send all of them.
+    - The tachyon density chart is easier to read.
   Bugfixes:
-    - Conditions counted the drive's own signals twice. A condition such as C > 50 was true at a charge of 26 %. Check conditions that use the drive's own signals.
-    - Two outputs can use the same signal. Their values are added up.
-    - The drive window showed the end of warp and changed circuit conditions up to a second late.
-    - A condition on a signal from a removed mod is switched off instead of stopping the game.
+    - Circuit conditions counted the drive's own signals twice. Check conditions that use them: C > 50 was true at a charge of 26 %.
+    - Two outputs can now use the same signal. Their values are added up.
+    - The drive window no longer updates up to a second late.
+    - Fixed a crash when a condition used a signal from a removed mod.
 ---------------------------------------------------------------------------------------------------
 Version: 0.2.0
 Date: 2026-12-10

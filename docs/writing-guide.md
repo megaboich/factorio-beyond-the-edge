@@ -95,6 +95,16 @@ Within a section:
 - **Recipe tables** contain time, ingredients, and products. They have no column for comments.
 - **Headings** use sentence case.
 
+## Structure of a changelog entry
+
+- **One line per change a player notices**, in one or two short sentences. Group small related changes into one line.
+- **Give each new technology and each new map setting its own line**, with its name and what it does. For a map setting, add its default.
+- **Summarize large features.** The manual has the rules, numbers, and special cases. For a reworked window or section, say that it was reworked instead of describing each control.
+- **Do not state a default as a fixed rule.** If research or a map setting can change it, say so in the same line.
+- **Always keep** changes that can affect an existing save: new limits, changed behavior, and circuit conditions to check.
+- **Leave out** visual details, changes to features that were not released before, and internal changes.
+- Compare with the last released version, not with the last commit.
+
 ## Formatting
 
 - **Icons:** In mod manuals, put an icon before every item, fluid, building, and science pack in lists and tables, including the list at the top. In running text, one icon at the first mention in a section is enough. Use `<img src="../docs/icons/<prototype-name>.png" width="24" height="24" alt="">`. Technology icons are in `../docs/icons/technology/` and use a size of `48`. Generate missing icons with `python3 tools/readme-icons.py`.
