@@ -2,6 +2,7 @@
 
 import math
 import re
+import zlib
 
 from prototype_checks import KG, png_size
 
@@ -53,6 +54,27 @@ OVERRIDDEN = {"requirements": [("iron-plate", 200)], "slots": 2}
 ITEM_TYPES = ["item", "module", "capsule", "tool", "ammo", "armor", "gun", "repair-tool",
               "item-with-entity-data", "rail-planner", "spidertron-remote", "space-platform-starter-pack"]
 BUILDINGS = ["bte-stargate-construction-site", "bte-stargate-assembling", "bte-stargate"]
+
+
+def alpha_rows(path):
+    """The width and the alpha values, row by row, of an 8-bit RGBA PNG."""
+    raw, data, at = path.read_bytes(), b"", 8
+    while at < len(raw):
+        size = int.from_bytes(raw[at:at + 4], "big")
+        if raw[at + 4:at + 8] == b"IDAT":
+            data += raw[at + 8:at + 8 + size]
+        at += size + 12
+    (width, height), data = png_size(path), zlib.decompress(data)
+    stride, above, rows = 4 * width, bytes(4 * width), []
+    for y in range(height):
+        kind, line = data[y * (stride + 1)], bytearray(data[y * (stride + 1) + 1:(y + 1) * (stride + 1)])
+        for i in range(stride):
+            a, b, c = line[i - 4] if i >= 4 else 0, above[i], above[i - 4] if i >= 4 else 0
+            nearest = min((a, b, c), key=lambda v: abs(a + b - c - v))
+            line[i] = (line[i] + (0, a, b, (a + b) // 2, nearest)[kind]) & 255
+        above = bytes(line)
+        rows.append(line[3::4])
+    return width, rows
 
 
 def check(t):
@@ -242,14 +264,11 @@ def check_buildings(t):
                    ("main-double", ["chevrons-left"])] if label == "body" else [(label, [])]
         glow = {"body": "glow-lights", "top": "glow-lights-high", "devices": "glow-lights-devices"}[label]
         variations = companion.get("pictures", [])
-        # Three lit states per layout, then one unlit variation per layout (no power reaches the gate),
-        # then one yellow starting-up variation per layout.
-        t.check(f"{label} has three states, an unlit and a starting picture per layout", len(variations), 5 * len(layouts))
-        lit = 3 * len(layouts)
+        # A lit, a frozen, and an unlit picture (no power reaches the gate) per layout.
+        t.check(f"{label} has three pictures per layout", len(variations), 3 * len(layouts))
         for n, variation in enumerate(variations):
-            starting = n >= lit + len(layouts)
-            unlit = lit <= n < lit + len(layouts)
-            base, arrows = layouts[n - lit - len(layouts)] if starting else layouts[n - lit] if unlit else layouts[n // 3]
+            lit, unlit = n % 3 == 0, n % 3 == 2
+            base, arrows = layouts[n // 3]
             sprites = variation["layers"]
             suffix = base.removeprefix("main") if label == "body" else ""
             # Every layout is the plain gate with the one track strip on each lane, frozen or not.
@@ -257,7 +276,7 @@ def check_buildings(t):
             ground = ["main"] + strips if label == "body" else [base]
             if unlit:
                 parts = ground
-            elif starting or n % 3 < 2:
+            elif lit:
                 # The lamps every layout shows, the lamp pieces its tracks leave in view, then the locks.
                 pieces = {"": 3, "-single": 1, "-double": 1}[suffix] if label == "body" else 0
                 lights = glow if label == "body" else glow + suffix
@@ -268,11 +287,11 @@ def check_buildings(t):
                 parts = [f"{label}-frozen"]
             t.check(f"{label} variation {n + 1} sheets", [s["filename"].rsplit("stargate-", 1)[-1] for s in sprites],
                     [f"{name}.png" for name in parts + arrows])
-            if starting or (not unlit and n % 3 < 2):
-                lamp = sprites[len(ground)]
-                t.check(f"{label} lamps glow", (lamp.get("blend_mode"), lamp.get("draw_as_glow")), ("additive", True))
-                ready = variations[(n - lit - len(layouts)) * 3 if starting else (n // 3) * 3]["layers"][len(ground)].get("tint")
-                t.check(f"{label} alarm and start-up change tint", lamp.get("tint") != ready, starting or n % 3 == 1)
+            if lit:
+                lamps = sprites[len(ground):len(ground) + 1 + pieces]
+                t.check(f"{label} lamps glow", {(s.get("blend_mode"), s.get("draw_as_glow")) for s in lamps}, {("additive", True)})
+                t.check(f"{label} lamps, and nothing else, take their color at runtime",
+                        [s for s in sprites if s.get("apply_runtime_tint")], lamps)
             lanes = iter([-2, 2] if suffix == "-double" else [0])
             for sprite in sprites:
                 name = sprite["filename"].rsplit("/", 1)[-1]
@@ -437,6 +456,25 @@ def check_graphics(t):
         t.check("console draws its white screens", picture.get("filename", "").endswith("stargate-console.png"), True)
         t.check("console takes its colour at runtime", (picture.get("apply_runtime_tint"), picture.get("draw_as_glow")), (True, True))
         t.check("console covers the lamps it tints", picture.get("blend_mode", "normal"), "normal")
+    # Its small screen and strip blink while something is on its way here: each a frame that shows them,
+    # where the console draws them, and a frame from an empty part of the same sheet.
+    incoming = t.prototype("simple-entity-with-owner", "bte-stargate-console-incoming")
+    if incoming and console:
+        width, alpha = alpha_rows(t.mods["bte-stargate"] / "graphics/entity/stargate/stargate-console.png")
+        height, covered = len(alpha), 0
+        t.check("incoming lights draw over the console", incoming.get("render_layer"), "lower-object-above-shadow")
+        for part in incoming["animations"][0]["layers"]:
+            drawn = []
+            for frame in part["frame_sequence"]:
+                top = part["y"] + (frame - 1) * part["height"]
+                drawn.append(sum(v > 0 for row in alpha[top:top + part["height"]] for v in row[part["x"]:part["x"] + part["width"]]))
+            t.check("incoming lights blink on and off", (drawn[0] > 0, drawn[1:]), (True, [0]))
+            covered += drawn[0]
+            top = part["y"] + (part["frame_sequence"][0] - 1) * part["height"]
+            t.check("incoming lights cover the console's own", [round(v, 4) for v in part["shift"]],
+                    [round(picture["shift"][0] + (part["x"] + (part["width"] - width) / 2) / 64, 4),
+                     round(picture["shift"][1] + (top + (part["height"] - height) / 2) / 64, 4)])
+        t.check("the large screen keeps showing the role", covered < sum(v > 0 for row in alpha for v in row) / 2, True)
     # The veil, whole, twice: a back part under every entity and a front part over them all, each its
     # cover (normal blending) and its light (additive), both drawn as glow.
     for name, layer, part in (("bte-stargate-veil", "lower-object-above-shadow", "back"),

@@ -59,6 +59,13 @@
 ---@field north LuaEntity?
 ---@field reverse LuaEntity?
 ---@field veil LuaEntity?
+---@field own table<integer,string>? What the burst destroys of the gate's own force, by unit number.
+---@field lamp Color.struct?
+---@field lamp_step number?
+---@field tint string?
+---@field tint_at integer?
+---@field tints string?
+---@field crossing integer?
 ---@field first LuaEntity?
 ---@field last LuaEntity?
 ---@field first_at integer?
@@ -169,38 +176,33 @@ local function build_site(x)
 end
 
 -- The mod's render objects of one type ("rectangle") or showing one animation.
--- How many gate bodies show red lights (graphics variation 2).
-local function red_bodies()
+-- How many gates have lit lamps that show this color, or turn to it.
+---@param tint string
+---@return integer
+local function lit_gates(tint)
   local count = 0
-  for _, body in pairs(game.surfaces["nauvis"].find_entities_filtered({name = "bte-stargate-body"})) do
-    if body.graphics_variation == 2 then
-      count = count + 1
-    end
+  for _, gate in pairs(game.surfaces["nauvis"].find_entities_filtered({name = "bte-stargate"})) do
+    local lamps = remote.call("bte-stargate-test", "field", gate.unit_number, "lamps")
+    if lamps and lamps.lit and lamps.tint == tint then count = count + 1 end
   end
   return count
 end
+---@return integer
+local function red_bodies() return lit_gates("red") end
 
--- How many gate bodies stand unlit, with no power reaching them (graphics variations 13 to 16).
+-- How many gate bodies stand unlit, with no power reaching them (the third picture of each layout).
 local function dark_bodies()
   local count = 0
   for _, body in pairs(game.surfaces["nauvis"].find_entities_filtered({name = "bte-stargate-body"})) do
-    if body.graphics_variation >= 13 and body.graphics_variation <= 16 then
+    if body.graphics_variation % 3 == 0 then
       count = count + 1
     end
   end
   return count
 end
 
--- How many gate bodies show yellow starting-up lamps (graphics variations 17 to 20).
-local function yellow_bodies()
-  local count = 0
-  for _, body in pairs(game.surfaces["nauvis"].find_entities_filtered({name = "bte-stargate-body"})) do
-    if body.graphics_variation >= 17 then
-      count = count + 1
-    end
-  end
-  return count
-end
+---@return integer
+local function yellow_bodies() return lit_gates("yellow") end
 
 ---@param kind string
 ---@return integer
@@ -1992,7 +1994,7 @@ local steps = {
       return surface.find_entities_filtered({name = "bte-stargate-body", area = {{-8, -8}, {10, 10}}})[1].graphics_variation
     end
     expect("idle two-track station shows the right chevrons", layout(ra), 7)
-    expect("left layout has its own chevrons, unlit off the grid", layout(rb), 16)
+    expect("left layout has its own chevrons, unlit off the grid", layout(rb), 12)
     expect("four hidden pieces per lane reach the north edge", #ra.find_entities_filtered({name = "bte-stargate-rail-hidden"}), 8)
     local station = remote.call("bte-stargate-test", "station", g1.unit_number)
     expect("the station is named after the gate", station.backer_name, remote.call("bte-stargate-test", "state", g1.unit_number).name)
@@ -2469,12 +2471,15 @@ local steps = {
   {320, function()
     local debt = storage.debt
     debt.blocked_tank = debt.ca_s.create_entity({name = "tank", position = {1, 3}, force = "player"})
+    debt.crash = {}
   end},
 
   {350, function()
     local debt = storage.debt
     expect("a blocked arrival neither returns nor survives a crash into something indestructible",
       debt.blocked_tank.valid or #debt.ca_s.find_entities_filtered({name = "tank"}) > 0, false)
+    expect("its loss is credited so that the game raises the alert", (debt.crash.silent or 0) == 0 and debt.crash.alerting, 1)
+    debt.crash = {}
     -- Now everything in the way is about to break.
     for _, w in ipairs(debt.walls) do w.destructible, w.health = true, 10 end
     debt.blocked_tank = debt.ca_s.create_entity({name = "tank", position = {1, 3}, force = "player"})
@@ -2487,6 +2492,9 @@ local steps = {
     for _, w in ipairs(debt.walls) do if w.valid then standing = standing + 1 end end
     expect("a tank breaks what it comes out onto and drives into, and no more (" .. standing .. " of " .. #debt.walls .. " left)",
       standing < #debt.walls and standing >= #debt.walls - 12, true)
+    -- Those it drives into afterwards are the game's own collisions, which it credits to the driver's force.
+    expect("what it comes out onto raises the alert", (debt.crash.alerting or 0) > 0, true)
+    debt.crash = nil
     expect("and survives, damaged, where it came out", tank.valid and tank.surface == debt.cb_s
       and math.abs(tank.position.x - 1) < 0.2 and tank.position.y < 8 and tank.health > 1000, true)
     tank.destroy()
@@ -2730,10 +2738,10 @@ local steps = {
     expect("a frozen gate stays closed", f.gate.disabled_by_script, true)
     local body = f.fs.find_entities_filtered({name = "bte-stargate-body"})[1]
     local top = f.fs.find_entities_filtered({name = "bte-stargate-top"})[1]
-    expect("a frozen gate shows its frozen building", body and body.graphics_variation, 3)
-    expect("a frozen gate shows its frozen arc", top and top.graphics_variation, 3)
+    expect("a frozen gate shows its frozen building", body and body.graphics_variation, 2)
+    expect("a frozen gate shows its frozen arc", top and top.graphics_variation, 2)
     local devices = f.fs.find_entities_filtered({name = "bte-stargate-devices"})[1]
-    expect("a frozen gate shows its frozen corner devices", devices and devices.graphics_variation, 3)
+    expect("a frozen gate shows its frozen corner devices", devices and devices.graphics_variation, 2)
     expect("a cold site gets a thermometer", count("bte-stargate-thermometer"), 1)
     expect("a cold site shows its frozen picture", count("bte-stargate-site-frost"), 1)
     expect("a cold site still takes its materials",
@@ -2760,7 +2768,7 @@ local steps = {
     expect("a heated gate thaws", f.gate.frozen, false)
     expect("a thawed gate charges", remote.call("bte-stargate-test", "charge", f.gate.unit_number) > 0, true)
     local body = f.fs.find_entities_filtered({name = "bte-stargate-body"})[1]
-    expect("a thawed gate shows its lit building", body and body.graphics_variation ~= 3, true)
+    expect("a thawed gate shows its lit building", body and body.graphics_variation, 1)
     expect("a heated site loses its frozen picture", count("bte-stargate-site-frost"), 0)
     f.site.destroy({raise_destroy = true})
   end},
@@ -2800,14 +2808,15 @@ local steps = {
   {10, function()
     local dead = game.surfaces["bte-test-dead-grid"]
     local function body() return dead.find_entities_filtered({name = "bte-stargate-body"})[1].graphics_variation end
-    expect("a gate on a network with no generation stands unlit", body(), 13)
+    expect("a gate on a network with no generation stands unlit", body(), 3)
     local source = dead.create_entity({name = "bte-stargate-test-power", position = {-12, -6}, force = "player"})
     source.power_production, source.electric_buffer_size, source.energy = 1e9, 1e10, 1e10
   end},
   {10, function()
     local dead = game.surfaces["bte-test-dead-grid"]
     expect("once power arrives it charges with red lights",
-      dead.find_entities_filtered({name = "bte-stargate-body"})[1].graphics_variation, 2)
+      dead.find_entities_filtered({name = "bte-stargate-body"})[1].graphics_variation == 1
+        and call("field", storage.dead_gate.unit_number, "lamps").tint, "red")
     game.delete_surface(dead)
 
     -- 1. Off-grid enabled and keep-charged gates leave the per-tick active set, decay analytically,
@@ -3112,6 +3121,7 @@ steps[#steps + 1] = {5, function()
     log("STARGATE_TEST_PASS: filters, exact slots, completion, staged build, replacement, grid snapping, gate pairing, power, circuit, transfer, vehicle and enemy transfer, train transfer, and mining paths completed")
 end}
 
+script.on_event(defines.events.on_entity_died, Receiving.died)
 script.on_event(defines.events.on_tick, function()
   -- The suites check the hazard, which a new game leaves off.
   if not storage.deadly_set then

@@ -47,6 +47,13 @@ local Hazards = require("scripts.hazards")
 ---@class StargateEntity : LuaEntity
 ---@field unit_number integer
 
+---@class GateLamps
+---@field tint string The color the lamps show or turn to, a key of LAMP_TINTS.
+---@field shown number[] Their color now.
+---@field lit boolean?
+---@field from number[]? The color a running fade started from.
+---@field at integer? The tick it started.
+
 ---@class StargateRecord
 ---@field entity StargateEntity
 ---@field unit_number integer Factorio's entity ID, used as the key in storage.gates.
@@ -75,6 +82,8 @@ local Hazards = require("scripts.hazards")
 ---@field bank GateBank
 ---@field flow {tick: integer, upkeep: number, charging: number, leak: number}?
 ---@field console LuaEntity?
+---@field console_incoming LuaEntity? Placed while something is on its way here.
+---@field lamps GateLamps?
 ---@field duplex boolean?
 ---@field auto_duplex boolean?
 ---@field railway GateLayout?
@@ -104,6 +113,7 @@ local Hazards = require("scripts.hazards")
 ---@field wired boolean?
 ---@field ready boolean?
 ---@field offgrid boolean?
+---@field starved_from integer? Since when a charging gate has received nothing.
 ---@field frozen boolean?
 ---@field upkeep_ramping boolean?
 ---@field capacitor_idle boolean?
@@ -185,12 +195,20 @@ local BARRIERS = {
 }
 local CAPACITOR = "bte-stargate-capacitor"
 local BODY = "bte-stargate-body"
+-- The status lamps: cyan ready or open, red alarm, and yellow while the gate starts up. entity.color
+-- tints the white sheets of the body, the top, and the devices, and turns to a new color over LAMP_FADE_TICKS.
+local LAMP_TINTS = {cyan = {47, 210, 255}, red = {255, 42, 26}, yellow = {255, 196, 32}}
+local LAMP_FADE_TICKS = 60
+-- How often a fade is painted (control.lua).
+Gate.LAMP_TICKS = 5
 -- The console's screens, tinted while the gate is linked (prototypes/entities.lua): green on the
--- sending gate, red on the receiving gate, and amber on both ends of a two-way link. Any colour
+-- sending gate, red on the receiving gate, and cyan on both ends of a two-way link. Any colour
 -- works; entity.color tints the white sheet at runtime.
 local CONSOLE = "bte-stargate-console"
-local CONSOLE_TINTS = {sending = {0.25, 1, 0.3}, receiving = {1, 0.16, 0.1}, duplex = {1, 0.57, 0.22}}
+local CONSOLE_TINTS = {sending = {0.25, 1, 0.3}, receiving = {1, 0.16, 0.1}, duplex = {0.18, 0.82, 1}}
 local CONSOLE_CODES = {sending = 1, receiving = 2, duplex = 3}
+-- Blinks orange over part of the console while something is on its way here.
+local CONSOLE_INCOMING = "bte-stargate-console-incoming"
 local TOP = "bte-stargate-top"
 -- The devices in the north corners, sorted with other entities by position (prototypes/entities.lua).
 local DEVICES, DEVICES_Y = "bte-stargate-devices", -6.5
@@ -528,8 +546,10 @@ local function remove_companions(record)
   end
   stop_transition(record)
   end_fade(record.unit_number or (record.entity.valid and record.entity.unit_number))
+  if storage.lamp_fades and record.unit_number then storage.lamp_fades[record.unit_number] = nil end
   -- Render objects of earlier versions (lights_high) go too.
-  for _, key in pairs({"body", "top", "devices", "console", "veil", "veil_top", "veil_light", "lights", "lights_high", "map"}) do
+  for _, key in pairs({"body", "top", "devices", "console", "console_incoming", "veil", "veil_top", "veil_light", "lights",
+      "lights_high", "map"}) do
     if record[key] and record[key].valid then
       record[key].destroy()
     end
@@ -537,6 +557,7 @@ local function remove_companions(record)
   record.capacitor, record.capacitor_idle = nil, nil
   record.body, record.lights, record.lights_high, record.lights_state, record.top, record.devices = nil, nil, nil, nil, nil, nil
   record.veil, record.veil_top, record.veil_light, record.map, record.console = nil, nil, nil, nil, nil
+  record.console_incoming, record.lamps = nil, nil
 end
 
 -- The gate's store is a power bank (scripts/power_bank.lua, a copy of Warp Drive's; see
@@ -864,19 +885,56 @@ function Gate.signals(record)
   return Circuits.values(record, bank(record).charge or 0)
 end
 
--- Ground layouts each have cyan, alarm and frozen variations, then one unlit variation per layout
--- and one yellow (starting up) variation per layout (prototypes/entities.lua). The top and
--- the corner devices have the same five states.
+-- Colors the lamps on all three pictures. Colors here are 0 to 255.
+---@param record StargateRecord
+---@param color number[]
+local function paint_lamps(record, color)
+  record.lamps.shown = color
+  local tint = {color[1] / 255, color[2] / 255, color[3] / 255}
+  for _, entity in pairs({record.body, record.top, record.devices}) do
+    if entity.valid then entity.color = tint end
+  end
+end
+
+-- Lit lamps turn to a new color over LAMP_FADE_TICKS (Gate.fade_lamps). Dark or frozen ones have no
+-- color to start from, so they light up in the new one.
+---@param record StargateRecord
+---@param tint string
+---@param lit boolean
+---@param fresh boolean? a picture was just placed and has no color yet
+local function set_lamps(record, tint, lit, fresh)
+  local lamps = record.lamps
+  if not (lamps and lamps.lit and lit) then
+    record.lamps = {tint = tint, shown = LAMP_TINTS[tint], lit = lit}
+    if storage.lamp_fades then storage.lamp_fades[record.unit_number] = nil end
+    paint_lamps(record, LAMP_TINTS[tint])
+    return
+  end
+  if lamps.tint ~= tint then
+    lamps.tint, lamps.from, lamps.at = tint, lamps.shown, game.tick
+    storage.lamp_fades = storage.lamp_fades or {}
+    storage.lamp_fades[record.unit_number] = record
+  end
+  if fresh then paint_lamps(record, lamps.shown) end
+end
+
+-- Ground layouts each have a lit, a frozen, and an unlit variation (prototypes/entities.lua). The top
+-- and the corner devices have the same three states.
 -- Open/close changes the veil alone; the wall under the fading surface never changes layer.
 local LAYOUT = {single = 1, right = 2, left = 3}
+-- A charging gate goes dark once the network has delivered nothing for this long.
+local STARVED_TICKS = 6
+-- Raise after renumbering the variations or changing the readings (Gate.update).
+local GATE_LOOK = 3
 ---@param record StargateRecord
 ---@param red boolean?
 ---@param dark boolean?
 ---@param starting boolean?
 local function show_body(record, red, dark, starting)
   local layout = LAYOUT[record.railway] or 0
-  local state = record.frozen and 3 or dark and 4 or starting and 5 or red and 2 or 1
-  local variation = state == 4 and 13 + layout or state == 5 and 17 + layout or 3 * layout + state
+  local state = record.frozen and 2 or dark and 3 or 1
+  local variation = 3 * layout + state
+  local fresh = false
   for key, name in pairs({body = BODY, top = TOP, devices = DEVICES}) do
     local entity = record[key]
     -- Earlier versions kept a render object under `top`.
@@ -900,6 +958,7 @@ local function show_body(record, red, dark, starting)
       })
       entity.destructible = false
       record[key] = entity
+      fresh = true
     end
     local wanted = key == "body" and variation or state
     ---@cast entity LuaEntity
@@ -907,6 +966,7 @@ local function show_body(record, red, dark, starting)
       entity.graphics_variation = wanted
     end
   end
+  set_lamps(record, starting and "yellow" or red and "red" or "cyan", state == 1, fresh)
 end
 
 -- What the console shows: the gate's direction while it is linked, or while a receiving veil
@@ -925,24 +985,40 @@ end
 
 ---@param record StargateRecord
 ---@param state string?
-local function show_console(record, state)
-  local entity = record.console
-  if not state then
-    if entity then
-      if entity.valid then entity.destroy() end
-      record.console = nil
-    end
+---@return boolean
+local function signals_arrival(record, state)
+  return state ~= nil and (record.inbound or 0) > 0
+end
+
+---@param record StargateRecord
+---@param key 'console'|'console_incoming'
+---@param name string
+---@param visible boolean
+---@return LuaEntity?
+local function show_screens(record, key, name, visible)
+  local entity = record[key]
+  if not visible then
+    if entity and entity.valid then entity.destroy() end
+    record[key] = nil
     return
   end
   if not (entity and entity.valid) then
     local c = center(record)
     entity = record.entity.surface.create_entity({
-      name = CONSOLE, position = {c.x, c.y + RING_Z}, force = record.entity.force, create_build_effect_smoke = false
+      name = name, position = {c.x, c.y + RING_Z}, force = record.entity.force, create_build_effect_smoke = false
     })
     entity.destructible = false
-    record.console = entity
+    record[key] = entity
   end
-  entity.color = CONSOLE_TINTS[state]
+  return entity
+end
+
+---@param record StargateRecord
+---@param state string?
+local function show_console(record, state)
+  local console = show_screens(record, "console", CONSOLE, state ~= nil)
+  if console then console.color = CONSOLE_TINTS[state] end
+  show_screens(record, "console_incoming", CONSOLE_INCOMING, signals_arrival(record, state))
 end
 
 -- Plays the portal opening once (prototypes/entities.lua: the kawoosh's 48 frames, the last held
@@ -1067,6 +1143,19 @@ function Gate.fade_veils()
         end
       end
     end
+  end
+end
+
+-- Every LAMP_TICKS while a gate's lamps change color (control.lua).
+function Gate.fade_lamps()
+  local now = game.tick
+  for id, record in pairs(storage.lamp_fades) do
+    local lamps = record.lamps
+    local t = math.min(1, (now - lamps.at) / LAMP_FADE_TICKS)
+    local a, from, to = smoothstep(t), lamps.from, LAMP_TINTS[lamps.tint]
+    local b = 1 - a
+    paint_lamps(record, {from[1] * b + to[1] * a, from[2] * b + to[2] * a, from[3] * b + to[3] * a})
+    if t == 1 then storage.lamp_fades[id] = nil end
   end
 end
 
@@ -1222,7 +1311,7 @@ local function apply(record, quick, now)
     ChargeArcs.stop(record)
   end
   -- Unlit while no power reaches a closed gate: it stands off the grid, or it is charging and the
-  -- network delivered nothing on its last tick. Before its first tick (received nil) it is not judged.
+  -- network delivered nothing for STARVED_TICKS. An idle bank has received nothing on the tick it starts to charge.
   local offgrid = false
   -- A lit receiver can still have a sleeping bank. Only wake it when generation
   -- actually returns, even though its lamps ignore the state of the grid.
@@ -1246,8 +1335,9 @@ local function apply(record, quick, now)
   -- Red while a switched-on gate charges, or while an open one is short of power.
   local red = record.enabled and not frozen and not record.receiving and (Gate.short_of_power(record)
     or (not record.open and not starting and charge < spec.capacity * FULL))
+  record.starved_from = red and store.received == 0 and (record.starved_from or now) or nil
   local dark = not frozen and not steady and not starting
-    and (offgrid or (red and store.received == 0))
+    and (offgrid or (record.starved_from ~= nil and now - record.starved_from >= STARVED_TICKS))
   -- Run the machine's hum continuously. Only record.open allows passage and draws upkeep.
   local working = charging or starting or steady
   -- Everything the gate shows and plays, packed so the 3-tick poll allocates no strings.
@@ -1255,6 +1345,7 @@ local function apply(record, quick, now)
     + (record.veil_from and 1 or 0) + (frozen and 32 or 0) + (dark and 64 or 0) + (starting and 128 or 0)
     + (working and 256 or 0) + (record.receiving and 512 or 0)
     + 1024 * (CONSOLE_CODES[console_state(record)] or 0)
+    + (signals_arrival(record, console_state(record)) and 4096 or 0)
   if quick and shown == record.shown and was_open == record.open then
     if record.veil_from then veil_glow(record, now) end
     return
@@ -1349,6 +1440,7 @@ local function assign_address(record)
   storage.addresses[record.id] = record.unit_number
 end
 
+-- The gate the network selects: nil without an address, or if no other gate of the force has that ID.
 ---@param record StargateRecord
 ---@return StargateRecord?
 function Gate.address(record)
@@ -1686,9 +1778,9 @@ local function automate(gates)
   for _, r in ipairs(requests) do
     if r.stop and not r.passive then shutdown(r.link, "circuit") end
     if not r.link then
-      local target = Gate.address(r)
-      local valid = not r.address or r.address == 0 or target and Gate.pair(r, target)
-      if valid and r.start then Gate.set_enabled(r, true) end
+      -- An address of no gate, such as 0, leaves this one without a destination.
+      local addressed = not r.address or Gate.pair(r, Gate.address(r))
+      if addressed and r.start then Gate.set_enabled(r, true) end
     end
   end
   return readers
@@ -1987,12 +2079,13 @@ function Gate.update(enter)
   local gates = storage.gates
   local readers = automate(gates)
   -- Same-version installs do not raise on_configuration_changed. Even an idle, disabled gate
-  -- must select its new layout once; Factorio already removed the obsolete companion prototypes.
-  if not storage.sorted_gate_devices then
+  -- must select its new pictures once, and publish the current set of readings.
+  if storage.gate_look ~= GATE_LOOK then
     for _, record in pairs(gates) do
       record.shown, record.tracks, record.frost = nil, nil, nil
+      if record.publisher then record.publisher.slots = nil end
     end
-    storage.sorted_gate_devices = true
+    storage.gate_look, storage.sorted_gate_devices = GATE_LOOK, nil
   end
   for _, record in pairs(gates) do
     -- A switched-off gate is looked at too when it freezes or thaws, or joins or leaves a network,

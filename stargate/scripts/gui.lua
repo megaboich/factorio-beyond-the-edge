@@ -22,7 +22,7 @@ local Gui = {}
 
 local GATE = "bte-stargate"
 local WINDOW = "bte_stargate_window"
-local LAYOUT_VERSION = 18
+local LAYOUT_VERSION = 20
 local STATION = "bte-stargate-station"
 -- The station-mode choices, in the drop-down's order; nil is off.
 local MODES = {false, "single", "right", "left"}
@@ -36,7 +36,7 @@ local LABEL_WIDTH, LABEL_GAP = 102, 8
 local FIELD_WIDTH = WIDTH - LABEL_WIDTH - LABEL_GAP
 local BUTTON_GAP = 8
 -- The panels' height. The reserved part is the title, the header, and a margin.
-local PAGE_HEIGHT_MIN, PAGE_HEIGHT_MAX, PAGE_HEIGHT_RESERVED = 240, 690, 270
+local PAGE_HEIGHT_MIN, PAGE_HEIGHT_MAX, PAGE_HEIGHT_RESERVED = 240, 650, 270
 -- Without the circuit panel the left one sets the height: its fixed controls, then what else is shown.
 local CONTROLS_HEIGHT, HAZARD_HEIGHT, STATION_HEIGHT, TRACKS_HEIGHT = 310, 90, 80, 170
 local CIRCUIT_WIDTH = CircuitGui.WIDTH
@@ -204,12 +204,13 @@ end
 ---@param record StargateRecord
 ---@param partner StargateRecord?
 ---@param headline string
----@param signals table<string,number>
 ---@return LocalisedString?
-local function countdown(record, partner, headline, signals)
-  if signals.A == 1 then
-    if signals.R < 0 then return text("open-for", clock(signals.T)) end
-    return text("closes-in", clock(signals.R))
+local function countdown(record, partner, headline)
+  local link = record.link
+  if link and link.opened then
+    local elapsed = math.floor((game.tick - link.opened) / 60)
+    if not link.limit then return text("open-for", clock(elapsed)) end
+    return text("closes-in", clock(math.max(0, link.limit / 60 - elapsed)))
   elseif record.link and record.link.ignition then
     return text("opens-in", clock(math.ceil(math.max(0, Gate.opening_ticks() - (game.tick - record.link.ignition)) / 60)))
   elseif headline == "status-charging" and partner then
@@ -240,8 +241,7 @@ end
 ---@param record StargateRecord
 ---@param partner StargateRecord?
 ---@param reason string?
----@param signals table<string,number>
-local function refresh_header(view, record, partner, reason, signals)
+local function refresh_header(view, record, partner, reason)
   local tone, headline, activity = status(record, partner, reason)
   view.bte_stargate_title.caption = text("title", label(record, true))
   view.bte_stargate_name_id.caption = text("gate-id", record.id)
@@ -251,7 +251,7 @@ local function refresh_header(view, record, partner, reason, signals)
   title.style = TONES[tone][2]
   title.style.font = "default-large-bold"
   view.bte_stargate_activity.caption = activity
-  view.bte_stargate_time.caption = countdown(record, partner, headline, signals) or ""
+  view.bte_stargate_time.caption = countdown(record, partner, headline) or ""
 
   local link = record.link
   local route = link and (link.duplex and "two-way-with" or record.passive and "receiving-from") or "sending-to"
@@ -406,7 +406,7 @@ local function refresh(player, record)
   local locked, reason = Gate.locked(record), Gate.blocked(record)
   local duplex = Progression.has(force, "duplex")
   local signals = Gate.signals(record)
-  refresh_header(view, record, partner, reason, signals)
+  refresh_header(view, record, partner, reason)
   local can_activate = not reason
   view.bte_stargate_activate.enabled = can_activate
   view.bte_stargate_deactivate.enabled = record.link ~= nil and not record.passive
@@ -448,7 +448,7 @@ local function refresh(player, record)
   if busy then view.bte_stargate_circuit_notice.caption = busy_reason(target) end
   local addressed = Circuits.addressed(record)
   CircuitGui.show_switch(view, "bte_stargate_address_use", addressed, circuits)
-  -- Only a signal naming no gate is shown; a valid one already shows as the destination.
+  -- Only an ID of no gate is shown. A valid one already shows as the destination, and 0 selects none.
   local invalid = not target and record.address and record.address ~= 0
   view.bte_stargate_address.visible = addressed and invalid and true or false
   view.bte_stargate_address.caption = invalid and {"", "[color=#ff5a4a][font=default-bold]",
@@ -466,8 +466,10 @@ local function refresh(player, record)
   for _, key in ipairs(Circuits.keys) do
     CircuitGui.show_signal(view, CIRCUIT, key, Circuits.signal(record, key), reads and signals[key] or nil, circuits and reads)
   end
-  local partner_tip = {"bte-stargate-gui." .. (locked and "transfer-in-progress" or "partner-tooltip")}
-  view.bte_stargate_partner.enabled = not locked
+  -- A choice by hand would last only until the next poll.
+  local by_signal = circuits and wired and addressed and record.address ~= nil
+  local partner_tip = {"bte-stargate-gui." .. (locked and "transfer-in-progress" or by_signal and "partner-by-signal" or "partner-tooltip")}
+  view.bte_stargate_partner.enabled = not (locked or by_signal)
   view.bte_stargate_partner.tooltip = partner_tip
   view.bte_stargate_partner_label.tooltip = partner_tip
   local can_rail = Railway.can_enable(force)

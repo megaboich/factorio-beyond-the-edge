@@ -334,6 +334,7 @@ local function circuit_window(player, lone, expect)
     lone.input = input
     call("write_condition_values", id, letter("A"), 2, "6", "activate")
     call("write_condition_values", id, letter("A"), 1, "9", "deactivate")
+    call("set_circuit", id, "address_on", true)
     return
   end
   local window = player.gui.screen.bte_stargate_window
@@ -351,6 +352,10 @@ local function circuit_window(player, lone, expect)
   if since == 40 then
     -- Without an exact height the panels collapse to nothing.
     expect("the panels have a height", element(window, "bte_stargate_body").style.minimal_height >= 240, true)
+    local picker = assert(element(window, "bte_stargate_partner"))
+    expect("a destination set by signal cannot be chosen by hand", picker.enabled, false)
+    expect("and its tooltip says why", picker.tooltip[1], "bte-stargate-gui.partner-by-signal")
+    expect("the cooldown is among the readings", element(window, "bte_stargate_signal_C") ~= nil, true)
     expect("A < 6 is false", row("activate"), "decider_combinator_condition_frame")
     expect("A > 9 is false", row("deactivate"), "decider_combinator_condition_frame")
     expect("the constant is in the slot", element(window, "bte_stargate_deactivate_second_count").caption, "9")
@@ -557,6 +562,13 @@ function Limbo.player_tick(player, layout, expect)
     test = {character = player.character, pairs = {}, round = 1, capacity = call("free_slots")}
     storage.rider_test = test
     for i = 1, 3 do test.pairs[i] = layout({id = "rider" .. i, trial = true, pairs = 1, one_way = i == 1, unpowered = i == 1}) end
+    -- In front of a gate about to open, for the alert when the burst destroys it.
+    test.loss = test.pairs[1].a.surface.create_entity({name = "wooden-chest", position = {-1.5, 10.5}, force = player.force})
+  end
+  if test.loss and not test.loss.valid then
+    local alerts = player.get_alerts({type = defines.alert_type.entity_destroyed, surface = test.pairs[1].a.surface})
+    expect("the burst's loss raises the red alert", alerts[test.pairs[1].a.surface.index] ~= nil, true)
+    test.loss, test.alerted = nil, true
   end
   local pair, ch = test.pairs[test.round], assert(test.character)
   if test.round == 4 then
@@ -609,6 +621,7 @@ function Limbo.player_tick(player, layout, expect)
         call("set_setting", "allow-two-way", true)
         player.opened = nil
         test.round = 5
+        expect("the alert check ran", test.alerted, true)
         log("STARGATE_RIDER_PASS: skip, remote return, emergency landing, and unpowered arrival")
       end
     end

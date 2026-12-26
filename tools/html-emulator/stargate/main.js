@@ -13,8 +13,8 @@ import { BEAM_SPRITES, drawBeam } from "../common/beam.js";
 import { frameAt, parseVariant, seeded } from "../common/math.js";
 import { rgbNumber } from "../common/painter.js";
 import { startEmulator } from "../common/shell.js";
-import { CONSOLE, LAMP, PROTOTYPES, SCRIPTS, SHEET_DATA, TRAIN, VEIL_DY, VEIL_FPS, activate, arcLight, buildView, consoleState, createModel, gateLook, isComplete, isHumming,
-  setDirection, setGate, setPhase, startBuild, startTrain, startTransfer, status, trainLanes, trainView, transferPose, update, veilLight, veilTime } from "./model.js";
+import { CONSOLE, INCOMING, PROTOTYPES, SCRIPTS, SHEET_DATA, TRAIN, VEIL_DY, VEIL_FPS, activate, arcLight, buildView, consoleState, createModel, gateLook, isComplete, isHumming, lampColor,
+  setDirection, setGate, setPhase, settleLamps, showsIncoming, startBuild, startTrain, startTransfer, status, trainLanes, trainView, transferPose, update, veilLight, veilTime } from "./model.js";
 
 const TILE = 64;
 /**
@@ -74,6 +74,23 @@ function addLamps(model, lanes) {
   const upper = { ...locks.meta, height: UPPER_LOCKS };
   upper.shift = [locks.meta.shift[0], locks.meta.shift[1] + (UPPER_LOCKS - locks.meta.height) / 2 / 64];
   model.sheets["locks-upper"] = makeSheet(locks.frame(0), upper, LAMP_LOOK);
+}
+
+/**
+ * Adds the parts of the console that blink, cut out of its sheet as in prototypes/entities.lua:
+ * `incoming-0` and `incoming-1`.
+ * @param {Model} model
+ */
+function addIncoming(model) {
+  const screens = model.sheets.console;
+  if (!screens) throw new Error("stargate-console: not loaded");
+  const { width, height, shift } = screens.meta;
+  SCRIPTS.entities.INCOMING_PARTS.forEach((piece, i) => {
+    const y = piece.y + ((piece.frames[0] ?? 1) - 1) * piece.height;
+    const meta = { ...screens.meta, x: piece.x, y, width: piece.width, height: piece.height,
+      shift: /** @type {[number, number]} */ ([shift[0] + (piece.x + (piece.width - width) / 2) / 64, shift[1] + (y + (piece.height - height) / 2) / 64]) };
+    model.sheets[`incoming-${i}`] = makeSheet(screens.frame(0), meta, { glow: true });
+  });
 }
 const LAMP_LOOK = { blend: /** @type {const} */ ("add"), glow: true };
 /** @typedef {"stargate-site" | `stargate-stage${1 | 2 | 3 | 4 | 5}` | "stargate" | "stargate-ruin"} ModelName */
@@ -283,9 +300,7 @@ function drawScene(painter) {
   // Every layout is the plain gate with the one track strip on each lane, frozen or not.
   if (rails) for (const x of rails === "double" ? [-2, 2] : [0]) sheet(painter, model, "track", 0, { x });
   if (rails === "double") sheet(painter, model, "chevrons-right");
-  // As the game: red while short of power or charging, yellow from the discharge until the veil settles.
-  const lampTint = state.gate === "discharging" || state.gate === "activating" ? LAMP.yellow
-    : ui.red.value || state.gate === "charging" ? LAMP.red : LAMP.cyan;
+  const lampTint = lampColor(state);
   /** @param {string[]} lights @param {string} locks */
   const lamps = (lights, locks) => {
     if (!complete || frozen || !ui.lights.value) return;
@@ -301,6 +316,7 @@ function drawScene(painter) {
   // As the game: while linked, the console's screens show the gate's direction over their lamps.
   const direction = consoleState(state);
   if (direction) sheet(painter, model, "console", 0, { tint: CONSOLE[direction] });
+  if (showsIncoming(state)) for (const i of SCRIPTS.entities.INCOMING_PARTS.keys()) sheet(painter, model, `incoming-${i}`, 0, { tint: INCOMING });
   if (complete) veilPart(painter, "back", look, t);
   const pose = transferPose(state);
   if (pose && pose.alpha > 0) traveller(painter, 0, pose.y, pose.alpha, pose.south ?? false);
@@ -370,6 +386,7 @@ void startEmulator({
     travellerFlash = makeSheet(flash, { width: flash.height, height: flash.height, shift: [0, 0],
       line_length: sheet.frame_count, frame_count: sheet.frame_count, halfRes: true }, sheet);
     addLamps(models.stargate, lanes);
+    addIncoming(models.stargate);
     opening = loadedOpening;
     const { meta, pixelsPerTile } = opening.burst;
     if (BURST_ROOM) BOUNDS.bottom = Math.ceil((meta.shift[1] + meta.height / (2 * pixelsPerTile)) * TILE + 40) / TILE;
@@ -447,6 +464,7 @@ void startEmulator({
 
   update(clock) {
     const before = `${state.gate}|${state.phase}|${state.building}`;
+    state.short = ui.red.value;
     update(state, clock.time);
     if (`${state.gate}|${state.phase}|${state.building}` !== before) refresh();
     playSounds();
@@ -466,11 +484,12 @@ void startEmulator({
       show(variant, index) {
         const { name, flags } = parseVariant(variant);
         const rails = flags.has("double") ? "double" : flags.has("single") ? "single" : state.rails;
-        state = Object.assign(createModel(state.burst), { random: seeded(1), rails, direction: state.direction });
+        state = Object.assign(createModel(state.burst), { random: seeded(1), rails, direction: state.direction, short: ui.red.value });
         if (flags.has("night")) ui.night.value = true;
         // `unlit` turns the lamps off, to compare the veil across a change of lamp colour.
         ui.lights.value = !flags.has("unlit");
         setGate(state, /** @type {GateState} */ (name), 0);
+        settleLamps(state);
         state.sounds.length = 0;
         return index / (name === "activating" ? state.burst.fps : meta.fps);
       },

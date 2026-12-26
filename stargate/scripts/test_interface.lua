@@ -80,7 +80,8 @@ return function(rebuild)
         id = record.id, duplex = record.duplex or false, locked = Gate.locked(record), cooldown = Gate.cooldown(record),
         signals = Gate.signals(record), activate = record.activate, deactivate = record.deactivate,
         last_shutdown = record.last_shutdown, railway = record.railway, receiving = record.receiving,
-        console = record.console and record.console.valid and record.console.color or nil}
+        console = record.console and record.console.valid and record.console.color or nil,
+        console_incoming = record.console_incoming ~= nil and record.console_incoming.valid}
     end,
     ---@param a integer
     ---@param b integer?

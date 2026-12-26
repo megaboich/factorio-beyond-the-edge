@@ -4,13 +4,13 @@
 local Progression = require("scripts.progression")
 local CircuitSignals = require("scripts.circuit_signals")
 local Circuits = {}
--- D is appended so existing saves keep their published slot order.
-Circuits.keys = {"E", "A", "T", "R", "I", "L", "D"}
+-- The readings, in the order the window lists them. Raise GATE_LOOK (scripts/gate.lua) with a change here.
+Circuits.keys = {"E", "A", "I", "L", "C"}
 
 -- The signal of `key` (G for the address, or an output key): the player's choice, or nil when they
 -- cleared it. A gate that never chose one uses the virtual signal of the same letter.
 -- Shared and read-only: callers must not change them.
-local DEFAULTS = CircuitSignals.defaults({"G", "E", "A", "T", "R", "I", "L", "D"})
+local DEFAULTS = CircuitSignals.defaults({"G", "E", "A", "I", "L", "C"})
 
 ---@param record StargateRecord
 ---@param key string
@@ -116,20 +116,24 @@ function Circuits.init(record)
 end
 
 ---@param record StargateRecord
+---@return number
+local function cooldown_seconds(record)
+  return math.max(0, math.ceil(((record.cool_until or 0) - game.tick) / 60))
+end
+
+---@param record StargateRecord
 ---@param energy number
 ---@param values table<string,number>?
 ---@return table<string,number>
 function Circuits.values(record, energy, values)
   local link = record.link
   local start = link and link.opened
-  local elapsed = start and math.floor((game.tick - start) / 60) or 0
-  local partner = record.partner and storage.gates[record.partner]
-  local destination = partner and partner.entity.valid and partner.id or 0
   values = values or {}
-  values.D, values.E, values.A, values.T = destination, math.floor(energy / 1e6), start and 1 or 0, elapsed
-  ---@cast link -nil
-  values.R = start and (link.limit and math.max(0, link.limit / 60 - elapsed) or -1) or 0
+  values.E = math.floor(energy / 1e6)
+  -- Starts at 1, so A>0 also means that the connection is open.
+  values.A = start and math.max(1, math.ceil((game.tick - start) / 60)) or 0
   values.I = record.inbound or 0
+  values.C = cooldown_seconds(record)
   values.L = start and math.floor((game.tick - (record.crossed or start)) / 60) or 0
   return values
 end
@@ -183,11 +187,11 @@ function Circuits.read(record, research)
   local passive = record.address_on == false and record.activate_on == false and record.deactivate_on == false
   if passive then
     record.address, record.stop, record.start = nil, nil, nil
-    -- An idle gate with no destination, arrivals or whole MJ has seven zero outputs.
+    -- An idle gate with no arrivals, cooldown or whole MJ has only zero outputs.
     -- Don't look for wires or build a private network to publish nothing. An existing
     -- publisher must still clear its previous values and detect disconnection.
-    if not reads or (not record.publisher and not record.link and not record.partner
-        and (record.inbound or 0) == 0 and (record.bank and record.bank.charge or 0) < 1e6) then return end
+    if not reads or (not record.publisher and not record.link
+        and (record.inbound or 0) == 0 and cooldown_seconds(record) == 0 and (record.bank and record.bank.charge or 0) < 1e6) then return end
   end
   local red, green = CircuitSignals.wires(record.entity, record.publisher)
   local enabled = false
@@ -205,6 +209,7 @@ function Circuits.read(record, research)
     return
   end
   if passive then return true end
+  -- A missing signal reads 0, which is no gate's ID.
   local address = Circuits.addressed(record) and Circuits.signal(record, "G")
   record.address = address and CircuitSignals.read(record.entity, record.publisher, address, red, green) or nil
   record.stop = Circuits.uses(record, "deactivate") and matches(record, record.deactivate, red, green)

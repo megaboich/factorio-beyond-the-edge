@@ -138,7 +138,8 @@ During a connection, the control panel in the bottom left corner of the gate sho
 | --- | --- |
 | Green | Sending gate of a one-way connection |
 | Red | Receiving gate of a one-way connection |
-| Amber | Either gate of a two-way connection |
+| Cyan | Either gate of a two-way connection |
+| Blinking orange | Travelers or trains are on their way to this gate |
 
 ## Power consumption
 
@@ -243,19 +244,17 @@ With [Cybersyn 2](https://mods.factorio.com/mod/cybersyn2) installed:
 
 After **Stargate circuit control** research, red and green wires connect to the gate next to the control panel in the bottom left corner. Every signal below can be changed in the gate window.
 
-- **Set destination by signal:** The destination signal (`G` by default) chooses a gate by ID. For example, `G=3` chooses the gate with ID 3. It does not open the gate. Without a signal, the gate keeps the destination chosen by hand. A new value takes effect once the gate is no longer connected.
+- **Set destination by signal:** The destination signal (`G` by default) chooses a gate by ID. For example, `G=3` chooses the gate with ID 3. It does not open the gate. If the value is 0 or not the ID of another gate, the destination is **None**. A new value takes effect once the gate is no longer connected.
 - **Activate if** and **Deactivate if:** Each compares a signal with a second signal or a constant. The row turns green while the condition is true. For example, `X>0` activates the gate and `Y>0` closes the connection. Deactivation takes priority. An open connection stays open when `X` disappears. While `X` stays on, the gate reopens after each cooldown.
 - **Read stargate signals:** The gate outputs these values:
 
 | Default signal | Value |
 | --- | --- |
 | `E` | Charge of this gate in MJ. Full capacitors give 10,000. |
-| `A` | 1 while the connection is open, otherwise 0. |
-| `T` | Seconds since the connection opened. |
-| `R` | Seconds remaining, or −1 for unlimited operation. |
+| `A` | Seconds since the connection opened, starting at 1, or 0 while it is closed. `A>0` means that the gate is open. |
 | `I` | Incoming travelers and carriages still in transit. A vehicle and its crew count as one. |
 | `L` | Seconds since the last crossing in either direction, or since opening if there was none. |
-| `D` | Gate ID of the destination, or 0 without one. |
+| `C` | Seconds until the cooldown of this gate ends, or 0 when it is over. |
 
 **Tip:** An open gate stays open without traffic. Set **Deactivate if** to `L>60` to close it after a minute without a crossing.
 

@@ -11,7 +11,7 @@
 -- scripts/gate.lua runs it from charging through travel. Its power is a hidden
 -- companion, bte-stargate-capacitor: an electric energy interface over the same footprint whose
 -- buffer must be full before the gate opens and which draws the open portal's upkeep. Its building
--- and status lights are another companion, bte-stargate-body (cyan, or red while short of power),
+-- and status lights are another companion, bte-stargate-body (lights in any color, set at runtime),
 -- and the open portal's veil two more (bte-stargate-veil, bte-stargate-veil-top).
 local construction = require("prototypes.construction")
 
@@ -276,34 +276,56 @@ local function part(name, options)
   return util.sprite_load(gate_sprites .. name, options)
 end
 
--- Status lamp tints: cyan ready, red alarm, and yellow while the gate starts up.
-local LAMP_TINTS = {cyan = {47, 210, 255}, red = {255, 42, 26}, yellow = {255, 196, 32}}
+-- White status lamps. scripts/gate.lua sets their color (entity.color) and fades it between states.
 ---@param name string
----@param alarm boolean|'yellow'|nil
 ---@return Sprite
-local function lamps(name, alarm)
-  return part(name, {blend_mode = "additive", draw_as_glow = true,
-    tint = LAMP_TINTS[alarm == true and "red" or alarm or "cyan"]})
+local function lamps(name)
+  return part(name, {blend_mode = "additive", draw_as_glow = true, apply_runtime_tint = true})
+end
+
+-- While something is on its way to the gate, the console's small screen and its status strip blink in
+-- this color over the gate's role. Each is a two-frame animation cut from the console's sheet: its own
+-- place, and an empty part of the sheet above or below it ({x, y, width, height} of the first frame).
+local INCOMING_TINT = {1, 0.5, 0.05}
+local INCOMING_TICKS = 30
+local INCOMING_PARTS = {
+  {x = 37, y = 3, width = 20, height = 27, frames = {1, 2}},
+  {x = 0, y = 47, width = 57, height = 10, frames = {2, 1}}
+}
+---@return Animation
+local function incoming_lights()
+  local sheet = require(gate_sprites .. "console")
+  local layers = {}
+  for i, piece in ipairs(INCOMING_PARTS) do
+    local shown = piece.y + (piece.frames[1] - 1) * piece.height
+    layers[i] = {
+      filename = gate_sprites .. "console.png", x = piece.x, y = piece.y, width = piece.width, height = piece.height,
+      line_length = 1, frame_count = 2, frame_sequence = piece.frames, animation_speed = 1 / INCOMING_TICKS,
+      scale = 0.5, priority = "high", draw_as_glow = true, tint = INCOMING_TINT,
+      shift = {sheet.shift[1] + (piece.x + (piece.width - sheet.width) / 2) / 64,
+        sheet.shift[2] - BODY + (shown + (piece.height - sheet.height) / 2) / 64}
+    }
+  end
+  return {layers = layers}
 end
 
 -- A layout's lamp and lock light (tools/sprites/stargate-lamps-bake.mjs): the lamps every layout
 -- shows, plus the pieces its tracks leave uncovered, and the locks, the lower ones hidden under two
--- tracks. Each is one additive layer, the lamps tinted as `lamps`.
+-- tracks. Each is one additive layer, the lamps white as in `lamps`.
 local lanes = require(gate_sprites .. "glow-lights-lanes")
 local LANE_PIECES = {[""] = {"centre", "sides", "both"}, ["-single"] = {"sides"}, ["-double"] = {"centre"}}
 -- The upper pair of locks: the top rows of glow-locks.png, all two tracks leave in view.
 local UPPER_LOCKS = 30
 ---@param suffix string
----@param alarm boolean|'yellow'|nil
 ---@return Sprite[]
-local function glows(suffix, alarm)
-  local layers = {lamps("glow-lights", alarm)}
+local function glows(suffix)
+  local layers = {lamps("glow-lights")}
   for _, name in ipairs(LANE_PIECES[suffix]) do
     local piece = lanes[name]
     layers[#layers + 1] = {
       filename = gate_sprites .. "glow-lights-lanes.png", x = piece.x, y = piece.y, width = piece.width,
       height = piece.height, shift = {piece.shift[1], piece.shift[2] - BODY}, scale = 0.5, priority = "high",
-      blend_mode = "additive", draw_as_glow = true, tint = layers[1].tint
+      blend_mode = "additive", draw_as_glow = true, apply_runtime_tint = true
     }
   end
   local locks = part("glow-locks", {blend_mode = "additive", draw_as_glow = true})
@@ -317,7 +339,7 @@ end
 
 ---@param name string
 ---@param render_layer RenderLayer
----@param picture 'main'|'top'|'devices'|'console'|'back'|'front'
+---@param picture 'main'|'top'|'devices'|'console'|'incoming'|'back'|'front'
 ---@return SimpleEntityWithOwnerPrototype
 local function companion(name, render_layer, picture)
   local entity = {
@@ -363,60 +385,41 @@ local function companion(name, render_layer, picture)
       for _, layer in ipairs({...}) do layers[#layers + 1] = layer end
       return layers
     end
+    -- Three pictures per layout: lit, frozen, and unlit (no power reaches the gate). The unlit one is
+    -- the base sheets alone, whose lenses are already dark and matte.
     entity.pictures = {}
     for _, layout in ipairs({{"main"}, {"main-single"}, {"main-double", "chevrons-right"}, {"main-double", "chevrons-left"}}) do
-      for state = 1, 3 do
-        local suffix = layout[1]:sub(5)
-        local layers
-        if state == 3 then
-          layers = {part("frost")}
-          for _, layer in ipairs(tracks(suffix)) do layers[#layers + 1] = layer end
-        else
-          layers = ground(layout[1], table.unpack(glows(suffix, state == 2)))
-        end
+      local suffix = layout[1]:sub(5)
+      local frozen = {part("frost")}
+      for _, layer in ipairs(tracks(suffix)) do frozen[#frozen + 1] = layer end
+      for _, layers in ipairs({ground(layout[1], table.unpack(glows(suffix))), frozen, ground(layout[1])}) do
         if layout[2] then layers[#layers + 1] = part(layout[2]) end
         entity.pictures[#entity.pictures + 1] = {layers = layers}
       end
     end
-    -- Unlit (no power reaches the gate): the base sheets alone, whose lenses are already dark and
-    -- matte, as variations 13 to 16, one per layout, after the twelve above.
-    for _, layout in ipairs({{"main"}, {"main-single"}, {"main-double", "chevrons-right"}, {"main-double", "chevrons-left"}}) do
-      local layers = ground(layout[1])
-      if layout[2] then layers[#layers + 1] = part(layout[2]) end
-      entity.pictures[#entity.pictures + 1] = {layers = layers}
-    end
-    -- Starting up (discharge and veil formation): yellow lamps, as variations 17 to 20, one per layout.
-    for _, layout in ipairs({{"main"}, {"main-single"}, {"main-double", "chevrons-right"}, {"main-double", "chevrons-left"}}) do
-      local suffix = layout[1]:sub(5)
-      local layers = ground(layout[1], table.unpack(glows(suffix, "yellow")))
-      if layout[2] then layers[#layers + 1] = part(layout[2]) end
-      entity.pictures[#entity.pictures + 1] = {layers = layers}
-    end
   elseif picture == "devices" then
     -- The same pixels as in the base below (tools/sprites/stargate-devices-bake.mjs), in the same
-    -- five states as the top.
-    ---@param name string
-    ---@param alarm boolean|'yellow'|nil
+    -- three states as the top.
+    ---@param layer Sprite
     ---@return Sprite
-    local function device(name, alarm)
-      local layer = alarm == nil and part(name) or lamps(name, alarm)
+    local function device(layer)
       layer.shift[2] = layer.shift[2] + BODY + DEVICES
       return layer
     end
     entity.collision_box = {{-7, DEVICES - 7}, {7, DEVICES - 4}}
     entity.drawing_box_vertical_extension = 2
-    entity.pictures = {{layers = {device("devices"), device("glow-lights-devices", false)}},
-      {layers = {device("devices"), device("glow-lights-devices", true)}}, {layers = {device("devices-frozen")}},
-      {layers = {device("devices")}}, {layers = {device("devices"), device("glow-lights-devices", "yellow")}}}
+    entity.pictures = {{layers = {device(part("devices")), device(lamps("glow-lights-devices"))}},
+      {layers = {device(part("devices-frozen"))}}, {layers = {device(part("devices"))}}}
   elseif picture == "console" then
     -- The console's screens and status strip, white, over the lamps they cover. scripts/gate.lua
     -- places it only while the gate is linked and sets its colour (entity.color) by direction.
     entity.picture = part("console", {apply_runtime_tint = true, draw_as_glow = true})
+  elseif picture == "incoming" then
+    entity.animations = {incoming_lights()}
   elseif picture == "top" then
     local locks = part("glow-locks-high", {blend_mode = "additive", draw_as_glow = true})
-    entity.pictures = {{layers = {part("top"), lamps("glow-lights-high", false), locks}},
-      {layers = {part("top"), lamps("glow-lights-high", true), locks}}, {layers = {part("top-frozen")}},
-      {layers = {part("top")}}, {layers = {part("top"), lamps("glow-lights-high", "yellow"), locks}}}
+    entity.pictures = {{layers = {part("top"), lamps("glow-lights-high"), locks}}, {layers = {part("top-frozen")}},
+      {layers = {part("top")}}}
   else
     -- Phase variations all reuse the same sheets. The first loop frame follows the opening.
     local speed = VEIL_FRAMES / VEIL_TICKS
@@ -449,6 +452,8 @@ end
 data:extend({
   companion("bte-stargate-body", "floor-mechanics", "main"),
   companion("bte-stargate-console", "lower-object", "console"),
+  -- One layer up, so it always covers the console's screens.
+  companion("bte-stargate-console-incoming", "lower-object-above-shadow", "incoming"),
   companion("bte-stargate-devices", "object", "devices"),
   companion("bte-stargate-top", "elevated-object", "top"),
   companion("bte-stargate-veil", "lower-object-above-shadow", "back"),

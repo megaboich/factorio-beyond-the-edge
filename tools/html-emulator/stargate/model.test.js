@@ -2,8 +2,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { seeded } from "../common/math.js";
-import { ARRIVE_AT, CHARGE_SECONDS, CLOSING_SECONDS, DISCHARGE_SECONDS, PROTOTYPES, RING_Z, SCRIPTS, TRIP_SECONDS, activate, buildView, closingAlpha, consoleState, createModel, gateLook, setGate,
-  isHumming, setDirection, setPhase, startBuild, startTrain, startTransfer, trainView, transferPose, update, veilLight, veilTime } from "./model.js";
+import { ARRIVE_AT, CHARGE_SECONDS, CLOSING_SECONDS, DISCHARGE_SECONDS, LAMP, LAMP_FADE_SECONDS, PROTOTYPES, RING_Z, SCRIPTS, TRIP_SECONDS, activate, buildView, closingAlpha, consoleState, createModel, gateLook, setGate,
+  isHumming, lampColor, showsIncoming, setDirection, setPhase, startBuild, startTrain, startTransfer, trainView, transferPose, update, veilLight, veilTime } from "./model.js";
 
 const model = () => Object.assign(createModel(), { random: seeded(3) });
 /** @param {ReturnType<typeof model>} state @param {number} to @param {number} [step] */
@@ -79,6 +79,43 @@ test("the console shows the direction from activation until the link ends", () =
     assert.equal(consoleState(state), direction === "receiving" ? "receiving" : null, "only a receiving veil outlasts its link");
     setGate(state, "frozen");
     assert.equal(consoleState(state), null, "frozen");
+  }
+});
+
+test("the lamps turn from red over yellow to cyan, each over a second", () => {
+  const state = model();
+  assert.deepEqual(lampColor(state), LAMP.cyan);
+  /** @param {number} seconds */
+  const pass = (seconds) => run(state, state.time + seconds);
+  activate(state);
+  pass(CHARGE_SECONDS - 0.5);
+  assert.deepEqual(lampColor(state), LAMP.red);
+  pass(0.5 + DISCHARGE_SECONDS / 2);
+  assert.ok(lampColor(state)[1] > LAMP.red[1] && lampColor(state)[1] < LAMP.yellow[1], "halfway to yellow");
+  pass(1);
+  assert.deepEqual(lampColor(state), LAMP.yellow);
+  while (state.gate === "activating") pass(1 / 60);
+  pass(LAMP_FADE_SECONDS / 2);
+  assert.ok(lampColor(state)[0] < LAMP.yellow[0] && lampColor(state)[0] > LAMP.cyan[0], "halfway to cyan");
+  pass(LAMP_FADE_SECONDS);
+  assert.deepEqual(lampColor(state), LAMP.cyan);
+});
+
+test("the console blinks at the gate that something is on its way to", () => {
+  for (const direction of /** @type {const} */ (["sending", "receiving", "duplex"])) {
+    const state = model();
+    setDirection(state, direction);
+    setGate(state, "active");
+    assert.equal(showsIncoming(state), false, "nothing is on its way");
+    startTransfer(state);
+    const seen = new Set();
+    while (state.transfer && !state.transfer.arrived) {
+      update(state, state.time + 1 / 60);
+      if (consoleState(state) !== "sending") seen.add(showsIncoming(state));
+      else assert.equal(showsIncoming(state), false, "the sending gate expects nothing");
+    }
+    assert.equal(showsIncoming(state), false, "it has arrived");
+    assert.deepEqual([...seen].sort(), [false, true], direction);
   }
 });
 

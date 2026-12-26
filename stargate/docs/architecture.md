@@ -17,7 +17,7 @@ What players see, kept out of the manual because the game shows it. The sections
 - **Jump on foot:** An oval [cyan halo](portal-transit.md#crossing-halo) fades where the character entered. After about 2 s the camera moves to the destination. The exit spot glows for 1 s before the character appears. The halo then fades as the character walks out.
 - **Frozen gate:** Ice covers the platform and the status lights go dark.
 - **Unpowered gate:** A closed gate that no power reaches shows gray lamps and unlit chevrons.
-- **Status lamps:** Cyan when ready or open, red while charging or short of power, and yellow from the start of activation until the veil settles.
+- **Status lamps:** Cyan when ready or open, red while charging or short of power, and yellow from the start of activation until the veil settles. They turn from one color to the next over 1 s.
 
 ## Rail-grid alignment and `(1, 1)` center offset
 
@@ -75,7 +75,7 @@ The Stargate window has only the parts whose research is done and allowed (`Prog
 
 The dialog rebuilds the game's **Select a signal** with **Or set a constant**, because mods can open only the plain signal picker. The right slot is a locked `choose-elem-button`: it draws the signal, and a click on it opens the dialog. While the dialog is open, it is `player.opened`, and the window ignores its own `on_gui_closed`. The window passes its GUI events to `CircuitPicker.handle` and applies the choice that returns. The search asks for the names of all signals with `request_translations` and keeps them in `storage.circuit_picker[player_index]` until the dialog closes. It lists the prototypes that are loaded, so content of other mods appears without extra code. Mods can add any number of item groups, so the dialog fits itself to the screen: the slots shrink first, and then the tabs scroll.
 
-`scripts/circuits.lua` reads the external red and green wires before processing requests at either end. `G` resolves through `storage.addresses`. The selected destination never implies activation. Deactivation wins over activation. A hidden constant combinator publishes the seven optional signals (`E`, `A`, `T`, `R`, `I`, `L`, and `D`) over script wires. The gate window reads the same values. A legacy enable condition becomes a start condition and its inverse becomes a stop condition.
+`scripts/circuits.lua` reads the external red and green wires before processing requests at either end. `G` resolves through `storage.addresses`. While a wired gate has **Set destination by signal** on, a value of 0, no signal, an unknown ID, or the gate's own ID clears the destination. The window disables the **Destination** list, because the next poll would override a choice by hand. The selected destination never implies activation. Deactivation wins over activation. A hidden constant combinator publishes the five optional signals (`E`, `A`, `I`, `L`, and `C`) over script wires. `A` is the number of seconds since opening, rounded up and at least 1, so it also shows that the connection is open. `C` is the gate's own cooldown in seconds, rounded up, so it reaches 0 only when the gate is ready. The gate window reads the same values. A legacy enable condition becomes a start condition and its inverse becomes a stop condition.
 
 The circuit module owns `record.circuit_signals` and `record.publisher`. The railway owns `record.rail_signals`. Rebuild splits the old mixed `signals` table before pruning gates. Numeric keys hold rail entities. Named keys hold signal choices, including explicit `false` for a cleared picker. Before the first poll, rebuild checks saved signal names and qualities against current prototypes. Pre-address saves start with address selection and publishing off. Research granted during migration remains completed even when map settings temporarily suspend it.
 
@@ -101,21 +101,24 @@ The six-tile passage between the side barriers keeps ground travelers in the mid
 | Companion or layer | Render layer | Anchor position | Visual role |
 | --- | --- | --- | --- |
 | `bte-stargate` (`shadow.png`) | Ground shadow | Gate origin | External cast shadow only. The base already contains self-shadow. |
-| `bte-stargate-body` | `floor-mechanics` | Ring plane (`CENTER + (0, 2)`) | One base per layout (plain, single, double). Double layouts share a base and add direction arrows. Three variations each: cyan, red, or frozen. Variations 13 to 16 are the unlit base of each layout, with no light layers. Variations 17 to 20 are yellow lamps while starting up. |
-| `bte-stargate-console` | `lower-object` | Ring plane (`CENTER + (0, 2)`) | The control panel's two screens and status strip, white, with `apply_runtime_tint`. Placed only while the gate is linked (or a receiving veil outlasts its link). `entity.color` comes from `CONSOLE_TINTS` in `scripts/gate.lua`: green sending, red receiving, amber two-way. It covers the lamp color of the same screens below it. |
+| `bte-stargate-body` | `floor-mechanics` | Ring plane (`CENTER + (0, 2)`) | One base per layout (plain, single, double). Double layouts share a base and add direction arrows. Three variations each: lit, frozen, and unlit. The lamps are white with `apply_runtime_tint`, and `entity.color` holds their color. |
+| `bte-stargate-console` | `lower-object` | Ring plane (`CENTER + (0, 2)`) | The control panel's two screens and status strip, white, with `apply_runtime_tint`. Placed only while the gate is linked (or a receiving veil outlasts its link). `entity.color` comes from `CONSOLE_TINTS` in `scripts/gate.lua`: green sending, red receiving, cyan two-way. It covers the lamp color of the same screens below it. |
+| `bte-stargate-console-incoming` | `lower-object` | Ring plane (`CENTER + (0, 2)`) | The small screen and the status strip of the same sheet in orange, 30 ticks on and 30 off. Placed over the console while `record.inbound > 0`. The large screen keeps the color of the gate's role. |
 | `bte-stargate-top` | `elevated-object` | Ring plane (`CENTER + (0, 2)`) | Upper arc and high lamps (`glow-lights-high`), drawn above `under-elevated` Spidertron bodies, as Space Age elevated rails are. |
-| `bte-stargate-devices` | `object` | `CENTER + (0, -6.5)`, inside the side barriers, so nothing can stand level with it | The transformer and the arc chamber with their cabinets and wires, in the same five variations as `top`. Same pixels as in the base, cut out by `tools/sprites/stargate-devices-bake.mjs`. Their lamps are only in this layer (`glow-lights-devices`). |
+| `bte-stargate-devices` | `object` | `CENTER + (0, -6.5)`, inside the side barriers, so nothing can stand level with it | The transformer and the arc chamber with their cabinets and wires, in the same three variations as `top`. Same pixels as in the base, cut out by `tools/sprites/stargate-devices-bake.mjs`. Their lamps are only in this layer (`glow-lights-devices`). |
 | `bte-stargate-veil` and `-veil-top` | `lower-object-above-shadow` and `elevated-higher-object` | Ring plane (`CENTER + (0, 2)`) | Back part of the veil under every entity, front part over all of them, each whole. Each holds its cover and its `48`-frame (`192`-tick) light, plus a steady `rendering.draw_light` while open. The kawoosh opens the veil, and closing fades the same veil out (see [The veil](#the-veil)). |
 | `render_mode = "chart"` sprite | Map chart | `CENTER` | Shows `bte-stargate-map` (closed) or `bte-stargate-map-open` (active) in map view, where hidden companions are not drawn. |
 
 - The base sheets show dark, matte lenses.
-- Neutral status masks take the cyan or red power tint.
+- Neutral status masks take the color in `LAMP_TINTS` (`scripts/gate.lua`) through `entity.color` on the body, the top, and the devices.
+- `set_lamps` starts a fade when lit lamps change color, and `Gate.fade_lamps` paints it every `Gate.LAMP_TICKS` (5) for `LAMP_FADE_TICKS` (60). One pass over 100 fading gates took 0.17 ms in a 2.1.28 graphics probe. A change during a fade starts from the color shown. Dark and frozen lamps have no color to start from, so they light up in the new one.
 - The nine amber chevrons have separate `glow-locks` sheets and keep their color during an alarm.
 - Each lower mask stays clear of its layout's ramp.
 - Clipping planes stop lights from appearing in both `body` and `top`.
 - Frozen gates omit both sets of lights.
-- Starting gates (variations 17 to 20, and `top` variation 5) tint the same lamp sheets yellow from the first discharge tick until the veil settles (`Gate.starting`).
-- Unlit gates (variations 13 to 16, and `top` variation 4) reuse the base sheets without any light layer, so no extra sprites are rendered. `scripts/gate.lua` shows them while a closed, unstarted gate's capacitor is on no electric network, or while a charging gate received nothing on its last bank tick (`received == 0`; `nil` before its first tick is not judged).
+- Starting gates tint the lamps yellow from the first discharge tick until the veil settles (`Gate.starting`).
+- Unlit gates reuse the base sheets without any light layer, so no extra sprites are rendered. `scripts/gate.lua` shows them while a closed, unstarted gate's capacitor is on no electric network, or while a charging gate has received nothing for `STARVED_TICKS` (6). An idle bank has `received == 0` on the tick it starts to charge. Without the delay, the lamps went dark for a moment and then lit up in red instead of fading from cyan.
+- Raise `GATE_LOOK` after renumbering variations or changing the readings. `storage.gate_look` then refreshes the pictures and circuit outputs of existing gates once, because installing a build with the same version does not raise `on_configuration_changed`.
 
 ## Collision barriers and portal trigger zone
 

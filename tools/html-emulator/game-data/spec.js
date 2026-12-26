@@ -162,14 +162,16 @@ export const PAGES = [
     mod: "bte-stargate",
     scripts: {
       gate: { file: "stargate/scripts/gate.lua", names: ["RING_Z", "PORTAL_FRONT", "ARRIVAL_DY", "VEIL_LIGHT", "VEIL_LIGHT_UP", "VEIL_LIGHT_STEADY",
-        "VEIL_FORM_TICKS", "KAWOOSH", "TRAVEL_TICKS", "FADE_TICKS", "CONSOLE_TINTS"] },
+        "VEIL_FORM_TICKS", "KAWOOSH", "TRAVEL_TICKS", "FADE_TICKS", "LAMP_TINTS", "LAMP_FADE_TICKS",
+        "CONSOLE_TINTS"] },
       transfer: { file: "stargate/scripts/transfer.lua", names: ["ARRIVAL_TICKS", "SPLASH_TICKS", "HALO_SCALE", "PERSON_FRINGE",
         "FADE_TICKS", "FADE_INTENSITY", "ARRIVAL_INTENSITY", "CYAN", "EXIT_DISTANCE", "DRIVE_SPEED"] },
       railway: { file: "stargate/scripts/railway.lua", names: ["LAYOUTS", "ARRIVAL_END", "EDGE", "RING_PLANE", "SPEED", "MAX_SPEED", "EASE_LENGTH",
         "SPLASH_FRAMES", "SPLASH_TICKS", "SPLASH_PEAK_TICKS", "DEPART_LEAD_TICKS", "BODY_TICKS", "WHOOSH_SPEED"] },
       construction: { file: "stargate/scripts/construction.lua", names: ["BAR_WIDTH", "BAR_OFFSET"] },
       charge_arcs: { file: "stargate/scripts/charge_arcs.lua", names: ["slope", "radius", "FLASH_TICKS"] },
-      entities: { file: "stargate/prototypes/entities.lua", names: ["VEIL_DY", "VEIL_FRAMES", "VEIL_TICKS", "LAMP_TINTS"] }
+      entities: { file: "stargate/prototypes/entities.lua", names: ["VEIL_DY", "VEIL_FRAMES", "VEIL_TICKS", "INCOMING_TINT", "INCOMING_TICKS",
+        "INCOMING_PARTS"] }
     },
     prototypes(dump) {
       const plan = proto(dump, "mod-data", "bte-stargate-construction").data;

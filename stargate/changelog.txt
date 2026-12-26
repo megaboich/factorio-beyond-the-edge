@@ -35,7 +35,7 @@ Date: 2026-12-16
   Graphics:
     - Redrew the gate in a style closer to the base game.
     - New opening, closing, and crossing effects. Destroyed gates explode and burn.
-    - The control panel shows whether the gate is sending, receiving, or two-way.
+    - The control panel shows whether the gate is sending, receiving, or two-way, and blinks orange while travelers or trains are on their way to it.
   Sounds:
     - New sounds for opening, closing, and crossing, and a hum while the gate is in use.
 ---------------------------------------------------------------------------------------------------

@@ -40,8 +40,8 @@ end
 ---@param s LuaSurface
 ---@return boolean
 local function yellow(s)
-  local body = s.find_entities_filtered({name = "bte-stargate-body"})[1]
-  return body ~= nil and body.graphics_variation >= 17
+  local lamps = call("field", s.find_entities_filtered({name = "bte-stargate"})[1].unit_number, "lamps")
+  return lamps ~= nil and lamps.tint == "yellow"
 end
 
 ---@param g LuaEntity

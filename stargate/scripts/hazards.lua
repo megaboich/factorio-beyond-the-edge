@@ -167,6 +167,15 @@ local function forming(gate)
   return record and record.veil_from ~= nil and not record.open and record.receiving ~= "steady" or false
 end
 
+-- Kills with the gate as the cause. Factorio raises no alert for what a force destroys itself, so the
+-- losses of the gate's own force are credited to no force.
+---@param entity LuaEntity
+---@param gate LuaEntity
+local function kill(entity, gate)
+  local force = gate.force
+  if entity.force == force then entity.die(nil, gate) else entity.die(force, gate) end
+end
+
 ---@param entity LuaEntity
 ---@param gate LuaEntity
 local function destroy(entity, gate)
@@ -177,7 +186,7 @@ local function destroy(entity, gate)
   if vehicle(entity) then
     for _, rider in pairs(riders(entity)) do catch(rider, gate, game.tick) end
   end
-  if entity.valid and entity.health then entity.die(gate.force, gate)
+  if entity.valid and entity.health then kill(entity, gate)
   elseif entity.valid and entity.type == "item-entity" then entity.destroy() end
 end
 
@@ -245,7 +254,7 @@ function Hazards.update()
       storage.kawoosh_victims[key] = nil
       character.character_running_speed_modifier = victim.speed or 0
       local gate = victim.gate
-      if gate and gate.valid then character.die(gate.force, gate) else character.die() end
+      if gate and gate.valid then kill(character, gate) else character.die() end
     else
       -- Keep it out of vehicles and in place: an ejected rider lands beside its wreck.
       local vehicle = character.vehicle

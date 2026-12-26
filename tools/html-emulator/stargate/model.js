@@ -23,12 +23,16 @@ export const VEIL_DY = SCRIPTS.entities.VEIL_DY;
 export const BUILD_SECONDS = 9;
 export const STAGES = /** @type {const} */ (["site", "stage1", "stage2", "stage3", "stage4", "stage5"]);
 /** @type {Record<"cyan" | "red" | "yellow", Rgb>} */
-export const LAMP = { cyan: rgb(SCRIPTS.entities.LAMP_TINTS.cyan.map((v) => v / 255), "cyan"), red: rgb(SCRIPTS.entities.LAMP_TINTS.red.map((v) => v / 255), "red"),
-  yellow: rgb(SCRIPTS.entities.LAMP_TINTS.yellow.map((v) => v / 255), "yellow") };
+export const LAMP = { cyan: rgb(G.LAMP_TINTS.cyan.map((v) => v / 255), "cyan"), red: rgb(G.LAMP_TINTS.red.map((v) => v / 255), "red"),
+  yellow: rgb(G.LAMP_TINTS.yellow.map((v) => v / 255), "yellow") };
+/** How long the lamps take to turn to a new color (gate.lua LAMP_FADE_TICKS). */
+export const LAMP_FADE_SECONDS = G.LAMP_FADE_TICKS / 60;
 /** The console's colour by the gate's direction while linked (gate.lua CONSOLE_TINTS). */
 /** @type {Record<Direction, Rgb>} */
 export const CONSOLE = { sending: rgb(G.CONSOLE_TINTS.sending, "sending"), receiving: rgb(G.CONSOLE_TINTS.receiving, "receiving"),
   duplex: rgb(G.CONSOLE_TINTS.duplex, "duplex") };
+/** Blinks over part of the console while something is on its way to the gate. */
+export const INCOMING = rgb(SCRIPTS.entities.INCOMING_TINT, "INCOMING_TINT");
 /** The opening's veil loop and shutdown: frames per second. */
 export const VEIL_FPS = SCRIPTS.entities.VEIL_FRAMES / SCRIPTS.entities.VEIL_TICKS * 60;
 /** The closing veil's fade (gate.lua FADE_TICKS), in seconds. */
@@ -110,6 +114,10 @@ export function createModel(burst = GAME_BURST) {
     /** @type {Rails} */ rails: "off",
     /** @type {Direction} */ direction: "sending",
     /** @type {Traveller} */ traveller: "person",
+    /** Whether the network supplies less than the gate needs. */
+    short: false,
+    /** The lamps' color, or the one they turn to, since `at`. */
+    lamp: { tint: /** @type {keyof typeof LAMP} */ ("cyan"), from: LAMP.cyan, at: 0 },
     /** Tiles a second; the game's default SPEED is 0.3 tiles a tick. */
     trainSpeed: RW.SPEED * 60,
     trainCars: 4,
@@ -209,6 +217,32 @@ function sound(state, name, gain = 1) {
   if (file) state.sounds.push({ file, volume: volume * gain });
 }
 
+/** @param {State} state @returns {keyof typeof LAMP} */
+function lampTarget(state) {
+  // As the game: yellow from the discharge until the veil settles, red while charging or short of power.
+  if (state.gate === "discharging" || state.gate === "activating") return "yellow";
+  return state.short || state.gate === "charging" ? "red" : "cyan";
+}
+
+/** The lamps' color at a moment, on its way from the last one (gate.lua Gate.fade_lamps). @param {State} state @param {number} [at] @returns {Rgb} */
+export function lampColor(state, at = state.time) {
+  const { tint, from } = state.lamp, to = LAMP[tint];
+  const a = smoothstep((at - state.lamp.at) / LAMP_FADE_SECONDS);
+  return [from[0] * (1 - a) + to[0] * a, from[1] * (1 - a) + to[1] * a, from[2] * (1 - a) + to[2] * a];
+}
+
+/** Starts the lamps' turn to the color the gate now calls for. @param {State} state @param {number} at */
+function turnLamps(state, at) {
+  const tint = lampTarget(state);
+  if (tint !== state.lamp.tint) state.lamp = { tint, from: lampColor(state, at), at };
+}
+
+/** Shows the lamps' color at once, for recordings that start in the middle. @param {State} state */
+export function settleLamps(state) {
+  const tint = lampTarget(state);
+  state.lamp = { tint, from: LAMP[tint], at: state.time };
+}
+
 /** @param {GateState} gate */
 const isOpen = (gate) => gate === "activating" || gate === "active";
 
@@ -231,6 +265,7 @@ export function setGate(state, gate, at = state.time) {
   if (gate === "active" && state.gate !== "active") state.veilSince = at;
   state.gate = gate;
   state.gateSince = at;
+  turnLamps(state, at);
 }
 
 /**
@@ -263,6 +298,20 @@ export function consoleState(state) {
   if (pose) return pose.arriving ? "receiving" : "sending";
   if (state.train && state.rails !== "off") return state.train.only === "out" ? "receiving" : "sending";
   return state.direction;
+}
+
+/**
+ * Whether the console's small screen and strip show orange now: they blink while something is on its
+ * way to the gate shown (gate.lua signals_arrival). A one-way sending gate expects nothing.
+ * @param {State} state
+ */
+export function showsIncoming(state) {
+  const role = consoleState(state);
+  if (role === null || role === "sending") return false;
+  const { transfer, train } = state;
+  const coming = transfer ? transfer.departed && !transfer.arrived
+    : train !== null && state.rails !== "off" && state.gate === "active" && train.only === "out" && train.gone.length < state.trainCars;
+  return !!coming && Math.floor(state.time * 60 / SCRIPTS.entities.INCOMING_TICKS) % 2 === 0;
 }
 
 /** @param {State} state @param {Phase} phase */
@@ -302,6 +351,7 @@ export function startTrain(state, only) {
 export function update(state, time) {
   const dt = Math.max(0, time - state.time);
   state.time = time;
+  turnLamps(state, time);
   if (state.building !== null && time - state.building >= BUILD_SECONDS) {
     state.building = null;
     state.phase = "finished";

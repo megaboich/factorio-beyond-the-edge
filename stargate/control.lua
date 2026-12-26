@@ -72,7 +72,8 @@ local COMPANIONS = {
   "bte-stargate-site-frost", "bte-stargate-thermometer", "bte-stargate-capacitor",
   "bte-stargate-rail", "bte-stargate-rail-hidden", "bte-stargate-station",
   "bte-stargate-exit-signal", "bte-stargate-entry-signal", "bte-stargate-entry-control",
-  "bte-stargate-train-block", "bte-stargate-tug", "bte-stargate-circuit-output", "bte-stargate-console"
+  "bte-stargate-train-block", "bte-stargate-tug", "bte-stargate-circuit-output", "bte-stargate-console",
+  "bte-stargate-console-incoming"
 }
 local CLONED = {
   {filter = "name", name = SITE},
@@ -244,8 +245,11 @@ script.on_nth_tick(Gate.TRANSFER_TICKS, function()
   Gate.update(Transfer.start)
   Railway.check()
 end)
+script.on_nth_tick(Gate.LAMP_TICKS, function()
+  if storage.lamp_fades and next(storage.lamp_fades) then Gate.fade_lamps() end
+end)
 -- Gates charge every tick. Ripples, arrivals, and the run out of the ring are timed per tick,
--- only while someone travels, and so is a closing veil's fade, only while one fades.
+-- only while someone travels. So is the fade of a closing veil, only while one runs.
 script.on_event(defines.events.on_tick, function()
   Gate.collect()
   Gate.tick()

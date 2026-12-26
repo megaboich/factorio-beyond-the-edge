@@ -45,7 +45,7 @@ Only the Stargate has a **Night** switch. The Warp Drive and the Growth Facility
 
 ### Stargate activation
 
-**Direction** in the **Link** section sets the gate's role. As in the game, the control panel at the front left lights from activation until the connection closes: green while sending, red while receiving, and amber on a two-way connection. A receiving gate opens without charging. On a one-way connection the page shows the sending gate while a traveler or train leaves, and the receiving gate while it arrives.
+**Direction** in the **Link** section sets the gate's role. As in the game, the control panel at the front left lights from activation until the connection closes: green while sending, red while receiving, and cyan on a two-way connection. Its small screen and strip blink orange while something is on its way to the gate shown. A receiving gate opens without charging. On a one-way connection the page shows the sending gate while a traveler or train leaves, and the receiving gate while it arrives.
 
 The gate starts humming as it charges. The same loop plays at a fixed volume through discharge, the kawoosh, and the open veil. **Shut down** stops the hum and plays the closing rush. The hiss ends as the veil disappears, followed by a soft echo.
 

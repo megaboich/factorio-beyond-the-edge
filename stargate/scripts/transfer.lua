@@ -709,6 +709,15 @@ function Transfer.in_the_way(entity, surface, area)
   return list
 end
 
+-- The force to credit for harm to `victim`. Factorio raises no alert for what a force destroys itself,
+-- so between two of the same force it is the neutral one.
+---@param victim LuaEntity
+---@param force LuaForce
+---@return ForceID
+local function blame(victim, force)
+  return victim.force == force and "neutral" or force
+end
+
 -- `entity` has come out on top of something, with no free spot nearby. Each side hits the other with an
 -- impact as strong as its own health, until one of them is gone: the game's resistances, armor, and
 -- shields decide which. Returns whether `entity` survived.
@@ -724,11 +733,12 @@ local function crush(entity)
         local force, blow, answer = other.force, entity.health, other.health
         ---@cast blow -nil
         ---@cast answer -nil
-        other.damage(blow, entity.force, "impact", entity, entity)
-        if other.valid then entity.damage(answer, force, "impact", other, other) else entity.damage(answer, force, "impact") end
+        other.damage(blow, blame(other, entity.force), "impact", entity, entity)
+        local culprit = blame(entity, force)
+        if other.valid then entity.damage(answer, culprit, "impact", other, other) else entity.damage(answer, culprit, "impact") end
         if not (entity.valid and other.valid) then break end
       end
-      if entity.valid and other.valid and entity.destructible then entity.die(other.force, other) end
+      if entity.valid and other.valid and entity.destructible then entity.die(blame(entity, other.force), other) end
     end
   end
   return entity.valid
