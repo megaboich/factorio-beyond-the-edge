@@ -52,7 +52,8 @@ The Stargate suites run [LuaLS](../../docs/dev/lua-static-checking.md) before st
 - Both gates retain the last shutdown reason. Check circuit deactivation after re-pairing, manual deactivation after 90 seconds, a timeout across a rebuild, and power loss at either end.
 - Headless runs have no audio. The opening probe checks that the machine stays in `working` status on every tick from charging through the open veil. A precharged gate must work during discharge. A disengaged gate must stay disabled while topping up.
 - `receiving.lua` checks the one-way receiver from the shared opening to the end of its fade. Overlapping trips share one opening and veil. Without `keep_charged`, the receiver draws nothing even between trips. With `keep_charged`, it keeps its own buffer full with zero upkeep draw. The fade starts `180` ticks after the last arrival.
-- Nothing is destroyed at ignition. At tick 64, when the column reaches full length, the burst destroys a character, a car with its driver, and a wagon. The rear strip and station survive. Then walkers approach both sides of the barrier. Neither can enter. A train already past the signal stays held through shutdown.
+- Arcs hurt a character 1.7 tiles from the ring, but not one 2.4 tiles away or one at a gate whose burst is harmless. A biter, a character, and a car placed in the sending ring 10 and 120 ticks after ignition die at once. A biter behind the ring survives.
+- Nothing outside the ring is destroyed at ignition. At tick 64, when the column reaches full length, the burst destroys a character, a car with its driver, and a wagon. The rear strip and station survive. Then walkers approach both sides of the barrier. Neither can enter. A train already past the signal stays held through shutdown.
 - Chests at the sending gate mark the edges of the four rows south of the gate. The first three are 6 tiles wide. The fourth is 4 tiles wide. A chest on the fifth row survives. At the receiving gate a chest in the last row dies, and only the ghost inside the burst disappears.
 - A Spidertron on autopilot and a pentapod approach a second receiving gate from opposite sides. They cannot step across the veil. The Spidertron can cross after shutdown.
 - Emergency landing searches skip chunks that are all water and respect the edges of bounded surfaces.
@@ -66,7 +67,7 @@ The Stargate suites run [LuaLS](../../docs/dev/lua-static-checking.md) before st
 - The character keeps partial health, armor equipment shield and battery charge, rare quality items, spoilage, item tags, partial ammo magazines, and tool durability.
 - Deleting an origin surface while a traveler is in limbo recovers cleanly onto a valid surface.
 - The first traveler expands an old `512 × 512` limbo to `2048 × 2048`. The surface stays hidden for existing forces and a force created during the trip.
-- A completely blocked partner arrival falls back to the sending gate. It never forces placement onto water or obstacles.
+- A tank comes out at a partner packed with tanks. If they are indestructible, it dies. If they are nearly broken, it survives with damage and breaks only those it lands on. It never returns to the sending gate.
 - A car, a biter, and a pentapod strafer travel A to B and are inactive in limbo. The car triggers by its center, even when hugging the side barrier. A car whose center sits just outside stays. The car arrives facing south with its fuel and drives out.
 - A crewed tank and a piloted Spidertron cross to another surface with everyone seated. Each vehicle casts one round flash on arrival. The Spidertron walks out.
 - The character's flash and light line up inside the curved rim near a side tower. The last draw of each character, vehicle, and train splash lands on its final frame. See [render animation timing](../../docs/dev/factorio-runtime.md#tick-order-and-rendering).
@@ -75,7 +76,8 @@ The Stargate suites run [LuaLS](../../docs/dev/lua-static-checking.md) before st
 - Gates off the grid, or on a network with no generation, stand unlit (body variations 13 to 16). Once power arrives the gate charges with red lights. Lamps are yellow while the gate discharges and while the veil forms, and aqua once it settles. The discharge takes 60 ticks: about half the ignition cost is spent after 30 ticks.
 - New gates are named after their planet with distinct numbers (`Nauvis gate N`). The graphics test checks the gate ID label, the busy marker on other reserved pairs, and the disabled station selector on the receiver.
 - Reject station changes at either active end and while the receiving veil lingers after shutdown. Allow changes when the veil clears, including during cooldown if the tracks are empty.
-- Characters and vehicles still travel through station-mode gates, even with wagons on the rails. On a single-track gate they step out beside the rail. On a double-track gate they walk down the clear center strip between the rails.
+- At plain gates, a character entering 2.7 tiles east of the center comes out 2.7 tiles east of it. Three biters entering side by side come out as far apart as they went in.
+- Characters and vehicles still travel through station-mode gates, even with wagons on the rails. They come out at the mirrored offset: on the rail of a single-track gate, 2 tiles beside it, or between the rails of a double-track gate. A wagon parked on the rail where they come out stops them. An empty tank rolls to a stop about 30 tiles from the ring.
 - Construction sites cannot be placed by hand on a zero-gravity surface. A scripted zero-gravity gate refuses a car.
 
 **Trains** ([railway.md](railway.md))
@@ -112,7 +114,7 @@ The Stargate suites run [LuaLS](../../docs/dev/lua-static-checking.md) before st
 - `trains_limit = 0` holds automatic trains in `destination_full` until raised.
 - Cloning across surfaces keeps rolling-stock quality, burner progress, equipment shield and battery charge, cargo wagon bar and slot filters, quality items, spoilage, item tags, partial ammo, tool durability, `500 °C` fluid temperature, artillery shells, and temporary stops. It drops source-surface rail records.
 - Destroying a station gate mid-transfer throws a driver on its rails clear. Surviving carriages on both sides return to automatic mode.
-- `limbo.lua` checks independent crossings. A slow train parks without moving and all 11 carriages arrive within one tick of the 204-tick delay. Each parked carriage contributes one to `I`. Removing a destination stop during transit keeps all three carriages coupled through a sharp turn. A locomotive with no path clears the ring after the sender dies.
+- `limbo.lua` checks independent crossings. A slow train parks without moving and all 11 carriages arrive within one tick of the 204-tick delay. It runs over a character standing behind the ring, where the carriages appear. Each parked carriage contributes one to `I`. Removing a destination stop during transit keeps all three carriages coupled through a sharp turn. A locomotive with no path clears the ring after the sender dies.
 - End the connection after a train is accepted but before its first carriage passes the ring. After a deactivation the receiver stays open, both carriages arrive, and it closes 3 s later. A second train waiting behind stays at the sender. After a power loss the train stays at the sender and the receiver closes at once.
 - Interrupt an admitted train at timeout, with a carriage spanning the sending veil, and between wagons. Destroy both gates in either order. Verify riders, cargo loss, surviving stock, and free parking capacity.
 - After the slow train releases its first carriage, the helper reconstructs the old dense queue and reservation arrays. Both the next tick's upgrade and a subsequent configuration rebuild must preserve free capacity. The rest of the train must still arrive intact.
@@ -219,12 +221,12 @@ The provider's stock and the requester's order are cleared once each train has l
 
 ## Checking the sound mix
 
-The prototype suite checks the named sounds and all 18 clips in `resources/audio/`. The hum belongs to the gate's working sound. The charge zap uses a base game file. The sprite preview's **passage** uses the first character splash and whoosh on entry and the second pair on exit.
+The prototype suite checks the named sounds and all 24 clips in `resources/audio/`. The hum belongs to the gate's working sound. The charge zap uses a base game file. The sprite preview's **passage** uses the first character splash and whoosh on entry and the second pair on exit.
 
 Run `npm --prefix tools/html-emulator test` for event timing, replay, and train speed checks. To listen, run `npm --prefix tools/html-emulator run serve` and open the [Stargate emulator](http://127.0.0.1:8791/tools/html-emulator/stargate/). Keep **Speed** at 1× and **Volume** fixed. Use **Train speed** to change carriage spacing in time without changing pitch.
 
 1. Press **Activate**. Listen for a steady hum under the arcs, the blast, the rush, and the settling echo. Opening the gate for travel must not replay the blast. Press **Activate** again to check that replay adds neither a second hum nor a shutdown sound.
-2. After the echo fades, try **Walk** and **Drive** separately. Each crossing has a splash and a short whoosh. The second pair should coincide with the traveler's appearance, 3.4 s after departure in the emulator.
+2. After the echo fades, try **Walk** and **Drive** separately. Each crossing has a splash and a soft whoosh, quieter than a carriage's. The second pair should coincide with the traveler's appearance, 3.4 s after departure in the emulator.
 3. Select **One track** and 12 carriages. Try **Train outgoing** and **Train incoming** at 18 and 60 tiles/s. Listen for one whoosh per carriage and continuous bubbling without a jump in volume after the first second. Check the [speed adjustment](railway.md#crossing-sounds) in both directions.
 4. Press **Shut down**. The hum stops at once. The hiss ends with the veil after 1 s. The quiet echo lasts another second.
 

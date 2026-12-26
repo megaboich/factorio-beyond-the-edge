@@ -179,7 +179,7 @@ test("a walk through: entry and exit sounds allow a second before and after the 
   }
   assert.equal(heard.length, 4);
   assert.equal(heard.filter(([, f]) => /^stargate-person-[1-6]\.ogg$/.test(f)).length, 2);
-  assert.equal(heard.filter(([, f]) => /^stargate-wagon-[1-6]\.ogg$/.test(f)).length, 2);
+  assert.equal(heard.filter(([, f]) => /^stargate-traveller-[1-6]\.ogg$/.test(f)).length, 2);
   const gap = (heard[2]?.[0] ?? 0) - (heard[0]?.[0] ?? 0);
   assert.equal(TRIP_SECONDS, 3.4);
   assert.ok(Math.abs(gap - TRIP_SECONDS) < 1 / 30, `gap ${gap}`);
@@ -210,7 +210,7 @@ for (const who of /** @type {const} */ (["person", "vehicle"])) {
   });
 }
 
-test("a vehicle uses the vehicle splash and a carriage's whoosh", () => {
+test("a vehicle uses the vehicle splash and the soft whoosh", () => {
   const state = model();
   state.traveller = "vehicle";
   setGate(state, "active");
@@ -219,7 +219,7 @@ test("a vehicle uses the vehicle splash and a carriage's whoosh", () => {
   run(state, 8);
   const heard = drain(state);
   assert.equal(heard.filter((f) => f === "stargate-vehicle.ogg").length, 2);
-  assert.equal(heard.filter((f) => /^stargate-wagon-[1-6]\.ogg$/.test(f)).length, 2);
+  assert.equal(heard.filter((f) => /^stargate-traveller-[1-6]\.ogg$/.test(f)).length, 2);
 });
 
 test("a train: one wagon sound per carriage on each side and the train body once per side", () => {

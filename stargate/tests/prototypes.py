@@ -78,7 +78,7 @@ def check(t):
 def check_sounds(t):
     """All shipped clips belong to the gate's hum or an active playback cue."""
     singles = ("open", "close", "vehicle", "train-body", "train-body-loop")
-    varied = ("person", "wagon")
+    varied = ("person", "wagon", "traveller")
     t.check("gate sound prototypes", t.names("sound", "bte-stargate-"),
             sorted(f"bte-stargate-{name}" for name in (*singles, *varied, "charge-zap")))
     # The gate's working sound supplies the hum. The charge zap uses a base game file.

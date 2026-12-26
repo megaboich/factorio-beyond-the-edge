@@ -17,7 +17,7 @@ Factorio handles players, vehicles, and AI units differently when they move betw
 - **Vehicles (`car`, `spider-vehicle`):**
   - The whole vehicle is teleported across surfaces. `LuaControl.teleport` keeps seated drivers, passengers, fuel, inventories, and equipment grids.
   - The vehicle waits in limbo with `disabled_by_script` while seated players watch the same gate cutscenes.
-  - On arrival it drives or walks `6.5` tiles south. Spidertron autopilot queues are cleared.
+  - On arrival it drives or walks `6.5` tiles south. A car or tank without a driver then slows down by `COAST_BRAKE` each tick and stops about `30` tiles from the ring. Factorio's friction alone let it roll about 75 tiles (headless probe). Spidertron autopilot queues are cleared.
 - **Units (`unit`, `spider-unit`):**
   - Factorio's `teleport` rejects cross-surface moves for AI unit types, so biters, spitters, and pentapods are cloned instead.
   - The clone goes into limbo (`disabled_by_script`) and the original is destroyed at the origin.
@@ -25,7 +25,13 @@ Factorio handles players, vehicles, and AI units differently when they move betw
 
 Before any transfer, `Transfer` checks that the traveler's prototype meets the destination surface's `surface_conditions`. For example, it refuses a combustion car into zero pressure.
 
-Travelers appear inside an already open portal or just south of a [receiving veil](architecture.md#receiving-veil). `Transfer.mark_arrived` records the gate and traveler in `storage.arrived` to prevent an immediate return. Each scan that finds the traveler in that portal renews the hold for `60` ticks (`1 s`). This also covers a Spidertron whose body settles back inside the ring. The hold applies only to that traveler at that gate.
+Travelers appear inside an already open portal or just south of a [receiving veil](architecture.md#receiving-veil), as far from its center [to the side](architecture.md#collision-barriers-and-portal-trigger-zone) as they entered. `Transfer.mark_arrived` records the gate and traveler in `storage.arrived` to prevent an immediate return. Each scan that finds the traveler in that portal renews the hold for `60` ticks (`1 s`). This also covers a Spidertron whose body settles back inside the ring. The hold applies only to that traveler at that gate.
+
+### Blocked exits
+
+`Gate.arrival` looks for a free spot up to `ARRIVAL_SHIFT` (3 tiles) from where the traveler should come out, and never behind a receiving veil. If there is none, the traveler is placed there anyway and `crush` in `scripts/transfer.lua` decides who survives. The traveler and each obstacle it touches hit each other with `impact` damage equal to their own health, until one of them is gone. Resistances, armor, and shields apply as usual. In a headless probe, characters and cars died against a locomotive, while tanks and Spidertrons won. Something indestructible always wins.
+
+Nothing can be built in front of the ring, so only characters, vehicles, units, and rolling stock count as obstacles. Biters do not collide with each other, so a pack never crushes itself. A driver rescued from a wrecked carriage still gets a free spot up to 8 tiles away.
 
 ### Remote-controlled vehicles
 
@@ -66,7 +72,7 @@ Both `transfer.lua` and `railway.lua` start their animations [half a tick early]
 
 ### Crossing sounds
 
-`play_crossing` in `scripts/transfer.lua` selects two layers from the traveler's type at each end of the trip. Characters use a random `bte-stargate-person` splash. Vehicles and units use `bte-stargate-vehicle`. Both add the same `bte-stargate-wagon` whoosh as a [train carriage](railway.md#crossing-sounds). Factorio picks a fresh variation at each end. See [gate sounds](architecture.md#gate-sounds) for the mix.
+`play_crossing` in `scripts/transfer.lua` selects two layers from the traveler's type at each end of the trip. Characters use a random `bte-stargate-person` splash. Vehicles and units use `bte-stargate-vehicle`. Both add a random `bte-stargate-traveller` whoosh. It is softer and quieter than the whoosh of a [train carriage](railway.md#crossing-sounds). Factorio picks a fresh variation at each end. See [gate sounds](architecture.md#gate-sounds) for the mix.
 
 Departure plays at the sending gate. On arrival, `sound_arrival` plays both layers directly to the travelers so camera distance does not reduce their volume. Other players on the destination surface hear them at the landing point. A trip already in progress in an older save uses the same mix. Only the pending arrival's surface and position need to be saved for playback.
 

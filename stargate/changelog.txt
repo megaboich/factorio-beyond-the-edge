@@ -13,7 +13,7 @@ Date: 2026-12-16
     - New technology, Double track Stargates: separate arrival and departure tracks in two-way mode.
     - New technology, Multiple gates per surface: more than one gate on a surface.
     - New gate window with the state of the connection, a timer, charging progress, and the reason why the last connection closed.
-    - New map setting, Deadly opening burst (off by default): the opening burst kills characters and other creatures, and destroys vehicles, trains, and most buildings on the gate and up to 4 tiles in front of it.
+    - New map setting, Deadly opening burst (off by default): the opening burst kills characters and other creatures, and destroys vehicles, trains, and most buildings on the gate and up to 4 tiles in front of it. Nothing survives in the ring while the gate opens, and electric arcs hurt creatures next to the ring of a charging gate.
     - New map setting, Allow two-way travel (on by default): paired gates can send in both directions after research.
     - New map setting, Allow double tracks (on by default): two-way station gates can use separate arrival and departure tracks after research.
     - New map setting, Allow multiple gates per planet (on by default): players can build more than one gate per planet after research. Turning it off destroys every gate except the oldest on each planet.
@@ -25,6 +25,10 @@ Date: 2026-12-16
     - Players can build only one gate per surface until Multiple gates per surface is researched.
     - Gates without a destination no longer open.
     - Sending gates cool down after each connection, for up to 60 s.
+    - Characters, vehicles, and creatures come out as far from the middle of the ring as they entered, even on the tracks of a station gate. Those who enter on their left come out on their left.
+    - Travelers no longer return to the sending gate if the exit is blocked. They come out up to 3 tiles away, or crash into what stands there.
+    - Cars and tanks without a driver roll to a stop about 30 tiles from the gate.
+    - Arriving trains run over characters, creatures, and vehicles behind the ring instead of losing carriages to them.
     - Closed station gates stop manually driven trains.
     - If the power fails, the carriage halfway through the sending gate is destroyed. After a normal shutdown, trains finish crossing.
     - Saves from 0.1 keep their gate pairings, tracks, circuit conditions, and the research their gates already use.

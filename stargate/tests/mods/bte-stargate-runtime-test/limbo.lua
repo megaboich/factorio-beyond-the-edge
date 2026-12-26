@@ -24,6 +24,10 @@ function Limbo.start(layout)
     local s = trial.a.surface
     trial.source, trial.destination = s, trial.b.surface
     trial.stock, trial.drivers, trial.entered, trial.arrived = {}, {}, {}, {}
+    if name == "slow" then
+      -- Behind the ring, where the carriages appear.
+      trial.unit = trial.destination.create_entity({name = "character", position = {1, -1.5}, force = "player"})
+    end
     for i = 1, count do
       local y = 15 + 7 * (i - 1)
       local car = s.create_entity({name = i == 1 and "locomotive" or "cargo-wagon", position = {one_way and 1 or 3, y},
@@ -255,6 +259,7 @@ function Limbo.check(expect)
     expect(name .. ": earliest release", trial.min_wait, 204)
     expect(name .. ": latest release, allowing one tick for rail rounding (" .. trial.max_wait .. ")", trial.max_wait <= 205, true)
   end
+  expect("the train runs over whoever stands where it appears", trials.slow.unit.valid, false)
   expect("parked stock stands still", trials.slow.moved, nil)
   expect("a train into an open receiver starts no second burst", trials.slow.opening, nil)
   expect("I counts parked carriages, not reservations", trials.slow.miscount, nil)

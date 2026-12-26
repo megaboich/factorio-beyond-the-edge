@@ -314,6 +314,17 @@
     ],
     "volume": 0.56
    },
+   "traveller": {
+    "files": [
+     "stargate-traveller-1.ogg",
+     "stargate-traveller-2.ogg",
+     "stargate-traveller-3.ogg",
+     "stargate-traveller-4.ogg",
+     "stargate-traveller-5.ogg",
+     "stargate-traveller-6.ogg"
+    ],
+    "volume": 0.39
+   },
    "vehicle": {
     "files": [
      "stargate-vehicle.ogg"

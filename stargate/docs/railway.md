@@ -118,7 +118,7 @@ A seated character waits beside the parked carriage. The camera cuts to the part
 
 ### Crossing sounds
 
-Each gate plays a random `bte-stargate-wagon` whoosh as it starts `bte-stargate-splash` for a carriage. The six [shared whooshes](architecture.md#gate-sounds) play at a base gain of 0.56. The splash animation peaks 16 ticks after the sound starts.
+Each gate plays a random `bte-stargate-wagon` whoosh as it starts `bte-stargate-splash` for a carriage. The six [carriage whooshes](architecture.md#gate-sounds) play at a base gain of 0.56. The splash animation peaks 16 ticks after the sound starts.
 
 Above `WHOOSH_SPEED` (0.5 tiles per tick, or 30 tiles/s), more whooshes overlap. Each plays at `sqrt(30 / speed)` of its normal gain, with speed in tiles per second. At 60 tiles/s, twice as many carriages pass per second. The gain drops to 0.396, so each contributes half the sound energy.
 
@@ -162,6 +162,7 @@ Tests cover a `31`-carriage train across `4` gate pairs, `8`-carriage logistic t
 
 Once accepted at `EDGE`, a train cannot back out.
 
+- A carriage cannot be cloned onto a character, vehicle, or unit, so `run_over` clears its place behind the ring first. Both sides hit with `impact` damage equal to their health, as at a [blocked exit](portal-transit.md#blocked-exits). In a headless probe, characters, small biters, and cars died and every wagon arrived. A tank or behemoth biter won, and the wagon was wrecked. Legs of a Spidertron do not block the clone.
 - If the emerged front consist is fully blocked for `STUCK_TICKS` with no room for the next clone, `crash()` destroys every carriage still inside the ring (`EMERGED_SLACK`), then each remaining incoming carriage as it falls due. It spawns explosions and remnants at the partner gate. `wreck()` ejects seated drivers safely onto the central apron.
 - Destroying the partner wrecks stock on its internal rails. `collapse()` selects one emergency landing for the entire pending queue, excluding a surface being deleted. Surviving drivers land within three tiles of the same point. The carriages and cargo are destroyed. Each wreck gets an explosion, remnants, and a temporary flame animation and light for `300` to `540` ticks. These effects deal no damage. Connected consists outside both gates keep their schedules.
 - Destroying the departure gate wrecks the carriages on its internal rails and restores the schedule of the carriages left outside it. `end_departure()` releases unused capacity. Parked carriages still come out at the partner. The transfer finishes only after the queue empties and the last carriage clears the ring, is handed on, or is wrecked.

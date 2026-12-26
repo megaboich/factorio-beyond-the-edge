@@ -8,7 +8,8 @@ on purpose: the mods share no code. The sounds combine patterns measured in the 
 
   stargate-open     an ignition blast, then the column rushing out, pulling back and echoing away
   stargate-close    a low rush, a rising sweep cut short as the veil disappears, and a muffled tail
-  stargate-wagon-1 to -6  the shared whoosh of a person, vehicle, or carriage crossing the veil
+  stargate-wagon-1 to -6  the whoosh of a carriage crossing the veil at speed
+  stargate-traveller-1 to -6  the softer whoosh of a person, vehicle, or creature
   stargate-train-body     the first stretch of bubbling under the passing carriages
   stargate-hum      the gate's seamless loop from charging to shutdown: a gigawatt drone and the gap's wind
 
@@ -228,7 +229,7 @@ def place(target: list[float], source: Sequence[float], at: float, gain: float =
             target[offset + index] += gain * sample
 
 
-def crossing_spray(seconds: float, seed: int, top: float, fall: float) -> list[float]:
+def crossing_spray(seconds: float, seed: int, top: float, fall: float, attack: float = 0.02) -> list[float]:
     """The rush at contact: a noise band sweeping down to 540 Hz over a dull burst."""
     count = samples_for(seconds)
 
@@ -240,7 +241,7 @@ def crossing_spray(seconds: float, seed: int, top: float, fall: float) -> list[f
     output = []
     for index in range(count):
         time = index / SAMPLE_RATE
-        shape = smoothstep(time / 0.02) * math.exp(-max(0.0, time - fall) / 0.075)
+        shape = smoothstep(time / attack) * math.exp(-max(0.0, time - fall) / 0.075)
         output.append(shape * (band[index] + 0.8 * dull[index] * math.exp(-time / 0.35)))
     return output
 
@@ -553,8 +554,9 @@ CROSSINGS = ((75, 2900, 140), (65, 3400, 155), (70, 2800, 170),
              (90, 3200, 140), (75, 2600, 155), (90, 3100, 170))
 
 
-def generate_crossing(ffmpeg: str, index: int) -> list[float]:
-    """A short falling rush at contact, with the original underwater movement behind it."""
+def generate_crossing(ffmpeg: str, index: int, soft: bool = False) -> list[float]:
+    """A short falling rush at contact, with the original underwater movement behind it. The soft one
+    swells instead of striking, starts lower, lasts longer, and loses its hiss."""
     trim, top, fall = CROSSINGS[index]
     source = water_recording(ffmpeg, f"stargate-wagon-{index + 1}")
     seconds = len(source) / SAMPLE_RATE
@@ -563,7 +565,9 @@ def generate_crossing(ffmpeg: str, index: int) -> list[float]:
     # The carriage's splash peaks after 16 ticks. Clear the tail for the next carriage.
     for i in range(len(water)):
         water[i] *= 1 - 0.8 * smoothstep((i / SAMPLE_RATE - 0.25) / 0.2)
-    spray = crossing_spray(seconds, 0xB100 + 2 * index, top, fall / 1000)
+    if soft:
+        top, fall = 0.5 * top, 1.6 * fall
+    spray = crossing_spray(seconds, 0xB100 + 2 * index, top, fall / 1000, 0.11 if soft else 0.02)
 
     # Level each take by energy rather than its highest bubble. Leave peak headroom for the
     # separate splash or train body, the gate's hum, and overlapping whooshes on fast trains.
@@ -573,7 +577,12 @@ def generate_crossing(ffmpeg: str, index: int) -> list[float]:
     body_gain = 0.115 / rms(water)
     spray_gain = 0.19 / rms(spray[:samples_for(0.15)])
     mixed = [0.32 * math.tanh((body_gain * x + spray_gain * y) / 0.32) for x, y in zip(water, spray)]
-    return fade_edges(mixed, fade_in=0.018, fade_out=0.045)
+    if soft:
+        mixed = svf(mixed, 1400)
+        # The carriage's level, so the playback gains alone set how much quieter this is.
+        level = rms(generate_crossing(ffmpeg, index)) / rms(mixed)
+        mixed = [level * x for x in mixed]
+    return fade_edges(mixed, fade_in=0.06 if soft else 0.018, fade_out=0.045)
 
 
 def generate_train_body(ffmpeg: str) -> list[float]:
@@ -628,6 +637,7 @@ def outputs(ffmpeg: str) -> dict[str, Callable[[], Sequence[float]]]:
         "stargate-open": generate_open,
         "stargate-close": generate_close,
         **{f"stargate-wagon-{i + 1}": lambda i=i: generate_crossing(ffmpeg, i) for i in range(len(CROSSINGS))},
+        **{f"stargate-traveller-{i + 1}": lambda i=i: generate_crossing(ffmpeg, i, soft=True) for i in range(len(CROSSINGS))},
         "stargate-train-body": lambda: generate_train_body(ffmpeg),
         "stargate-hum": generate_hum,
     }

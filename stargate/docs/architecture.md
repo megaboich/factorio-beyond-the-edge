@@ -9,7 +9,7 @@ What players see, kept out of the manual because the game shows it. The sections
 - **Building:** A recessed concrete basin. A steel and tungsten ring stands two tiles south of the center, between two support towers. Capacitor racks line the east and west walls.
 - **Assembly:** Six visible stages over 60 s. The ring, support towers, machinery housings, and side capacitor banks rise inside hazard tape.
 - **Finished ring:** Nine amber chevrons. Four ribbed brown hoses run from the side pylons to sockets between the chevrons. The capacitor banks and control panel show cyan or red power lights.
-- **Charging:** The gate hums as harmless electric arcs jump between chevrons. Each bolt makes a short crack at its source chevron.
+- **Charging:** The gate hums as electric arcs jump between chevrons. They hurt nearby creatures only with [**Deadly opening burst**](#the-veil) on. Each bolt makes a short crack at its source chevron.
 - **Activation (8 GJ over 1 s):** Single strikes continue at their full-charge rate, about eight a second.
 - **Veil forming:** All arcs stop and the kawoosh starts.
 - **Night:** Each bolt casts a soft blue glow around its midpoint. The forming veil casts cyan light. It brightens as the ring fills, then dims slightly to the steady glow of an open gate.
@@ -132,7 +132,7 @@ Characters walk freely across the concrete basin but cannot pass through the sid
 - Vehicles trigger when their center reaches `0.5` tiles south of the ring. Cars and tanks can trigger earlier if they would cross the zone between scans.
 - A receiving veil adds `bte-stargate-receive-block` on the same layer. It covers the full `6 × 2.5` tile trigger until the fade ends. Placement moves occupants to nearby free ground once. Trains ignore the barrier and use the [station interlock](railway.md#track-geometry-recessed-stop-and-signaling).
 - Spidertrons and pentapods can step over that barrier. The portal scan returns their bodies to the nearer edge as soon as their collision boxes overlap the trigger. It also moves back any other traveler whose center gets past the barrier. Only a gate open for departures calls `Transfer.start`.
-- Arrivals at an open gate appear `0.5` tiles south of the ring. A receiving barrier moves that line to its south edge plus the traveler's collision extent and `0.05` tiles of clearance. Both use `dx = 0` on plain and double-track gates, and `dx = -2.5` beside the center rail on single-track gates.
+- Arrivals at an open gate appear `0.5` tiles south of the ring. A receiving barrier moves that line to its south edge plus the traveler's collision extent and `0.05` tiles of clearance. Sideways, travelers come out at the mirrored offset from the center at which they entered the sending gate (`-GateTransit.dx`). They enter facing north and leave facing south, so they stay on the same hand. A traveler sent back out of the sending gate, because the partner is gone, keeps its offset. `Gate.arrival` limits the offset to the portal zone, less the traveler's collision extent. The tracks of a station gate change nothing: travelers can come out on the rails, because trains are meant to be dangerous. Only a driver whose carriage is wrecked in the gate is set down beside a single track, at `dx = -2.5`.
 
 ## Power bank and Aquilo frost
 
@@ -225,6 +225,11 @@ The [kawoosh](kawoosh.md) opens the gate over 192 ticks (48 frames, plus one hel
 
 With **Deadly opening burst** on, `scripts/hazards.lua` holds characters in the zone at ignition. It checks the zone again at tick 64, the first frame at full extension (frame 16). A connection closed before then cancels the strike. Relative to the building center, the zone spans `−7 ≤ x < 7` and `−5 ≤ y < 7` on the gate. South of it, `PLUME` gives the half-width of each successive row: 3, 3, 3, and 2 tiles. The holding, damage, and ghost removal checks all use entity centers and the same [sprite measurements](kawoosh.md#factorio-integration).
 
+The same setting makes two other parts of the opening dangerous:
+
+- **Forming veil:** From ignition until the gate opens (192 ticks), `burn` checks the [portal zone](#collision-barriers-and-portal-trigger-zone) every tick. It kills every character, vehicle, and unit whose center is inside, so nothing can walk through the ring before the strike. A receiving gate's barrier already keeps most travelers out.
+- **Arcs:** Each strike during charging and discharge calls `Hazards.shock`. It deals 4 electric damage to characters on foot and units within 2 tiles of the ring (a line 5 tiles to each side of its center). A full charge is about 45 strikes, or 180 damage before resistances. Vehicles protect their riders. Units take the damage without an attacker, so they do not turn on the gate.
+
 `bte-stargate-kawoosh-back` draws the back veil. `bte-stargate-kawoosh` draws the mist and the front veil above the arch. `tools/sprites/kawoosh-bake.mjs` prepares the end of the veil loop with the same covers and additive lights as the open gate. The companions take over on loop frame 0. Closing dissolves the open veil. `start_fade` draws `bte-stargate-veil-fade-back` and `-front` (the companions' own sheets, on their layers) at the loop frame each companion shows, then removes the companions. `Gate.fade_veils` eases the tint of both, and the veil light's intensity, from full to zero over `FADE_TICKS` (60 ticks), then destroys them. It runs from `on_tick` only while `storage.veil_fades` holds a fade, because a switched-off gate is no longer polled. A gate that closes while still forming fades its kawoosh the same way. Closing adds no sheets of its own.
 
 `scripts/gate.lua` runs startup from two saved deadlines:
@@ -268,7 +273,8 @@ The Stargate emulator (`tools/html-emulator/stargate/`, `?out=blender` for the B
 | `hum` | 0.80 | 4 s loop | From charging through discharge, veil formation, and operation. |
 | `open` | 0.80 | 4.1 s | Once at ignition. The echo continues for 0.9 s after travel becomes possible. |
 | `close` | 0.64 | 2 s | Once when the veil starts to fade. The rush lasts 1 s and the echo lasts another 1 s. |
-| `wagon-1` to `wagon-6` | 0.56 | 0.67 s each | One random whoosh on entry and another on exit for each traveler or carriage. |
+| `wagon-1` to `wagon-6` | 0.56 | 0.67 s each | One random whoosh on entry and another on exit for each carriage. |
+| `traveller-1` to `traveller-6` | 0.39 | 0.67 s each | The same for each traveler: a softer whoosh, 30% quieter than a carriage's. |
 | `person-1` to `person-6` | 0.80 | 1.2 s each | A random splash alongside each character's whoosh. |
 | `vehicle` | 0.80 | 2.5 s | The splash for vehicles and units. |
 | `train-body` | 0.80 | 1.4 s | Bubbling starts with the first carriage at each gate. |
@@ -280,4 +286,4 @@ Each charging strike plays `bte-stargate-charge-zap` at its source chevron. This
 
 The [opening and closing cues](kawoosh.md#opening-sound) follow veil visibility. Cancelling during discharge stops the hum and arcs without playing a closing cue. Cancelling during formation starts the closing cue because the veil is already visible. Factorio lets the opening sound finish once triggered.
 
-The [traveler splash](portal-transit.md#crossing-sounds) and [train bubbling](railway.md#crossing-sounds) keep their own gains. The shared whoosh plays 30% below 0.80, a 3.1 dB reduction. Only train carriages apply a further reduction above 30 tiles/s. See [audio generation](../../docs/dev/generated-assets.md#stargate-crossing-sound-references) and [listening checks](testing.md#checking-the-sound-mix).
+The [traveler splash](portal-transit.md#crossing-sounds) and [train bubbling](railway.md#crossing-sounds) keep their own gains. The carriage whoosh plays 30% below 0.80, and the traveler whoosh another 30% below that (3.1 dB each). Carriages pass at speed, so only they get the sharp whoosh. Only train carriages apply a further reduction above 30 tiles/s. See [audio generation](../../docs/dev/generated-assets.md#stargate-crossing-sound-references) and [listening checks](testing.md#checking-the-sound-mix).

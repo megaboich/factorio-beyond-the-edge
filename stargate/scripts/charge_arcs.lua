@@ -140,10 +140,11 @@ end
 ---@param record StargateRecord
 ---@param now integer
 ---@param fill number
+---@return boolean struck
 function Arcs.update(record, now, fill)
   local double = record.railway == "left" or record.railway == "right"
   if double and not record.arc_double then Arcs.stop(record) end
-  if record.next_arc_tick and now < record.next_arc_tick then return end
+  if record.next_arc_tick and now < record.next_arc_tick then return false end
   local mean = 7.5 + 52.5 * (1 - fill)^2
   local spread = math.min(mean * 0.45, mean - 6)
   local gap = mean + (2 * math.random() - 1) * spread
@@ -164,6 +165,7 @@ function Arcs.update(record, now, fill)
   glow(record, segments, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, 3.5, 0.24, FLASH_TICKS)
   record.charge_segments, record.arc_double = segments, double
   record.last_arc_tick = now
+  return true
 end
 
 return Arcs

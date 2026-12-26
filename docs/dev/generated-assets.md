@@ -143,13 +143,13 @@ python3 stargate/resources/audio/generate.py --out tmp/stargate-audio
 npm --prefix tools/html-emulator run serve
 ```
 
-Compare the [candidate](http://127.0.0.1:8791/tools/html-emulator/stargate/?sounds=/tmp/stargate-audio) with the [current mix](http://127.0.0.1:8791/tools/html-emulator/stargate/) using the [listening checks](../../stargate/docs/testing.md#checking-the-sound-mix). To update only the six whooshes and train intro, run:
+Compare the [candidate](http://127.0.0.1:8791/tools/html-emulator/stargate/?sounds=/tmp/stargate-audio) with the [current mix](http://127.0.0.1:8791/tools/html-emulator/stargate/) using the [listening checks](../../stargate/docs/testing.md#checking-the-sound-mix). To update only the whooshes and train intro, run:
 
 ```sh
-python3 stargate/resources/audio/generate.py --only stargate-wagon-{1..6} stargate-train-body
+python3 stargate/resources/audio/generate.py --only stargate-wagon-{1..6} stargate-traveller-{1..6} stargate-train-body
 ```
 
-The original takes ranged from −26.8 to −17.6 LUFS (ffmpeg `ebur128`). Their first 80 ms sat below −50 dBFS RMS. `generate_crossing` trims 65 to 90 ms, levels the water by RMS, and adds a rush that falls from 2.6–3.4 kHz to 540 Hz in 140–170 ms. The six decoded mixes span less than 1 LU. The final 30% reduction applies at playback in `prototypes/entities.lua`. Changing that gain requires `npm --prefix tools/html-emulator run game-data`. It does not require re-encoding the sounds.
+The original takes ranged from −26.8 to −17.6 LUFS (ffmpeg `ebur128`). Their first 80 ms sat below −50 dBFS RMS. `generate_crossing` trims 65 to 90 ms, levels the water by RMS, and adds a rush that falls from 2.6–3.4 kHz to 540 Hz in 140–170 ms. The six decoded mixes span less than 1 LU. The softer traveler whooshes (`soft=True`) use the same takes. Their rush starts at half the pitch, lasts 1.6 times as long, and rises over 110 ms instead of 20 ms. A 1.4 kHz low-pass then removes the hiss. Above 2 kHz they measured 13 dB below the carriage whooshes at equal RMS. The playback reductions apply at playback in `prototypes/entities.lua`. Changing that gain requires `npm --prefix tools/html-emulator run game-data`. It does not require re-encoding the sounds.
 
 The first train loop replays the same recording starting at 1 s. The old intro stayed at full volume there, so the two tracks added nearly 6 dB at 1.4 s. This showed up in a 100 ms RMS comparison of the decoded tracks. `generate_train_body` now fades the intro out linearly from 1 to 1.4 s to complement the loop's fade-in. To rebuild the loop with Homebrew's `ffmpeg-full`:
 

@@ -391,10 +391,10 @@ function updateTransfer(state) {
   }
   const after = (VANISH_Y[state.traveller] - y) / WALK_SPEED;
   if (after < 0) return;
-  // A random splash with a carriage's whoosh as he vanishes, and again as he appears at the partner.
+  // A random splash with a soft whoosh as he vanishes, and again as he appears at the partner.
   const cross = () => {
     sound(state, state.traveller === "person" ? "person" : "vehicle");
-    sound(state, "wagon");
+    sound(state, "traveller");
   };
   if (!transfer.departed) { transfer.departed = true; cross(); }
   if (after >= TRIP_SECONDS && !transfer.arrived) { transfer.arrived = true; cross(); }

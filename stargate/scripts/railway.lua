@@ -1232,6 +1232,41 @@ local function park(transfer, record, car)
   return true
 end
 
+-- How many ticks the arrived part must stand still, with the next carriage due, before that carriage
+-- is smashed: a train pushed each tick moves on the next one unless something stops it.
+local STUCK_TICKS = 3
+
+-- A carriage cannot be cloned onto a character, vehicle, or unit standing behind the ring, so it runs
+-- them over first. As for a traveller at a blocked exit (transfer.lua, crush), each side hits with its own
+-- health. The carriage is still in limbo, where it must not die, so its own damage is worked out here.
+-- Returns whether the way is clear.
+---@param car LuaEntity
+---@param surface LuaSurface
+---@param position MapPosition.struct
+---@return boolean
+local function run_over(car, surface, position)
+  local prototype = car.prototype
+  local box = prototype.collision_box
+  local resistance = prototype.resistances and prototype.resistances.impact or {decrease = 0, percent = 0}
+  local health = car.health
+  ---@cast health -nil
+  for _, other in pairs(Transfer.in_the_way(car, surface, {{position.x + box.left_top.x, position.y + box.left_top.y},
+      {position.x + box.right_bottom.x, position.y + box.right_bottom.y}})) do
+    -- room() waits for other trains.
+    while other.valid and not other.train do
+      if health <= 0 or not other.destructible then return false end
+      local answer = other.health
+      ---@cast answer -nil
+      other.damage(health, car.force, "impact", nil, car)
+      -- At least 1, so that every fight ends.
+      health = health - math.max(1, (answer - resistance.decrease) * (1 - resistance.percent))
+    end
+  end
+  if health <= 0 then return false end
+  car.health = health
+  return true
+end
+
 -- Brings parked carriage `entry` out of limbo onto the partner's arrival lane, coupled to the part
 -- already out, with its driver seated and its window open again for whoever had it open. Returns
 -- false, leaving it parked, if it could not be cloned there.
@@ -1247,6 +1282,11 @@ local function release(transfer, target, entry, obstructed)
   -- northern rail so Factorio cannot couple the two trains at spawn. They meet at speed.
   if target.railway == "single" and target.train_block then sync_train_block(target, true) end
   if obstructed then position.y = position.y - (ARRIVAL_END - RAIL_END) end
+  if not run_over(car, target.entity.surface, position) then
+    -- Lost to something sturdier: wrecked now, instead of trying again.
+    transfer.failed_out = STUCK_TICKS
+    return false
+  end
   local clone = car.clone({position = position, surface = target.entity.surface, force = car.force,
     create_build_effect_smoke = false})
   if not clone then
@@ -1268,10 +1308,6 @@ local function release(transfer, target, entry, obstructed)
   transfer.out_speed = entry.speed
   return true
 end
-
--- How many ticks the arrived part must stand still, with the next carriage due, before that carriage
--- is smashed: a train pushed each tick moves on the next one unless something stops it.
-local STUCK_TICKS = 3
 
 -- Whether the next carriage can never come through: the arrived part has stopped (a dead end, or a
 -- train in its way), or something else stands on the arrival lane.

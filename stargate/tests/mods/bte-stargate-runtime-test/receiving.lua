@@ -60,6 +60,8 @@ function Receiving.start(layout)
   call("set_circuit", a, "signal", "A", {type = "virtual", name = "signal-W"})
   call("write_condition_values", a, {type = "virtual", name = "signal-X"}, 1, "0", "activate")
   call("write_condition_values", a, {type = "virtual", name = "signal-Y"}, 1, "0", "deactivate")
+  -- No burst is deadly here, so its arcs must be harmless too.
+  test.unharmed = walker(surface, 3, 4.7)
   test.controls = {a = a, b = b, third = third.unit_number, section = section, wired = pair.a,
     comb = comb, start = game.tick, surface = surface, other = pair.b.surface}
 end
@@ -209,8 +211,10 @@ function Receiving.tick(expect)
   local id, s = test.b.unit_number, test.b.surface
   if not test.inside then
     test.inside = walker(s, 1, 3)
-    test.car = s.create_entity({name = "car", position = {-0.5, 3}, force = "player"})
-    test.driver = walker(s, -1, 6)
+    test.car = s.create_entity({name = "car", position = {-0.5, 7}, force = "player"})
+    test.driver = walker(s, -3, 7)
+    -- Creatures beside the sending gate's ring while it charges and discharges, in and out of the arcs' reach.
+    test.shocked, test.distant = walker(test.a.surface, 1, 4.7), walker(test.a.surface, 1, 5.4)
     test.car.set_driver(test.driver)
     test.safe = walker(s, 2, -5)
     test.exposed = s.create_entity({name = "cargo-wagon", position = {1, 7}, direction = defines.direction.north, force = "player"})
@@ -224,6 +228,11 @@ function Receiving.tick(expect)
       return
     end
     test.start = game.tick
+    expect("arcs hurt a character beside the ring", test.shocked.valid and test.shocked.health < test.shocked.max_health, true)
+    expect("arcs do not reach beyond 2 tiles", test.distant.health, test.distant.max_health)
+    test.distant.destroy()
+    expect("arcs are harmless without the deadly burst", test.unharmed.health, test.unharmed.max_health)
+    test.unharmed.destroy()
     expect("both ends burst on the same tick", effect(test.a.surface, "kawoosh") ~= nil, true)
     test.burst = effect(s, "kawoosh")
     expect("the column has not struck at ignition", test.front.valid and test.car.valid and test.exposed.valid, true)
@@ -240,6 +249,20 @@ function Receiving.tick(expect)
       expect("the receiving station draws nothing without keep charged", test.cap.input_flow_limit == 0 and test.cap.power_usage == 0, true)
       test.south.walking_state = {walking = true, direction = defines.direction.north}
       test.north.walking_state = {walking = true, direction = defines.direction.south}
+    end
+    -- The sending gate has no barrier. Whatever enters its ring before it opens dies at once.
+    if t == 10 or t == 120 then
+      local a = test.a.surface
+      test.entering = {a.create_entity({name = "small-biter", position = {2.5, 3}, force = "enemy"}), walker(a, -0.5, 3.5),
+        a.create_entity({name = "car", position = {1, 2.5}, force = "player"})}
+      test.beside = a.create_entity({name = "small-biter", position = {1, -1}, force = "enemy"})
+      test.beside.disabled_by_script = true
+    elseif t == 12 or t == 122 then
+      for _, entity in pairs(test.entering) do
+        expect("the forming ring kills what enters it at tick " .. t, entity.valid, false)
+      end
+      expect("the forming ring spares what stands behind it", test.beside.valid, true)
+      test.beside.destroy()
     end
     if t == 63 then
       expect("nothing is destroyed before the column strikes", test.front.valid and test.car.valid, true)

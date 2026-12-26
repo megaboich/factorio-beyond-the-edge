@@ -115,7 +115,7 @@ The cooldown lasts 10% of the time the gate was open, up to 60 s. For example, a
 
 Characters and vehicles can move freely through the ring of a closed gate. Only the machinery at its sides blocks them.
 
-Each crossing takes **3.4 s**. Travelers move 6.5 tiles clear of the gate as they come out. They must stay out of the ring for 1 s before going back through the same gate.
+Each crossing takes **3.4 s**. A traveler who enters on their left also comes out on their left. If the gate is also a train station, beware of trains: there are no safeguards, and the next train through can hit a traveler.
 
 - **Vehicles:** Cars, tanks, and Spidertrons cross with their crew, cargo, fuel, ammunition, and equipment. They can be driven, driven remotely, or empty.
   - Remote driving ends when the vehicle enters the gate.
@@ -202,6 +202,7 @@ A train goes wherever the gate is connected when it enters. If **Nauvis Gate** i
 - **Manual trains:** Manually driven trains ignore the signal, but a closed gate stops them before the ring. On a single track, the gate also stops them while another train is arriving. The arriving train can still hit a train that waits in its path.
 - **Crossing:** Trains enter at full speed, one carriage at a time. They keep their cargo, fuel, equipment, drivers, train group, and schedule. An automatic train heads for its next stop as soon as its first carriage is out.
 - **Long trains:** A train can be longer than the track between two gates and pass through several gates at once.
+- **Collisions:** An arriving train runs over what stands behind or in front of the ring. Tanks and the largest biters can survive this and wreck carriages.
 - **Blocked exits:** If an arriving train stops before its last carriage is out, the gate pushes it forward. If the train cannot move, the carriages still crossing are destroyed with their cargo.
 - **Shutdown:** A train that has started to cross finishes its crossing. If the sending gate runs out of power instead, the carriage halfway through the ring is destroyed. The carriages behind it stop at the gate, and those already through still arrive.
 - **Gate destruction:** If the sending gate is destroyed, carriages in transit still arrive. If the receiving gate is destroyed, they are lost with their cargo. Their drivers land together at a random place on a planet they have visited.
@@ -262,7 +263,7 @@ After **Stargate circuit control** research, red and green wires connect to the 
 
 | Setting | Default | Effect |
 | --- | --- | --- |
-| **Deadly opening burst** | Off | Every opening kills and destroys what is on the gate or in front of it. See [below](#deadly-opening-burst). |
+| **Deadly opening burst** | Off | Every opening kills and destroys what is on the gate or in front of it. Arcs hurt creatures next to the ring of a charging gate. See [below](#deadly-opening-burst). |
 | **Allow two-way travel** | On | Paired gates can send in both directions. |
 | **Allow double tracks** | On | Two-way station gates can use separate arrival and departure tracks. |
 | **Allow multiple gates per planet** | On | Players can build more than one gate per planet. Turning it off destroys every gate except the oldest on each planet. |
@@ -275,7 +276,13 @@ The **settings review** window previews how a change would affect the current ga
 
 ### Deadly opening burst
 
-With this setting on, the opening burst is dangerous at both gates. Keep both gates and the area in front of them clear while the wormhole forms. The burst covers the gate except for its two back (north) rows. It extends 4 tiles in front of the gate (south). The first three rows are 6 tiles wide and the last row is 4 tiles wide, all centered on the gate.
+With this setting on, activating a gate is dangerous:
+
+- **Charging:** Electric arcs hurt characters and creatures within 2 tiles of the ring.
+- **Opening:** From the start of the burst until the gate is open, everything that enters the ring is killed or destroyed.
+- **Opening burst:** The burst destroys what is on the gate or in front of it.
+
+The burst is dangerous at both gates. Keep both gates and the area in front of them clear while the wormhole forms. The burst covers the gate except for its two back (north) rows. It extends 4 tiles in front of the gate (south). The first three rows are 6 tiles wide and the last row is 4 tiles wide, all centered on the gate.
 
 - **Killed:** characters, biters, and other creatures.
 - **Destroyed:** vehicles, trains, buildings, construction ghosts, and trees.

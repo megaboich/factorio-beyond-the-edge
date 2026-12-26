@@ -103,7 +103,7 @@ const BOUNDS = { left: -550 / TILE, right: 550 / TILE, top: -540 / TILE, bottom:
 const BURST_ROOM = !params.has("capture") || params.has("activate");
 
 const S = PROTOTYPES.sounds;
-const sounds = new SoundBank("stargate/resources/audio", [PROTOTYPES.hum.file, ...S.open.files, ...S.close.files, ...S.person.files, ...S.wagon.files,
+const sounds = new SoundBank("stargate/resources/audio", [PROTOTYPES.hum.file, ...S.open.files, ...S.close.files, ...S.person.files, ...S.wagon.files, ...S.traveller.files,
   ...S.vehicle.files, ...S["train-body"].files, ...S["train-body-loop"].files, ...S["charge-zap"].files], S["charge-zap"].files);
 /** @type {SoundHandle | null} */
 let hum = null;

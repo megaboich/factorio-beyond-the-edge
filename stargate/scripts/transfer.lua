@@ -14,6 +14,7 @@
 ---@field watchers GateWatcher[]
 ---@field shape GateHalo
 ---@field origin {surface:integer,position:MapPosition.struct}
+---@field dx number? How far east of the gate's middle it went in; nil in older saves.
 ---@field sound {surface:integer,position:MapPosition}?
 ---@field arriving integer?
 ---@field outgoing boolean?
@@ -61,6 +62,9 @@ local ARRIVAL_INTENSITY = 0.6
 local EXIT_DISTANCE = 6.5
 -- A car or tank leaving the ring is driven at this many tiles a tick (a running character's speed).
 local DRIVE_SPEED = 0.15
+-- An empty one then loses this much speed a tick, on top of the engine's friction (0.2 % a tick, which
+-- alone let it roll about 75 tiles). It stops about 30 tiles from the ring, after 6 s.
+local COAST_BRAKE = 0.00029
 -- Gives up the run out after this long, should something block it.
 local EXIT_TICKS = 150
 -- Travellers come out inside the portal (Gate.arrival), so the gate they came out of does not take
@@ -452,7 +456,7 @@ end
 local function play_crossing(receiver, entity, position)
   local splash = entity.type == "character" and "bte-stargate-person" or "bte-stargate-vehicle"
   receiver.play_sound({path = splash, position = position})
-  receiver.play_sound({path = "bte-stargate-wagon", position = position})
+  receiver.play_sound({path = "bte-stargate-traveller", position = position})
 end
 
 ---@param entity LuaEntity
@@ -502,7 +506,7 @@ function Transfer.start(entity, record)
     entity = entity, watchers = watchers, from = record.entity.unit_number,
     to = partner.unit_number, start = game.tick, shape = shape, due = game.tick + Gate.TRAVEL_TICKS,
     switch = game.tick + Gate.CUT_TICKS,
-    origin = origin
+    origin = origin, dx = origin.position.x - gate.x - 1
   }
 end
 
@@ -546,7 +550,8 @@ function Transfer.emergency_landing(entity, excluded)
   return surface, point
 end
 
--- Honour an old save's pending random jump. New departures always have a fixed partner.
+-- Honour an old save's pending random jump. New departures always have a fixed partner. The last value
+-- is true when something stands at the position and there is no free spot near it.
 ---@param transfer GateTransit
 ---@return LuaSurface?,MapPosition?,LuaEntity?,boolean?
 local function landing(transfer)
@@ -556,28 +561,20 @@ local function landing(transfer)
     local position = transfer.random.position
     local found = random.find_non_colliding_position(name, position, 16, 0.5)
     if found then
-      return random, found, nil, true
+      return random, found, nil, false
     end
   end
   local target = Gate.get(transfer.to)
   if target then
-    local surface, position, ok = Gate.arrival(target, name)
-    if ok then
-      return surface, position, target.entity, false
-    end
-    local source = Gate.get(transfer.from)
-    if source and source ~= target then
-      local src_surface, src_position, src_ok = Gate.arrival(source, name)
-      if src_ok then
-        return src_surface, src_position, source.entity, false
-      end
-    end
-    return surface, position, target.entity, false
+    -- It went in facing north and comes out facing south: its left hand is now on the other side.
+    local surface, position, ok = Gate.arrival(target, name, -(transfer.dx or 0))
+    return surface, position, target.entity, not ok
   end
   local source = Gate.get(transfer.from)
   if source then
-    local surface, position = Gate.arrival(source, name)
-    return surface, position, source.entity, false
+    -- Back out of the gate it went into, at the same spot.
+    local surface, position, ok = Gate.arrival(source, name, transfer.dx)
+    return surface, position, source.entity, not ok
   end
   local origin = game.get_surface(transfer.origin.surface)
   if origin and origin.valid then
@@ -679,6 +676,64 @@ local function run_out(entity)
   return {entity = entity, until_y = target.y, until_tick = game.tick + EXIT_TICKS}
 end
 
+-- What can stand in front of a gate. Nothing can be built there.
+local OBSTACLES = {"character", "car", "spider-vehicle", "unit", "spider-unit", "locomotive", "cargo-wagon",
+  "fluid-wagon", "artillery-wagon", "infinity-cargo-wagon"}
+
+---@param a LuaEntity
+---@param b LuaEntity
+---@return boolean
+local function collide(a, b)
+  for _, side in pairs({a, b}) do
+    if side.type == "character" and side.is_flying then return false end
+  end
+  local mask, other = a.prototype.collision_mask, b.prototype.collision_mask
+  -- Biters and other units pass through each other.
+  if mask.not_colliding_with_itself and other.not_colliding_with_itself then return false end
+  for layer in pairs(mask.layers) do
+    if other.layers[layer] then return true end
+  end
+  return false
+end
+
+-- What `entity` would collide with in `area` of `surface`, itself left out. Also used for carriages.
+---@param entity LuaEntity
+---@param surface LuaSurface
+---@param area BoundingBox
+---@return LuaEntity[]
+function Transfer.in_the_way(entity, surface, area)
+  local list = {}
+  for _, other in pairs(surface.find_entities_filtered({type = OBSTACLES, area = area})) do
+    if other ~= entity and collide(entity, other) then list[#list + 1] = other end
+  end
+  return list
+end
+
+-- `entity` has come out on top of something, with no free spot nearby. Each side hits the other with an
+-- impact as strong as its own health, until one of them is gone: the game's resistances, armor, and
+-- shields decide which. Returns whether `entity` survived.
+---@param entity LuaEntity
+---@return boolean
+local function crush(entity)
+  if entity.type == "car" then entity.orientation = SOUTH end
+  for _, other in pairs(Transfer.in_the_way(entity, entity.surface, entity.bounding_box)) do
+    if not entity.valid then return false end
+    if other.valid then
+      for _ = 1, 50 do
+        if not other.destructible then break end
+        local force, blow, answer = other.force, entity.health, other.health
+        ---@cast blow -nil
+        ---@cast answer -nil
+        other.damage(blow, entity.force, "impact", entity, entity)
+        if other.valid then entity.damage(answer, force, "impact", other, other) else entity.damage(answer, force, "impact") end
+        if not (entity.valid and other.valid) then break end
+      end
+      if entity.valid and other.valid and entity.destructible then entity.die(other.force, other) end
+    end
+  end
+  return entity.valid
+end
+
 ---@param id integer
 ---@param transfer GateTransit
 local function finish(id, transfer)
@@ -699,7 +754,7 @@ local function finish(id, transfer)
     sound_arrival(transfer)
   end
   local watchers = in_cutscene(transfer.watchers)
-  local surface, position, gate = landing(transfer)
+  local surface, position, gate, crowded = landing(transfer)
   -- A successful landing returns both a surface and a position.
   ---@cast position -nil
   if target then Gate.leave(target, gate == target.entity) end
@@ -715,6 +770,11 @@ local function finish(id, transfer)
   local shape = transfer.shape or glow_shape(entity)
   splash(shape, surface, {entity.position.x, entity.position.y + shape[3]})
   fade(shape, surface, {entity = entity, offset = {0, shape[3]}})
+  if crowded then
+    -- Players must control their characters again before one can die.
+    leave_all(transfer.watchers)
+    if not crush(entity) then return end
+  end
   if not gate then
     -- Nowhere to run out of.
     leave_all(transfer.watchers)
@@ -747,6 +807,18 @@ stop = function(id, exit)
   leave_all(exit.watchers or {})
 end
 
+-- Slows an empty car or tank that has finished its run out. It never speeds one up, so an obstacle still
+-- stops it, and a driver takes over at once.
+---@param id integer
+---@param entity LuaEntity
+local function coast(id, entity)
+  if entity.valid and not entity.get_driver() then
+    entity.speed = math.max(0, entity.speed - COAST_BRAKE)
+    if entity.speed > 0 then return end
+  end
+  storage.exits[id] = nil
+end
+
 function Transfer.update()
   local tick = game.tick
   for id, transfer in pairs(storage.transfers) do
@@ -761,7 +833,12 @@ function Transfer.update()
   end
   for id, exit in pairs(storage.exits) do
     local entity = exit.entity
-    if not entity.valid or entity.position.y >= exit.until_y or tick >= exit.until_tick then
+    if exit.coasting then
+      coast(id, entity)
+    elseif entity.valid and entity.type == "car" and entity.position.y >= exit.until_y and not entity.get_driver() then
+      leave_all(exit.watchers or {})
+      exit.coasting = true
+    elseif not entity.valid or entity.position.y >= exit.until_y or tick >= exit.until_tick then
       stop(id, exit)
     elseif entity.type == "character" then
       entity.walking_state = {walking = true, direction = defines.direction.south}

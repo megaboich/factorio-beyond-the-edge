@@ -185,7 +185,7 @@ export const PAGES = [
         stages: plan.stages,
         // Half the character's length front to back: how far past the arrival line it appears.
         character_extent: character[1][1],
-        sounds: Object.fromEntries(["open", "close", "person", "wagon", "vehicle", "train-body", "train-body-loop", "charge-zap"]
+        sounds: Object.fromEntries(["open", "close", "person", "wagon", "traveller", "vehicle", "train-body", "train-body-loop", "charge-zap"]
           .map((name) => [name, sound(dump, `bte-stargate-${name}`)]))
       };
     }

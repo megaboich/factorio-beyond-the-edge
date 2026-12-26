@@ -699,8 +699,9 @@ local function variations(prefix, count, volume)
 end
 data:extend({
   {type = "sound", name = "bte-stargate-person", variations = variations("stargate-person", 6, 0.8), audible_distance_modifier = 1.5},
-  -- The same whoosh accompanies characters, vehicles, and each train carriage.
+  -- The whoosh of each train carriage, and the softer one of characters, vehicles, and creatures, 30% quieter.
   {type = "sound", name = "bte-stargate-wagon", variations = variations("stargate-wagon", 6, 0.56), audible_distance_modifier = 1.5},
+  {type = "sound", name = "bte-stargate-traveller", variations = variations("stargate-traveller", 6, 0.39), audible_distance_modifier = 1.5},
   {type = "sound", name = "bte-stargate-vehicle", filename = "__bte-stargate__/resources/audio/stargate-vehicle.ogg",
     volume = 0.8, audible_distance_modifier = 1.5},
   {type = "sound", name = "bte-stargate-train-body", filename = "__bte-stargate__/resources/audio/stargate-train-body.ogg",

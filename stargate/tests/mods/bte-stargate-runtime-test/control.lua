@@ -62,6 +62,11 @@
 ---@field first LuaEntity?
 ---@field last LuaEntity?
 ---@field first_at integer?
+---@field shocked LuaEntity?
+---@field distant LuaEntity?
+---@field unharmed LuaEntity?
+---@field entering LuaEntity[]?
+---@field beside LuaEntity?
 ---@field arrival integer?
 ---@field closed boolean?
 ---@field shut boolean?
@@ -1042,13 +1047,28 @@ local steps = {
       name = {"bte-stargate-veil", "bte-stargate-veil-top"}, position = {21, 3}, radius = 1}), 2)
     expect("the receiving veil cannot send", remote.call("bte-stargate-test", "is_open", storage.b.unit_number), false)
     local p = traveller.position
-    expect("the traveller arrives in front of the receiving veil (" .. serpent.line(p) .. ")", math.abs(p.x - 21) < 2 and p.y > 4.5 and p.y < 9, true)
+    -- It went in 2.7 tiles east of the centre, on its right, and comes out on its right, facing south.
+    expect("the traveller arrives in front of the receiving veil (" .. serpent.line(p) .. ")", math.abs(p.x - 18.3) < 0.1 and p.y > 4.5 and p.y < 9, true)
   end},
 
   {80, function()
     local p = storage.traveller.position
     expect("the traveller runs 6.5 tiles from the lip and stops (" .. serpent.line(p) .. ")", p.y > 11 and p.y < 11.8, true)
     storage.traveller.destroy()
+    for _, x in pairs({-1.2, 1, 3}) do
+      surface().create_entity({name = "small-biter", position = {x, 3.5}, force = "player"})
+    end
+  end},
+
+  -- B's centre is 20 tiles east of A's. The pack went in at -2.2, 0, and 2 from the centre. It has had about 8 ticks to walk south.
+  {212, function()
+    local pack = surface().find_entities_filtered({name = "small-biter", area = {{15, 3}, {27, 12}}})
+    local columns = {}
+    for i, unit in pairs(pack) do columns[i] = unit.position.x - 20 end
+    table.sort(columns)
+    expect("a pack comes out mirrored, as far apart as it went in (" .. serpent.line(columns) .. ")", #columns == 3 and math.abs(columns[1] + 1) < 0.4
+      and math.abs(columns[2] - 1) < 0.4 and math.abs(columns[3] - 3.2) < 0.4, true)
+    for _, unit in pairs(pack) do unit.destroy() end
   end},
 
   -- Vehicles and enemies, A to B on one surface. Every traveller triggers by its centre: a car hugging
@@ -1085,7 +1105,8 @@ local steps = {
     local car = storage.car
     local p = car.position
     -- B's ring is at y 3; the car's box (1 tile from its centre) arrives clear of the zone's front, 4.5.
-    expect("the car arrives in the partner's portal (" .. serpent.line(p) .. ")", math.abs(p.x - 21) < 2 and p.y > 2 and p.y < 12, true)
+    -- It went in at the east side, so it comes out at the west side (x 19), next to the biter.
+    expect("the car arrives in the partner's portal (" .. serpent.line(p) .. ")", math.abs(p.x - 19) < 1 and p.y > 2 and p.y < 12, true)
     expect("the car faces south", car.orientation, 0.5)
     expect("the car is active again", car.active, true)
     expect("the car keeps its fuel", car.get_item_count("coal"), 7)
@@ -2261,8 +2282,8 @@ local steps = {
     expect("expired rail_guard entries from earlier trains are pruned (" .. guards .. ")", guards <= 5, true)
     game.delete_surface(abort.da)
     game.delete_surface(abort.db)
-    -- Characters and vehicles still use station-mode gates: single-track gates place arrivals beside
-    -- the centre rail, while two-track gates keep the clear centre strip between the two lanes.
+    -- Characters and vehicles still use station-mode gates, and come out as far from the middle as they
+    -- went in, even on the rails. A wagon parked there stops them.
     local ws = game.create_surface("bte-test-walkway")
     ws.generate_with_lab_tiles = true
     ws.request_to_generate_chunks({0, 0}, 3)
@@ -2288,7 +2309,6 @@ local steps = {
       ws.create_entity({name = "straight-rail", position = {23, y}, direction = defines.direction.north, force = "player"})
       ws.create_entity({name = "straight-rail", position = {27, y}, direction = defines.direction.north, force = "player"})
     end
-    ws.create_entity({name = "cargo-wagon", position = {1, 7}, direction = defines.direction.north, force = "player"})
     ws.create_entity({name = "cargo-wagon", position = {23, 7}, direction = defines.direction.north, force = "player"})
     ws.create_entity({name = "cargo-wagon", position = {27, 7}, direction = defines.direction.north, force = "player"})
     storage.walkway = {ws = ws, g_single_src = g_single_src, g_double_src = g_double_src}
@@ -2300,21 +2320,33 @@ local steps = {
     w.walker = w.ws.create_entity({name = "character", position = {-23, 3}, force = "player"})
     w.tank = w.ws.create_entity({name = "tank", position = {-23, 27}, force = "player"})
     w.tank.insert({name = "coal", count = 5})
+    w.side_walker = w.ws.create_entity({name = "character", position = {-21, 3}, force = "player"})
+    w.blocked_walker = w.ws.create_entity({name = "character", position = {-21, 27}, force = "player"})
   end},
-  {390, function()
+  {660, function()
     local w = storage.walkway
     storage.walkway = nil
-    -- Single-track destination centre is (1, 1): rail is at x = 1, walkway at dx = -2.5 -> x = -1.5.
-    expect("character arrives off a single-track station's rail and walks south (" .. serpent.line(w.walker.position) .. ")",
-      w.walker.surface == w.ws and math.abs(w.walker.position.x - (-1.5)) < 0.3 and w.walker.position.y > 9.5, true)
+    -- Single-track destination centre is (1, 1), with its rail at x = 1.
+    expect("character arrives on a single-track station's rail and walks south (" .. serpent.line(w.walker.position) .. ")",
+      w.walker.surface == w.ws and math.abs(w.walker.position.x - 1) < 0.3 and w.walker.position.y > 9.5, true)
+    -- It entered 2 tiles east of the centre, so it comes out 2 tiles west.
+    expect("character keeps its distance from a single-track station's rail (" .. serpent.line(w.side_walker.position) .. ")",
+      w.side_walker.surface == w.ws and math.abs(w.side_walker.position.x + 1) < 0.3 and w.side_walker.position.y > 9.5, true)
     -- Double-track destination centre is (25, 1): rails are at x = 23 and 27, so the centre x = 25 is clear.
     expect("tank arrives between a double-track station's rails and drives south (" .. serpent.line(w.tank.position) .. ")",
       w.tank.surface == w.ws and math.abs(w.tank.position.x - 25) < 0.3 and w.tank.position.y > 9.5, true)
+    expect("an empty tank rolls to a stop about 30 tiles from the ring (" .. w.tank.position.y .. ")",
+      w.tank.speed == 0 and math.abs(w.tank.position.y - 33) < 3, true)
+    -- It entered 2 tiles east of the centre, so it comes out 2 tiles west, on the arrival rail, where a
+    -- wagon stands. The wagon on the departure rail has left through the gate.
+    expect("character comes out on the rail and stops at the parked wagon (" .. serpent.line(w.blocked_walker.position) .. ")",
+      w.blocked_walker.surface == w.ws and math.abs(w.blocked_walker.position.x - 23) < 0.3 and w.blocked_walker.position.y > 3
+        and w.blocked_walker.position.y < 5, true)
     game.delete_surface(w.ws)
   end},
 
   -- Solid-ground random destinations (skipping 100 % water chunks), legacy 0.1.0 save migration,
-  -- force merges & cross-force unpairing, surface deletion mid-limbo, blocked-arrival fallback,
+  -- force merges & cross-force unpairing, surface deletion mid-limbo, blocked arrivals,
   -- station train limits, mid-transfer pair refusal, and full character + train cargo conservation.
   {5, function()
     -- Cover chunk (0, 0) on Nauvis with water so Destinations.location must skip it for solid ground.
@@ -2394,7 +2426,7 @@ local steps = {
     debt.dchar.destroy()
     debt.anchor.destroy()
 
-    -- Blocked-partner arrival fallback, character conservation, trains_limit, mid-transfer pair refusal,
+    -- Blocked arrivals, character conservation, trains_limit, mid-transfer pair refusal,
     -- and industrial train conservation.
     local ca_s = game.create_surface("bte-test-cons-a")
     local cb_s = game.create_surface("bte-test-cons-b")
@@ -2441,9 +2473,24 @@ local steps = {
 
   {350, function()
     local debt = storage.debt
-    expect("blocked partner arrival falls back to sending gate instead of forcing onto water",
-      debt.blocked_tank.valid and debt.blocked_tank.surface == debt.ca_s, true)
-    debt.blocked_tank.destroy()
+    expect("a blocked arrival neither returns nor survives a crash into something indestructible",
+      debt.blocked_tank.valid or #debt.ca_s.find_entities_filtered({name = "tank"}) > 0, false)
+    -- Now everything in the way is about to break.
+    for _, w in ipairs(debt.walls) do w.destructible, w.health = true, 10 end
+    debt.blocked_tank = debt.ca_s.create_entity({name = "tank", position = {1, 3}, force = "player"})
+    debt.blocked_character = debt.ca_s.create_entity({name = "character", position = {-1.5, 3}, force = "player"})
+  end},
+
+  {209, function()
+    local debt = storage.debt
+    local tank, standing = debt.blocked_tank, 0
+    for _, w in ipairs(debt.walls) do if w.valid then standing = standing + 1 end end
+    expect("a tank breaks what it comes out onto and drives into, and no more (" .. standing .. " of " .. #debt.walls .. " left)",
+      standing < #debt.walls and standing >= #debt.walls - 12, true)
+    expect("and survives, damaged, where it came out", tank.valid and tank.surface == debt.cb_s
+      and math.abs(tank.position.x - 1) < 0.2 and tank.position.y < 8 and tank.health > 1000, true)
+    tank.destroy()
+    if debt.blocked_character.valid then debt.blocked_character.destroy() end
     -- Restore solid ground on cb_s, then test rich character conservation + industrial train conservation.
     for _, w in ipairs(debt.walls) do
       if w.valid then
@@ -2941,10 +2988,11 @@ local steps = {
     sched.go_to_station(2)
     loco.train.manual_mode = false
 
-    -- Chained foot jump setup: pa -> pb, with walls nudging pb's arrival right north of open pc -> pd!
+    -- Chained foot jump setup: pa -> pb, with open pc -> pd in the way. The gates overlap, as built by a
+    -- script, so that the 6.5-tile run out of pb (from y 4.75) ends in pc's portal (y 9 to 11.5).
     local pa = assert(s1.create_entity({name = GATE, position = {-36, 0}, force = "player", raise_built = true}))
     local pb = assert(s2.create_entity({name = GATE, position = {-36, 0}, force = "player", raise_built = true}))
-    local pc = assert(s2.create_entity({name = GATE, position = {-36, 14}, force = "player", raise_built = true}))
+    local pc = assert(s2.create_entity({name = GATE, position = {-36, 7}, force = "player", raise_built = true}))
     local pd = assert(s1.create_entity({name = GATE, position = {-36, 30}, force = "player", raise_built = true}))
     s1.create_entity({name = "substation", position = {-44, 0}, force = "player"})
     local pp1 = s1.create_entity({name = "bte-stargate-test-power", position = {-46, 0}, force = "player"})
@@ -2954,15 +3002,6 @@ local steps = {
     pp2.power_production, pp2.electric_buffer_size, pp2.energy = 10e9, 10e9, 10e9
     connect(pa, pb)
     connect(pc, pd)
-    -- The walls reach y 9.3, so the arrival (y 2.5) is pushed south to about 9.5 and the 6.5-tile run
-    -- out ends in pc's portal (y 15 to 17.5).
-    for x = -60, -10, 3 do
-      for y = -8, 4, 6 do
-        local blk = s2.create_entity({name = "bte-stargate-side-block", position = {x, y}, force = "player"})
-        if blk then blk.destructible = false end
-      end
-    end
-
     reg.s1, reg.s2, reg.ga, reg.gb, reg.pa, reg.pb, reg.pc, reg.pd = s1, s2, ga, gb, pa, pb, pc, pd
   end},
 

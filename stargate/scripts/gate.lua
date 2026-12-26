@@ -171,11 +171,11 @@ local PORTAL_HALF_WIDTH = 3
 local PORTAL_BACK = -1
 local PORTAL_FRONT = 1.5
 -- Travellers come out with their centre ARRIVAL_DY tiles south of the ring's plane,
--- inside the portal zone (Transfer.can_enter keeps the gate from sending them straight back). On a
--- single-track station gate, where the rail runs down the middle, arrivals step out beside it
--- (-2.5); two-track gates keep the centre strip between the two lanes.
+-- inside the portal zone (Transfer.can_enter keeps the gate from sending them straight back), and as
+-- far to the side as they went in, even onto the rails of a station gate: trains are meant to be dangerous.
 local ARRIVAL_DY = 0.5
-local SINGLE_ARRIVAL_DX = -2.5
+-- How far an occupied spot may shift them. Beyond that they crash into what stands there (transfer.lua, crush).
+local ARRIVAL_SHIFT = 3
 -- Each block's prototype and centre, in tiles from the building's centre.
 local BARRIERS = {
   west = {"bte-stargate-side-block", -4.975, -1.675},
@@ -1217,7 +1217,7 @@ local function apply(record, quick, now)
     and (store.received or 0) > PowerBank.leak(charge) / 60
   -- The discharge strikes at the full-charge rate. Only the hum continues as the veil forms.
   if charging or record.discharge_until then
-    ChargeArcs.update(record, now, charging and charge / spec.capacity or 1)
+    if ChargeArcs.update(record, now, charging and charge / spec.capacity or 1) then Hazards.shock(record) end
   elseif record.last_arc_tick then
     ChargeArcs.stop(record)
   end
@@ -1943,25 +1943,27 @@ end
 
 -- A receiving barrier fills the trigger. Place arrivals just outside its front edge, allowing
 -- for the vehicle's full depth when turned south. Never search behind a crowded receiving veil.
+-- The last value is false when there is no free spot: the position is then occupied.
 ---@param target StargateRecord
 ---@param name string?
+---@param exit_dx number? How far east of the gate's middle the traveller comes out.
 ---@return LuaSurface,MapPosition,boolean
-function Gate.arrival(target, name)
+function Gate.arrival(target, name, exit_dx)
   name = name or "character"
   geometry(target)
   local surface = target.surface
-  local dx = target.railway == "single" and SINGLE_ARRIVAL_DX or 0
-  local front = {x = target.cx + dx, y = target.cy + RING_Z + ARRIVAL_DY}
+  local limit = math.max(0, PORTAL_HALF_WIDTH - extent(name))
+  local front = {x = target.cx + math.max(-limit, math.min(limit, exit_dx or 0)), y = target.cy + RING_Z + ARRIVAL_DY}
   if target.receiving then
     front.y = target.cy + RING_Z + PORTAL_FRONT + extent(name) + 0.05
-    local position = surface.find_non_colliding_position(name, front, 8, 0.1)
+    local position = surface.find_non_colliding_position(name, front, ARRIVAL_SHIFT, 0.1)
     if not position or position.y < front.y - 0.05 then
-      position = surface.find_non_colliding_position_in_box(name, {{front.x - 24, front.y}, {front.x + 24, front.y + 24}}, 0.5)
+      position = surface.find_non_colliding_position_in_box(name,
+        {{front.x - ARRIVAL_SHIFT, front.y}, {front.x + ARRIVAL_SHIFT, front.y + ARRIVAL_SHIFT}}, 0.5)
     end
     return surface, position or front, position ~= nil
   end
-  local position = surface.find_non_colliding_position(name, front, 8, 0.1)
-    or surface.find_non_colliding_position(name, front, 24, 0.5)
+  local position = surface.find_non_colliding_position(name, front, ARRIVAL_SHIFT, 0.1)
   return surface, position or front, position ~= nil
 end
 
@@ -1974,7 +1976,7 @@ function Gate.destination(record, position)
   if not (record.open and partner and in_portal(record, position)) then
     return nil
   end
-  return Gate.arrival(partner)
+  return Gate.arrival(partner, nil, record.cx - position.x)
 end
 
 -- Updates every gate's barriers and calls `enter(entity, record)` for each traveller whose centre is
