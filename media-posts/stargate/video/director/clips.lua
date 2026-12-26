@@ -100,6 +100,18 @@ return {
   -- The end: across Aquilo to its charging gate, facing the camera until it opens, then through to
   -- Fulgora (save "Continents-gates-video-6-start"). Played by home.lua.
   ["6"] = {scene = "home", zoom = 1.1, gate_zoom = 0.81, gate = {82, 46}, stand = {83, 56}, pause = 120, tail = 600},
+  -- Trailer: biters lured through the gate to Aquilo (save "Continents - stargate-trailer3"). The same run
+  -- on Nauvis (7) and on Aquilo (7b), each with a camera that eases through `moves`: from tick `from`,
+  -- over `ticks`, to a framing (`at`, `zoom`), or following the character `follow` ticks ahead. Played by lure.lua.
+  ["7"] = {scene = "lure", exoskeletons = 3, settle = 180, look = 70, start = -110, stop = 1140, surface = "nauvis", moves = {
+    {from = -180, at = {x = 883, y = -101}, zoom = 0.95},
+    {from = 218, ticks = 60, follow = 25, zoom = 0.95},
+    {from = 380, ticks = 90, at = {x = 893, y = -95}, zoom = 1.1},
+    {from = 640, ticks = 80, at = {x = 889, y = -95}, zoom = 1.1}}},
+  ["7b"] = {scene = "lure", exoskeletons = 3, settle = 180, look = 70, start = -110, stop = 1660, surface = "aquilo", moves = {
+    {from = -180, at = {x = -67, y = 192}, zoom = 1.1},
+    {from = 980, ticks = 120, at = {x = -67, y = 208.5}, zoom = 0.66},
+    {from = 1240, ticks = 200, at = {x = -67, y = 215}, zoom = 0.45}}},
   -- Not a clip: logs gates, vehicles, and trains of a save (survey.lua).
   survey = {scene = "survey", rails = {surface = "fulgora", position = {64, -190}, radius = 14}},
 }

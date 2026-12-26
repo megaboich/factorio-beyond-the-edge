@@ -77,4 +77,5 @@ REC=$!
 until grep -qE "DIRECTOR done|Error" "$LOG"; do sleep 0.5; done
 wait $REC || true  # stops by itself after -V seconds; interrupting can leave the file unfinished
 pkill -f "MacOS/factorio" || true
+cp "$LOG" "$OUT/$CLIP.log"  # its wall-clock times place the events in the recording
 grep -E "DIRECTOR|Error" "$LOG"

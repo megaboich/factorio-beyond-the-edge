@@ -106,6 +106,33 @@ For a new take with Stargate 0.2.0, the director selects Gleba gate 2 and activa
 | 22.6 | `fulgora` | It comes out on Fulgora. |
 | 22.6 to 32.6 | `end` | Ten seconds on the Fulgora gate for closing captions. |
 
+## Clip 7: biters through the gate (trailer)
+
+A short clip for the trailer, separate from the demo video (`SAVE=".../Continents - stargate-trailer3.zip"`, `LENGTH=33 ./record.sh 7` and `LENGTH=41 ./record.sh 7b`, kept in `v5-lure/`). It is night on both planets, as in the save, and **Deadly opening burst** is on. Played by `lure.lua`.
+
+The same run is filmed twice, each time with a camera that moves on its own (`moves` in `clips.lua`): **7** on Nauvis and **7b** on Aquilo. `./lure_split.py` joins them into `lure-split.mp4` (29.0 s, 1440p) with a sliding split screen. `record.sh` saves each take's log next to its recording; move both into `v5-lure/` before joining.
+
+At the start of each take the director changes the loaded game, not the save:
+
+- It removes three of the armor's six exoskeletons, because the character looked too fast at 0.42 tiles per tick. It now runs at 0.285.
+- It raises the constant 800 in the decider combinator that opens the gate to 980, which leaves 3 more seconds for subtitles before the lure. The timer restarts at 1,000, so there is no room for more. The tick count starts at -180 instead, so the gate still discharges at 427.
+
+| Tick | Time (s) | What is seen |
+| --- | --- | --- |
+| -108 to 226 | 0 to 5.7 | The character strolls behind the gate and back: room for subtitles. |
+| 226 to 397 | 5.7 to 8.6 | It runs towards the biters, turns back when they give chase, and leads them to the gate. |
+| 418 to 480 | 9.0 to 10.0 | Aquilo slides in to 40% while arcs run over the Nauvis gate and the character passes in front of the ring. |
+| 487 to 679 | 10.1 to 13.4 | Both gates burst. The forming ring kills the biters that enter it, and the Nauvis burst kills about 12 more at 551. |
+| 575 to 950 | 11.6 to 18.0 | The character loops back and jumps in, comes out on Aquilo, and the biters follow. |
+| 950 to 1015 | 18.0 to 19.1 | Aquilo slides to the full frame as the first biters come through. |
+| 1015 to 1600 | 19.1 to 29.0 | They chase the character over the island. It flies out to sea, and the camera pulls back to the whole island, short of the map view. |
+
+- **Timing of the run:** the character must be east of x = 896 at tick 487, or the burst kills it. Turning back one tile deeper (x = 858) was too late. Reaching the gate before 679 leaves the character stuck in front of it, and the biters kill it.
+- **Bigger kill:** the burst reaches 11 tiles in front of the gate's center. Running along y = -98 and further east before turning south leads the biters through it; turning south earlier let them cut the corner, and only 3 died.
+- **Keeping the biters' interest:** biters more than about 40 tiles away stopped following, so the character waits 2 s on the island before it flies off.
+
+Earlier versions are kept with their directors: `v1-lure/` (a camera fixed to the character, and a cut between three cameras), `v2-lure/` (the first split screen, at full speed), `v3-lure/` (without the calm opening), and `v4-lure/` (the same script, filmed before the forming ring was deadly, before travelers kept their place in the ring, and with the old whoosh).
+
 ## Stage 1: one seamless journey
 
 `./edit.py` builds `stage1/journey.mov` (4:39, 1920x1080 at 59.94 fps, H.264 from the Mac's hardware encoder at 80 Mb/s, PCM audio) from the cut list `edit.txt`. Each line renders to its own cached file in `stage1/segments/`, four at a time, and the files are joined without re-encoding. A full build takes about 1:40; a build that changes one line takes seconds.
