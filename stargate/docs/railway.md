@@ -29,7 +29,7 @@ Stargates never rotate, so internal rail lanes always run north to south. Depart
 
 On a single track, an incoming reservation closes departures. The barrier stays in place throughout the first carriage's wait in limbo. `release()` removes it just before cloning the carriage. The barrier stays down while carriages pass, including during shutdown. It cannot return while stock overlaps its position or stands north of it.
 
-`index_transfers()` indexes occupied lanes and the train IDs at both ends of every transfer once per `Railway.check`. `admit()` records each accepted train immediately and replaces the arrival ID when removing a tug. A train can still be arriving while it enters another gate. Coupling changes IDs, so the indexes expire at the end of the check. See the [runtime review](../../docs/dev/runtime-review.md) for timings.
+`index_transfers()` indexes occupied lanes and the train IDs at both ends of every transfer once per `Railway.check`. `admit()` records each accepted train immediately and replaces the arrival ID when removing a tug. A train can still be arriving while it enters another gate. Coupling changes IDs, so the indexes expire at the end of the check.
 
 A locomotive stopped at the barrier can couple to a clone even when the spawn box is clear. If the single track is occupied, `release()` places the first carriage one rail (2 tiles) farther north on the same tick. `move_out()` drives it forward without a tug, which could couple the two trains. The trains meet at speed and the normal collision rules apply.
 

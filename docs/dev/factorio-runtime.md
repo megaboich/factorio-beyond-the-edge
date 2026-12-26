@@ -71,7 +71,7 @@ Factorio's local runtime API reference limits `PlaySoundSpecification.volume_mod
 
 ## Mod Lifecycle, Isolation, and Math
 
-- **Repeated nil writes:** A 2.1.28 headless probe on 100 idle Stargates measured `Gate.update` with three circuit fields already absent. Guarding the assignment of `nil` to those fields reduced the median time from 0.221 to 0.104 ms per call. Profile the actual record layout before applying this elsewhere. The [runtime review](runtime-review.md) gives the comparison.
+- **Repeated nil writes:** A 2.1.28 headless probe on 100 idle Stargates measured `Gate.update` with three circuit fields already absent. Guarding the assignment of `nil` to those fields reduced the median time from 0.221 to 0.104 ms per call. Profile the actual record layout before applying this elsewhere.
 
 - **Force merges:** In a 2.1.25 headless test, `game.merge_forces` moved the Stargate entities but left the destination's rail transit technology unresearched. Copy the mod's researched technologies in `on_forces_merging`, while the source force is valid, to keep existing stations usable.
 

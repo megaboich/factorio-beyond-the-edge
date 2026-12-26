@@ -81,7 +81,7 @@ The circuit module owns `record.circuit_signals` and `record.publisher`. The rai
 
 Each publisher groups readings by signal and quality when the mapping changes. Each poll sums the readings in each group and writes only changed slots. Disabling readouts removes the private combinator. A gate with all inputs off also removes it when the link, arrivals, cooldown, and whole MJ are all gone. The next nonzero reading resumes wire discovery. The window checks the actual connectors when displaying wire status.
 
-`storage.gate_order` holds the gates sorted by name and unit number. Adding, removing, renaming, or rebuilding gates invalidates it. The window checks force, validity, and availability on each refresh. `CircuitGui.view` keeps the named controls for one frame per player and validates them on refresh. See the [runtime review](../../docs/dev/runtime-review.md) for timings.
+`storage.gate_order` holds the gates sorted by name and unit number. Adding, removing, renaming, or rebuilding gates invalidates it. The window checks force, validity, and availability on each refresh. `CircuitGui.view` keeps the named controls for one frame per player and validates them on refresh.
 
 ### Measured polling and routing cost
 
