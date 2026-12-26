@@ -252,6 +252,7 @@ After **Stargate circuit control** research, red and green wires connect to the 
 | --- | --- |
 | `E` | Charge of this gate in MJ. Full capacitors give 10,000. |
 | `A` | Seconds since the connection opened, starting at 1, or 0 while it is closed. `A>0` means that the gate is open. |
+| `D` | ID of the gate this one sends to, from activation until the connection closes, otherwise 0. It keeps its value when `G` changes. |
 | `I` | Incoming travelers and carriages still in transit. A vehicle and its crew count as one. |
 | `L` | Seconds since the last crossing in either direction, or since opening if there was none. |
 | `C` | Seconds until the cooldown of this gate ends, or 0 when it is over. |
