@@ -12,7 +12,7 @@ The third Space Lab video. It keeps version 2's style (no voice, game sound, bur
 
 The camera holds still on each scene. It moves or zooms only in single smooth moves, never in a slow drift.
 
-Large media lives in the git-ignored `../../video-demo-output/spacelab/v3/`.
+Large media lives in the git-ignored `../../video-demo-output/spacelab/v3/`. The recordings were deleted in December 2026, so film the video again before running `edit.py`.
 
 ## Steps
 

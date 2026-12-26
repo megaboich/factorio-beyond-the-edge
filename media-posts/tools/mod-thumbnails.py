@@ -61,6 +61,8 @@ def glowed(layer, radius, gain=2):
 
 def frame(video, at, name):
     path = OUT / "thumbs" / name
+    if path.exists() and not video.exists():  # the recordings were deleted, their frames kept
+        return Image.open(path).convert("RGB")
     path.parent.mkdir(parents=True, exist_ok=True)
     subprocess.run([FF, "-loglevel", "error", "-y", "-ss", str(at), "-i", str(video), "-frames:v", "1",
                     "-update", "1", str(path)], check=True)

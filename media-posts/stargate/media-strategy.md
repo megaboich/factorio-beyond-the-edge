@@ -64,8 +64,6 @@ The first plan was a cut on the veil: end on Nauvis as the train goes in, start 
 - Each panel stays centred on its gate, rather than squeezed.
 - A thin dark line marks the divider and moves with it.
 
-The version with one split screen is kept as an alternative, in case the second split screen turns out too busy.
-
 ### Pace over brevity
 
 The first plan aimed at 60 to 90 seconds. That was too short to show a full trip and let viewers follow it. The video now shows whole events:

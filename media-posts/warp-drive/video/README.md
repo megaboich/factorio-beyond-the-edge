@@ -13,7 +13,7 @@ The whole film is one real-time take of Starhopper, from the author's save `Cont
 5. **Tachyon detector science boost:** the drive switched to the detector, the boost started, and its power, tachyon density, signal multipliers, and research bonus.
 6. Warp engaged again from a wide shot, and the jump under the credits.
 
-Large media lives in the git-ignored `../../video-demo-output/warp-drive/v2/`.
+Large media lives in the git-ignored `../../video-demo-output/warp-drive/v2/`. The recordings were deleted in December 2026, so film the video again before running `edit.py`.
 
 ## Steps
 
