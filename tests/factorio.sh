@@ -44,6 +44,8 @@ if ! mkdir "$LOCK" 2>/dev/null; then
 fi
 trap 'rm -rf "$LOCK"' EXIT
 printf '[path]\nread-data=__PATH__system-read-data__\nwrite-data=%s\n' "$WRITE" > "$CONFIG"
+# Achievement popups would cover the windows in screenshots.
+printf '%s\nhide-achievement-popups=true\n' '[other]' >> "$CONFIG"
 if [[ -n "${BTE_UI_SCALE:-}" ]]; then
   printf '[interface]\nui-scale-mode=manual-pixels\ncustom-ui-scale=%s\n' "$BTE_UI_SCALE" >> "$CONFIG"
 fi

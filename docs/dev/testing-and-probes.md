@@ -10,6 +10,7 @@ Workflows for running Factorio headlessly, taking automated screenshots, replayi
 - Runtime runs (`./tests/factorio.sh run TICKS MOD...`) load a base save created once, so test mods run `on_init` instead of creating a new map every time. A generated helper mod stops each run after the tick limit (`"non-recoverable error ... Run stop"` at the end of the log is the normal stop).
 - Prototype dumps use `./tests/factorio.sh dump ...`.
 - `BTE_UI_SCALE=1.25` sets the UI scale of a graphics run, to check windows on a small screen. It writes `ui-scale-mode=manual-pixels` and `custom-ui-scale` to the `[interface]` section of the test's `config.ini`.
+- Achievement popups are off in every run (`hide-achievement-popups=true` in the `[other]` section of the test's `config.ini`), because they covered windows in screenshots. The player's own `config.ini` does not change.
 - `BTE_VANILLA=1` runs without the built-in Space Age, Quality, and Elevated Rails mods. It writes a `mod-list.json` that switches them off, and loads a base save of its own (`base-vanilla.zip`), made without them.
 - `BTE_NO_QUALITY=1` keeps Space Age and Elevated Rails but switches Quality off. It only changes `mod-list.json`; `run` and `graphics` still load the Space Age base save, so use it for `dump`.
 - Graphics runs (`./tests/factorio.sh graphics TICKS MOD...`) launch the base save (or a player save copied over it) in a game window so a probe mod can take screenshots with nobody at the keyboard ([`stargate/docs/testing.md`](../../stargate/docs/testing.md#seeing-what-is-drawn)).
