@@ -99,7 +99,7 @@ Status: published on YouTube (<https://www.youtube.com/watch?v=GeVcboYy4k0>), 4:
 | 2c. By train to Aquilo (31 s) | The Spidertron through to Fulgora, the character boarding a waiting train, and the train through to Aquilo, across Fulgora at night. End of the chapter. | Done (`v2-ride/ride.mp4`) |
 | 2d. An LTN delivery (3:25 uncut) | On Aquilo the character ticks "requester" on an LTN combinator. The dispatched train is followed through four gates, loading on Vulcanus and unloading on Aquilo, back to its depot. | Done (`v1-ltn/ltn.mp4`); sped up in the stage 1 edit |
 | 3. A real rail network | Covered by parts 2b to 2d: a train waiting at a gate's red signal, many trains through gates, and an LTN delivery through four gates. No separate clip. | Dropped |
-| 4. The one rule | Too little track on the far side: the wagons still in the gate are destroyed (`train-collisions.mp4`). | Clip exists |
+| 4. The one rule | Too little track on the far side: the wagons still in the gate are destroyed (`train-collisions.mp4`). | Clip deleted in December 2026 |
 | 5. The end (33 s) | The character crosses Aquilo to the charging gate, waits facing the camera while it opens, and walks through to Fulgora. Ten seconds for closing captions. | Done (`v1-end/end.mp4`); closing titles scroll on the right third |
 
 Left out, because it belongs in the README: recipes, power bank figures, technology costs, unpaired random jumps, and wildlife and enemy transfer.

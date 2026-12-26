@@ -11,7 +11,9 @@ capitals, an orange accent bar, and a soft dark glow under the text.
 Frames come from the git-ignored video-demo-output/: the Space Lab v3 edit, and for the Space Lab and
 Stargate Mod Portal thumbnails screenshots (../warp-drive/mod-portal/screenshots/screenshots.sh and
 ../stargate/mod-portal/screenshots/screenshots.sh). The Warp Drive's is recorded from its emulator page (portal_warp).
-Needs Pillow and ffmpeg:
+The recordings and screenshots were deleted in December 2026, so only `small` works without making them
+again. The finished thumbnails are in git.
+Needs ffmpeg and Pillow (python3 -m venv ../video-demo-output/venv && ../video-demo-output/venv/bin/pip install pillow):
 
     ../video-demo-output/venv/bin/python mod-thumbnails.py          all of them
     ../video-demo-output/venv/bin/python mod-thumbnails.py small    only the small video thumbnails
@@ -28,6 +30,7 @@ from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter, ImageFo
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 OUT = HERE.parent / "video-demo-output"
+(OUT / "thumbs").mkdir(parents=True, exist_ok=True)
 FF = "/opt/homebrew/opt/ffmpeg-full/bin/ffmpeg"
 FONTS = Path.home() / "Library/Application Support/Steam/steamapps/common/Factorio/factorio.app/Contents/data/core/fonts"
 ORANGE = (255, 166, 39)
@@ -61,9 +64,6 @@ def glowed(layer, radius, gain=2):
 
 def frame(video, at, name):
     path = OUT / "thumbs" / name
-    if path.exists() and not video.exists():  # the recordings were deleted, their frames kept
-        return Image.open(path).convert("RGB")
-    path.parent.mkdir(parents=True, exist_ok=True)
     subprocess.run([FF, "-loglevel", "error", "-y", "-ss", str(at), "-i", str(video), "-frames:v", "1",
                     "-update", "1", str(path)], check=True)
     return Image.open(path).convert("RGB")
