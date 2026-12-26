@@ -1,4 +1,4 @@
----@alias GateBurst {gate:LuaEntity, surface:LuaSurface, cx:number, cy:number, at:integer, ring:EntitySearchFilters?, struck:boolean?}
+---@alias GateBurst {gate:LuaEntity, link:StargateLink?, surface:LuaSurface, cx:number, cy:number, at:integer, ring:EntitySearchFilters?, struck:boolean?}
 
 local Hazards = {}
 local protected = {["rail-signal"] = true, ["rail-chain-signal"] = true, ["rail-ramp"] = true,
@@ -11,7 +11,7 @@ local protected = {["rail-signal"] = true, ["rail-chain-signal"] = true, ["rail-
   ["lane-splitter"] = true, ["loader-1x1"] = true, ["loader"] = true, ["linked-belt"] = true,
   ["pipe"] = true, ["pipe-to-ground"] = true, ["heat-pipe"] = true, ["land-mine"] = true}
 
--- The burst column reaches full length at frame 16 of the kawoosh (4 ticks a frame, scripts/gate.lua
+-- The burst column reaches full length at frame 16 of the kawoosh (4 ticks a frame, scripts/gate_visuals.lua
 -- KAWOOSH). Everything caught dies then, in the middle of the burst rather than at ignition.
 local STRIKE = 64
 
@@ -129,7 +129,7 @@ end
 ---@param record StargateRecord
 function Hazards.burst(record)
   if not deadly(record) then return end
-  local burst = {gate = record.entity, surface = record.surface, cx = record.cx, cy = record.cy,
+  local burst = {gate = record.entity, link = record.link, surface = record.surface, cx = record.cx, cy = record.cy,
     at = game.tick + STRIKE, ring = record.search_filter}
   for _, entity in pairs(caught(burst)) do
     if entity.type == "character" then
@@ -142,29 +142,28 @@ function Hazards.burst(record)
   table.insert(storage.kawoosh_bursts, burst)
 end
 
----@param victim {entity:LuaEntity,speed:number?}
-local function release(victim)
-  local character = victim.entity
-  if character.valid then character.character_running_speed_modifier = victim.speed or 0 end
+-- Release immediately, before another sender can hold the same character with a later deadline.
+---@param gate LuaEntity
+---@param at integer? Only release the victims of this strike when discarding an old burst.
+function Hazards.cancel(gate, at)
+  if not storage.kawoosh_victims then return end
+  for key, victim in pairs(storage.kawoosh_victims) do
+    if victim.gate == gate and (not at or victim.at == at) then
+      if victim.entity.valid then victim.entity.character_running_speed_modifier = victim.speed or 0 end
+      storage.kawoosh_victims[key] = nil
+    end
+  end
 end
 
--- Whether the gate still forms or holds its veil. A connection closed before the column reaches
--- full length cancels the strike.
----@param gate LuaEntity
----@return boolean?
-local function burning(gate)
-  if not gate.valid then return false end
-  local record = storage.gates[gate.unit_number]
-  return record and (record.veil_from ~= nil or record.open == true
-    or record.receiving == "forming" or record.receiving == "steady")
-end
-
--- Whether the veil is still filling the ring: an open gate lets travellers through.
----@param gate LuaEntity
+-- A new sender can reuse the receiver after 60 ticks, before the old strike at tick 64.
+-- Bursts saved before link tracking still expire as soon as formation stops.
+---@param burst GateBurst
 ---@return boolean
-local function forming(gate)
+local function forming(burst)
+  local gate = burst.gate
   local record = gate.valid and storage.gates[gate.unit_number]
-  return record and record.veil_from ~= nil and not record.open and record.receiving ~= "steady" or false
+  return record and (not burst.link or record.link == burst.link) and record.veil_from ~= nil
+    and not record.open and record.receiving ~= "steady" or false
 end
 
 -- Kills with the gate as the cause. Factorio raises no alert for what a force destroys itself, so the
@@ -208,15 +207,6 @@ end
 ---@param burst GateBurst
 local function strike(burst)
   local gate = burst.gate
-  if not (burst.surface.valid and burning(gate)) then
-    for key, victim in pairs(storage.kawoosh_victims or {}) do
-      if victim.gate == gate and victim.at == burst.at then
-        release(victim)
-        storage.kawoosh_victims[key] = nil
-      end
-    end
-    return
-  end
   for _, entity in pairs(caught(burst)) do
     if entity.valid then destroy(entity, gate) end
   end
@@ -238,13 +228,17 @@ function Hazards.update()
   local bursts = storage.kawoosh_bursts or {}
   for i = #bursts, 1, -1 do
     local burst = bursts[i]
-    if now >= burst.at and not burst.struck then
-      burst.struck = true
-      strike(burst)
+    if not (burst.surface.valid and forming(burst)) then
+      if not burst.struck then Hazards.cancel(burst.gate, burst.at) end
+      table.remove(bursts, i)
+    else
+      if now >= burst.at and not burst.struck then
+        burst.struck = true
+        strike(burst)
+      end
+      -- Bursts saved before the ring was deadly have no ring.
+      if burst.ring then burn(burst) end
     end
-    -- Bursts saved before the ring was deadly have no ring.
-    local active = burst.ring and burst.surface.valid and forming(burst.gate)
-    if active then burn(burst) elseif burst.struck then table.remove(bursts, i) end
   end
   for key, victim in pairs(storage.kawoosh_victims or {}) do
     local character = victim.entity

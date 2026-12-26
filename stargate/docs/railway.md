@@ -1,6 +1,6 @@
 # Stargate: Railway mechanics
 
-Technical reference for **Train station** mode. `scripts/railway.lua` owns motion and station infrastructure. `scripts/rail_parking.lua` manages parking capacity and rails. `scripts/rail_riders.lua` manages drivers and cameras. Prototypes live in `prototypes/rails.lua`, with station integration in `scripts/gate.lua` and `scripts/gui.lua`. Gameplay rules are in the [Stargate manual](../README.md). Automated dispatchers (**LTN** and **Cybersyn 2**) are covered in [logistic-trains.md](logistic-trains.md).
+Technical reference for **Train station** mode. `scripts/railway.lua` owns admission and motion. `scripts/rail_station.lua` owns the tracks, station, signals, and barrier. `scripts/rail_parking.lua` manages parking capacity and rails. `scripts/rail_riders.lua` manages drivers and cameras. Prototypes live in `prototypes/rails.lua`, with station integration in `scripts/gate.lua` and `scripts/gui.lua`. Gameplay rules are in the [Stargate manual](../README.md). Automated dispatchers (**LTN** and **Cybersyn 2**) are covered in [logistic-trains.md](logistic-trains.md).
 
 Design principle: **a train behaves like a standard Factorio train approaching a standard rail signal until its front crosses the gate's south threshold. Once the gate accepts it, the gate completes the transfer of the whole consist.**
 
@@ -27,7 +27,9 @@ Stargates never rotate, so internal rail lanes always run north to south. Depart
    - `bte-stargate-exit-signal` sits invisibly on the west side of the arrival lane at the south edge, facing north. It reports whether the rail block just beyond the partner's exit is clear and unreserved.
    - `bte-stargate-train-block` sits invisibly on the departure lane at `BARRIER_Y = 2.5` (spanning `2.0..3.0` relative to center, flush with the veil plane) whenever the gate cannot accept a train. It uses the `bte-stargate-train-barrier` collision layer, added only to rolling stock in `data-final-fixes.lua` (excluding `bte-stargate-tug`). Manual and remotely driven trains stop in front of the veil with no damage, while automatic pathfinding, rail signals, characters, vehicles, and units are unaffected.
 
-On a single track, an incoming reservation closes departures. The barrier stays in place throughout the first carriage's wait in limbo. `release()` removes it just before cloning the carriage. `occupied_lanes()` indexes active departures and single-track arrivals once per check. The barrier stays down while carriages pass, including during shutdown. It cannot return while stock overlaps its position or stands north of it.
+On a single track, an incoming reservation closes departures. The barrier stays in place throughout the first carriage's wait in limbo. `release()` removes it just before cloning the carriage. The barrier stays down while carriages pass, including during shutdown. It cannot return while stock overlaps its position or stands north of it.
+
+`index_transfers()` indexes occupied lanes and the train IDs at both ends of every transfer once per `Railway.check`. `admit()` records each accepted train immediately and replaces the arrival ID when removing a tug. A train can still be arriving while it enters another gate. Coupling changes IDs, so the indexes expire at the end of the check.
 
 A locomotive stopped at the barrier can couple to a clone even when the spawn box is clear. If the single track is occupied, `release()` places the first carriage one rail (2 tiles) farther north on the same tick. `move_out()` drives it forward without a tug, which could couple the two trains. The trains meet at speed and the normal collision rules apply.
 

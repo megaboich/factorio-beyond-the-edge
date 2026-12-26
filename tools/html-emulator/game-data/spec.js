@@ -7,7 +7,7 @@
 /**
  * @typedef {Record<string, any>} Dump `data-raw-dump.json`: prototypes by type, then by name
  * @typedef {{ names?: Record<string, string> }} Locale a `*-locale.json` from the dump
- * @typedef {{ file: string, names: string[] }} ScriptSource
+ * @typedef {{ file: string | string[], names: string[] }} ScriptSource
  * @typedef {{ dir: string, mod: string, scripts: Record<string, ScriptSource>,
  *   prototypes: (dump: Dump, locale: { recipe: Locale }) => Record<string, unknown> }} PageSource
  */
@@ -161,12 +161,14 @@ export const PAGES = [
     dir: "stargate",
     mod: "bte-stargate",
     scripts: {
-      gate: { file: "stargate/scripts/gate.lua", names: ["RING_Z", "PORTAL_FRONT", "ARRIVAL_DY", "VEIL_LIGHT", "VEIL_LIGHT_UP", "VEIL_LIGHT_STEADY",
+      gate: { file: ["stargate/scripts/gate.lua", "stargate/scripts/gate_visuals.lua"],
+        names: ["RING_Z", "PORTAL_FRONT", "ARRIVAL_DY", "VEIL_LIGHT", "VEIL_LIGHT_UP", "VEIL_LIGHT_STEADY",
         "VEIL_FORM_TICKS", "KAWOOSH", "TRAVEL_TICKS", "FADE_TICKS", "LAMP_TINTS", "LAMP_FADE_TICKS",
         "CONSOLE_TINTS"] },
       transfer: { file: "stargate/scripts/transfer.lua", names: ["ARRIVAL_TICKS", "SPLASH_TICKS", "HALO_SCALE", "PERSON_FRINGE",
         "FADE_TICKS", "FADE_INTENSITY", "ARRIVAL_INTENSITY", "CYAN", "EXIT_DISTANCE", "DRIVE_SPEED"] },
-      railway: { file: "stargate/scripts/railway.lua", names: ["LAYOUTS", "ARRIVAL_END", "EDGE", "RING_PLANE", "SPEED", "MAX_SPEED", "EASE_LENGTH",
+      railway: { file: ["stargate/scripts/railway.lua", "stargate/scripts/rail_station.lua"],
+        names: ["LAYOUTS", "ARRIVAL_END", "EDGE", "RING_PLANE", "SPEED", "MAX_SPEED", "EASE_LENGTH",
         "SPLASH_FRAMES", "SPLASH_TICKS", "SPLASH_PEAK_TICKS", "DEPART_LEAD_TICKS", "BODY_TICKS", "WHOOSH_SPEED"] },
       construction: { file: "stargate/scripts/construction.lua", names: ["BAR_WIDTH", "BAR_OFFSET"] },
       charge_arcs: { file: "stargate/scripts/charge_arcs.lua", names: ["slope", "radius", "FLASH_TICKS"] },

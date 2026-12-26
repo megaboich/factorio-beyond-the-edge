@@ -116,12 +116,6 @@ function Circuits.init(record)
 end
 
 ---@param record StargateRecord
----@return number
-local function cooldown_seconds(record)
-  return math.max(0, math.ceil(((record.cool_until or 0) - game.tick) / 60))
-end
-
----@param record StargateRecord
 ---@param energy number
 ---@param values table<string,number>?
 ---@return table<string,number>
@@ -136,7 +130,7 @@ function Circuits.values(record, energy, values)
   local other = link and record.enabled and storage.gates[link.from == record.unit_number and link.to or link.from]
   values.D = other and other.id or 0
   values.I = record.inbound or 0
-  values.C = cooldown_seconds(record)
+  values.C = record.cool_until and math.max(0, math.ceil((record.cool_until - game.tick) / 60)) or 0
   values.L = start and math.floor((game.tick - (record.crossed or start)) / 60) or 0
   return values
 end
@@ -183,18 +177,25 @@ end
 -- Cache research only within one poll. Gates with all switches off need no connector lookups.
 ---@param record StargateRecord
 ---@param research table<integer,boolean>
+---@param now integer
 ---@return boolean?
-function Circuits.read(record, research)
+function Circuits.read(record, research, now)
   local reads = Circuits.reads(record)
   if not reads and record.publisher then Circuits.remove(record) end
   local passive = record.address_on == false and record.activate_on == false and record.deactivate_on == false
   if passive then
-    record.address, record.stop, record.start = nil, nil, nil
-    -- An idle gate with no arrivals, cooldown or whole MJ has only zero outputs.
-    -- Don't look for wires or build a private network to publish nothing. An existing
-    -- publisher must still clear its previous values and detect disconnection.
-    if not reads or (not record.publisher and not record.link
-        and (record.inbound or 0) == 0 and cooldown_seconds(record) == 0 and (record.bank and record.bank.charge or 0) < 1e6) then return end
+    -- Clear once when the last input is switched off. Repeated nil writes dominated idle polls.
+    if record.address ~= nil or record.stop ~= nil or record.start ~= nil then
+      record.address, record.stop, record.start = nil, nil, nil
+    end
+    if not reads then return end
+    -- With no link, only arrivals, cooldown, and whole MJ can produce a reading. Removing
+    -- the private combinator clears its last output and leaves the player's wires intact.
+    if not record.link and (record.inbound or 0) == 0 and (record.cool_until or 0) <= now
+        and (record.bank and record.bank.charge or 0) < 1e6 then
+      if record.publisher then Circuits.remove(record) end
+      return
+    end
   end
   local red, green = CircuitSignals.wires(record.entity, record.publisher)
   local enabled = false

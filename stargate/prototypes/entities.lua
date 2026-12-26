@@ -264,7 +264,7 @@ data:extend({
 -- Keep the existing ring anchor so all companion sheets use the same shift. Only the arch
 -- draws above travellers; neither the body nor the veil sorts against them by position. The devices
 -- in the north corners do: they rise above the platform's edge, so they stand at their own place,
--- DEVICES tiles north of the centre (the same number in scripts/gate.lua), hiding what is behind them.
+-- DEVICES tiles north of the centre (the same number in scripts/gate_visuals.lua), hiding what is behind them.
 local BODY = 2
 local DEVICES = 6.5
 ---@param name string
@@ -276,7 +276,7 @@ local function part(name, options)
   return util.sprite_load(gate_sprites .. name, options)
 end
 
--- White status lamps. scripts/gate.lua sets their color (entity.color) and fades it between states.
+-- White status lamps. scripts/gate_visuals.lua sets their color (entity.color) and fades it between states.
 ---@param name string
 ---@return Sprite
 local function lamps(name)
@@ -411,7 +411,7 @@ local function companion(name, render_layer, picture)
     entity.pictures = {{layers = {device(part("devices")), device(lamps("glow-lights-devices"))}},
       {layers = {device(part("devices-frozen"))}}, {layers = {device(part("devices"))}}}
   elseif picture == "console" then
-    -- The console's screens and status strip, white, over the lamps they cover. scripts/gate.lua
+    -- The console's screens and status strip, white, over the lamps they cover. scripts/gate_visuals.lua
     -- places it only while the gate is linked and sets its colour (entity.color) by direction.
     entity.picture = part("console", {apply_runtime_tint = true, draw_as_glow = true})
   elseif picture == "incoming" then
@@ -448,7 +448,7 @@ end
 -- lib/stargate-parts.js veilFront). Seen from the game's camera, what lies behind the ring shows
 -- higher up the veil, so it fades into the portal under the front part, while things in front of
 -- the ring overlap only the thin bottom of its gradient; neither part sorts with entities, so the
--- veil has no seam. scripts/gate.lua places both only while the portal is open.
+-- veil has no seam. scripts/gate_visuals.lua places both only while the portal is open.
 data:extend({
   companion("bte-stargate-body", "floor-mechanics", "main"),
   companion("bte-stargate-console", "lower-object", "console"),
@@ -512,7 +512,7 @@ data:extend({{
 }})
 
 -- The open veil as two plain animations, its light additive over its cover as in the companions
--- above, for scripts/gate.lua to fade out as the gate closes. They use the same sheets, so the closing
+-- above, for scripts/gate_visuals.lua to fade out as the gate closes. They use the same sheets, so the closing
 -- adds no pictures. The script syncs their frame with the companion they replace.
 ---@param side string
 ---@return AnimationPrototype

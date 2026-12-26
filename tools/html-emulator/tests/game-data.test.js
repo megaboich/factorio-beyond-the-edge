@@ -14,3 +14,12 @@ for (const page of PAGES) {
     assert.deepEqual(data.scripts, scriptConstants(page), "stale: run `npm run game-data` in tools/html-emulator");
   });
 }
+
+test("a constant shared by two source files needs an unambiguous owner", () => {
+  const page = PAGES.find((entry) => entry.dir === "stargate");
+  assert.ok(page);
+  const file = ["stargate/scripts/gate_visuals.lua", "stargate/scripts/transfer.lua"];
+  // The gate and the traveler's glow have different fade schedules with the same Lua name.
+  const scripts = { gate: { file, names: ["FADE_TICKS"] } };
+  assert.throws(() => scriptConstants({ ...page, scripts }), /FADE_TICKS, found 2/);
+});

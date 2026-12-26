@@ -7,6 +7,42 @@ local CircuitSignals = require("scripts.circuit_signals")
 
 local CircuitGui = {}
 
+---@param element LuaGuiElement
+---@param view table<string,LuaGuiElement>
+local function index_elements(element, view)
+  if element.name ~= "" then view[element.name] = element end
+  for _, child in pairs(element.children) do index_elements(child, view) end
+end
+
+-- Each mod has its own storage and one building window per player. Index a frame once.
+-- If a child was removed, let the owner rebuild the window from the saved settings.
+---@param frame LuaGuiElement
+---@param version integer
+---@param required string[]
+---@return table<string,LuaGuiElement>?
+function CircuitGui.view(frame, version, required)
+  if frame.tags.layout_version ~= version then return nil end
+  local views = storage.circuit_views or {}
+  local index = frame.player_index
+  local view = views[index]
+  if not view or view[frame.name] ~= frame then
+    view = {}
+    index_elements(frame, view)
+    views[index] = view
+    storage.circuit_views = views
+  end
+  for _, name in ipairs(required) do
+    local element = view[name]
+    if not (element and element.valid) then return nil end
+  end
+  return view
+end
+
+---@param index integer
+function CircuitGui.forget(index)
+  if storage.circuit_views then storage.circuit_views[index] = nil end
+end
+
 -- Element names, all starting with the prefix:
 --   body, left_frame, left_scroll, left, and the same for right     the two panels of the window
 --   circuit_light, circuit_status                                   the heading
@@ -269,15 +305,17 @@ function CircuitGui.show_condition(view, config, key, condition, read, on, enabl
   local first, second = condition.first_signal, condition.second_signal
   local row, picker, comparator, other = view[prefix .. "row"], view[prefix .. "signal"], view[prefix .. "comparator"], view[prefix .. "second"]
   picker.enabled, comparator.enabled, other.enabled = editable, editable, editable
-  local lit = on and CircuitSignals.holds(condition, read)
+  local left = on and first and read(first) or nil
+  local right = on and second and read(second) or nil
+  local lit = CircuitSignals.matches(condition, left, right)
   if row.style.name ~= ROW_STYLES[lit] then
     style_row(row, lit)
     picker.style, other.style = SLOT_STYLES[lit], SLOT_STYLES[lit]
   end
-  show_picker(picker, view[prefix .. "count"], first, on and first and (read(first) or 0) or nil)
+  show_picker(picker, view[prefix .. "count"], first, on and first and (left or 0) or nil)
   local index = CircuitSignals.COMPARATOR_INDEX[condition.comparator] or 1
   if comparator.selected_index ~= index then comparator.selected_index = index end
-  show_second(other, view[prefix .. "second_count"], condition, on and second and (read(second) or 0) or nil)
+  show_second(other, view[prefix .. "second_count"], condition, on and second and (right or 0) or nil)
 end
 
 -- The names of a condition's elements, for a window's check of its own layout.

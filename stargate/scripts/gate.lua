@@ -1,6 +1,7 @@
--- A pair shares one link from activation through shutdown. Only powered senders have
--- record.enabled, and only record.open allows departures. A passive receiver may have no
--- veil at all between trips. Each end retains its own bank, cooldown and traffic counters.
+-- A link lasts from activation through shutdown. Only senders have record.enabled,
+-- and only record.open allows departures. Each end has its own bank and cooldown.
+local Visuals = require("scripts.gate_visuals")
+local Station = require("scripts.rail_station")
 local Destinations = require("scripts.destinations")
 local PowerBank = require("scripts.power_bank")
 local Routes = require("scripts.routes")
@@ -163,6 +164,14 @@ local Hazards = require("scripts.hazards")
 local Gate = {}
 local ChargeArcs = require("scripts.charge_arcs")
 
+Gate.LAMP_TICKS = Visuals.LAMP_TICKS
+Gate.fade_lamps = Visuals.fade_lamps
+Gate.fade_veils = Visuals.fade_veils
+Gate.remove_railway = Station.remove
+local FADE_TICKS = Visuals.FADE_TICKS
+local VEIL_FORM_TICKS = Visuals.VEIL_FORM_TICKS
+local settled = Visuals.settled
+
 local GATE = "bte-stargate"
 local EXPERIMENTAL_TECH = "bte-stargate-experimental-gates"
 local RAIL_TECH = "bte-stargate-rail-transit"
@@ -176,7 +185,7 @@ local CENTER = 1
 -- whole gap between the side blocks, so neither people nor vehicles hugging the side slip past) and
 -- from PORTAL_BACK to PORTAL_FRONT about the ring's plane. The zone is 2.5 tiles deep, more than a
 -- fast car on refined concrete covers between two checks (TRANSFER_TICKS).
-local RING_Z = 2
+local RING_Z = Visuals.RING_Z
 local PORTAL_HALF_WIDTH = 3
 local PORTAL_BACK = -1
 local PORTAL_FRONT = 1.5
@@ -194,35 +203,7 @@ local BARRIERS = {
   rack = {"bte-stargate-rack-block", 5.4, 5.65}
 }
 local CAPACITOR = "bte-stargate-capacitor"
-local BODY = "bte-stargate-body"
--- The status lamps: cyan ready or open, red alarm, and yellow while the gate starts up. entity.color
--- tints the white sheets of the body, the top, and the devices, and turns to a new color over LAMP_FADE_TICKS.
-local LAMP_TINTS = {cyan = {47, 210, 255}, red = {255, 42, 26}, yellow = {255, 196, 32}}
-local LAMP_FADE_TICKS = 60
--- How often a fade is painted (control.lua).
-Gate.LAMP_TICKS = 5
--- The console's screens, tinted while the gate is linked (prototypes/entities.lua): green on the
--- sending gate, red on the receiving gate, and cyan on both ends of a two-way link. Any colour
--- works; entity.color tints the white sheet at runtime.
-local CONSOLE = "bte-stargate-console"
-local CONSOLE_TINTS = {sending = {0.25, 1, 0.3}, receiving = {1, 0.16, 0.1}, duplex = {0.18, 0.82, 1}}
-local CONSOLE_CODES = {sending = 1, receiving = 2, duplex = 3}
--- Blinks orange over part of the console while something is on its way here.
-local CONSOLE_INCOMING = "bte-stargate-console-incoming"
-local TOP = "bte-stargate-top"
--- The devices in the north corners, sorted with other entities by position (prototypes/entities.lua).
-local DEVICES, DEVICES_Y = "bte-stargate-devices", -6.5
--- The veil's back part, under every entity, and its front part over them all (prototypes/entities.lua).
-local VEIL = {veil = "bte-stargate-veil", veil_top = "bte-stargate-veil-top"}
--- The open veil's loop (prototypes/entities.lua): VEIL_FRAMES frames every VEIL_TICKS ticks, one
--- companion variation per starting frame.
-local VEIL_FRAMES, VEIL_TICKS = 48, 192
--- The open veil's cyan light on its surroundings, centred where the veil's middle is drawn: the
--- ring's centre stands 2.8 tiles high on the ring's line, about 1.6 tiles up on screen.
-local VEIL_LIGHT = {sprite = "utility/light_medium", scale = 5, intensity = 0.55, color = {0.2, 0.8, 1}}
-local VEIL_LIGHT_UP = 1.6
--- The final three frames already show the open veil. Its surroundings must match too.
-local VEIL_LIGHT_STEADY = 180
+
 -- The gate's power (prototypes/entities.lua): the store's capacity, the open portal's upkeep
 -- (1 GW), and the most a closed gate charges at (charge_rate) or an open one refills at beyond its
 -- upkeep (refill), both on top of the leak: 1.05 GW while charging, 1.25 GW while open and refilling.
@@ -469,71 +450,6 @@ local function capacitor(record)
   return record.capacitor
 end
 
--- Removes station mode's rails and stop (scripts/railway.lua), and any carriage on those rails first:
--- a rail cannot be removed from under one.
----@param record StargateRecord
-function Gate.remove_railway(record)
-  for _, rail in pairs(record.rails or {}) do
-    if rail.valid then
-      for _, car in pairs(rail.surface.find_entities_filtered({type = {"locomotive", "cargo-wagon", "fluid-wagon",
-          "artillery-wagon", "infinity-cargo-wagon"}, area = rail.bounding_box})) do
-        car.destroy()
-      end
-      rail.destroy()
-    end
-  end
-  if record.station and record.station.valid then
-    record.station.destroy()
-  end
-  for _, signal in pairs(record.rail_signals or {}) do
-    if signal.valid then
-      signal.destroy()
-    end
-  end
-  if record.entry_control and record.entry_control.valid then
-    record.entry_control.destroy()
-  end
-  if record.train_block and record.train_block.valid then
-    record.train_block.destroy()
-  end
-  if storage.station_gates then
-    local id = record.unit_number or (record.entity and record.entity.valid and record.entity.unit_number)
-    if id then
-      storage.station_gates[id] = nil
-    end
-  end
-  record.rails, record.edge_rail, record.arrive_rail, record.arrive_direction, record.station = nil, nil, nil, nil, nil
-  record.rail_signals, record.exit_signal, record.entry_control, record.entry_open, record.train_block = nil, nil, nil, nil, nil
-  record.depart_filter, record.depart_edge_y = nil, nil
-  Routes.invalidate()
-end
-
--- The closing veil (prototypes/entities.lua, veil_fade): the veil's own layers, still rippling, and
--- its light fade out together over FADE_TICKS, eased, as the film's event horizon dissolves. Kept in
--- storage.veil_fades by gate unit number and faded every tick by Gate.fade_veils, since a closed,
--- switched-off gate is no longer polled.
-local FADE_TICKS = 60
-
----@param id integer
-local function end_fade(id)
-  local fade = storage.veil_fades and storage.veil_fades[id]
-  if not fade then return end
-  for _, object in pairs(fade.objects) do
-    if object.valid then object.destroy() end
-  end
-  storage.veil_fades[id] = nil
-end
-
----@param record StargateRecord
-local function stop_transition(record)
-  for _, fx in pairs(record.veil_fx or {}) do
-    if fx.valid then
-      fx.destroy()
-    end
-  end
-  record.veil_fx = nil
-end
-
 ---@param record StargateRecord
 local function remove_companions(record)
   Circuits.remove(record)
@@ -544,20 +460,8 @@ local function remove_companions(record)
   if record.capacitor and record.capacitor.valid then
     record.capacitor.destroy()
   end
-  stop_transition(record)
-  end_fade(record.unit_number or (record.entity.valid and record.entity.unit_number))
-  if storage.lamp_fades and record.unit_number then storage.lamp_fades[record.unit_number] = nil end
-  -- Render objects of earlier versions (lights_high) go too.
-  for _, key in pairs({"body", "top", "devices", "console", "console_incoming", "veil", "veil_top", "veil_light", "lights",
-      "lights_high", "map"}) do
-    if record[key] and record[key].valid then
-      record[key].destroy()
-    end
-  end
+  Visuals.remove(record)
   record.capacitor, record.capacitor_idle = nil, nil
-  record.body, record.lights, record.lights_high, record.lights_state, record.top, record.devices = nil, nil, nil, nil, nil, nil
-  record.veil, record.veil_top, record.veil_light, record.map, record.console = nil, nil, nil, nil, nil
-  record.console_incoming, record.lamps = nil, nil
 end
 
 -- The gate's store is a power bank (scripts/power_bank.lua, a copy of Warp Drive's; see
@@ -567,8 +471,6 @@ end
 -- once and its exponential leak is evaluated analytically on demand (decay_from), so inactive gates
 -- leave storage.active_gates on the next tick instead of ticking for an hour until empty.
 local DECAY_PER_TICK = 1 - PowerBank.LEAK_PER_SECOND / 60
--- The kawoosh's length (prototypes/entities.lua): 48 frames at 4 ticks each.
-local VEIL_FORM_TICKS = 192
 -- Every crossing takes 3.4 s. The camera cuts to the receiver halfway.
 local TRAVEL_TICKS = 204
 Gate.TRAVEL_TICKS = TRAVEL_TICKS
@@ -885,335 +787,8 @@ function Gate.signals(record)
   return Circuits.values(record, bank(record).charge or 0)
 end
 
--- Colors the lamps on all three pictures. Colors here are 0 to 255.
----@param record StargateRecord
----@param color number[]
-local function paint_lamps(record, color)
-  record.lamps.shown = color
-  local tint = {color[1] / 255, color[2] / 255, color[3] / 255}
-  for _, entity in pairs({record.body, record.top, record.devices}) do
-    if entity.valid then entity.color = tint end
-  end
-end
-
--- Lit lamps turn to a new color over LAMP_FADE_TICKS (Gate.fade_lamps). Dark or frozen ones have no
--- color to start from, so they light up in the new one.
----@param record StargateRecord
----@param tint string
----@param lit boolean
----@param fresh boolean? a picture was just placed and has no color yet
-local function set_lamps(record, tint, lit, fresh)
-  local lamps = record.lamps
-  if not (lamps and lamps.lit and lit) then
-    record.lamps = {tint = tint, shown = LAMP_TINTS[tint], lit = lit}
-    if storage.lamp_fades then storage.lamp_fades[record.unit_number] = nil end
-    paint_lamps(record, LAMP_TINTS[tint])
-    return
-  end
-  if lamps.tint ~= tint then
-    lamps.tint, lamps.from, lamps.at = tint, lamps.shown, game.tick
-    storage.lamp_fades = storage.lamp_fades or {}
-    storage.lamp_fades[record.unit_number] = record
-  end
-  if fresh then paint_lamps(record, lamps.shown) end
-end
-
--- Ground layouts each have a lit, a frozen, and an unlit variation (prototypes/entities.lua). The top
--- and the corner devices have the same three states.
--- Open/close changes the veil alone; the wall under the fading surface never changes layer.
-local LAYOUT = {single = 1, right = 2, left = 3}
--- A charging gate goes dark once the network has delivered nothing for this long.
-local STARVED_TICKS = 6
 -- Raise after renumbering the variations or changing the readings (Gate.update).
 local GATE_LOOK = 4
----@param record StargateRecord
----@param red boolean?
----@param dark boolean?
----@param starting boolean?
-local function show_body(record, red, dark, starting)
-  local layout = LAYOUT[record.railway] or 0
-  local state = record.frozen and 2 or dark and 3 or 1
-  local variation = 3 * layout + state
-  local fresh = false
-  for key, name in pairs({body = BODY, top = TOP, devices = DEVICES}) do
-    local entity = record[key]
-    -- Earlier versions kept a render object under `top`.
-    if entity and entity.valid and entity.object_name ~= "LuaEntity" then
-      entity.destroy()
-      entity = nil
-    end
-    if not (entity and entity.valid) then
-      for _, old in pairs({"lights", "lights_high"}) do
-        if record[old] and record[old].valid then
-          record[old].destroy()
-        end
-        record[old] = nil
-      end
-      record.lights_state = nil
-      local gate = record.entity
-      local c = center(record)
-      entity = gate.surface.create_entity({
-        name = name, position = {c.x, c.y + (key == "devices" and DEVICES_Y or RING_Z)}, force = gate.force,
-        create_build_effect_smoke = false
-      })
-      entity.destructible = false
-      record[key] = entity
-      fresh = true
-    end
-    local wanted = key == "body" and variation or state
-    ---@cast entity LuaEntity
-    if entity.graphics_variation ~= wanted then
-      entity.graphics_variation = wanted
-    end
-  end
-  set_lamps(record, starting and "yellow" or red and "red" or "cyan", state == 1, fresh)
-end
-
--- What the console shows: the gate's direction while it is linked, or while a receiving veil
--- outlasts its link. A frozen gate shows its frost instead.
----@param record StargateRecord
----@return string?
-local function console_state(record)
-  if record.frozen then return nil end
-  local link = record.link
-  if link then
-    if link.duplex then return "duplex" end
-    return record.passive and "receiving" or "sending"
-  end
-  if record.receiving then return "receiving" end
-end
-
----@param record StargateRecord
----@param state string?
----@return boolean
-local function signals_arrival(record, state)
-  return state ~= nil and (record.inbound or 0) > 0
-end
-
----@param record StargateRecord
----@param key 'console'|'console_incoming'
----@param name string
----@param visible boolean
----@return LuaEntity?
-local function show_screens(record, key, name, visible)
-  local entity = record[key]
-  if not visible then
-    if entity and entity.valid then entity.destroy() end
-    record[key] = nil
-    return
-  end
-  if not (entity and entity.valid) then
-    local c = center(record)
-    entity = record.entity.surface.create_entity({
-      name = name, position = {c.x, c.y + RING_Z}, force = record.entity.force, create_build_effect_smoke = false
-    })
-    entity.destructible = false
-    record[key] = entity
-  end
-  return entity
-end
-
----@param record StargateRecord
----@param state string?
-local function show_console(record, state)
-  local console = show_screens(record, "console", CONSOLE, state ~= nil)
-  if console then console.color = CONSOLE_TINTS[state] end
-  show_screens(record, "console_incoming", CONSOLE_INCOMING, signals_arrival(record, state))
-end
-
--- Plays the portal opening once (prototypes/entities.lua: the kawoosh's 48 frames, the last held
--- one slot, at 4 ticks each).
-local KAWOOSH = {frames = 49, ticks = 196}
----@param record StargateRecord
-local function play_kawoosh(record)
-  Hazards.burst(record)
-  stop_transition(record)
-  end_fade(record.entity.unit_number)
-  local speed = KAWOOSH.frames / KAWOOSH.ticks
-  ---@param part string
-  ---@param layer string
-  ---@return LuaRenderObject
-  local function draw(part, layer)
-    return rendering.draw_animation({
-      animation = "bte-stargate-" .. part, target = record.entity, surface = record.entity.surface,
-      render_layer = layer, animation_speed = speed,
-      -- Starts on the first frame whatever the tick.
-      animation_offset = (KAWOOSH.frames - (game.tick * speed) % KAWOOSH.frames) % KAWOOSH.frames,
-      time_to_live = KAWOOSH.ticks
-    })
-  end
-  -- Match the veil companions on both sides of the upper arch. Even a narrow overlap of
-  -- the back light on the arch leaves a visible seam when the companions take over.
-  record.veil_fx = {draw("kawoosh-back", "lower-object-above-shadow"), draw("kawoosh", "elevated-higher-object")}
-end
-
--- Hands the veil to a fade as the gate closes: a copy of each companion on its layer, showing the
--- same loop frame, and the veil's light. A gate that closes while still forming fades its kawoosh.
----@param record StargateRecord
-local function start_fade(record)
-  local id = record.entity.unit_number
-  end_fade(id)
-  local objects = {}
-  for _, fx in pairs(record.veil_fx or {}) do
-    if fx.valid then
-      objects[#objects + 1] = fx
-    end
-  end
-  record.veil_fx = nil
-  local speed = VEIL_FRAMES / VEIL_TICKS
-  for key, layer in pairs({veil = "lower-object-above-shadow", veil_top = "elevated-higher-object"}) do
-    local companion = record[key]
-    if companion and companion.valid then
-      -- The companion's variation v shows loop frame (tick * speed - (v - 1)) mod VEIL_FRAMES.
-      objects[#objects + 1] = rendering.draw_animation({
-        animation = "bte-stargate-veil-fade-" .. (key == "veil" and "back" or "front"),
-        target = companion.position, surface = companion.surface, render_layer = layer, animation_speed = speed,
-        animation_offset = (VEIL_FRAMES - (companion.graphics_variation - 1)) % VEIL_FRAMES
-      })
-    end
-  end
-  local light = record.veil_light
-  record.veil_light = nil
-  if light and light.valid then objects[#objects + 1] = light end
-  if #objects == 0 then return end
-  storage.veil_fades = storage.veil_fades or {}
-  storage.veil_fades[id] = {objects = objects, from = game.tick, intensity = light and light.valid and light.intensity or 0}
-end
-
--- Both directions use the same veil. A settled receiving veil has no departure permission.
----@param record StargateRecord
----@return boolean?
-local function settled(record)
-  return record.open or record.receiving == "steady"
-end
-
----@param record StargateRecord
----@param was_visible boolean?
----@param visible boolean?
-local function show_veil(record, was_visible, visible)
-  if visible and not was_visible then
-    play_kawoosh(record)
-  elseif was_visible and not visible then
-    start_fade(record)
-  end
-  for key, name in pairs(VEIL) do
-    local entity = record[key]
-    if settled(record) and game.tick >= (record.veil_from or 0) and not (entity and entity.valid) then
-      local gate = record.entity
-      local c = center(record)
-      entity = gate.surface.create_entity({
-        name = name, position = {c.x, c.y + RING_Z}, force = gate.force, create_build_effect_smoke = false
-      })
-      entity.destructible = false
-      -- The variation whose loop shows its first frame now (its frame is the tick's, at
-      -- VEIL_FRAMES / VEIL_TICKS a tick), which the opening's last frame leads into; the opening
-      -- itself stops here, so the two never overlap.
-      entity.graphics_variation = math.floor(game.tick * VEIL_FRAMES / VEIL_TICKS) % VEIL_FRAMES + 1
-      record[key] = entity
-      stop_transition(record)
-    elseif not settled(record) and entity then
-      if entity.valid then
-        entity.destroy()
-      end
-      record[key] = nil
-    end
-  end
-end
-
----@param t number
----@return number
-local function smoothstep(t) return t * t * (3 - 2 * t) end
-
--- Every tick while a veil is fading (control.lua).
-function Gate.fade_veils()
-  local now = game.tick
-  for id, fade in pairs(storage.veil_fades) do
-    local t = (now - fade.from) / FADE_TICKS
-    if t >= 1 then
-      end_fade(id)
-    else
-      local a = 1 - smoothstep(t)
-      for _, object in pairs(fade.objects) do
-        if object.valid then
-          if object.type == "light" then
-            object.intensity = fade.intensity * a
-          else
-            object.color = {a, a, a, a}
-          end
-        end
-      end
-    end
-  end
-end
-
--- Every LAMP_TICKS while a gate's lamps change color (control.lua).
-function Gate.fade_lamps()
-  local now = game.tick
-  for id, record in pairs(storage.lamp_fades) do
-    local lamps = record.lamps
-    local t = math.min(1, (now - lamps.at) / LAMP_FADE_TICKS)
-    local a, from, to = smoothstep(t), lamps.from, LAMP_TINTS[lamps.tint]
-    local b = 1 - a
-    paint_lamps(record, {from[1] * b + to[1] * a, from[2] * b + to[2] * a, from[3] * b + to[3] * a})
-    if t == 1 then storage.lamp_fades[id] = nil end
-  end
-end
-
--- Crest as the aperture fills, then ease into the steady cyan pool.
----@param settles_at integer?
----@param now integer
----@return number
-local function veil_intensity(settles_at, now)
-  if not settles_at then return VEIL_LIGHT.intensity end
-  local t = math.max(0, math.min(VEIL_LIGHT_STEADY, VEIL_FORM_TICKS - (settles_at - now)))
-  local crest, peak = 0.8 * VEIL_FORM_TICKS, 0.70
-  if t <= crest then return peak * smoothstep(t / crest) end
-  return peak + (VEIL_LIGHT.intensity - peak) * smoothstep((t - crest) / (VEIL_LIGHT_STEADY - crest))
-end
-
----@param record StargateRecord
----@param now integer
-local function veil_glow(record, now)
-  local light = record.veil_light
-  if record.veil_from or settled(record) then
-    local intensity = veil_intensity(record.veil_from, now)
-    if light and light.valid then
-      light.intensity = intensity
-      return
-    end
-    local c = center(record)
-    record.veil_light = rendering.draw_light({sprite = VEIL_LIGHT.sprite, scale = VEIL_LIGHT.scale,
-      intensity = intensity, color = VEIL_LIGHT.color, surface = record.entity.surface,
-      target = {c.x, c.y + RING_Z - VEIL_LIGHT_UP}})
-  elseif light then
-    if light.valid then
-      light.destroy()
-    end
-    record.veil_light = nil
-  end
-end
-
--- The gate's picture on the map: the icon's model over its 14x14 footprint (256 px at 32 px a tile
--- is 8 tiles, so scale 1.75), with the veil while open. Map view shows no entity sprites. On the
--- lowest layer, so the station's train stop icon stays on top (the default `arrow` layer covered it).
-local MAP_SCALE = 14 / 8
----@param record StargateRecord
-local function show_map(record)
-  local sprite = settled(record) and "bte-stargate-map-open" or "bte-stargate-map"
-  local map = record.map
-  if not (map and map.valid) then
-    record.map = rendering.draw_sprite({sprite = sprite, target = center(record), surface = record.entity.surface,
-      x_scale = MAP_SCALE, y_scale = MAP_SCALE, render_mode = "chart", render_layer = "zero"})
-  else
-    if map.sprite ~= sprite then
-      map.sprite = sprite
-    end
-    -- Gates drawn before the layer was set.
-    if map.render_layer ~= "zero" then
-      map.render_layer = "zero"
-    end
-  end
-end
 
 -- Keep a burst already underway, and keep the gate locked through the entire fade.
 ---@param record StargateRecord
@@ -1278,9 +853,6 @@ local function advance_activation(record, store, spec, ready, now)
   end
 end
 
--- Sync companions only when the displayed state changes on frequent (quick)
--- updates. The forming veil is the exception: its illumination changes with time.
-local SHOWN_RAILWAY = {single = 8, right = 16, left = 24}
 ---@param record StargateRecord
 ---@param quick boolean?
 ---@param now integer?
@@ -1310,8 +882,6 @@ local function apply(record, quick, now)
   elseif record.last_arc_tick then
     ChargeArcs.stop(record)
   end
-  -- Unlit while no power reaches a closed gate: it stands off the grid, or it is charging and the
-  -- network delivered nothing for STARVED_TICKS. An idle bank has received nothing on the tick it starts to charge.
   local offgrid = false
   -- A lit receiver can still have a sleeping bank. Only wake it when generation
   -- actually returns, even though its lamps ignore the state of the grid.
@@ -1335,35 +905,11 @@ local function apply(record, quick, now)
   -- Red while a switched-on gate charges, or while an open one is short of power.
   local red = record.enabled and not frozen and not record.receiving and (Gate.short_of_power(record)
     or (not record.open and not starting and charge < spec.capacity * FULL))
-  record.starved_from = red and store.received == 0 and (record.starved_from or now) or nil
-  local dark = not frozen and not steady and not starting
-    and (offgrid or (record.starved_from ~= nil and now - record.starved_from >= STARVED_TICKS))
-  -- Run the machine's hum continuously. Only record.open allows passage and draws upkeep.
-  local working = charging or starting or steady
-  -- Everything the gate shows and plays, packed so the 3-tick poll allocates no strings.
-  local shown = (SHOWN_RAILWAY[record.railway] or 0) + (red and 4 or 0) + (steady and 2 or 0)
-    + (record.veil_from and 1 or 0) + (frozen and 32 or 0) + (dark and 64 or 0) + (starting and 128 or 0)
-    + (working and 256 or 0) + (record.receiving and 512 or 0)
-    + 1024 * (CONSOLE_CODES[console_state(record)] or 0)
-    + (signals_arrival(record, console_state(record)) and 4096 or 0)
-  if quick and shown == record.shown and was_open == record.open then
-    if record.veil_from then veil_glow(record, now) end
-    return
+  -- Catch occupants at ignition before the receiving barrier moves them out of the ring.
+  if record.veil_from and not was_visible then Hazards.burst(record) end
+  if Visuals.update(record, now, quick and was_open == record.open, was_visible, red, starting, charging) then
+    sync_barriers(record)
   end
-  record.shown = shown
-  local disabled = not working
-  if record.entity.disabled_by_script ~= disabled then record.entity.disabled_by_script = disabled end
-  show_body(record, red, dark, starting)
-  show_console(record, console_state(record))
-  local visible = steady or record.veil_from ~= nil
-  show_veil(record, was_visible, visible)
-  veil_glow(record, now)
-  show_map(record)
-  if visible ~= was_visible then
-    local c = center(record)
-    record.surface.play_sound({path = visible and "bte-stargate-open" or "bte-stargate-close", position = c})
-  end
-  sync_barriers(record)
 end
 
 -- Brings a gate's state and companions up to date, as after a change of station mode.
@@ -1463,6 +1009,7 @@ function Gate.register(entity)
   assign_address(record)
   Circuits.init(record)
   storage.gates[entity.unit_number] = record
+  storage.gate_order = nil
   Destinations.clear_cache()
   apply(record)
 end
@@ -1642,6 +1189,7 @@ end
 ---@param reason string
 local function stop_end(record, elapsed, reason)
   if not record then return end
+  if record.veil_from then Hazards.cancel(record.entity) end
   -- Keep the explanation on both gates, even after the link is gone or the gate is re-paired.
   record.last_shutdown = {reason = reason, seconds = math.floor(elapsed / 60)}
   if record.enabled and elapsed > 0 then
@@ -1764,14 +1312,15 @@ function Gate.tick()
 end
 
 ---@param gates table<integer,StargateRecord>
+---@param now integer
 ---@return StargateRecord[]
-local function automate(gates)
+local function automate(gates, now)
   -- Sample both ends before acting. Only gates with requests need a second pass, and
   -- only external readers need publication after all portal scans have finished.
   local research, requests, readers = {}, {}, {}
   for _, r in pairs(gates) do
     if r.entity.valid then
-      if Circuits.read(r, research) then readers[#readers + 1] = r end
+      if Circuits.read(r, research, now) then readers[#readers + 1] = r end
       if r.start or r.stop or r.address then requests[#requests + 1] = r end
     end
   end
@@ -1797,26 +1346,34 @@ end
 ---@param name string
 function Gate.set_name(record, name)
   record.name = name
-  -- The station of a gate in station mode carries its name (scripts/railway.lua).
+  storage.gate_order = nil
+  -- The station of a gate in station mode carries its name (scripts/rail_station.lua).
   if record.station and record.station.valid and record.station.backer_name ~= name then
     record.station.backer_name = name
   end
   Routes.invalidate()
 end
 
--- Every other gate of the record's force, by name, for the pairing selector.
+-- Share the sorted order across open windows. Check force and validity live because another
+-- script can change ownership or destroy a gate without raising an event.
 ---@param record StargateRecord
 ---@return StargateRecord[]
 function Gate.candidates(record)
-  local list = {}
-  for _, other in pairs(storage.gates) do
-    if other ~= record and other.entity.valid and other.entity.force == record.entity.force then
+  local order = storage.gate_order
+  if not order then
+    order = {}
+    for _, gate in pairs(storage.gates) do order[#order + 1] = gate end
+    table.sort(order, function(a, b)
+      return a.name < b.name or (a.name == b.name and a.unit_number < b.unit_number)
+    end)
+    storage.gate_order = order
+  end
+  local list, force = {}, record.entity.force_index
+  for _, other in ipairs(order) do
+    if other ~= record and other.entity.valid and other.entity.force_index == force then
       list[#list + 1] = other
     end
   end
-  table.sort(list, function(a, b)
-    return a.name < b.name or (a.name == b.name and a.entity.unit_number < b.entity.unit_number)
-  end)
   return list
 end
 
@@ -1833,6 +1390,7 @@ local function prune(on_removed)
       end
       remove_companions(record)
       storage.gates[id] = nil
+      storage.gate_order = nil
       if storage.active_gates then
         storage.active_gates[id] = nil
       end
@@ -1858,6 +1416,7 @@ end
 ---@param on_removed GateRemoval
 function Gate.rebuild(on_removed)
   Gate.init_storage()
+  storage.gate_order = nil
   power_data, extents = nil, {}
   storage.experiment_completed = nil
   storage.legacy_grants = nil
@@ -1972,6 +1531,7 @@ function Gate.removed(entity, on_removed, destroyed)
     end
     remove_companions(record)
     storage.gates[id] = nil
+    storage.gate_order = nil
     if storage.active_gates then
       storage.active_gates[id] = nil
     end
@@ -2077,7 +1637,7 @@ end
 function Gate.update(enter)
   local now = game.tick
   local gates = storage.gates
-  local readers = automate(gates)
+  local readers = automate(gates, now)
   -- Same-version installs do not raise on_configuration_changed. Even an idle, disabled gate
   -- must select its new pictures once, and publish the current set of readings.
   if storage.gate_look ~= GATE_LOOK then

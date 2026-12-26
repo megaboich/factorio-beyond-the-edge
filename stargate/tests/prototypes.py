@@ -446,7 +446,7 @@ def check_graphics(t):
     if frost:
         t.check("site frost draws its frozen site", frost["picture"]["layers"][0]["filename"].endswith("construction-site-frozen.png"), True)
         t.check("site frost collides with nothing", frost.get("collision_mask", {}).get("layers"), {})
-    # The console's screens, white and tinted at runtime by the gate's direction (scripts/gate.lua),
+    # The console's screens, white and tinted at runtime by the gate's direction (scripts/gate_visuals.lua),
     # over the body's lamps and under the back veil.
     console = t.prototype("simple-entity-with-owner", "bte-stargate-console")
     if console:
@@ -485,7 +485,7 @@ def check_graphics(t):
         t.check(f"{name} render layer", companion.get("render_layer", "object"), layer)
         t.check(f"{name} collides with nothing", companion.get("collision_mask", {}).get("layers"), {})
         variations = companion.get("animations", [{}])
-        # One variation per starting frame, so scripts/gate.lua can start the loop on its first frame.
+        # One variation per starting frame, so scripts/gate_visuals.lua can start the loop on its first frame.
         t.check(f"{name} variations", len(variations), 48)
         t.check(f"{name} variations start on every frame", sorted(v["layers"][-1]["frame_sequence"][0] for v in variations), list(range(1, 49)))
         cover, veil = variations[0]["layers"]

@@ -67,7 +67,7 @@ local function forward_direction(rail, compass)
 end
 
 -- The rail and southbound direction out of an arrival gate's exit lane. Cached on the gate record by
--- Railway.build; resolved lazily for gates from older saves.
+-- Station.build; resolved lazily for gates from older saves.
 ---@param record StargateRecord
 ---@return LuaEntity?,defines.rail_direction?
 local function arrival_start(record)
