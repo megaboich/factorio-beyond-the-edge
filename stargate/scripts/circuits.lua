@@ -5,12 +5,12 @@ local Progression = require("scripts.progression")
 local CircuitSignals = require("scripts.circuit_signals")
 local Circuits = {}
 -- The readings, in the order the window lists them. Raise GATE_LOOK (scripts/gate.lua) with a change here.
-Circuits.keys = {"E", "A", "I", "L", "C"}
+Circuits.keys = {"E", "A", "D", "I", "L", "C"}
 
 -- The signal of `key` (G for the address, or an output key): the player's choice, or nil when they
 -- cleared it. A gate that never chose one uses the virtual signal of the same letter.
 -- Shared and read-only: callers must not change them.
-local DEFAULTS = CircuitSignals.defaults({"G", "E", "A", "I", "L", "C"})
+local DEFAULTS = CircuitSignals.defaults({"G", "E", "A", "D", "I", "L", "C"})
 
 ---@param record StargateRecord
 ---@param key string
@@ -132,6 +132,9 @@ function Circuits.values(record, energy, values)
   values.E = math.floor(energy / 1e6)
   -- Starts at 1, so A>0 also means that the connection is open.
   values.A = start and math.max(1, math.ceil((game.tick - start) / 60)) or 0
+  -- Kept from activation to closing, whatever G asks for meanwhile. A one-way receiver has no destination.
+  local other = link and record.enabled and storage.gates[link.from == record.unit_number and link.to or link.from]
+  values.D = other and other.id or 0
   values.I = record.inbound or 0
   values.C = cooldown_seconds(record)
   values.L = start and math.floor((game.tick - (record.crossed or start)) / 60) or 0

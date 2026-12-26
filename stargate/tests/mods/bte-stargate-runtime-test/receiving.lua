@@ -110,9 +110,12 @@ local function controls(c, expect)
   if t == 12 then
     expect("G selects by ID", call("state", c.a).partner, c.b)
     expect("G alone leaves the gate idle", call("state", c.a).locked, false)
+    expect("D reads 0 before activation", read("D"), 0)
     signal(2, "X", 1)
   elseif t == 27 then
     expect("activation locks the destination during charge", call("state", c.b).locked, true)
+    expect("D shows the destination from activation", read("D"), call("state", c.b).id)
+    expect("D reads 0 on a one-way receiver", call("state", c.b).signals.D, 0)
     expect("a third gate may select a busy gate", call("pair", c.third, c.b), true)
     expect("the busy gate keeps its own link", call("state", c.a).partner, c.b)
     expect("a third gate cannot activate towards a busy gate", call("set_enabled", c.third, true), false)
@@ -121,6 +124,7 @@ local function controls(c, expect)
     c.section.clear_slot(2)
   elseif t == 410 then
     expect("address held until shutdown", call("state", c.a).partner, c.b)
+    expect("D keeps the destination while G asks for another", read("D"), call("state", c.b).id)
     expect("A counts the seconds since opening", math.abs(read("W") - (t - c.opened) / 60) <= 1 and read("W") > 1, true)
     expect("shared timer", call("state", c.b).signals.A, call("state", c.a).signals.A)
     expect("default operating limit", call("field", c.a, "link").limit, 300 * 60)
@@ -132,6 +136,7 @@ local function controls(c, expect)
     expect("stop wins", read("W"), 0)
     expect("former partner remembers the circuit stop", call("state", c.b).last_shutdown.reason, "circuit")
     expect("inactive timer", read("L"), 0)
+    expect("D reads 0 after closing", read("D"), 0)
     expect("live G applied after shutdown", call("state", c.a).partner, c.third)
     expect("short cooldown only at sender", call("state", c.a).cooldown > 0 and call("state", c.b).cooldown == 0, true)
     expect("C counts the cooldown in seconds", read("C") > 0 and math.abs(read("C") - call("state", c.a).cooldown / 60) <= 1, true)
@@ -180,6 +185,8 @@ local function controls(c, expect)
       local console = call("state", id).console
       expect("both two-way consoles are cyan", console ~= nil and console.r < 0.5 and console.g > 0.7 and console.b > 0.9, true)
     end
+    expect("D shows the other gate at both ends of a two-way connection",
+      call("state", c.a).signals.D == call("state", c.b).id and call("state", c.b).signals.D == call("state", c.a).id, true)
     expect("tier three operating time", call("field", c.a, "link").limit, 2280 * 60)
     call("elapsed", c.a, 136799)
   elseif t == 1611 then

@@ -925,7 +925,7 @@ local LAYOUT = {single = 1, right = 2, left = 3}
 -- A charging gate goes dark once the network has delivered nothing for this long.
 local STARVED_TICKS = 6
 -- Raise after renumbering the variations or changing the readings (Gate.update).
-local GATE_LOOK = 3
+local GATE_LOOK = 4
 ---@param record StargateRecord
 ---@param red boolean?
 ---@param dark boolean?
