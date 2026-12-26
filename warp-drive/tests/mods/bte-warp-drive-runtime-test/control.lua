@@ -1852,6 +1852,31 @@ script.on_nth_tick(10, function()
     if local_rec.bounds_dirty or local_rec.lightning_bounds.platform_top ~= -12 then
       fail("deferred bounds_dirty rescan did not restore platform_top=-12 on Warp.update")
     end
+    -- A settings paste reuses the existing publisher. Reviving the destination would clear it first.
+    Drive.update_output_signals(local_rec, tile_platform, 42)
+    local publisher = assert(local_rec.publisher)
+    local density = CircuitSignals.key({type = "virtual", name = "signal-T"})
+    if publisher.counts[density] ~= 42 then fail("paste fixture did not publish T") end
+    local quiet = Drive.serialize_settings(local_rec)
+    quiet.bte_warp_drive_read_on = false
+    Drive.apply_settings(local_rec, quiet)
+    Drive.update_output_signals(local_rec, tile_platform, 43)
+    if next(publisher.counts) or publisher.section.get_slot(5).value then
+      fail("pasting disabled readings left stale signals on the drive")
+    end
+    quiet.bte_warp_drive_read_on = true
+    Drive.apply_settings(local_rec, quiet)
+    Drive.update_output_signals(local_rec, tile_platform, 44)
+    if publisher.counts[density] ~= 44 then fail("readings did not resume after paste") end
+    Drive.set_output_signal(local_rec, "T", nil)
+    local sampled = false
+    Drive.update_output_signals(local_rec, tile_platform, function()
+      sampled = true
+      return 45
+    end)
+    if sampled or publisher.values.T or publisher.counts[density] then
+      fail("a cleared density output was still sampled or retained")
+    end
     Drive.remove(tile_platform.index, local_rec)
 
     -- 5. /editor clone_area safety: planet clones are removed, duplicate platform clones are rejected,
@@ -1915,10 +1940,9 @@ script.on_nth_tick(10, function()
     --    settings paste updates open constant text immediately, and cutscene entry closes the window.
     local player = game.players[1]
     if player then
-      script.raise_script_revive({
-        entity = cloned,
-        tags = drive_tags({activate = {enabled = true, first_signal = A_SIGNAL, comparator = ">", constant = 4321}})
-      })
+      local silent = drive_tags({activate = {enabled = true, first_signal = A_SIGNAL, comparator = ">", constant = 4321}})
+      silent.bte_warp_drive_read_on = false
+      script.raise_script_revive({entity = cloned, tags = silent})
       -- In remote view the game ignores a switch to the cutscene controller, so this step stands on
       -- the platform.
       player.exit_remote_view()
@@ -1929,6 +1953,7 @@ script.on_nth_tick(10, function()
       if not frame then
         fail("could not open drive GUI for paste/cutscene regression test")
       end
+      if not circuit_signal("iron-plate") then fail("no density reading before paste") end
       storage.drive.copy_settings(cloned, player)
       local act_const = find_gui_element(frame, "bte_warp_drive_activate_second")
       if not act_const or act_const.tooltip ~= "4321" then
@@ -1969,6 +1994,8 @@ script.on_nth_tick(10, function()
       fail("a condition on a removed signal stayed on")
     end
 
+  elseif phase == "audit_regressions" and elapsed == 50 then
+    if game.players[1] and circuit_signal("iron-plate") then fail("settings paste left density on the wire") end
     -- 8. A condition on one of the drive's own readings counts it once, although the drive publishes
     -- it on both wire colors.
     local audit_platform = storage.drive.surface.platform

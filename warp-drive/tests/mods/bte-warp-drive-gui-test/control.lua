@@ -175,7 +175,10 @@ local function check_many_signals()
   local height = player.display_resolution.height / player.display_scale
   -- 230 is the measured height of the title, the quality bar, and the constant.
   local used = found.bte_warp_drive_picker_tabs_scroll.style.minimal_height + found.bte_warp_drive_picker_grid.style.minimal_height + 230
-  if height > 850 or used > height then
+  if height > 850 then
+    fail("the small-screen test needs at most 850 pixels of usable height, got " .. height)
+  end
+  if used > height then
     fail("the dialog needs " .. used .. " of " .. height .. " pixels")
   end
   screenshot("5-many-signals")
@@ -185,6 +188,7 @@ end
 local steps = {
   [5] = function()
     local player = game.players[1]
+    log("WARP_GUI_HEIGHT: " .. player.display_resolution.height)
     if player.controller_type == defines.controllers.cutscene then
       player.exit_cutscene()
     end
@@ -336,6 +340,14 @@ local steps = {
       fail("closing the dialog did not leave the window and the condition as they were")
     end
     screenshot("7-chosen")
+  end,
+  [226] = function()
+    view().bte_warp_drive_activate_second.destroy()
+  end,
+  [240] = function()
+    if not view().bte_warp_drive_activate_second or condition("activate").constant ~= 20 then
+      fail("an incomplete drive window did not rebuild with its saved condition")
+    end
     log("WARP_GUI_PASS")
   end
 }

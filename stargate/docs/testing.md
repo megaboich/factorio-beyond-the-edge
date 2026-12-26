@@ -133,6 +133,9 @@ Ordinary trains with permanent and temporary gate stops take the open two-way co
 `tests/mods/bte-stargate-runtime-test/audit.lua` runs after the main steps. Each check carries the number of the 0.2.0 code audit finding it reproduced (the audit list itself is retired; this file and the checks are its record). All checks run and log `AUDIT_FAIL` lines; the last step fails if any did, so one run shows every fault.
 
 - A one-way connection closed while its veils form stops the receiver forming, cancels the burst's strike, and releases the people it held. A held passenger leaves its vehicle like a driver.
+- Activate a second sender toward the same receiver immediately after cancellation. A character outside the ring regains its speed modifier on cancellation and survives until the second burst's own strike.
+- A drained gate with no inputs releases its private combinator. Cooldown or a new charge wakes it. A disabled stop condition clears even while the bank is empty.
+- Remove the upper arch of a double-track gate and rebuild. The arch returns once, the station and barrier keep their identities, and both lanes remain intact.
 - With red and green wired, the gate reads its own published signals once. A reading keeps the quality chosen for its signal. A 0.1 condition on `signal-anything` is not migrated.
 - A dialer that leaves a double-track destination returns to one-way, and pairing never turns on two-way travel that the map settings forbid.
 - The review lists an unpaired two-way gate as a change, and one gate per planet removes extra construction sites. A single-world force without research cannot place a second gate.

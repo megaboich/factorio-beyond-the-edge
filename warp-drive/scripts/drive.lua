@@ -970,32 +970,46 @@ function Drive.update_output_signals(record, platform, get_tachyon_density)
   end
   if not publisher.slots then
     CircuitSignals.configure(publisher, Drive.OUTPUT_KEYS, record, Drive.output_signal)
+    publisher.values = {}
   end
+  -- An absent choice uses the default signal. Only an explicit false omits a reading.
+  local selected = output_signals(record)
   local values = publisher.values
-  local density = type(get_tachyon_density) == "function" and get_tachyon_density(platform) or get_tachyon_density
-  ---@cast density number
-  values.T = CircuitSignals.clamp(math.max(0, density or 0))
+  if selected.T ~= false then
+    local density = type(get_tachyon_density) == "function" and get_tachyon_density(platform) or get_tachyon_density
+    ---@cast density number
+    values.T = CircuitSignals.clamp(math.max(0, density))
+  end
   local practical = record.practical_cached
   if practical == nil then
     local tech = platform.force.technologies[PRACTICAL_TECH]
     practical = tech ~= nil and tech.researched
   end
-  if practical then
+  if not practical then
+    values.W, values.D, values.C, values.S = nil, nil, nil, nil
+    CircuitSignals.publish(publisher, values)
+    return
+  end
+  if selected.W ~= false then
     values.W = record.state == "warp" and CircuitSignals.clamp(record.warp_level or 1) or 0
+  end
+  if selected.D ~= false then
     local connection, distance = platform.space_connection, platform.distance
     local remaining = connection and distance
       and (record.direction < 0 and distance or 1 - distance) * connection.length or 0
     values.D = CircuitSignals.clamp(math.max(0, math.ceil(remaining)))
+  end
+  if selected.C ~= false then
     local charge = record.bank and record.bank.charge or record.reserve_energy or 0
     local required = platform.weight * CHARGE_JOULES_PER_KG
     values.C = required > 0 and math.min(100, math.floor(charge / required * 100)) or 0
+  end
+  if selected.S ~= false then
     local speed = (platform.speed or 0) * TICKS_PER_SECOND
     if record.state == "warp" then
       speed = speed * WARP_BOOST_PER_LEVEL * (record.warp_level or 1)
     end
     values.S = CircuitSignals.clamp(math.max(0, speed))
-  else
-    values.W, values.D, values.C, values.S = nil, nil, nil, nil
   end
   CircuitSignals.publish(publisher, values)
 end

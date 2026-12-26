@@ -7,7 +7,7 @@
   stargate/docs/portal-transit.svg      a character's jump as a timeline (portal-transit.md)
   stargate/docs/multi-hop-routing.svg   a dispatcher route through two gate pairs (logistic-trains.md)
 
-Geometry comes from stargate/scripts/railway.lua and gate.lua (tile offsets from the gate's center,
+Geometry comes from stargate/scripts/rail_station.lua and gate.lua (tile offsets from the gate's center,
 south positive). Standard library only; a rerun over unchanged code writes identical files.
 Run from the repository root: python3 tools/stargate-diagrams.py
 """
@@ -119,7 +119,7 @@ def station_layout():
               "control combinator, the portal zone, barriers, and the capture edge.")
     svg.text(30, 40, "Station gate, right-hand double track (top-down, north up)", "title")
     svg.text(30, 62, "Tile offsets from the gate's center (entity.position + (1, 1)); one grid cell is "
-                     "half a tile. Source: scripts/railway.lua, scripts/gate.lua.", "sub")
+                     "half a tile. Source: scripts/rail_station.lua, scripts/gate.lua.", "sub")
 
     # Footprint, 14x14.
     x0, y0 = px(-7, -7)

@@ -25,9 +25,9 @@ export const STAGES = /** @type {const} */ (["site", "stage1", "stage2", "stage3
 /** @type {Record<"cyan" | "red" | "yellow", Rgb>} */
 export const LAMP = { cyan: rgb(G.LAMP_TINTS.cyan.map((v) => v / 255), "cyan"), red: rgb(G.LAMP_TINTS.red.map((v) => v / 255), "red"),
   yellow: rgb(G.LAMP_TINTS.yellow.map((v) => v / 255), "yellow") };
-/** How long the lamps take to turn to a new color (gate.lua LAMP_FADE_TICKS). */
+/** How long the lamps take to turn to a new color (gate_visuals.lua LAMP_FADE_TICKS). */
 export const LAMP_FADE_SECONDS = G.LAMP_FADE_TICKS / 60;
-/** The console's colour by the gate's direction while linked (gate.lua CONSOLE_TINTS). */
+/** The console's colour by the gate's direction while linked (gate_visuals.lua CONSOLE_TINTS). */
 /** @type {Record<Direction, Rgb>} */
 export const CONSOLE = { sending: rgb(G.CONSOLE_TINTS.sending, "sending"), receiving: rgb(G.CONSOLE_TINTS.receiving, "receiving"),
   duplex: rgb(G.CONSOLE_TINTS.duplex, "duplex") };
@@ -35,7 +35,7 @@ export const CONSOLE = { sending: rgb(G.CONSOLE_TINTS.sending, "sending"), recei
 export const INCOMING = rgb(SCRIPTS.entities.INCOMING_TINT, "INCOMING_TINT");
 /** The opening's veil loop and shutdown: frames per second. */
 export const VEIL_FPS = SCRIPTS.entities.VEIL_FRAMES / SCRIPTS.entities.VEIL_TICKS * 60;
-/** The closing veil's fade (gate.lua FADE_TICKS), in seconds. */
+/** The closing veil's fade (gate_visuals.lua FADE_TICKS), in seconds. */
 export const CLOSING_SECONDS = G.FADE_TICKS / 60;
 /** `utility/light_medium` is 300 px at 32 px a tile: 9.375 tiles across at scale 1. */
 const LIGHT_MEDIUM_TILES = 9.375;
@@ -92,7 +92,7 @@ function travellerSplash(state, y, ticks) {
 
 const SPLASH_LIGHT = { scale: 3.5, intensity: 0.9, color: /** @type {Rgb} */ ([0.3, 0.85, 1]), ticks: 48 };
 
-// gate.lua holds the last frame for an extra slot to cover the gate update interval.
+// gate_visuals.lua holds the last frame for an extra slot to cover the gate update interval.
 // The open veil takes over at VEIL_FORM_TICKS, before that slot starts.
 const burstSpeed = G.KAWOOSH.frames / G.KAWOOSH.ticks;
 const GAME_BURST = { frameCount: G.VEIL_FORM_TICKS * burstSpeed, fps: 60 * burstSpeed };
@@ -224,7 +224,7 @@ function lampTarget(state) {
   return state.short || state.gate === "charging" ? "red" : "cyan";
 }
 
-/** The lamps' color at a moment, on its way from the last one (gate.lua Gate.fade_lamps). @param {State} state @param {number} [at] @returns {Rgb} */
+/** The lamps' color at a moment, on its way from the last one (gate_visuals.lua Visuals.fade_lamps). @param {State} state @param {number} [at] @returns {Rgb} */
 export function lampColor(state, at = state.time) {
   const { tint, from } = state.lamp, to = LAMP[tint];
   const a = smoothstep((at - state.lamp.at) / LAMP_FADE_SECONDS);
@@ -284,7 +284,7 @@ export function setDirection(state, direction) {
 }
 
 /**
- * What the console shows (gate.lua console_state): the gate's direction from activation until the link
+ * What the console shows (gate_visuals.lua console_state): the gate's direction from activation until the link
  * ends, and through the fade of a receiving veil. On a one-way link the view stands for the sending
  * gate while something leaves and for the receiving gate while it arrives.
  * @param {State} state
@@ -302,7 +302,7 @@ export function consoleState(state) {
 
 /**
  * Whether the console's small screen and strip show orange now: they blink while something is on its
- * way to the gate shown (gate.lua signals_arrival). A one-way sending gate expects nothing.
+ * way to the gate shown (gate_visuals.lua signals_arrival). A one-way sending gate expects nothing.
  * @param {State} state
  */
 export function showsIncoming(state) {
@@ -399,7 +399,7 @@ export function veilTime(state) {
 }
 
 /**
- * How much of the veil and its light is left while it dissolves (gate.lua Gate.fade_veils): the
+ * How much of the veil and its light is left while it dissolves (gate_visuals.lua Visuals.fade_veils): the
  * open veil, still rippling, fades out eased over FADE_TICKS.
  * @param {number} closing seconds
  */
@@ -408,7 +408,7 @@ export function closingAlpha(closing) {
 }
 
 /**
- * The veil's light (gate.lua veil_glow): it crests as the aperture fills, then eases into the steady
+ * The veil's light (gate_visuals.lua veil_glow): it crests as the aperture fills, then eases into the steady
  * pool, at RING_Z - VEIL_LIGHT_UP. Only while the gate is open.
  * @param {State} state
  * @returns {LightOptions | null}

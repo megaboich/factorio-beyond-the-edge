@@ -19,16 +19,19 @@ The suite builds a temporary mod set and checks:
 
 ## Window test
 
+Paste settings with **Read warp drive signals** off onto a drive already publishing tachyon density. Check that the condition changes and the old output disappears. The headless test also resumes publishing and verifies that clearing the density signal skips the density calculation. The window test removes a required widget and checks that the next refresh restores it with the saved condition.
+
 The headless suite has no player, so the drive window is tested in graphics runs:
 
 ```sh
 BTE_GUI_TEST=1 ./warp-drive/tests/run-runtime-tests.sh
 ```
 
-A game window opens and closes twice; leave it alone. `./tests/run-all-tests.sh` includes these runs.
+A game window opens and closes three times. Leave it alone. `./tests/run-all-tests.sh` includes these runs.
 
 1. `bte-warp-drive-runtime-test` repeats the platform test with a player. Its `if player then` steps check the window in every state of the drive: research, warp, speed grace, lockout, charging, and circuit conditions. They also check settings paste, and that the window closes on a surface change or a cutscene. The success marker is the same as in the headless run.
-2. `bte-warp-drive-gui-test` checks the order of the operating modes, the signal counts, the green condition rows, the wire status, and edits through the window's own handlers. It also uses the signal or constant dialog: search, quality, signal, slider, constant, right click, and closing. The test then runs again at a UI scale of 1.25 with `bte-warp-drive-many-signals-test`, which adds 24 item groups. The dialog must list them and fit on the screen. The success marker is `WARP_GUI_PASS`.
+2. `bte-warp-drive-gui-test` checks the order of the operating modes, the signal counts, the green condition rows, the wire status, and edits through the window's own handlers. It also uses the signal or constant dialog: search, quality, signal, slider, constant, right click, and closing. The success marker is `WARP_GUI_PASS`.
+3. The window test runs again with `bte-warp-drive-many-signals-test`, which adds 24 item groups. The runner chooses a UI scale of at least 125% from the display and window heights. The dialog must list all the groups and fit on a screen with at most 850 logical pixels of height.
 
 Screenshots of each state are in `~/Library/Caches/bte-factorio/write-data/script-output/warp-drive-gui/`. Run it after any change to `scripts/gui.lua`, `scripts/circuit_gui.lua`, or `scripts/circuit_picker.lua`.
 

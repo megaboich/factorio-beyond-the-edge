@@ -52,8 +52,20 @@ if [[ "${BTE_GUI_TEST:-0}" == "1" ]]; then
   grep -q 'WARP_TEST_PASS: detector, duplicate' "$TEST_ROOT/platform.log"
   "$RUN" graphics 260 "$PACKAGE" "$ROOT_DIR/tests/mods/bte-warp-drive-gui-test" | tee "$TEST_ROOT/gui.log"
   grep -q 'WARP_GUI_PASS' "$TEST_ROOT/gui.log"
-  # Again on a small screen, with a mod that adds many groups of items.
-  BTE_UI_SCALE=1.25 "$RUN" graphics 260 "$PACKAGE" "$ROOT_DIR/tests/mods/bte-warp-drive-many-signals-test" \
+  # Factorio can open a taller window at a different scale. Use the display height from
+  # its video log as an upper bound, falling back to the player's reported window height.
+  scale="$(awk '
+  /\[0\]: .*SDL_PIXELFORMAT/ && match($0, /[0-9]+x[0-9]+,/) {
+    split(substr($0, RSTART, RLENGTH - 1), size, "x")
+    height = size[2] + 0
+  }
+  /WARP_GUI_HEIGHT: / && $NF + 0 > height {height = $NF + 0}
+  END {
+    if (height <= 0) exit 1
+    steps = int((4 * height + 849) / 850)
+    print (steps < 5 ? 5 : steps) / 4
+  }' "$TEST_ROOT/gui.log")"
+  BTE_UI_SCALE="$scale" "$RUN" graphics 260 "$PACKAGE" "$ROOT_DIR/tests/mods/bte-warp-drive-many-signals-test" \
     "$ROOT_DIR/tests/mods/bte-warp-drive-gui-test" | tee "$TEST_ROOT/gui-small.log"
   grep -q 'WARP_GUI_PASS' "$TEST_ROOT/gui-small.log"
   printf 'WARP_TEST_PASS: all window tests\n'

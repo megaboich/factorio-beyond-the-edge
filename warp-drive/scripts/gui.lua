@@ -199,7 +199,7 @@ local function condition_locale(key, practical)
 end
 
 -- Builders. Every element that rendering touches has a unique name, so the view can index the
--- whole tree by name; see view_from_frame.
+-- whole tree by name; see CircuitGui.view.
 
 ---@param parent LuaGuiElement
 ---@param name string
@@ -326,6 +326,7 @@ end
 
 ---@param player LuaPlayer
 local function close_window(player)
+  CircuitGui.forget(player.index)
   CircuitPicker.close(player, CIRCUIT)
   local frame = player.gui.screen[GUI_NAME]
   if frame then
@@ -563,33 +564,6 @@ for _, key in ipairs(Drive.OUTPUT_KEYS) do
 end
 for index = 1, DENSITY_GRAPH_COLUMNS do
   REQUIRED_ELEMENTS[#REQUIRED_ELEMENTS + 1] = "bte_warp_drive_density_bar_" .. index
-end
-
----@param element LuaGuiElement
----@param view WarpView
-local function index_elements(element, view)
-  if element.name ~= "" then
-    view[element.name] = element
-  end
-  for _, child in pairs(element.children) do
-    index_elements(child, view)
-  end
-end
-
----@param frame LuaGuiElement
----@return WarpView?
-local function view_from_frame(frame)
-  if not frame or frame.tags.layout_version ~= LAYOUT_VERSION then
-    return nil
-  end
-  local view = {}
-  index_elements(frame, view)
-  for _, name in ipairs(REQUIRED_ELEMENTS) do
-    if not view[name] then
-      return nil
-    end
-  end
-  return view
 end
 
 -- Rendering.
@@ -1058,7 +1032,7 @@ update_gui = function(player, record, fast)
     close_window(player)
     return
   end
-  local view = view_from_frame(frame)
+  local view = CircuitGui.view(frame, LAYOUT_VERSION, REQUIRED_ELEMENTS)
   if not view then
     draw_gui(player, record)
     return
@@ -1371,6 +1345,9 @@ Gui.TITLE_SPRITE = TITLE_SPRITE
 -- Integration test mods require this module to call its helpers directly. Only the owning mod
 -- may register the event handlers, because Factorio permits one handler per event per mod.
 if script.mod_name == "bte-warp-drive" then
+  script.on_event(defines.events.on_player_removed, function(event)
+    CircuitGui.forget(event.player_index)
+  end)
   script.on_event(defines.events.on_gui_opened, handlers.on_gui_opened)
   script.on_event("bte-warp-drive-open", handlers.on_custom_open)
   script.on_event(defines.events.on_gui_click, handlers.on_gui_click)

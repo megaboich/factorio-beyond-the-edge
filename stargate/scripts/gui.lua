@@ -44,7 +44,7 @@ local CIRCUIT_WIDTH = CircuitGui.WIDTH
 local CIRCUIT = {prefix = "bte_stargate_"}
 
 local REQUIRED_ELEMENTS = {
-  "bte_stargate_status_light", "bte_stargate_status",
+  "bte_stargate_status_light", "bte_stargate_status", "bte_stargate_body",
   "bte_stargate_activate", "bte_stargate_deactivate", "bte_stargate_keep_charged",
   "bte_stargate_direction_label", "bte_stargate_direction",
   "bte_stargate_title", "bte_stargate_time", "bte_stargate_preview",
@@ -338,40 +338,12 @@ local function endpoint(view, side, record)
   bar.tooltip, energy.tooltip = tip, tip
 end
 
----@param element LuaGuiElement
----@param view GateView
-local function index_elements(element, view)
-  if element.name ~= "" then
-    view[element.name] = element
-  end
-  for _, child in pairs(element.children) do
-    index_elements(child, view)
-  end
-end
-
----@param window LuaGuiElement
----@return GateView?
-local function view_from_frame(window)
-  if not window or window.tags.layout_version ~= LAYOUT_VERSION then
-    return nil
-  end
-  local view = {}
-  index_elements(window, view)
-  for i = 1, #REQUIRED_ELEMENTS do
-    if not view[REQUIRED_ELEMENTS[i]] then
-      return nil
-    end
-  end
-  return view
-end
-
 -- The panels stretch to the body, so the body needs an exact height: with only a maximum, they collapse.
 -- Each panel scrolls by itself when its content is taller.
 ---@param player LuaPlayer
----@param window LuaGuiElement
+---@param body LuaGuiElement?
 ---@param record StargateRecord
-local function update_body_height(player, window, record)
-  local body = find(window, "bte_stargate_body")
+local function update_body_height(player, body, record)
   if not body then return end
   local available = math.floor(player.display_resolution.height / player.display_scale - PAGE_HEIGHT_RESERVED)
   local wanted, force = PAGE_HEIGHT_MAX, record.entity.force
@@ -391,12 +363,12 @@ local function refresh(player, record)
   if not window then
     return
   end
-  local view = view_from_frame(window)
+  local view = CircuitGui.view(window, LAYOUT_VERSION, REQUIRED_ELEMENTS)
   if not view or window.tags.railway ~= (record.railway or false) or window.tags.features ~= features(record.entity.force) then
     open(player, record)
     return
   end
-  update_body_height(player, window, record)
+  update_body_height(player, view.bte_stargate_body, record)
   -- Sync controls that may change externally (another player, copy-paste, or partner loss).
   local name = view.bte_stargate_name
   if name.text ~= record.name then
@@ -494,6 +466,7 @@ end
 
 ---@param player LuaPlayer
 local function close(player)
+  CircuitGui.forget(player.index)
   CircuitPicker.close(player, CIRCUIT)
   for _, root in pairs({player.gui.screen, player.gui.relative}) do
     if root[WINDOW] then
@@ -667,7 +640,6 @@ open = function(player, record)
   local inner, right = CircuitGui.panels(window, CIRCUIT)
   inner.style.vertical_spacing = 6
   inner.style.width = WIDTH + 24
-  update_body_height(player, window, record)
   circuit_panel(right)
   heading(inner, "operation")
   local actions = inner.add({type = "flow", direction = "horizontal"})
@@ -859,7 +831,7 @@ function Gui.on_display_changed(event)
   local window = player and window_of(player)
   local record = window and shown(event.player_index)
   if window and record then
-    update_body_height(player, window, record)
+    update_body_height(player, find(window, "bte_stargate_body"), record)
     local preview = find(window, "bte_stargate_preview")
     if preview then preview.zoom = preview_zoom(player) end
     window.force_auto_center()
@@ -1024,6 +996,7 @@ function Gui.update()
       if player then
         close(player)
       else
+        CircuitGui.forget(index)
         storage.open_gui[index] = nil
       end
     else

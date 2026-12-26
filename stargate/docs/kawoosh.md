@@ -27,7 +27,7 @@ For a quicker replay, run `npm --prefix tools/html-emulator run serve` from the 
 | Column shape, ignition mask, churning mist, steam, or recoil | `vortex` preset, `kawooshState`, and shaders in [lib/kawoosh.js](../../tools/sprites/lib/kawoosh.js) | [Render the burst](#render-a-candidate), inspect it with `?kawoosh=local`, then [bake and check](#rebaking-and-checking). |
 | Rail visibility, projected brightness, or timing of the handover | `gateDepth` and `VEIL_ALPHA` in [models/stargate-kawoosh.js](../../tools/sprites/models/stargate-kawoosh.js) | Render and bake. Changes to `VEIL_ALPHA` need a full model render. |
 | Active veil colors, waves, or cover gradient | `veilValue`, `veilFront`, and `VEIL_BACK` in [lib/stargate-parts.js](../../tools/sprites/lib/stargate-parts.js) | [Refresh the gate effects](../../docs/dev/generated-assets.md#sprite-renderer-and-tooling-notes), then render and bake the burst. |
-| Draw order or playback | [prototypes/entities.lua](../prototypes/entities.lua), [scripts/gate.lua](../scripts/gate.lua), and the [emulator](../../tools/html-emulator/stargate/) | Regenerate `game-data.json` and check both render paths against the same wave frames. |
+| Draw order or playback | [prototypes/entities.lua](../prototypes/entities.lua), [scripts/gate_visuals.lua](../scripts/gate_visuals.lua), and the [emulator](../../tools/html-emulator/stargate/) | Regenerate `game-data.json` and check both render paths against the same wave frames. |
 | [Opening sound](#opening-sound) | `OPEN_RUSH` and `opening_resonances` in [generate.py](../resources/audio/generate.py) | Run `python3 stargate/resources/audio/generate.py --only stargate-open` from the repository root. |
 | [Closing sound](#closing-sound) | `CLOSE_RUSH` and `generate_close` in [generate.py](../resources/audio/generate.py) | Run `python3 stargate/resources/audio/generate.py --only stargate-close`. |
 | [Playback gains](architecture.md#gate-sounds) | [prototypes/entities.lua](../prototypes/entities.lua) | Run `npm --prefix tools/html-emulator run game-data` and [check the mix](testing.md#checking-the-sound-mix). |
@@ -145,7 +145,7 @@ The switch to `active` at 3.2 s does not replay the cue. The echo continues for 
 
 ### Closing sound
 
-The hum stops and `stargate-close.ogg` starts when the veil begins to fade. The direct sound lasts 60 ticks, the same as `FADE_TICKS` in `scripts/gate.lua`. The [generator](../resources/audio/generate.py) shortens the lead-in so the final sweep can play at its original speed.
+The hum stops and `stargate-close.ogg` starts when the veil begins to fade. The direct sound lasts 60 ticks, the same as `FADE_TICKS` in `scripts/gate_visuals.lua`. The [generator](../resources/audio/generate.py) shortens the lead-in so the final sweep can play at its original speed.
 
 The game and emulator play the closing sound at 0.64 volume, 20% below the opening's 0.8. This keeps the short hiss from overpowering the opening rush.
 
@@ -344,7 +344,7 @@ tools/sprites/out/stargate-kawoosh-kawoosh.png + stargate-kawoosh.json   (local,
       ▼
 stargate/graphics/entity/stargate/stargate-kawoosh*.png + stargate-kawoosh.lua
       │  prototypes/entities.lua: two animations
-      ├── scripts/gate.lua: play_kawoosh(record)
+      ├── scripts/gate_visuals.lua: play_kawoosh(record)
       └── tools/html-emulator/stargate/: loadOpening() with game-data.json
 ```
 
@@ -392,7 +392,7 @@ This was checked in game with a graphics probe that screenshotted the same openi
 - The covers showed no visible change. They are smooth gradients: halving them changed pixels by 0.1 to 0.4 levels out of 255 on average.
 - Halving the burst changed pixels by 1.8 levels on average, but that average hides the spray. Judge a lower resolution from zoomed screenshots, not from the average error.
 - `opening_sequence` in `prototypes/entities.lua` converts the zero-based timeline to one-based Factorio indices. The short sheets use index 1 through frame 37, then indices 2 to 11. Each sequence repeats its last index for a 49th slot.
-- `play_kawoosh` in `scripts/gate.lua` offsets both animations by the current game tick so they start together at frame 0. They can run for 196 ticks. At `VEIL_FORM_TICKS` (192 ticks), `show_veil` selects the companion variation showing loop frame 0 and stops both animations. The extra slot covers the gate's 3-tick update, so no tick goes blank.
+- `play_kawoosh` in `scripts/gate_visuals.lua` offsets both animations by the current game tick so they start together at frame 0. They can run for 196 ticks. At `VEIL_FORM_TICKS` (192 ticks), `show_veil` selects the companion variation showing loop frame 0 and stops both animations. The extra slot covers the gate's 3-tick update, so no tick goes blank.
 - Shutdown does not use these sheets. The open veil fades out over 60 ticks instead (see [architecture.md](architecture.md#the-veil)).
 
 ### Rebaking and checking
@@ -419,7 +419,7 @@ git diff --check
 
 ### Keep in step
 
-- **Frame count.** The bake, the prototype (`VEIL_FRAMES`), `KAWOOSH`, and `VEIL_FORM_TICKS` all assume 48 frames at 4 ticks. The veil loop is also 48 frames. If the first fully settled frame changes, update `VEIL_LIGHT_STEADY` in `scripts/gate.lua`. Frame 45 starts at tick 180.
+- **Frame count.** The bake, the prototype (`VEIL_FRAMES`), `KAWOOSH`, and `VEIL_FORM_TICKS` all assume 48 frames at 4 ticks. The veil loop is also 48 frames. If the first fully settled frame changes, update `VEIL_LIGHT_STEADY` in `scripts/gate_visuals.lua`. Frame 45 starts at tick 180.
 - **Veil artwork.** A new veil render (`node render.mjs stargate ... --export`) needs a rebake. If the cover gradient or the waves change, render the mist again too.
 - **Determinism.** Use the same `cwebp` and Chrome versions for byte comparisons. Other versions may differ slightly in compression or rounding without any visible change.
 
@@ -639,7 +639,7 @@ For a rim measurement, call `showBurst(20)` in the capture view's console. It dr
 
 ## Factorio integration
 
-- **Timing.** The veil forms for 192 ticks after the 60-tick discharge (`VEIL_FORM_TICKS` in [`scripts/gate.lua`](../scripts/gate.lua)): the kawoosh's 48 frames at 4 ticks each. Lamps stay yellow and travelers wait until it ends. `stargate-open.ogg` plays at its start, as in the emulator.
+- **Timing.** The veil forms for 192 ticks after the 60-tick discharge (`VEIL_FORM_TICKS` in [`scripts/gate_visuals.lua`](../scripts/gate_visuals.lua)): the kawoosh's 48 frames at 4 ticks each. Lamps stay yellow and travelers wait until it ends. `stargate-open.ogg` plays at its start, as in the emulator.
 - **Layers.** `bte-stargate-kawoosh-back` draws the back veil below the arch. `bte-stargate-kawoosh` draws the mist and the front veil above it. Shutdown fades the open veil out over 60 ticks.
 - **Compositing.** [`tools/sprites/kawoosh-bake.mjs`](../../tools/sprites/kawoosh-bake.mjs) keeps the covers and lights separate. The last frame is held one slot, and `show_veil` places the companions on loop frame 0, so the wave carries on across the switch.
 - **Gameplay.** With **Deadly opening burst** on, `scripts/hazards.lua` strikes 64 ticks after ignition (see [architecture.md](architecture.md#the-veil)). For a pixel at `(x, y)` in a baked frame of size `w × h`, its center relative to the gate in tiles is `shift + (0, 6/64) + (x + 0.5 − w/2, y + 0.5 − h/2) / 16`. The gate ends 7 tiles south of center. On frame 16, averaging alpha within 0.125 tiles of each tile center and using 50% as the cutoff gives 6, 6, 6, and 4 covered centers in the next four rows. The fifth row has at most 2% center coverage. The rectangular checks use these widths even as the spray moves. The tip reaching partway into a tile does not by itself make the tile lethal.

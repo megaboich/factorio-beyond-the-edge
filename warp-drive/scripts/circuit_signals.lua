@@ -98,8 +98,18 @@ function CircuitSignals.compare(value, comparator, other)
     or comparator == "≤" and value <= other or comparator == "≠" and value ~= other
 end
 
--- Whether a condition is true. `read` gives a signal's value, or nil without a network. A second signal
--- replaces the constant.
+-- The window uses the same samples for the counts and the comparison. Without a network
+-- the first value is nil and even a comparison to zero must stay false.
+---@param condition CircuitComparison
+---@param first number?
+---@param second number?
+---@return boolean
+function CircuitSignals.matches(condition, first, second)
+  if first == nil then return false end
+  local other = condition.second_signal and (second or 0) or condition.constant or 0
+  return CircuitSignals.compare(first, condition.comparator, other)
+end
+
 ---@param condition CircuitComparison?
 ---@param read fun(signal: SignalID): number?
 ---@return boolean
@@ -107,8 +117,7 @@ function CircuitSignals.holds(condition, read)
   local value = condition and condition.first_signal and read(condition.first_signal)
   if not value then return false end
   ---@cast condition -nil
-  local other = condition.second_signal and (read(condition.second_signal) or 0) or condition.constant or 0
-  return CircuitSignals.compare(value, condition.comparator, other)
+  return CircuitSignals.matches(condition, value, condition.second_signal and read(condition.second_signal))
 end
 
 ---@param section LuaLogisticSection
@@ -178,9 +187,11 @@ end
 -- Stops publishing but keeps the combinator. The next configure starts it again.
 ---@param publisher CircuitPublisher
 function CircuitSignals.silence(publisher)
-  if not publisher.slots then return end
+  -- A settings paste invalidates the mapping before the next poll. Counts still describe
+  -- what is on the wires until the section itself has been cleared.
+  if not publisher.slots and not next(publisher.counts) then return end
   clear(publisher.section)
-  publisher.slots, publisher.counts = nil, {}
+  publisher.slots, publisher.counts, publisher.values = nil, {}, {}
 end
 
 ---@param entity LuaEntity

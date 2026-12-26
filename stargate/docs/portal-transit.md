@@ -23,6 +23,8 @@ Factorio handles players, vehicles, and AI units differently when they move betw
   - The clone goes into limbo (`disabled_by_script`) and the original is destroyed at the origin.
   - After the transit delay, the unit is cloned to the partner gate and given a southbound `go_to_location` command.
 
+`parking()` cycles through 400 positions in a 20 by 20 grid, 10 tiles apart. All gates share this grid for units and vehicles. Characters on foot wait at the center. The transfer ID selects a position without reserving it. A headless test sent 1,000 small biters through a single gate in one scan. They shared 400 positions, `I` reached 1,000, and all arrived. The [train parking pool](railway.md#parking-in-limbo) still had all 12,656 slots free. This measures simultaneous occupancy. Each unit still needs two clones and its own effects, so large groups can increase the time spent on one tick.
+
 Before any transfer, `Transfer` checks that the traveler's prototype meets the destination surface's `surface_conditions`. For example, it refuses a combustion car into zero pressure.
 
 Travelers appear inside an already open portal or just south of a [receiving veil](architecture.md#receiving-veil), as far from its center [to the side](architecture.md#collision-barriers-and-portal-trigger-zone) as they entered. `Transfer.mark_arrived` records the gate and traveler in `storage.arrived` to prevent an immediate return. Each scan that finds the traveler in that portal renews the hold for `60` ticks (`1 s`). This also covers a Spidertron whose body settles back inside the ring. The hold applies only to that traveler at that gate.

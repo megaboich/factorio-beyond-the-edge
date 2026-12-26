@@ -608,8 +608,14 @@ function Limbo.player_tick(player, layout, expect)
         expect("a busy gate can be selected", picker.selected_index ~= previous, true)
         expect("and becomes the destination", call("state", pair.b.unit_number).partner, target)
         call("set_enabled", target, false)
+        call("set_name", target, "000 renamed gate")
+        element(window, "bte_stargate_status").destroy()
       elseif age == 445 then
         local window = player.gui.screen.bte_stargate_window
+        expect("an incomplete gate window rebuilds", element(window, "bte_stargate_status") ~= nil, true)
+        local picker = assert(element(window, "bte_stargate_partner"))
+        expect("renaming a destination updates its position", picker.selected_index, 2)
+        expect("and keeps it selected", picker.get_item(2), "000 renamed gate")
         expect("availability refresh clears the busy notice", element(window, "bte_stargate_partner_notice").visible, false)
         -- Last, as it closes every two-way pair.
         expect("two-way travel offers a direction", element(window, "bte_stargate_direction").visible, true)

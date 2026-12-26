@@ -26,10 +26,13 @@ export function scriptConstants(page) {
   /** @type {Record<string, Record<string, unknown>>} */
   const out = {};
   for (const [key, { file, names }] of Object.entries(page.scripts)) {
-    const constants = readConstants(readFileSync(join(REPO, file), "utf8"));
+    // Each Lua module has its own locals. Resolve them independently before grouping the readings.
+    const files = Array.isArray(file) ? file : [file];
+    const sources = files.map((path) => readConstants(readFileSync(join(REPO, path), "utf8")));
     out[key] = Object.fromEntries(names.map((name) => {
-      if (!constants.has(name)) throw new Error(`${file}: no top-level constant ${name} that can be read`);
-      return [name, constants.get(name)];
+      const matches = sources.filter((constants) => constants.has(name));
+      if (!matches[0] || matches.length !== 1) throw new Error(`${file}: expected one readable top-level constant ${name}, found ${matches.length}`);
+      return [name, matches[0].get(name)];
     }));
   }
   return out;

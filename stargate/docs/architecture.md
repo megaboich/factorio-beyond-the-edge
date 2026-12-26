@@ -79,7 +79,9 @@ The dialog rebuilds the game's **Select a signal** with **Or set a constant**, b
 
 The circuit module owns `record.circuit_signals` and `record.publisher`. The railway owns `record.rail_signals`. Rebuild splits the old mixed `signals` table before pruning gates. Numeric keys hold rail entities. Named keys hold signal choices, including explicit `false` for a cleared picker. Before the first poll, rebuild checks saved signal names and qualities against current prototypes. Pre-address saves start with address selection and publishing off. Research granted during migration remains completed even when map settings temporarily suspend it.
 
-Each publisher groups readings by signal and quality when the mapping changes. Each poll sums the readings in each group and writes only changed slots. Disabling readouts removes the private combinator. Gates with no inputs and no values to publish can skip wire discovery. The window checks the actual connectors when displaying wire status.
+Each publisher groups readings by signal and quality when the mapping changes. Each poll sums the readings in each group and writes only changed slots. Disabling readouts removes the private combinator. A gate with all inputs off also removes it when the link, arrivals, cooldown, and whole MJ are all gone. The next nonzero reading resumes wire discovery. The window checks the actual connectors when displaying wire status.
+
+`storage.gate_order` holds the gates sorted by name and unit number. Adding, removing, renaming, or rebuilding gates invalidates it. The window checks force, validity, and availability on each refresh. `CircuitGui.view` keeps the named controls for one frame per player and validates them on refresh. See the [runtime review](../../docs/dev/runtime-review.md) for timings.
 
 ### Measured polling and routing cost
 
@@ -96,13 +98,15 @@ A Factorio 2.1.25 headless probe compared the initial 0.2.0 circuit implementati
 
 ## Ground artwork and elevated arch
 
+`scripts/gate_visuals.lua` manages pictures, lights, sounds, fades, and map markers. `Gate.refresh` advances the connection and checks hazards before `Visuals.update` draws the result. The receiving barrier moves occupants after the opening burst has caught them.
+
 The six-tile passage between the side barriers keeps ground travelers in the middle of the ring. The deck, machinery, inner walls, and ramp form one ground picture, and travelers always draw over it. Only the upper arch and the front veil draw above travelers. The devices in the north corners rise above the platform's edge, so they are drawn once more in the layer where entities sort by position: a character, vehicle, or building north of the gate is drawn behind them. Every layout keeps this order during opening and shutdown.
 
 | Companion or layer | Render layer | Anchor position | Visual role |
 | --- | --- | --- | --- |
 | `bte-stargate` (`shadow.png`) | Ground shadow | Gate origin | External cast shadow only. The base already contains self-shadow. |
 | `bte-stargate-body` | `floor-mechanics` | Ring plane (`CENTER + (0, 2)`) | One base per layout (plain, single, double). Double layouts share a base and add direction arrows. Three variations each: lit, frozen, and unlit. The lamps are white with `apply_runtime_tint`, and `entity.color` holds their color. |
-| `bte-stargate-console` | `lower-object` | Ring plane (`CENTER + (0, 2)`) | The control panel's two screens and status strip, white, with `apply_runtime_tint`. Placed only while the gate is linked (or a receiving veil outlasts its link). `entity.color` comes from `CONSOLE_TINTS` in `scripts/gate.lua`: green sending, red receiving, cyan two-way. It covers the lamp color of the same screens below it. |
+| `bte-stargate-console` | `lower-object` | Ring plane (`CENTER + (0, 2)`) | The control panel's two screens and status strip, white, with `apply_runtime_tint`. Placed only while the gate is linked (or a receiving veil outlasts its link). `entity.color` comes from `CONSOLE_TINTS` in `scripts/gate_visuals.lua`: green sending, red receiving, cyan two-way. It covers the lamp color of the same screens below it. |
 | `bte-stargate-console-incoming` | `lower-object` | Ring plane (`CENTER + (0, 2)`) | The small screen and the status strip of the same sheet in orange, 30 ticks on and 30 off. Placed over the console while `record.inbound > 0`. The large screen keeps the color of the gate's role. |
 | `bte-stargate-top` | `elevated-object` | Ring plane (`CENTER + (0, 2)`) | Upper arc and high lamps (`glow-lights-high`), drawn above `under-elevated` Spidertron bodies, as Space Age elevated rails are. |
 | `bte-stargate-devices` | `object` | `CENTER + (0, -6.5)`, inside the side barriers, so nothing can stand level with it | The transformer and the arc chamber with their cabinets and wires, in the same three variations as `top`. Same pixels as in the base, cut out by `tools/sprites/stargate-devices-bake.mjs`. Their lamps are only in this layer (`glow-lights-devices`). |
@@ -110,14 +114,14 @@ The six-tile passage between the side barriers keeps ground travelers in the mid
 | `render_mode = "chart"` sprite | Map chart | `CENTER` | Shows `bte-stargate-map` (closed) or `bte-stargate-map-open` (active) in map view, where hidden companions are not drawn. |
 
 - The base sheets show dark, matte lenses.
-- Neutral status masks take the color in `LAMP_TINTS` (`scripts/gate.lua`) through `entity.color` on the body, the top, and the devices.
+- Neutral status masks take the color in `LAMP_TINTS` (`scripts/gate_visuals.lua`) through `entity.color` on the body, the top, and the devices.
 - `set_lamps` starts a fade when lit lamps change color, and `Gate.fade_lamps` paints it every `Gate.LAMP_TICKS` (5) for `LAMP_FADE_TICKS` (60). One pass over 100 fading gates took 0.17 ms in a 2.1.28 graphics probe. A change during a fade starts from the color shown. Dark and frozen lamps have no color to start from, so they light up in the new one.
 - The nine amber chevrons have separate `glow-locks` sheets and keep their color during an alarm.
 - Each lower mask stays clear of its layout's ramp.
 - Clipping planes stop lights from appearing in both `body` and `top`.
 - Frozen gates omit both sets of lights.
 - Starting gates tint the lamps yellow from the first discharge tick until the veil settles (`Gate.starting`).
-- Unlit gates reuse the base sheets without any light layer, so no extra sprites are rendered. `scripts/gate.lua` shows them while a closed, unstarted gate's capacitor is on no electric network, or while a charging gate has received nothing for `STARVED_TICKS` (6). An idle bank has `received == 0` on the tick it starts to charge. Without the delay, the lamps went dark for a moment and then lit up in red instead of fading from cyan.
+- Unlit gates reuse the base sheets without any light layer, so no extra sprites are rendered. `scripts/gate_visuals.lua` shows them while a closed, unstarted gate's capacitor is on no electric network, or while a charging gate has received nothing for `STARVED_TICKS` (6). An idle bank has `received == 0` on the tick it starts to charge. Without the delay, the lamps went dark for a moment and then lit up in red instead of fading from cyan.
 - Raise `GATE_LOOK` after renumbering variations or changing the readings. `storage.gate_look` then refreshes the pictures and circuit outputs of existing gates once, because installing a build with the same version does not raise `on_configuration_changed`.
 
 ## Collision barriers and portal trigger zone
@@ -226,7 +230,7 @@ The camera makes this work without sorting:
 
 The [kawoosh](kawoosh.md) opens the gate over 192 ticks (48 frames, plus one held slot). A white crest draws the mist in from the rim. The surface stretches outward, the sides draw in, and the outer spray follows the center back through the ring. One rebound settles into the veil. The renderer calculates the motion of the spray offline. Both gates play the same sheets.
 
-With **Deadly opening burst** on, `scripts/hazards.lua` holds characters in the zone at ignition. It checks the zone again at tick 64, the first frame at full extension (frame 16). A connection closed before then cancels the strike. Relative to the building center, the zone spans `−7 ≤ x < 7` and `−5 ≤ y < 7` on the gate. South of it, `PLUME` gives the half-width of each successive row: 3, 3, 3, and 2 tiles. The holding, damage, and ghost removal checks all use entity centers and the same [sprite measurements](kawoosh.md#factorio-integration).
+With **Deadly opening burst** on, `scripts/hazards.lua` holds characters in the zone at ignition. It checks the zone again at tick 64, the first frame at full extension (frame 16). Closing the connection releases held characters immediately. Each burst retains its own link so that a new connection at the same gate cannot trigger the old strike. Relative to the building center, the zone spans `−7 ≤ x < 7` and `−5 ≤ y < 7` on the gate. South of it, `PLUME` gives the half-width of each successive row: 3, 3, 3, and 2 tiles. The holding, damage, and ghost removal checks all use entity centers and the same [sprite measurements](kawoosh.md#factorio-integration).
 
 The same setting makes two other parts of the opening dangerous:
 
@@ -283,7 +287,7 @@ The Stargate emulator (`tools/html-emulator/stargate/`, `?out=blender` for the B
 | `train-body` | 0.80 | 1.4 s | Bubbling starts with the first carriage at each gate. |
 | `train-body-loop` | 0.80 | 2 s | Repeats every second while carriages are passing. |
 
-The `apply` function in [`scripts/gate.lua`](../scripts/gate.lua) runs the hidden recipe while an engaged gate receives more power than the bank leaks. A precharged gate starts the loop at discharge. A disengaged gate stays silent while topping up. During startup and operation, the machine stays in `working` status so its `working_sound` continues at the same gain. Only `record.open` permits travel and starts the upkeep draw.
+The `Visuals.update` function in [`scripts/gate_visuals.lua`](../scripts/gate_visuals.lua) runs the hidden recipe while an engaged gate receives more power than the bank leaks. A precharged gate starts the loop at discharge. A disengaged gate stays silent while topping up. During startup and operation, the machine stays in `working` status so its `working_sound` continues at the same gain. Only `record.open` permits travel and starts the upkeep draw.
 
 Each charging strike plays `bte-stargate-charge-zap` at its source chevron. This uses the base game's accumulator closing sound at gain 1.00. Strikes stop at ignition.
 
