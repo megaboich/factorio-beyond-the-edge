@@ -21,6 +21,7 @@ Workflows for running Factorio headlessly, taking automated screenshots, replayi
 
 - `game.take_screenshot` from `on_tick` captures that tick's rendered frame. Headless runs cannot take screenshots.
 - The frame renders at the end of the tick, after every later script change in that tick. A Stargate probe that took a screenshot and then shut the gate down in the same `on_tick` showed the gate already closed (its console companion was destroyed). Change the scene on a later tick than the screenshot.
+- **Chat is not in screenshots:** `game.take_screenshot` with `show_gui = true` draws the toolbars and alerts but not the chat (graphics probe, 2.1.28). Capture the window with `screencapture -x -o -l<window id>` instead. End the opening cutscene first, since it hides the chat too: call `player.exit_cutscene()` each tick, as a call at tick 2 alone was too early.
 - **Night comparisons:** compare a sprite to the same phase on the same building one loop later. In a graphics probe with two Stargates 16 tiles apart, the day images matched exactly. At night each gate lit the near side of its neighbour. The resulting difference persisted when both gates showed the same active animation.
 - When started outside Steam with a window, the Steam build asks Steam to restart it and exits, leaving a second copy running on its own, unless the working directory contains a `steam_appid.txt`. `tests/factorio.sh graphics` writes `steam_appid.txt` automatically.
 - Closing the game window manually ends the run with `"Closed during loading"`.

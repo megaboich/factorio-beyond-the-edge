@@ -8,6 +8,7 @@ local Routes = require("scripts.routes")
 local Progression = require("scripts.progression")
 local Circuits = require("scripts.circuits")
 local Hazards = require("scripts.hazards")
+local Notices = require("scripts.notices")
 
 -- LuaLS annotations for saved gate state (see docs/testing.md). Factorio treats them
 -- as comments. A finished gate always has a unit number, unlike some other entities.
@@ -160,6 +161,7 @@ local Hazards = require("scripts.hazards")
 ---@field ignition integer?
 ---@field opened integer?
 ---@field limit integer? Duration in ticks; nil for unlimited operation.
+---@field announced boolean? Whether another force was told that its gate is opening.
 
 local Gate = {}
 local ChargeArcs = require("scripts.charge_arcs")
@@ -986,13 +988,13 @@ local function assign_address(record)
   storage.addresses[record.id] = record.unit_number
 end
 
--- The gate the network selects: nil without an address, or if no other gate of the force has that ID.
+-- The gate the network selects: nil without an address, or if no other gate has that ID.
 ---@param record StargateRecord
 ---@return StargateRecord?
 function Gate.address(record)
   local id = record.address and storage.addresses[record.address]
   local other = id and Gate.get(id)
-  if other and other ~= record and other.entity.force == record.entity.force then return other end
+  if other ~= record then return other end
 end
 
 ---@param entity LuaEntity
@@ -1078,11 +1080,6 @@ function Gate.pair(record, other)
   if other and not other.entity.valid then
     return false
   end
-  if other then
-    if other.entity.force ~= record.entity.force then
-      return false
-    end
-  end
   if Gate.locked(record) then
     return false, {"bte-stargate-gui.transfer-in-progress"}
   end
@@ -1156,7 +1153,7 @@ end
 ---@return string?
 function Gate.blocked(record)
   local other = partner_of(record)
-  if not other or other.entity.force ~= record.entity.force then return "need-partner" end
+  if not other then return "need-partner" end
   if Gate.locked(record) then return "transfer-in-progress" end
   if busy(other) then return "target-busy" end
   if double(record) or double(other) then
@@ -1272,7 +1269,6 @@ end
 local function advance_link(link, now)
   local a, b = Gate.get(link.from), Gate.get(link.to)
   if not a or not b then return shutdown(link, "lost") end
-  if a.entity.force_index ~= b.entity.force_index then return shutdown(link, "force") end
   local failure = failure_reason(a) or link.duplex and failure_reason(b)
   if failure then return shutdown(link, failure, true) end
   if link.opened then
@@ -1282,6 +1278,13 @@ local function advance_link(link, now)
   end
   if not link.ignition and can_ignite(a, link.duplex and b or nil) then
     link.ignition = now
+  end
+  if link.ignition and not link.announced then
+    link.announced = true
+    if a.entity.force_index ~= b.entity.force_index then
+      Notices.send({b.entity.force}, "incoming", Notices.gate(a.name), a.entity.force.name, Notices.gate(b.name),
+        Notices.place(b.entity.surface, center(b)))
+    end
   end
   apply(a, true, now)
   if link.duplex then apply(b, true, now) else engage_receiver(a, b, now) end
@@ -1354,8 +1357,8 @@ function Gate.set_name(record, name)
   Routes.invalidate()
 end
 
--- Share the sorted order across open windows. Check force and validity live because another
--- script can change ownership or destroy a gate without raising an event.
+-- Every other gate, whatever its force. Share the sorted order across open windows. Check validity
+-- live because another script can destroy a gate without raising an event.
 ---@param record StargateRecord
 ---@return StargateRecord[]
 function Gate.candidates(record)
@@ -1368,17 +1371,16 @@ function Gate.candidates(record)
     end)
     storage.gate_order = order
   end
-  local list, force = {}, record.entity.force_index
+  local list = {}
   for _, other in ipairs(order) do
-    if other ~= record and other.entity.valid and other.entity.force_index == force then
+    if other ~= record and other.entity.valid then
       list[#list + 1] = other
     end
   end
   return list
 end
 
--- Drops records of gates that are gone, unpairing their partners and breaking pairs whose forces
--- diverged outside an active train transfer.
+-- Drops records of gates that are gone, unpairing their partners.
 ---@param on_removed GateRemoval
 local function prune(on_removed)
   for id, record in pairs(storage.gates) do
@@ -1401,13 +1403,6 @@ local function prune(on_removed)
             apply(other)
           end
         end
-      end
-    elseif record.partner then
-      local other = storage.gates[record.partner]
-      if other and other.entity.valid and other.entity.force ~= record.entity.force
-          and not busy_in_rail_transfer(record) and not busy_in_rail_transfer(other) then
-        shutdown(record.link, "force")
-        unpair(record)
       end
     end
   end
@@ -1510,6 +1505,21 @@ function Gate.surface_deleted(surface_index, on_removed)
   prune(on_removed)
 end
 
+-- Tells the owner, and every force that was connected to the gate or had selected it, that it is gone.
+-- Factorio alerts only the owner. Call this before the connection and the destinations are cleared.
+---@param record StargateRecord
+local function report_destroyed(record)
+  local id, link = record.unit_number, record.link
+  local forces = {record.entity.force}
+  for other_id, other in pairs(storage.gates) do
+    if other_id ~= id and other.entity.valid
+        and (other.partner == id or link and (link.from == other_id or link.to == other_id)) then
+      forces[#forces + 1] = other.entity.force
+    end
+  end
+  Notices.send(forces, "gate-destroyed", Notices.gate(record.name), Notices.place(record.entity.surface, center(record)))
+end
+
 ---@param entity LuaEntity
 ---@param on_removed GateRemoval
 ---@param destroyed boolean?
@@ -1518,7 +1528,10 @@ function Gate.removed(entity, on_removed, destroyed)
   local record = storage.gates[id]
   if record then
     ---@cast id -nil
-    if destroyed then Hazards.explode(record) end
+    if destroyed then
+      Hazards.explode(record)
+      report_destroyed(record)
+    end
     shutdown(record.link, destroyed and "destroyed" or "lost")
     unpair(record)
     -- Every gate that selected this one as its destination loses it.

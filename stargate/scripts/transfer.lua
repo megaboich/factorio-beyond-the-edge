@@ -21,6 +21,7 @@
 ---@field passage LuaRenderObject?
 ---@field random {surface:integer,position:MapPosition}?
 ---@field viewed boolean?
+---@field shielded boolean? Whether it could be damaged before the trip; nil in older saves.
 
 -- Sending a traveller through a gate: a character on foot, a car, tank, or spidertron with whoever
 -- rides it (or nobody, or driven remotely), or a biter, spitter, or pentapod. Entering an open portal
@@ -36,8 +37,11 @@
 -- their crew, cargo, fuel, and equipment through a cross-surface teleport (measured headless). Units
 -- cannot be teleported across surfaces, so they travel as clones (a new entity each time they change
 -- surface). Vehicles and units are inactive in limbo, so a parked car does not drive off and a biter
--- does not attack a character waiting there. After the trip a car or tank drives, a spidertron walks
--- (autopilot), and a unit is commanded EXIT_DISTANCE tiles south.
+-- does not attack a character waiting there. A character stays active, and lasers in its armor fire by
+-- themselves at hostile travelers beside it, so everything in limbo is also indestructible
+-- (Transfer.shield): nothing fires at it, and no pentapod dies there and releases wrigglers. After the
+-- trip a car or tank drives, a spidertron walks (autopilot), and a unit is commanded EXIT_DISTANCE tiles
+-- south.
 local Destinations = require("scripts.destinations")
 local Gate = require("scripts.gate")
 
@@ -112,10 +116,27 @@ function Transfer.limbo_surface()
   return surface
 end
 
+-- Makes `entity` indestructible for its wait in limbo. Returns whether it was destructible before.
+---@param entity LuaEntity
+---@return boolean
+function Transfer.shield(entity)
+  local shielded = entity.destructible
+  entity.destructible = false
+  return shielded
+end
+
 function Transfer.rebuild()
   Transfer.init_storage()
   storage.limbo_surface = nil
-  if game.get_surface(LIMBO) then Transfer.limbo_surface() end
+  if not game.get_surface(LIMBO) then return end
+  -- Pentapods killed in limbo by an older version left active wrigglers there.
+  local traveling = {}
+  for _, transfer in pairs(storage.transfers) do
+    if transfer.entity.valid then traveling[transfer.entity.unit_number] = true end
+  end
+  for _, unit in pairs(Transfer.limbo_surface().find_entities_filtered({type = {"unit", "spider-unit"}})) do
+    if not traveling[unit.unit_number] then unit.destroy() end
+  end
 end
 
 ---@param event EventData.on_force_created
@@ -499,6 +520,7 @@ function Transfer.start(entity, record)
   if entity.type ~= "character" then
     entity.disabled_by_script = true
   end
+  local shielded = Transfer.shield(entity)
   record.outgoing = (record.outgoing or 0) + 1
   Gate.hold(partner)
   Gate.enter(record, partner)
@@ -506,7 +528,7 @@ function Transfer.start(entity, record)
     entity = entity, watchers = watchers, from = record.entity.unit_number,
     to = partner.unit_number, start = game.tick, shape = shape, due = game.tick + Gate.TRAVEL_TICKS,
     switch = game.tick + Gate.CUT_TICKS,
-    origin = origin, dx = origin.position.x - gate.x - 1
+    origin = origin, dx = origin.position.x - gate.x - 1, shielded = shielded
   }
 end
 
@@ -777,6 +799,7 @@ local function finish(id, transfer)
   if entity.type ~= "character" then
     entity.disabled_by_script = false
   end
+  if transfer.shielded then entity.destructible = true end
   local shape = transfer.shape or glow_shape(entity)
   splash(shape, surface, {entity.position.x, entity.position.y + shape[3]})
   fade(shape, surface, {entity = entity, offset = {0, shape[3]}})
@@ -898,6 +921,7 @@ function Transfer.on_cutscene_cancelled(event)
     if surface and position then
       local body = character.vehicle or character
       body.teleport(surface.find_non_colliding_position(body.name, position, 20, 0.5) or position, surface)
+      body.destructible = true
     end
   end
 end
@@ -929,6 +953,7 @@ function Transfer.on_controller_changed(event)
   if surface and position then
     local body = character.vehicle or character
     body.teleport(surface.find_non_colliding_position(body.name, position, 20, 0.5) or position, surface)
+    body.destructible = true
   end
 end
 

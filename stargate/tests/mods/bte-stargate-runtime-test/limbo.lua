@@ -448,6 +448,46 @@ local function basic_window(player, lone, expect)
   return step == 10
 end
 
+-- A gate of another force is listed with its owner. Selecting it warns, but does not prevent activation.
+---@param player LuaPlayer
+---@param expect fun(label:string,actual:unknown,expected:unknown)
+local function rival_gate(player, expect)
+  local rival = game.create_force("bte-window-rival")
+  ---@param force LuaForce
+  ---@return LuaEntity
+  local function build(force)
+    local s = game.create_surface("bte-window-" .. force.name)
+    s.generate_with_lab_tiles = true
+    s.request_to_generate_chunks({0, 0}, 1)
+    s.force_generate_chunk_requests()
+    s.create_entity({name = "substation", position = {11, -6}, force = force})
+    local supply = s.create_entity({name = "bte-stargate-test-power", position = {14, -6}, force = force})
+    supply.power_production, supply.electric_buffer_size, supply.energy = 1e9, 1e10, 1e10
+    return assert(s.create_entity({name = "bte-stargate", position = {0, 0}, force = force, raise_built = true}))
+  end
+  local own, theirs = build(player.force --[[@as LuaForce]]), build(rival)
+  call("open_window", player.index, own.unit_number)
+  local window = player.gui.screen.bte_stargate_window
+  local picker = assert(element(window, "bte_stargate_partner"))
+  ---@cast picker GateTestPicker
+  for i, id in ipairs(picker.tags.ids) do
+    if id == theirs.unit_number then picker.selected_index = i end
+  end
+  local item = picker.get_item(picker.selected_index)
+  expect("a gate of another force is listed with its owner", item[1] == "bte-stargate-gui.owned-gate" and item[3], rival.name)
+  call("selection_changed", {element = picker, player_index = player.index})
+  local note = assert(element(window, "bte_stargate_partner_notice"))
+  expect("selecting a hostile gate warns", note.visible and note.caption[1], "bte-stargate-gui.hostile-gate")
+  expect("and it can still be activated", element(window, "bte_stargate_activate").enabled, true)
+  for _, pair in pairs({{rival, player.force}, {player.force, rival}}) do pair[1].set_cease_fire(pair[2], true) end
+  call("open_window", player.index, own.unit_number)
+  note = assert(element(player.gui.screen.bte_stargate_window, "bte_stargate_partner_notice"))
+  expect("a gate under a cease-fire is not called hostile", note.visible and note.caption[1], "bte-stargate-gui.other-force-gate")
+  player.opened = nil
+  game.delete_surface(own.surface)
+  game.delete_surface(theirs.surface)
+end
+
 ---@param player LuaPlayer
 ---@param layout fun(case:GateTrialSpec):GateTrial
 ---@param expect fun(label:string,actual:unknown,expected:unknown)
@@ -617,6 +657,9 @@ function Limbo.player_tick(player, layout, expect)
         expect("renaming a destination updates its position", picker.selected_index, 2)
         expect("and keeps it selected", picker.get_item(2), "000 renamed gate")
         expect("availability refresh clears the busy notice", element(window, "bte_stargate_partner_notice").visible, false)
+        rival_gate(player, expect)
+        call("open_window", player.index, pair.b.unit_number)
+        window = player.gui.screen.bte_stargate_window
         -- Last, as it closes every two-way pair.
         expect("two-way travel offers a direction", element(window, "bte_stargate_direction").visible, true)
         call("set_setting", "allow-two-way", false)

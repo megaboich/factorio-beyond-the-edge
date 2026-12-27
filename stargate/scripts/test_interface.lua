@@ -10,6 +10,7 @@ local Riders = require("scripts.rail_riders")
 local Routes = require("scripts.routes")
 local Review = require("scripts.settings_review")
 local Progression = require("scripts.progression")
+local Notices = require("scripts.notices")
 
 ---@param rebuild fun()
 return function(rebuild)
@@ -40,7 +41,39 @@ return function(rebuild)
     return function(_, chunk) return set[chunk.x .. "," .. chunk.y] == true end
   end
 
+  -- Nothing can read a force's chat back, so keep what was sent to it.
+  local send = Notices.send
+  ---@param forces (LuaForce?)[]
+  ---@param key string
+  ---@param ... LocalisedString
+  ---@diagnostic disable-next-line: duplicate-set-field
+  Notices.send = function(forces, key, ...)
+    storage.test_messages = storage.test_messages or {}
+    local told = {}
+    for _, force in pairs(forces) do
+      if not told[force.index] then
+        told[force.index] = true
+        storage.test_messages[#storage.test_messages + 1] = {force = force.name, key = "bte-stargate-notice." .. key, gate = (...)}
+      end
+    end
+    send(forces, key, ...)
+  end
+
   remote.add_interface("bte-stargate-test", {
+    -- The messages sent since the last call.
+    ---@return {force:string,key:string,gate:LocalisedString}[]
+    messages = function()
+      local sent = storage.test_messages or {}
+      storage.test_messages = nil
+      return sent
+    end,
+    -- The gate the circuit address selects.
+    ---@param id integer
+    ---@return integer?
+    addressed = function(id)
+      local other = Gate.address(fixture(id))
+      return other and other.unit_number
+    end,
     ---@param id integer
     ---@param name string
     set_name = function(id, name)

@@ -158,6 +158,21 @@ A long train may reach a second station gate while its rear wagons still emerge 
 
 Tests cover a `31`-carriage train across `4` gate pairs, `8`-carriage logistic trains on tight loops, and a `61`-carriage train spanning three transfers at once. The last case consumes all unreserved capacity after the third gate accepts the train.
 
+### Partner without tracks
+
+The entry signal stays red while the partner has no station, so automatic trains wait. `Station.interlock` gets the signal and the barrier separately: the barrier opens, and a train driven by hand can enter. The signal is the only thing that stops automatic trains. `admit()` takes one that is already past it, such as a long train still emerging from another gate. `start()` sets `trackless` on the transfer. Carriages park in limbo as usual. As each falls due, `derail()` wrecks it in front of the partner instead of calling `release()`:
+
+- The first carriage lands straight ahead of the gate. The others land up to `SLIDE_WIDTH` tiles to either side, and further out the faster the train was (`SLIDE_MIN`, `SLIDE_PER_SPEED`).
+- `run_over` hits whoever stands where the carriage lands. The gate takes no damage.
+- The carriage and its cargo are destroyed. It leaves an explosion, remnants, and a harmless fire.
+- A driver lands on foot beside the wreckage with full control.
+
+The flag is set at admission. The partner is receiving from then on, so its station cannot change during the transfer. LTN and Cybersyn routes still use only station gates of the same force.
+
+### Messages
+
+`scripts/notices.lua` prints chat messages with a map link. `Notices.gate` puts the `bte-stargate-active` signal (`prototypes/signals.lua`) before each gate's name and colors the name cyan, as in the gate window. `report()` sends at most one per train to the train's force and the gate's force: `train-derailed` for a partner without tracks and `train-blocked` for a blocked exit. `collapse()` sends `train-lost` to the train's force when the receiver is destroyed. `advance_link` in `gate.lua` sends `incoming` when a gate of another force starts to open a connection. `Gate.removed` sends `gate-destroyed` when a finished gate dies, to its owner and to every force that was connected to it or had selected it. Mining a gate or deleting its surface sends nothing.
+
 ### Collisions and gate destruction
 
 `Gate.cut_train` handles loss of power at either required end. Compare the leading carriage's bounding box to `RING_PLANE`. Park a carriage whose rear just cleared the plane. Wreck one spanning it, and leave a gap intact. `end_departure` releases the remaining reservations and removes the rear tug. The rear stops in manual mode. The queue and the exit continue normally. A planned shutdown skips this cut entirely.

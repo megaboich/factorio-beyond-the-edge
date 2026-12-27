@@ -71,7 +71,7 @@ Selecting a finished gate opens its window. The top shows what the gate is doing
 **Direction**, **Train station**, and **Circuit network** appear only after their research. They have their own sections: [One-way and two-way connections](#one-way-and-two-way-connections), [Train station mode](#train-station-mode), and [Circuit network](#circuit-network).
 
 - **Name:** A new gate gets a name such as *Nauvis gate 1*. Its **ID** is a separate number for circuit control. It stays the same when the gate is renamed and is never reused.
-- **Destination:** Chooses the gate to connect to. Each gate keeps its own destination, and several gates can share one. A gate marked **Busy** is in another connection. It can be chosen before that connection closes. In multiplayer, the list shows only gates of the same force.
+- **Destination:** Chooses the gate to connect to. Each gate keeps its own destination, and several gates can share one. A gate marked **Busy** is in another connection. It can be chosen before that connection closes. In multiplayer with several forces, the list also shows the gates of the other forces. See [Multiplayer with several forces](#multiplayer-with-several-forces).
 - **Stored energy:** Shows this gate's charge and, in two-way mode, the partner's. **Keep buffer charged** keeps this gate's capacitors full, so it can open without waiting.
 
 ### Activating a gate
@@ -89,6 +89,18 @@ If the **Activate** button is disabled, the status text in the window shows the 
 - A gate has double tracks, but the direction is **One-way**.
 
 If the gate stays at **Charging**, **No spare power**, or **Charging stalled**, the electric network needs more spare power.
+
+### Multiplayer with several forces
+
+⚠️ **Experimental:** This has not been tested in a game with several players. Please report problems on [GitHub Issues](https://github.com/megaboich/factorio-beyond-the-edge/issues).
+
+In multiplayer, players can belong to different forces. A gate can connect to any finished gate, including gates of hostile forces. The **Destination** list shows the owner after the name of each such gate. A hostile owner is shown in red, and the window shows a warning when the gate is selected. The gate can still be activated.
+
+When the wormhole starts to form, the force that owns the other gate gets a chat message with the location of its gate. In two-way mode, that force can also come through.
+
+When a gate is destroyed, its owner gets a chat message with the location, also in single player. In multiplayer, every force that was connected to it or had selected it as a destination gets the same message.
+
+Travelers and trains cannot be attacked while they are in transit, even when hostile forces cross at the same time.
 
 ### One-way and two-way connections
 
@@ -170,7 +182,9 @@ A frozen gate cannot charge or send, its stored charge leaks away, and its light
 
 ## Train station mode
 
-After **Stargate rail transit** research, the **Train station** selector in the gate window turns a gate into a station gate. It lays tracks through the gate and adds a train stop named after the gate. Trains pass this stop without stopping. Both gates of a pair need a station.
+After **Stargate rail transit** research, the **Train station** selector in the gate window turns a gate into a station gate. It lays tracks through the gate and adds a train stop named after the gate. Trains pass this stop without stopping.
+
+⚠️ If the other gate has no tracks, automatic trains wait at the [entry signal](#signaling-and-transit-rules). A manually driven train can still enter, and every carriage is then destroyed on arrival with its cargo. The driver is thrown clear.
 
 - **Single track:** One central track serves both directions in turn. Two trains waiting nose to nose at paired gates block each other, so two-way traffic needs passing sidings outside the gates.
 - **Double track, right-hand or left-hand running:** Separate departure and arrival tracks, 4 tiles apart. Trains can cross in both directions at the same time. This requires **Double track Stargates** research and **Two-way** mode.
@@ -199,14 +213,15 @@ A train goes wherever the gate is connected when it enters. If **Nauvis Gate** i
 
 ### Signaling and transit rules
 
-- **Entry signal:** Each station gate has a built-in rail signal. It turns green when the gate is open and the arrival track at the partner gate is clear. Automatic trains wait at a red signal. No other signals are needed near the gate.
+- **Entry signal:** Each station gate has a built-in rail signal. It turns green when the gate is open and the arrival track at the partner gate is clear. It stays red if the partner gate has no tracks. Automatic trains wait at a red signal. No other signals are needed near the gate.
 - **Manual trains:** Manually driven trains ignore the signal, but a closed gate stops them before the ring. On a single track, the gate also stops them while another train is arriving. The arriving train can still hit a train that waits in its path.
 - **Crossing:** Trains enter at full speed, one carriage at a time. They keep their cargo, fuel, equipment, drivers, train group, and schedule. An automatic train heads for its next stop as soon as its first carriage is out.
-- **Long trains:** A train can be longer than the track between two gates and pass through several gates at once.
+- **Long trains:** A train can be longer than the track between two gates and pass through several gates at once. An automatic train that is still coming out of one gate does not wait at the next one if that gate's partner has no tracks. It enters and is destroyed.
 - **Collisions:** An arriving train runs over what stands behind or in front of the ring. Tanks and the largest biters can survive this and wreck carriages.
 - **Blocked exits:** If an arriving train stops before its last carriage is out, the gate pushes it forward. If the train cannot move, the carriages still crossing are destroyed with their cargo.
 - **Shutdown:** A train that has started to cross finishes its crossing. If the sending gate runs out of power instead, the carriage halfway through the ring is destroyed. The carriages behind it stop at the gate, and those already through still arrive.
 - **Gate destruction:** If the sending gate is destroyed, carriages in transit still arrive. If the receiving gate is destroyed, they are lost with their cargo. Their drivers land together at a random place on a planet they have visited.
+- **Messages:** When a train is destroyed on arrival, players get a chat message with the location. If the receiving gate is destroyed, they get a message with the landing place. In multiplayer, these messages go to the force that owns the train, and the first one also goes to the force that owns the gate.
 
 **Tip:** On the arrival side, place the first rail signal, junction, or station at least the length of your longest train past the gate.
 
@@ -257,6 +272,8 @@ After **Stargate circuit control** research, red and green wires connect to the 
 | `L` | Seconds since the last crossing in either direction, or since opening if there was none. |
 | `C` | Seconds until the cooldown of this gate ends, or 0 when it is over. |
 
+The <img src="docs/active-stargate-signal.png" width="24" height="24" alt=""> **Active Stargate** signal is an icon for circuits, map markers, station names, and chat. No gate uses it by default. Gate messages in chat show it before each gate's name.
+
 **Tip:** An open gate stays open without traffic. Set **Deactivate if** to `L>60` to close it after a minute without a crossing.
 
 ## Map settings
@@ -292,6 +309,7 @@ The burst is dangerous at both gates. Keep both gates and the area in front of t
 
 - **Dependencies:** `base >= 2.1.0`. Optional: `space-age >= 2.1.0`, `LogisticTrainNetwork >= 2.7.1`, and `cybersyn2 >= 0.6.1`.
 - **Other mods:** Overhaul mods can replace the construction materials, kit recipe, and research costs. Site deliveries are rounded up to whole stacks.
+- **Multiplayer:** Experimental. The mod is tested with one player and with characters of several forces, but not with several connected players.
 - **Saves from 0.1:** Gate pairings, station tracks, and circuit conditions are kept, together with the research the gates already use.
 - **Technical references:**
   - [Architecture](docs/architecture.md): entities, layers, collision, power, and [sounds](docs/architecture.md#gate-sounds).

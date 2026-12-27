@@ -123,7 +123,7 @@ Within a section:
 | Concept | Use | Avoid | Notes |
 | --- | --- | --- | --- |
 | Power that other machines do not need | **spare power** | surplus, headroom | |
-| The people who play | **players** | the force, the user | Use **force** only in sentences about multiplayer, introduced with "In multiplayer". |
+| The people who play | **players** | the force, the user | Use **force** only in sentences about multiplayer, introduced with "In multiplayer". A heading or link about forces also names multiplayer, so that single players know they can skip it. |
 | Where things are built | **planet**, **space platform** | world, planetary surface | Use **surface** only when the difference matters, such as for surfaces added by other mods. |
 | How a space platform moves | **travel**, **trip** | fly, flight, sail, cruise | Name the platform as the one that moves, or write "send the platform toward". |
 | Speed from thrusters | **thruster speed** | engine speed | |

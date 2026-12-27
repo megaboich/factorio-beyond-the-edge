@@ -54,7 +54,7 @@ function Riders.board(entry, car, record, to, delay)
   local driver = Riders.eject(car)
   if not (driver and driver.valid) then return end
   local player = driver.player
-  entry.rider = {character = driver}
+  entry.rider = {character = driver, shielded = Transfer.shield(driver)}
   if delay > 0 and player and player.connected and player.controller_type == defines.controllers.character then
     entry.rider.player = player.index
     Transfer.watch_gate(player, record.entity, delay, driver.position, 20)
@@ -100,6 +100,7 @@ function Riders.land(entry, surface, position, car)
   if rider.player then storage.rail_viewers[rider.player] = nil end
   entry.rider = nil
   local player = rider.player and game.get_player(rider.player)
+  if character.valid and rider.shielded then character.destructible = true end
   if character.valid and surface and position then
     character.teleport(position, surface)
     if not car then
