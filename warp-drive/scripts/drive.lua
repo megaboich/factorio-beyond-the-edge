@@ -950,7 +950,9 @@ function Drive.rebuild()
   storage.active_drives = active
   for _, force in pairs(game.forces) do
     for _, platform in pairs(force.platforms) do
-      local entities = platform.surface.find_entities_filtered({name = DRIVE_NAME})
+      -- A platform that still waits for its starter pack has no surface yet.
+      local surface = platform.surface
+      local entities = surface and surface.find_entities_filtered({name = DRIVE_NAME}) or {}
       if #entities == 0 then
         -- A tag left by a drive that is gone; drives still in warp re-tag on their next update.
         Drive.set_name_tag(platform, nil)

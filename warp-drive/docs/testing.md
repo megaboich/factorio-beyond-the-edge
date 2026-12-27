@@ -13,6 +13,7 @@ Use `FACTORIO_BIN` to override `/Applications/factorio.app/Contents/MacOS/factor
 The suite builds a temporary mod set and checks:
 
 - published ZIP contents and basic `control.lua` initialization;
+- initialization while a platform waits for its starter pack and has no surface (`aaa-bte-warp-drive-pending-platform-test`);
 - platform placement, companion lifecycle, power, movement, cooldown, and relocation;
 - runtime API assumptions used by `control.lua`;
 - local and relay research branches with absolute multiplier checks.

@@ -76,6 +76,13 @@ cp "$PACKAGE" "$BASIC_MODS/"
 "$RUN" run 120 "$BASIC_MODS"/*
 printf 'WARP_TEST_PASS: fresh-save smoke test\n'
 
+"$RUN" run 120 "$BASIC_MODS"/* "$ROOT_DIR/tests/mods/aaa-bte-warp-drive-pending-platform-test" \
+  | tee "$TEST_ROOT/pending-platform.log"
+if ! grep -q 'WARP_TEST_PASS: a platform without a surface' "$TEST_ROOT/pending-platform.log"; then
+  printf 'Pending platform test did not emit its pass marker\n' >&2
+  exit 1
+fi
+
 "$RUN" run 4010 "$PLATFORM_MODS"/* | tee "$TEST_ROOT/platform.log"
 
 if ! grep -q 'WARP_TEST_PASS: detector, duplicate, warp visuals, asteroid suppression, ramp, speed grace, reserve, warnings, lockout, circuit condition, revocation, and relocation paths completed' "$TEST_ROOT/platform.log"; then
