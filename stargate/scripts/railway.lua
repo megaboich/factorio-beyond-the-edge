@@ -8,8 +8,9 @@
 -- that signal and takes a train whose front crosses the edge; Railway.update (every tick) drives it
 -- in, parks each carriage behind the veil on a rail in limbo for LIMBO_TICKS (as long as a
 -- character's trip), then clones it onto the partner's arrival lane, drives the arriving part out,
--- smashes carriages that cannot come out, and gives the complete train its schedule back. A partner
--- without tracks takes trains too: every carriage is wrecked in front of it (derail()).
+-- smashes carriages that cannot come out, and gives the complete train its schedule back. If the
+-- partner has no tracks, the signal stays red, but a train that enters anyway is taken and every
+-- carriage is wrecked there (derail()).
 local Gate = require("scripts.gate")
 local Progression = require("scripts.progression")
 local Station = require("scripts.rail_station")
@@ -787,8 +788,8 @@ local function admit(record, target, car, train, departing, arriving)
   return false
 end
 
--- Sends any train that has reached the edge of an open station gate. The partner needs no station:
--- without tracks, the train is wrecked there.
+-- Sends any train that has reached the edge of an open station gate. If the partner has no tracks, the
+-- signal stays red. A train driven by hand, or already past the signal, still goes in and is wrecked there.
 function Railway.check()
   if not storage.rail_receiving then Railway.init_storage() end
   if next(held_trains()) then
@@ -817,15 +818,16 @@ function Railway.check()
       -- quarters of this sync's cost (measured), and a free exit with no transfer running nearly always
       -- means room. Closed gates skip the partner lookup entirely unless a train is in the block.
       local incoming = record.railway == "single" and receiving(record)
-      local ready = false
+      local ready, tracks = false, false
       if record.open and not incoming then
         local target = Gate.partner(record)
         if target and target.entity.valid and not receiving(target) then
+          tracks = layout(target) ~= nil
           -- Also closed while limbo has no parking slot for the train it last had to turn away.
           ready = Station.exit_clear(target) and Parking.free() >= (record.slots_needed or 1)
         end
       end
-      Station.interlock(record, ready, (occupied and occupied[id]) == true)
+      Station.interlock(record, ready and tracks, ready or (occupied and occupied[id]) == true)
       if rail.valid and rail.trains_in_block > 0 and record.entity.valid then
         local target = Gate.partner(record)
         -- A receiving veil blocks even reserved automatic trains and handovers from another gate.

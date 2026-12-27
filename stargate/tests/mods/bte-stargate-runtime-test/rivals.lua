@@ -241,20 +241,33 @@ function Rivals.steps(expect)
       call("set_enabled", r.ga.unit_number, false)
     end, ready = function() return call("rail_transfers") == 0 and r.gb.surface.count_entities_filtered(STOCK) > 0 end},
 
-    -- A gate without tracks takes trains too, and they are destroyed on arrival.
+    -- Automatic trains wait at the red signal of a gate whose partner has no tracks. Trains driven by hand
+    -- go in and are destroyed on arrival.
     {5, function()
       expect("the receiver loses its tracks", call("set_station", r.gb.unit_number, nil), true)
       expect("activate toward the gate without tracks", call("set_enabled", r.ga.unit_number, true), true)
       r.slots = call("free_slots")
-      local loco = train(r.ga.surface, "player")
-      r.driver = r.ga.surface.create_entity({name = "character", position = {4, 25}, force = "player"})
-      loco.set_driver(r.driver)
-      dispatch(loco, r.ga, "bte-rivals-nowhere")
+      r.waiting = train(r.ga.surface, "player")
+      dispatch(r.waiting, r.ga, "bte-rivals-nowhere")
       call("messages")
     end, ready = function()
       return call("state", r.ga.unit_number).cooldown == 0 and not call("state", r.ga.unit_number).locked
         and not call("field", r.gb.unit_number, "receiving")
     end},
+    {400, function()
+      local signal = r.ga.surface.find_entities_filtered({name = "bte-stargate-entry-signal"})[1]
+      expect("an automatic train waits in front of it", r.waiting.valid and r.waiting.train.speed == 0
+        and not r.waiting.train.manual_mode and #r.waiting.train.carriages, 3)
+      -- A signal held closed by its circuit has a state of its own.
+      expect("the signal is not green", signal.signal_state ~= defines.signal_state.open, true)
+      expect("and is not taken", call("rail_transfers"), 0)
+      for _, car in pairs(r.waiting.train.carriages) do car.destroy() end
+      local loco = train(r.ga.surface, "player")
+      r.driver = r.ga.surface.create_entity({name = "character", position = {4, 25}, force = "player"})
+      loco.set_driver(r.driver)
+      loco.train.manual_mode = true
+      loco.train.speed = 0.5
+    end, ready = function() return call("is_open", r.ga.unit_number) end},
     {60, function()
       local here, there = r.ga.surface, r.gb.surface
       expect("no carriage survives", here.count_entities_filtered(STOCK) + there.count_entities_filtered(STOCK), 0)
@@ -271,14 +284,14 @@ function Rivals.steps(expect)
       expect("the train's force is told once", counts["player"], 1)
       expect("and so is the gate's", counts["bte-rival"], 1)
       r.driver.destroy()
-      -- By hand, at speed, over someone standing at the exit.
+      -- At speed, over someone standing at the exit.
       r.bystander = there.create_entity({name = "character", position = {1, 10}, force = "bte-rival"})
       local loco = train(here, "player")
       loco.train.manual_mode = true
       loco.train.speed = 1
     end, ready = function() return call("rail_transfers") == 0 and r.driver.surface == r.gb.surface end},
     {60, function()
-      expect("a manual train is destroyed too", r.ga.surface.count_entities_filtered(STOCK) + r.gb.surface.count_entities_filtered(STOCK), 0)
+      expect("a second train is destroyed too", r.ga.surface.count_entities_filtered(STOCK) + r.gb.surface.count_entities_filtered(STOCK), 0)
       expect("the first carriage runs over whoever stands there", r.bystander.valid, false)
       expect("the crash is reported again for another train", told("player", "train-derailed"), 1)
       -- The receiver dies while a train is on its way.

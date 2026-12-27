@@ -402,10 +402,11 @@ function Station.departure_filter(record, dx)
   return record.depart_filter
 end
 
+-- `ready` turns the entry signal green. `passable` opens the barrier that stops trains driven by hand.
 ---@param record StargateRecord
 ---@param ready boolean
----@param occupied boolean
-function Station.interlock(record, ready, occupied)
+---@param passable boolean
+function Station.interlock(record, ready, passable)
   if record.entry_open ~= ready then
     local control = record.entry_control
     if control and control.valid then
@@ -415,7 +416,7 @@ function Station.interlock(record, ready, occupied)
       record.entry_open = ready
     end
   end
-  sync_train_block(record, ready or occupied, record.edge_rail)
+  sync_train_block(record, passable, record.edge_rail)
 end
 
 Station.ROLLING_STOCK = ROLLING_STOCK

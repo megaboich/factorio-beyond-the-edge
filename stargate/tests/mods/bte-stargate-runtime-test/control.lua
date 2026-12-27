@@ -3119,7 +3119,8 @@ steps[#steps + 1] = {1400, function()
   expect("reopen the scheduled exit", call("set_enabled", chain.departures[2].unit_number, true), true)
 end}
 steps[#steps + 1] = {2250, check_chain}
--- A train that spans two gate pairs, the last of which ends at a gate without tracks.
+-- An automatic train that spans two gate pairs, the last of which ends at a gate without tracks. It is
+-- already crossing, so the red signal does not stop it.
 steps[#steps + 1] = {5, function()
   call("messages")
   start_chain({id = "trackless", pairs = 2, wagons = 14, trackless = true})

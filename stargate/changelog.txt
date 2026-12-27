@@ -33,7 +33,7 @@ Date: 2026-12-16
     - Cars and tanks without a driver roll to a stop about 30 tiles from the gate.
     - Arriving trains run over characters, creatures, and vehicles behind the ring instead of losing carriages to them.
     - Closed station gates stop manually driven trains.
-    - Trains can enter a gate when the other gate has no tracks, and are destroyed on arrival. Automatic trains used to wait at the signal, so check gates that trains use.
+    - Manually driven trains can enter a gate when the other gate has no tracks, and are destroyed on arrival. Automatic trains still wait at the signal.
     - Characters, vehicles, creatures, and trains cannot be attacked while in transit.
     - If the power fails, the carriage halfway through the sending gate is destroyed. After a normal shutdown, trains finish crossing.
     - Saves from 0.1 keep their gate pairings, tracks, circuit conditions, and the research their gates already use.

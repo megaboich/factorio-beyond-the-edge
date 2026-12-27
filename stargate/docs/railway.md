@@ -36,8 +36,8 @@ A locomotive stopped at the barrier can couple to a clone even when the spawn bo
 `Railway.check` runs every `3` ticks. This catches even a nuclear-fueled train crossing `EDGE` well before it reaches the ring plane. It opens a gate's entry signal when all of these hold:
 
 - the gate is open and its departure track is free of inbound reservations;
-- its partner has no active incoming transfer;
-- the partner's `exit_signal` state is `open`, or the partner has [no tracks](#partner-without-tracks);
+- its partner is in station mode with no active incoming transfer;
+- the partner's `exit_signal` state is `open`;
 - enough places are free for the last rejected train, or at least one place if none has been rejected.
 
 Waiting trains stay targeted at the departure gate's own `train-stop` behind the red entry signal. Accepted trains are captured at `EDGE` before they reach that stop. Factorio therefore never pathfinds across surfaces early and never raises false "No path" alerts.
@@ -160,7 +160,7 @@ Tests cover a `31`-carriage train across `4` gate pairs, `8`-carriage logistic t
 
 ### Partner without tracks
 
-A train can enter a gate whose partner has no station. `start()` sets `trackless` on the transfer. Carriages park in limbo as usual. As each falls due, `derail()` wrecks it in front of the partner instead of calling `release()`:
+The entry signal stays red while the partner has no station, so automatic trains wait. `Station.interlock` gets the signal and the barrier separately: the barrier opens, and a train driven by hand can enter. The signal is the only thing that stops automatic trains. `admit()` takes one that is already past it, such as a long train still emerging from another gate. `start()` sets `trackless` on the transfer. Carriages park in limbo as usual. As each falls due, `derail()` wrecks it in front of the partner instead of calling `release()`:
 
 - The first carriage lands straight ahead of the gate. The others land up to `SLIDE_WIDTH` tiles to either side, and further out the faster the train was (`SLIDE_MIN`, `SLIDE_PER_SPEED`).
 - `run_over` hits whoever stands where the carriage lands. The gate takes no damage.
