@@ -71,7 +71,7 @@ Selecting a finished gate opens its window. The top shows what the gate is doing
 **Direction**, **Train station**, and **Circuit network** appear only after their research. They have their own sections: [One-way and two-way connections](#one-way-and-two-way-connections), [Train station mode](#train-station-mode), and [Circuit network](#circuit-network).
 
 - **Name:** A new gate gets a name such as *Nauvis gate 1*. Its **ID** is a separate number for circuit control. It stays the same when the gate is renamed and is never reused.
-- **Destination:** Chooses the gate to connect to. Each gate keeps its own destination, and several gates can share one. A gate marked **Busy** is in another connection. It can be chosen before that connection closes. In multiplayer, the list also shows the gates of other forces. See [Gates of other forces](#gates-of-other-forces).
+- **Destination:** Chooses the gate to connect to. Each gate keeps its own destination, and several gates can share one. A gate marked **Busy** is in another connection. It can be chosen before that connection closes. In multiplayer with several forces, the list also shows the gates of the other forces. See [Multiplayer with several forces](#multiplayer-with-several-forces).
 - **Stored energy:** Shows this gate's charge and, in two-way mode, the partner's. **Keep buffer charged** keeps this gate's capacitors full, so it can open without waiting.
 
 ### Activating a gate
@@ -90,15 +90,15 @@ If the **Activate** button is disabled, the status text in the window shows the 
 
 If the gate stays at **Charging**, **No spare power**, or **Charging stalled**, the electric network needs more spare power.
 
-### Gates of other forces
+### Multiplayer with several forces
 
 ⚠️ **Experimental:** This has not been tested in a game with several players. Please report problems on [GitHub Issues](https://github.com/megaboich/factorio-beyond-the-edge/issues).
 
-In multiplayer, a gate can connect to any finished gate, including gates of hostile forces. The **Destination** list shows the owner after the name of each such gate. A hostile owner is shown in red, and the window shows a warning when the gate is selected. The gate can still be activated.
+In multiplayer, players can belong to different forces. A gate can connect to any finished gate, including gates of hostile forces. The **Destination** list shows the owner after the name of each such gate. A hostile owner is shown in red, and the window shows a warning when the gate is selected. The gate can still be activated.
 
 When the wormhole starts to form, the force that owns the other gate gets a chat message with the location of its gate. In two-way mode, that force can also come through.
 
-When a gate is destroyed, its owner gets a chat message with the location. Every force that was connected to it or had selected it as a destination gets the same message.
+When a gate is destroyed, its owner gets a chat message with the location, also in single player. In multiplayer, every force that was connected to it or had selected it as a destination gets the same message.
 
 Travelers and trains cannot be attacked while they are in transit, even when hostile forces cross at the same time.
 
@@ -221,7 +221,7 @@ A train goes wherever the gate is connected when it enters. If **Nauvis Gate** i
 - **Blocked exits:** If an arriving train stops before its last carriage is out, the gate pushes it forward. If the train cannot move, the carriages still crossing are destroyed with their cargo.
 - **Shutdown:** A train that has started to cross finishes its crossing. If the sending gate runs out of power instead, the carriage halfway through the ring is destroyed. The carriages behind it stop at the gate, and those already through still arrive.
 - **Gate destruction:** If the sending gate is destroyed, carriages in transit still arrive. If the receiving gate is destroyed, they are lost with their cargo. Their drivers land together at a random place on a planet they have visited.
-- **Messages:** When a train is destroyed on arrival, its force and the force that owns the gate get a chat message with the location. If the receiving gate is destroyed, the train's force gets a message with the landing place.
+- **Messages:** When a train is destroyed on arrival, players get a chat message with the location. If the receiving gate is destroyed, they get a message with the landing place. In multiplayer, these messages go to the force that owns the train, and the first one also goes to the force that owns the gate.
 
 **Tip:** On the arrival side, place the first rail signal, junction, or station at least the length of your longest train past the gate.
 
