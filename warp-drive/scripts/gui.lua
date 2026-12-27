@@ -27,11 +27,11 @@ local GUI_BOOST_START = "bte_warp_drive_boost_start"
 local GUI_BOOST_STOP = "bte_warp_drive_boost_stop"
 local GUI_READ = "bte_warp_drive_read_use"
 local GUI_CLOSE = "bte_warp_drive_close"
-local LAYOUT_VERSION = 29
-local LEFT_WIDTH = CircuitGui.LEFT_WIDTH
+local LAYOUT_VERSION = 31
+-- The left panel's padding.
+local PANEL_MARGIN = 24
 ---@type CircuitGuiConfig
 local CIRCUIT = {prefix = "bte_warp_drive_"}
-local HEADER_WIDTH = CircuitGui.PAGE_WIDTH
 local PREVIEW_SIZE = 156
 -- The header preview is a live camera rather than an entity-preview, because the drive's core
 -- animation is drawn as script render objects that an entity-preview never shows. The building's
@@ -40,16 +40,15 @@ local PREVIEW_SIZE = 156
 local PREVIEW_OFFSET_Y = -1.02
 local PREVIEW_ZOOM = PREVIEW_SIZE / (32 * 10.2)
 local HEADER_GAP = 12
-local HEADER_MAIN_WIDTH = HEADER_WIDTH - 24 - PREVIEW_SIZE - HEADER_GAP
 local ACTION_BUTTON_GAP = 8
-local ACTION_BUTTON_WIDTH = (LEFT_WIDTH - 24 - ACTION_BUTTON_GAP) / 2
 local ACTION_BUTTON_HEIGHT = 32
 local STATUS_LABEL_WIDTH = 190
-local STATUS_VALUE_WIDTH = LEFT_WIDTH - 24 - STATUS_LABEL_WIDTH - 12
+local STATUS_GAP = 12
 local DENSITY_GRAPH_COLUMNS = 40
--- A multiple of 4, so each column is a whole number of pixels at 75%, 125%, and 150% UI scale and the
--- chart stays as wide as its labels.
-local DENSITY_GRAPH_BAR_WIDTH = 12
+-- Column widths are multiples of this, so each is a whole number of pixels at 75%, 125%, and 150% UI scale
+-- and the chart stays as wide as its labels.
+local DENSITY_GRAPH_BAR_STEP = 4
+local DENSITY_GRAPH_PADDING = 4
 local DENSITY_GRAPH_HEIGHT = 44
 local DENSITY_GRAPH_LINE_THICKNESS = 4
 -- Non-linear horizontal axis (u = t^3): places 100k km near 30% width and 500k km right at the
@@ -59,9 +58,11 @@ local GRAPH_COLOR_ACTIVE = {1.0, 0.88, 0.25}
 local GRAPH_COLOR_PASSED = {0.25, 0.75, 1.0}
 local GRAPH_COLOR_AHEAD = {0.32, 0.42, 0.52}
 local PAGE_HEIGHT_MIN = 240
-local PAGE_HEIGHT_MAX = 500
+local PAGE_HEIGHT_MAX = 590
+-- Without the circuit panel, the left one sets the height.
+local COMPACT_HEIGHT_MAX = 500
 -- Display height left for the body panels after the title, header, and screen margin.
-local PAGE_HEIGHT_RESERVED = 280
+local PAGE_HEIGHT_RESERVED = 290
 local DETECTOR_MAX_POWER_WATTS = 1000000000
 local TICKS_PER_SECOND = 60
 -- The warp engage and disengage conditions, then the Tachyon Science Boost detector's start and
@@ -215,20 +216,22 @@ end
 ---@param parent LuaGuiElement
 ---@param name string
 ---@param caption LocalisedString
-local function add_status_row(parent, name, caption)
+---@param width integer
+local function add_status_row(parent, name, caption, width)
   local row = parent.add({type = "flow", name = name .. "_row", direction = "horizontal"})
   local label = row.add({type = "label", name = name .. "_label", caption = caption})
   label.style.width = STATUS_LABEL_WIDTH
   label.style.single_line = false
   local value = row.add({type = "label", name = name, caption = ""})
-  value.style.width = STATUS_VALUE_WIDTH
+  value.style.width = width - STATUS_LABEL_WIDTH - STATUS_GAP
   value.style.single_line = false
 end
 
 ---@param parent LuaGuiElement
 ---@param name string
 ---@param caption LocalisedString
-local function add_requirement(parent, name, caption)
+---@param width integer
+local function add_requirement(parent, name, caption, width)
   local row = parent.add({type = "flow", name = name .. "_row", direction = "horizontal"})
   row.style.vertical_align = "center"
   local icon = row.add({type = "sprite", name = name .. "_icon", sprite = "utility/status_inactive"})
@@ -238,17 +241,18 @@ local function add_requirement(parent, name, caption)
   label.style.width = STATUS_LABEL_WIDTH - 22
   label.style.single_line = false
   local value = row.add({type = "label", name = name, caption = ""})
-  value.style.width = STATUS_VALUE_WIDTH
+  value.style.width = width - STATUS_LABEL_WIDTH - STATUS_GAP
   value.style.single_line = false
 end
 
 ---@param parent LuaGuiElement
 ---@param name string
 ---@param style string
-local function add_action_button(parent, name, style)
+---@param width integer
+local function add_action_button(parent, name, style, width)
   local button = parent.add({type = "button", name = name, caption = "", style = style})
   -- The two equal columns divide an even number of pixels.
-  button.style.width = math.floor(ACTION_BUTTON_WIDTH)
+  button.style.width = math.floor((width - ACTION_BUTTON_GAP) / 2)
   button.style.height = ACTION_BUTTON_HEIGHT
   button.style.font = "default-bold"
 end
@@ -257,16 +261,18 @@ end
 -- as a continuous line chart on a non-linear distance axis (u = t^3), highlighting the platform's
 -- current position along the route.
 ---@param parent LuaGuiElement
-local function add_density_graph(parent)
+---@param width integer
+local function add_density_graph(parent, width)
+  local bar_width = math.floor((width - 2 * DENSITY_GRAPH_PADDING) / DENSITY_GRAPH_COLUMNS / DENSITY_GRAPH_BAR_STEP) * DENSITY_GRAPH_BAR_STEP
   local container = parent.add({type = "flow", name = "bte_warp_drive_density_graph", direction = "vertical"})
   container.style.bottom_margin = 4
   container.style.vertical_spacing = 2
-  add_status_row(container, "bte_warp_drive_density_graph_position", {"bte-warp-drive.density-graph-position"})
+  add_status_row(container, "bte_warp_drive_density_graph_position", {"bte-warp-drive.density-graph-position"}, width)
   local plot_frame = container.add({type = "frame", style = "deep_frame_in_shallow_frame"})
   plot_frame.style.top_margin = 4
   local bars = plot_frame.add({type = "flow", name = "bte_warp_drive_density_graph_bars", direction = "horizontal"})
   bars.style.horizontal_spacing = 0
-  bars.style.padding = 4
+  bars.style.padding = DENSITY_GRAPH_PADDING
   local usable_height = DENSITY_GRAPH_HEIGHT - DENSITY_GRAPH_LINE_THICKNESS
   for index = 1, DENSITY_GRAPH_COLUMNS do
     local u0 = ((index - 1) / DENSITY_GRAPH_COLUMNS) ^ DENSITY_GRAPH_X_EXPONENT
@@ -277,23 +283,23 @@ local function add_density_graph(parent)
     local y_top = math.min(DENSITY_GRAPH_HEIGHT, math.max(y0, y1) + DENSITY_GRAPH_LINE_THICKNESS)
     local seg_height = math.max(DENSITY_GRAPH_LINE_THICKNESS, y_top - y_bottom)
     local column = bars.add({type = "flow", direction = "vertical"})
-    column.style.width = DENSITY_GRAPH_BAR_WIDTH
+    column.style.width = bar_width
     column.style.height = DENSITY_GRAPH_HEIGHT
     column.style.vertical_spacing = 0
     if y_top < DENSITY_GRAPH_HEIGHT then
       local top = column.add({type = "empty-widget"})
-      top.style.width = DENSITY_GRAPH_BAR_WIDTH
+      top.style.width = bar_width
       top.style.height = DENSITY_GRAPH_HEIGHT - y_top
     end
     local bar = column.add({type = "progressbar", name = "bte_warp_drive_density_bar_" .. index, value = 1})
-    bar.style.width = DENSITY_GRAPH_BAR_WIDTH
-    bar.style.minimal_width = DENSITY_GRAPH_BAR_WIDTH
+    bar.style.width = bar_width
+    bar.style.minimal_width = bar_width
     bar.style.height = seg_height
     bar.style.bar_width = seg_height
     bar.style.color = GRAPH_COLOR_AHEAD
     if y_bottom > 0 then
       local bottom = column.add({type = "empty-widget"})
-      bottom.style.width = DENSITY_GRAPH_BAR_WIDTH
+      bottom.style.width = bar_width
       bottom.style.height = y_bottom
     end
   end
@@ -303,7 +309,7 @@ local function add_density_graph(parent)
   axis.style.horizontal_spacing = 0
   for _, spot in ipairs({{"start", "left"}, {"middle", "center"}, {"end", "right"}}) do
     local label = axis.add({type = "label", name = "bte_warp_drive_density_graph_" .. spot[1]})
-    label.style.width = math.floor((DENSITY_GRAPH_COLUMNS * DENSITY_GRAPH_BAR_WIDTH + 8) / 3)
+    label.style.width = math.floor((DENSITY_GRAPH_COLUMNS * bar_width + 2 * DENSITY_GRAPH_PADDING) / 3)
     label.style.horizontal_align = spot[2]
     label.style.font_color = {0.6, 0.6, 0.6}
   end
@@ -316,7 +322,7 @@ end
 ---@return LuaGuiElement
 local function add_conditions(parent, name, keys)
   local panel = parent.add({type = "flow", name = name, direction = "vertical"})
-  panel.style.vertical_spacing = 8
+  panel.style.vertical_spacing = 4
   for _, key in ipairs(keys) do
     local locale = condition_locale(key, true)
     CircuitGui.condition(panel, CIRCUIT, key, {caption = {locale}, tooltip = {locale .. "-tooltip"}})
@@ -335,10 +341,11 @@ local function close_window(player)
 end
 
 ---@param player LuaPlayer
+---@param wired boolean
 ---@return integer
-local function page_height(player)
+local function page_height(player, wired)
   local available = player.display_resolution.height / player.display_scale - PAGE_HEIGHT_RESERVED
-  return math.max(PAGE_HEIGHT_MIN, math.min(PAGE_HEIGHT_MAX, available))
+  return math.max(PAGE_HEIGHT_MIN, math.min(wired and PAGE_HEIGHT_MAX or COMPACT_HEIGHT_MAX, available))
 end
 
 ---@param player LuaPlayer
@@ -346,7 +353,7 @@ local function update_gui_height(player)
   local frame = player.gui.screen[GUI_NAME]
   local body = frame and frame.bte_warp_drive_body
   if body then
-    body.style.height = page_height(player)
+    body.style.height = page_height(player, frame.tags.wired == true)
   end
 end
 
@@ -355,12 +362,19 @@ local update_gui
 ---@param player LuaPlayer
 ---@param record WarpRecord
 local function draw_gui(player, record)
+  local old = player.gui.screen[GUI_NAME]
+  local place = old and old.tags.platform_index == record.platform_index and CircuitGui.placed(old, CIRCUIT) or nil
   close_window(player)
   if not record.entity or not record.entity.valid then
     return
   end
+  -- Without a wire, the drive reads and sends nothing, and the window has no circuit panel.
+  local wired = Drive.wired(record)
+  local page = wired and CircuitGui.PAGE_WIDTH or CircuitGui.COMPACT_WIDTH
+  local summary = page - 24 - PREVIEW_SIZE - HEADER_GAP
+  local width = (wired and CircuitGui.LEFT_WIDTH or CircuitGui.COMPACT_WIDTH) - PANEL_MARGIN
   local frame = player.gui.screen.add({type = "frame", name = GUI_NAME, direction = "vertical"})
-  frame.tags = {platform_index = record.platform_index, layout_version = LAYOUT_VERSION}
+  frame.tags = {platform_index = record.platform_index, layout_version = LAYOUT_VERSION, wired = wired}
   frame.auto_center = true
   local title = frame.add({type = "flow", name = "bte_warp_drive_title", direction = "horizontal"})
   title.style.vertical_align = "center"
@@ -378,7 +392,7 @@ local function draw_gui(player, record)
   -- Header: live camera on the left; ship position, mode selector, and active-mode status on the right.
   local header_frame = frame.add({type = "frame", name = "bte_warp_drive_header",
     direction = "horizontal", style = "inside_shallow_frame_with_padding"})
-  header_frame.style.width = HEADER_WIDTH
+  header_frame.style.width = page
   local header = header_frame.add({type = "flow", direction = "horizontal"})
   header.style.horizontal_spacing = HEADER_GAP
   local preview_frame = header.add({type = "frame", style = "deep_frame_in_shallow_frame"})
@@ -388,14 +402,14 @@ local function draw_gui(player, record)
     surface_index = record.entity.surface.index, zoom = PREVIEW_ZOOM})
   preview.style.size = PREVIEW_SIZE
   local main = header.add({type = "flow", name = "bte_warp_drive_header_main", direction = "vertical"})
-  main.style.width = HEADER_MAIN_WIDTH
+  main.style.width = summary
   main.style.minimal_height = PREVIEW_SIZE
   main.style.vertical_spacing = 2
 
   -- 1. Operating mode switch bar, styled like Factorio's native entity mode switches.
   local mode_bar = main.add({type = "frame", name = "bte_warp_drive_mode_bar",
     direction = "horizontal", style = "subheader_frame"})
-  mode_bar.style.width = HEADER_MAIN_WIDTH
+  mode_bar.style.width = summary
   mode_bar.style.top_margin = 0
   mode_bar.style.bottom_margin = 4
   local mode_flow = mode_bar.add({type = "flow", direction = "horizontal"})
@@ -427,10 +441,10 @@ local function draw_gui(player, record)
   text.style.font = "default-large-bold"
   local detail = main.add({type = "label", name = "bte_warp_drive_status_detail", caption = ""})
   detail.style.single_line = false
-  detail.style.width = HEADER_MAIN_WIDTH
+  detail.style.width = summary
   local progress = main.add({type = "progressbar", name = "bte_warp_drive_status_progress", value = 0,
     style = "production_progressbar"})
-  progress.style.width = HEADER_MAIN_WIDTH
+  progress.style.width = summary
 
   -- 3. Route, destination, effective speed, and arrival ETA.
   local route_sep = main.add({type = "line"})
@@ -438,11 +452,14 @@ local function draw_gui(player, record)
   route_sep.style.bottom_margin = 2
   local route = main.add({type = "label", name = "bte_warp_drive_route", caption = ""})
   route.style.single_line = false
-  route.style.width = HEADER_MAIN_WIDTH
+  route.style.width = summary
   main.add({type = "label", name = "bte_warp_drive_travel", caption = ""})
+  if not wired then
+    CircuitGui.unwired(main, CIRCUIT, {"bte-warp-drive.circuit-unwired"}, {"bte-warp-drive.circuit-unwired-tooltip"})
+  end
 
   -- Body: mode-specific controls and telemetry on the left, the circuit network on the right.
-  local left, right = CircuitGui.panels(frame, CIRCUIT)
+  local left, right = CircuitGui.panels(frame, CIRCUIT, wired)
   left.style.vertical_spacing = 2
 
   -- Warp mode content.
@@ -451,29 +468,29 @@ local function draw_gui(player, record)
   local warp_controls = warp.add({type = "flow", name = "bte_warp_drive_warp_controls", direction = "horizontal"})
   warp_controls.style.horizontal_spacing = ACTION_BUTTON_GAP
   warp_controls.style.bottom_margin = 6
-  add_action_button(warp_controls, GUI_ENGAGE, "green_button")
-  add_action_button(warp_controls, GUI_DISENGAGE, "red_button")
+  add_action_button(warp_controls, GUI_ENGAGE, "green_button", width)
+  add_action_button(warp_controls, GUI_DISENGAGE, "red_button", width)
   local locked = warp.add({type = "label", name = "bte_warp_drive_warp_locked",
     caption = {"bte-warp-drive.mode-experimental-help"}})
   locked.style.single_line = false
-  locked.style.width = LEFT_WIDTH - 24
+  locked.style.width = width
   local requirements = warp.add({type = "flow", name = "bte_warp_drive_requirements", direction = "vertical"})
   add_heading(requirements, "bte_warp_drive_requirements_heading", {"bte-warp-drive.requirements-section"})
-  add_requirement(requirements, "bte_warp_drive_requirement_travel", {"bte-warp-drive.requirement-travel-label"})
-  add_requirement(requirements, "bte_warp_drive_requirement_clearance", {"bte-warp-drive.requirement-clearance-label"})
-  add_requirement(requirements, "bte_warp_drive_requirement_cooldown", {"bte-warp-drive.requirement-cooldown-label"})
-  add_requirement(requirements, "bte_warp_drive_requirement_speed", {"bte-warp-drive.requirement-speed-label"})
+  add_requirement(requirements, "bte_warp_drive_requirement_travel", {"bte-warp-drive.requirement-travel-label"}, width)
+  add_requirement(requirements, "bte_warp_drive_requirement_clearance", {"bte-warp-drive.requirement-clearance-label"}, width)
+  add_requirement(requirements, "bte_warp_drive_requirement_cooldown", {"bte-warp-drive.requirement-cooldown-label"}, width)
+  add_requirement(requirements, "bte_warp_drive_requirement_speed", {"bte-warp-drive.requirement-speed-label"}, width)
   local field = warp.add({type = "flow", name = "bte_warp_drive_field", direction = "vertical"})
   field.add({type = "line"}).style.top_margin = 6
   add_heading(field, "bte_warp_drive_field_heading", {"bte-warp-drive.field-section"})
-  add_status_row(field, "bte_warp_drive_reserve", {"bte-warp-drive.requirement-charge-label"})
-  add_status_row(field, "bte_warp_drive_reserve_detail", "")
-  add_status_row(field, "bte_warp_drive_charge_eta", {"bte-warp-drive.field-charge-eta-label"})
-  add_requirement(field, "bte_warp_drive_requirement_power", {"bte-warp-drive.requirement-power-label"})
-  add_requirement(field, "bte_warp_drive_requirement_acceleration", {"bte-warp-drive.requirement-acceleration-label"})
+  add_status_row(field, "bte_warp_drive_reserve", {"bte-warp-drive.requirement-charge-label"}, width)
+  add_status_row(field, "bte_warp_drive_reserve_detail", "", width)
+  add_status_row(field, "bte_warp_drive_charge_eta", {"bte-warp-drive.field-charge-eta-label"}, width)
+  add_requirement(field, "bte_warp_drive_requirement_power", {"bte-warp-drive.requirement-power-label"}, width)
+  add_requirement(field, "bte_warp_drive_requirement_acceleration", {"bte-warp-drive.requirement-acceleration-label"}, width)
   local field_idle = warp.add({type = "label", name = "bte_warp_drive_field_idle", caption = {"bte-warp-drive.field-idle"}})
   field_idle.style.single_line = false
-  field_idle.style.width = LEFT_WIDTH - 24
+  field_idle.style.width = width
   field_idle.style.top_margin = 8
   field_idle.style.font_color = {0.6, 0.6, 0.6}
 
@@ -483,41 +500,45 @@ local function draw_gui(player, record)
   local boost_controls = detector.add({type = "flow", name = "bte_warp_drive_boost_controls", direction = "horizontal"})
   boost_controls.style.horizontal_spacing = ACTION_BUTTON_GAP
   boost_controls.style.bottom_margin = 6
-  add_action_button(boost_controls, GUI_BOOST_START, "green_button")
-  add_action_button(boost_controls, GUI_BOOST_STOP, "red_button")
+  add_action_button(boost_controls, GUI_BOOST_START, "green_button", width)
+  add_action_button(boost_controls, GUI_BOOST_STOP, "red_button", width)
   add_heading(detector, "bte_warp_drive_detector_heading", "")
-  add_status_row(detector, "bte_warp_drive_signal_multiplier", {"bte-warp-drive.signal-multiplier"})
-  add_density_graph(detector)
+  add_status_row(detector, "bte_warp_drive_signal_multiplier", {"bte-warp-drive.signal-multiplier"}, width)
+  add_density_graph(detector, width)
   local signal = detector.add({type = "flow", name = "bte_warp_drive_signal_section", direction = "vertical"})
-  add_status_row(signal, "bte_warp_drive_detector_speed", {"bte-warp-drive.detector-speed"})
-  add_status_row(signal, "bte_warp_drive_detector_power_multiplier", {"bte-warp-drive.detector-power-signal"})
-  add_status_row(signal, "bte_warp_drive_tachyon_rate", {"bte-warp-drive.tachyon-rate"})
+  add_status_row(signal, "bte_warp_drive_detector_speed", {"bte-warp-drive.detector-speed"}, width)
+  add_status_row(signal, "bte_warp_drive_detector_power_multiplier", {"bte-warp-drive.detector-power-signal"}, width)
+  add_status_row(signal, "bte_warp_drive_tachyon_rate", {"bte-warp-drive.tachyon-rate"}, width)
   detector.add({type = "line"}).style.top_margin = 6
   add_heading(detector, "bte_warp_drive_research_heading", "")
-  add_status_row(detector, "bte_warp_drive_research_status", {"bte-warp-drive.research-status"})
-  add_status_row(detector, "bte_warp_drive_research_branch", {"bte-warp-drive.research-branch"})
-  add_status_row(detector, "bte_warp_drive_working_labs", {"bte-warp-drive.working-labs"})
-  add_status_row(detector, "bte_warp_drive_research_bonus", {"bte-warp-drive.research-bonus"})
-  add_status_row(detector, "bte_warp_drive_research_progress", {"bte-warp-drive.research-progress"})
+  add_status_row(detector, "bte_warp_drive_research_status", {"bte-warp-drive.research-status"}, width)
+  add_status_row(detector, "bte_warp_drive_research_branch", {"bte-warp-drive.research-branch"}, width)
+  add_status_row(detector, "bte_warp_drive_working_labs", {"bte-warp-drive.working-labs"}, width)
+  add_status_row(detector, "bte_warp_drive_research_bonus", {"bte-warp-drive.research-bonus"}, width)
+  add_status_row(detector, "bte_warp_drive_research_progress", {"bte-warp-drive.research-progress"}, width)
 
   -- Right column: the active mode's circuit conditions, followed by the published readings.
-  CircuitGui.heading(right, CIRCUIT, {"bte-warp-drive.circuit-network"})
-  add_conditions(right, "bte_warp_drive_warp_circuit_panel", WARP_CONDITIONS)
-  local warp_circuit_locked = right.add({type = "label", name = "bte_warp_drive_warp_circuit_locked",
+  CircuitGui.heading(right, CIRCUIT)
+  local input = CircuitGui.section(right, CIRCUIT, "input")
+  add_conditions(input, "bte_warp_drive_warp_circuit_panel", WARP_CONDITIONS)
+  local warp_circuit_locked = input.add({type = "label", name = "bte_warp_drive_warp_circuit_locked",
     caption = {"bte-warp-drive.circuit-control-locked"}})
   warp_circuit_locked.style.single_line = false
   warp_circuit_locked.style.width = CircuitGui.WIDTH
-  add_conditions(right, "bte_warp_drive_detector_circuit_panel", DETECTOR_CONDITIONS)
-  right.add({type = "line"})
-  CircuitGui.switch(right, GUI_READ, {caption = {"bte-warp-drive.read-use"}, tooltip = {"bte-warp-drive.read-tooltip"}})
+  add_conditions(input, "bte_warp_drive_detector_circuit_panel", DETECTOR_CONDITIONS)
+  local output = CircuitGui.section(right, CIRCUIT, "output")
+  CircuitGui.switch(output, GUI_READ, {caption = {"bte-warp-drive.read-use"}, tooltip = {"bte-warp-drive.read-tooltip"}})
   for _, key in ipairs(Drive.OUTPUT_KEYS) do
-    CircuitGui.signal_row(right, CIRCUIT, key, {caption = {"bte-warp-drive.output-" .. key},
+    CircuitGui.signal_row(output, CIRCUIT, key, {caption = {"bte-warp-drive.output-" .. key},
       tooltip = {"bte-warp-drive.output-" .. key .. "-tooltip"}})
   end
 
   player.opened = frame
   update_gui_height(player)
   update_gui(player, record)
+  if frame.valid then
+    CircuitGui.place(player, frame, CIRCUIT, place, PAGE_HEIGHT_RESERVED)
+  end
 end
 
 -- GUI trees survive save/load and mod updates. Index the window by element name and reject stale
@@ -534,7 +555,7 @@ local REQUIRED_ELEMENTS = {
   "bte_warp_drive_field_idle", "bte_warp_drive_reserve", "bte_warp_drive_reserve_detail",
   "bte_warp_drive_reserve_detail_label", "bte_warp_drive_charge_eta",
   "bte_warp_drive_warp_circuit_panel", "bte_warp_drive_detector_circuit_panel",
-  "bte_warp_drive_warp_circuit_locked", "bte_warp_drive_circuit_light", "bte_warp_drive_circuit_status",
+  "bte_warp_drive_warp_circuit_locked",
   GUI_READ,
   "bte_warp_drive_detector_heading", "bte_warp_drive_signal_multiplier",
   "bte_warp_drive_density_graph", "bte_warp_drive_density_graph_position",
@@ -551,6 +572,9 @@ for _, name in ipairs({"travel", "clearance", "cooldown", "speed", "power", "acc
   for _, suffix in ipairs({"", "_row", "_icon", "_label"}) do
     REQUIRED_ELEMENTS[#REQUIRED_ELEMENTS + 1] = requirement .. suffix
   end
+end
+for _, name in ipairs(CircuitGui.network_elements(CIRCUIT)) do
+  REQUIRED_ELEMENTS[#REQUIRED_ELEMENTS + 1] = name
 end
 for _, key in ipairs(CONDITION_KEYS) do
   for _, name in ipairs(CircuitGui.condition_elements(CIRCUIT, key)) do
@@ -595,9 +619,10 @@ local function requirement(view, name, state, caption)
   label.style.width = STATUS_LABEL_WIDTH - 22
   label.style.single_line = false
   local value = view[name]
+  local width = value.style.minimal_width
   value.caption = caption
   value.style = selected[3]
-  value.style.width = STATUS_VALUE_WIDTH
+  value.style.width = width
   value.style.single_line = false
 end
 
@@ -983,13 +1008,14 @@ end
 ---@param mode WarpMode
 local function render_circuit(view, record, snapshot, mode)
   local practical = snapshot.practical
-  local wired = Drive.wired(record)
-  CircuitGui.show_wires(view, CIRCUIT, wired, {"bte-warp-drive.circuit-" .. (wired and "wired" or "unwired")})
+  CircuitGui.show_wires(view, CIRCUIT, record.entity, record.publisher)
+  CircuitGui.show_networks(view, CIRCUIT, "input", record.input_networks)
+  CircuitGui.show_networks(view, CIRCUIT, "output", record.output_networks)
   view.bte_warp_drive_warp_circuit_panel.visible = mode == "warp" and practical
   view.bte_warp_drive_warp_circuit_locked.visible = mode == "warp" and not practical
   view.bte_warp_drive_detector_circuit_panel.visible = mode == "detector"
   ---@param signal SignalID
-  ---@return integer
+  ---@return integer?
   local function read(signal)
     return Drive.input(record, signal)
   end
@@ -1033,7 +1059,7 @@ update_gui = function(player, record, fast)
     return
   end
   local view = CircuitGui.view(frame, LAYOUT_VERSION, REQUIRED_ELEMENTS)
-  if not view then
+  if not view or frame.tags.wired ~= Drive.wired(record) then
     draw_gui(player, record)
     return
   end
@@ -1230,8 +1256,12 @@ function handlers.on_gui_checked_state_changed(event)
     return
   end
   local condition = condition_field(record, element, "enabled")
+  local tags = element.tags
   if element.name == GUI_READ then
     record.read_on = element.state
+  elseif tags.networks then
+    ---@cast tags {networks:"input"|"output",color:"red"|"green"}
+    Drive.set_network(record, tags.networks, tags.color, element.state)
   elseif condition then
     condition.enabled = element.state
   else

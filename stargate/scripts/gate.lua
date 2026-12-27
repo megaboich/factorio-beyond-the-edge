@@ -100,6 +100,8 @@ local Notices = require("scripts.notices")
 ---@field read_on boolean?
 ---@field circuit_signals table<string, SignalID|false> Owned by Circuits. False means cleared.
 ---@field publisher CircuitPublisher?
+---@field input_networks CircuitNetworkSelection? The wire colors the gate reads. Nil means both.
+---@field output_networks CircuitNetworkSelection? The wire colors that carry its readings. Nil means both.
 ---@field cool_until integer?
 ---@field cooldown integer?
 ---@field ignite_at integer?

@@ -243,6 +243,14 @@ return function(rebuild)
       local record = Gate.get(id)
       return record and record.keep_charged == true
     end,
+    -- A color checkbox of the window: `side` is "input" or "output", `color` "red" or "green".
+    ---@param id integer
+    ---@param side "input"|"output"
+    ---@param color "red"|"green"
+    ---@param on boolean
+    set_network = function(id, side, color, on)
+      Circuits.set_network(fixture(id), side, color, on)
+    end,
     -- Circuit settings as the window sets them: "address_on" or "read_on" to a boolean, or "signal"
     -- with a key (G or an output) and a SignalID, nil to clear it.
     ---@param id integer

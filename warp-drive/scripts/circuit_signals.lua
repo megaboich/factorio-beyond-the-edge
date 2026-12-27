@@ -1,5 +1,5 @@
 -- Circuit network access for a building made of a visible entity, which carries the player's wires, and
--- a hidden constant combinator, which publishes the building's readings on both wire colors.
+-- a hidden constant combinator, which publishes the building's readings on the selected wire colors.
 -- stargate/scripts/circuit_signals.lua is the original and warp-drive/scripts/circuit_signals.lua a
 -- verbatim copy: mods are packaged alone and cannot share files. Everything specific to one building
 -- (its readings, conditions, and saved choices) stays in the module that uses this one.
@@ -32,9 +32,10 @@ CircuitSignals.COMPARATOR_INDEX = {
 ---@class CircuitPublisher
 ---@field entity LuaEntity
 ---@field section LuaLogisticSection
----@field counts table<string, integer> Last value sent per signal, for two-wire feedback.
+---@field counts table<string, integer> Last value sent per signal.
 ---@field values table<string, number> Reused reading buffer.
 ---@field slots CircuitSlot[]? One physical slot per distinct signal. Nil makes the owner configure them again.
+---@field networks CircuitNetworkSelection? The colors the combinator is wired to. Nil means both.
 
 ---@param value number
 ---@return integer
@@ -125,21 +126,55 @@ local function clear(section)
   for i = section.filters_count, 1, -1 do section.clear_slot(i) end
 end
 
--- Wires the hidden combinator `output` to `entity` and starts it empty. The script-origin wires ignore
--- wire reach and leave the player's own wires alone.
+-- The red and green parts of a selection. As in the game's own buildings, a missing one is on.
+---@param selection CircuitNetworkSelection?
+---@return boolean,boolean
+local function colors(selection)
+  if not selection then return true, true end
+  return selection.red ~= false, selection.green ~= false
+end
+
+-- A copy of `selection` with `color` switched on or off. Without a color, a plain copy.
+---@param selection CircuitNetworkSelection?
+---@param color ("red"|"green")?
+---@param on boolean?
+---@return CircuitNetworkSelection
+function CircuitSignals.select(selection, color, on)
+  local red, green = colors(selection)
+  if color == "red" then red = on == true elseif color == "green" then green = on == true end
+  return {red = red, green = green}
+end
+
+-- Wires the publisher to `entity` on the selected colors only. The script-origin wires ignore wire
+-- reach and leave the player's own wires alone.
+---@param publisher CircuitPublisher
+---@param entity LuaEntity
+---@param selection CircuitNetworkSelection?
+function CircuitSignals.set_outputs(publisher, entity, selection)
+  if not publisher.entity.valid then return end
+  local red, green = colors(selection)
+  for id, on in pairs({[RED] = red, [GREEN] = green}) do
+    local from, to = entity.get_wire_connector(id, true), publisher.entity.get_wire_connector(id, true)
+    if on then from.connect_to(to, false, defines.wire_origin.script)
+    else from.disconnect_from(to, defines.wire_origin.script) end
+  end
+  publisher.networks = {red = red, green = green}
+end
+
+-- Wires the hidden combinator `output` to `entity` on the selected colors and starts it empty.
 ---@param entity LuaEntity
 ---@param output LuaEntity
+---@param selection CircuitNetworkSelection?
 ---@return CircuitPublisher
-function CircuitSignals.create_publisher(entity, output)
-  for _, id in pairs({RED, GREEN}) do
-    entity.get_wire_connector(id, true).connect_to(output.get_wire_connector(id, true), false, defines.wire_origin.script)
-  end
+function CircuitSignals.create_publisher(entity, output, selection)
   local behavior = output.get_or_create_control_behavior()
   ---@cast behavior LuaConstantCombinatorControlBehavior
   local section = behavior.get_section(1) or behavior.add_section()
   ---@cast section LuaLogisticSection
   clear(section)
-  return {entity = output, section = section, counts = {}, values = {}}
+  local publisher = {entity = output, section = section, counts = {}, values = {}}
+  CircuitSignals.set_outputs(publisher, entity, selection)
+  return publisher
 end
 
 -- Assigns one slot to each distinct signal among `keys`. `signal_of(owner, key)` is the chosen signal,
@@ -208,24 +243,47 @@ end
 ---@param publisher CircuitPublisher?
 ---@return boolean,boolean
 function CircuitSignals.wires(entity, publisher)
-  local internal = publisher and publisher.entity.valid and 1 or 0
-  return external(entity, RED, internal), external(entity, GREEN, internal)
+  local red, green = false, false
+  if publisher and publisher.entity.valid then red, green = colors(publisher.networks) end
+  return external(entity, RED, red and 1 or 0), external(entity, GREEN, green and 1 or 0)
 end
 
--- The value of `signal` on the connected colors, added up. `red` and `green` come from
--- CircuitSignals.wires. The building's own readings reach it on both colors, so they are read on one
--- color only, or taken off the sum once. Without wires, the own readings are all there is.
--- Factorio expects a connector number for every argument, even an explicit nil.
+-- The network on `color`, or nil without a player's wire. The hidden combinator alone also forms one.
 ---@param entity LuaEntity
 ---@param publisher CircuitPublisher?
+---@param color "red"|"green"
+---@return LuaCircuitNetwork?
+function CircuitSignals.network(entity, publisher, color)
+  local red, green = CircuitSignals.wires(entity, publisher)
+  if color == "red" then return red and entity.get_circuit_network(RED) or nil end
+  return green and entity.get_circuit_network(GREEN) or nil
+end
+
+-- The colors to read: those the player selected that have a wire. The hidden combinator's own wire alone
+-- does not count, as the game's own buildings do not read their signals without one.
+---@param entity LuaEntity
+---@param publisher CircuitPublisher?
+---@param selection CircuitNetworkSelection?
+---@return boolean,boolean
+function CircuitSignals.inputs(entity, publisher, selection)
+  local red, green = colors(selection)
+  local red_wire, green_wire = CircuitSignals.wires(entity, publisher)
+  return red and red_wire, green and green_wire
+end
+
+-- The value of `signal` on the given colors, added up. `red` and `green` come from
+-- CircuitSignals.inputs. With both, the building's own readings count twice if both carry them, as in
+-- the game's own buildings.
+-- Factorio expects a connector number for every argument, even an explicit nil.
+---@param entity LuaEntity
 ---@param signal SignalID
 ---@param red boolean
 ---@param green boolean
 ---@return integer
-function CircuitSignals.read(entity, publisher, signal, red, green)
-  if not (red and green) then return entity.get_signal(signal, green and GREEN or RED) end
-  local own = publisher and publisher.counts[CircuitSignals.key(signal)] or 0
-  return entity.get_signal(signal, RED, GREEN) - own
+function CircuitSignals.read(entity, signal, red, green)
+  if red and green then return entity.get_signal(signal, RED, GREEN) end
+  if not (red or green) then return 0 end
+  return entity.get_signal(signal, green and GREEN or RED)
 end
 
 return CircuitSignals

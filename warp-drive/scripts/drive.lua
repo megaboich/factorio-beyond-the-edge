@@ -23,6 +23,8 @@ local Visuals = require("scripts.visuals")
 ---@field bte_warp_drive_detector_start WarpConditionInput?
 ---@field bte_warp_drive_detector_stop WarpConditionInput?
 ---@field bte_warp_drive_read_on boolean?
+---@field bte_warp_drive_input_networks CircuitNetworkSelection?
+---@field bte_warp_drive_output_networks CircuitNetworkSelection?
 ---@field bte_warp_drive_output_signals table<string,SignalID|false>?
 ---@field bte_warp_drive_mode WarpMode?
 
@@ -59,6 +61,8 @@ local Visuals = require("scripts.visuals")
 ---@field read_on boolean? Whether the drive publishes its readings. Nil means yes.
 ---@field output_signals table<string,SignalID|false>? Chosen signal per reading. False means cleared, nil the default.
 ---@field publisher CircuitPublisher?
+---@field input_networks CircuitNetworkSelection? The wire colors the drive reads. Nil means both.
+---@field output_networks CircuitNetworkSelection? The wire colors that carry its readings. Nil means both.
 ---@field bank PowerBankState?
 ---@field power_options PowerBankOptions?
 ---@field power_options_buf PowerBankOptions?
@@ -349,6 +353,19 @@ function Drive.reads(record)
   return record.read_on ~= false
 end
 
+-- Switches a wire color on or off for the drive's conditions or its readings.
+---@param record WarpRecord
+---@param side "input"|"output"
+---@param color "red"|"green"
+---@param on boolean
+function Drive.set_network(record, side, color, on)
+  local key = side .. "_networks"
+  record[key] = CircuitSignals.select(record[key], color, on)
+  if side == "output" and record.publisher then
+    CircuitSignals.set_outputs(record.publisher, record.entity, record.output_networks)
+  end
+end
+
 ---@param record WarpRecord
 ---@return boolean
 function Drive.wired(record)
@@ -356,14 +373,15 @@ function Drive.wired(record)
   return red or green
 end
 
---- The value of `signal` for the drive's conditions: the connected wires added up, with the drive's own
---- readings counted once. Without wires, only the drive's own readings.
+--- The value of `signal` for the drive's conditions: the selected input colors added up, including
+--- the drive's own readings on them. nil without a wire on those colors.
 ---@param record WarpRecord
 ---@param signal SignalID
----@return integer
+---@return integer?
 function Drive.input(record, signal)
-  local red, green = CircuitSignals.wires(record.entity, record.publisher)
-  return CircuitSignals.read(record.entity, record.publisher, signal, red, green)
+  local red, green = CircuitSignals.inputs(record.entity, record.publisher, record.input_networks)
+  if not (red or green) then return nil end
+  return CircuitSignals.read(record.entity, signal, red, green)
 end
 
 -- Earlier versions had one mutually exclusive choice between automatic control and a single
@@ -697,7 +715,7 @@ function Drive.ensure_circuit_output(record)
   end
   local publisher = record.publisher
   if created or not publisher or publisher.entity ~= output or not publisher.section.valid then
-    publisher = CircuitSignals.create_publisher(record.entity, output)
+    publisher = CircuitSignals.create_publisher(record.entity, output, record.output_networks)
     record.publisher = publisher
   end
   return publisher
@@ -713,6 +731,8 @@ function Drive.serialize_settings(record)
     bte_warp_drive_detector_start = Drive.normalize_condition(record.detector_start),
     bte_warp_drive_detector_stop = Drive.normalize_condition(record.detector_stop),
     bte_warp_drive_read_on = Drive.reads(record),
+    bte_warp_drive_input_networks = CircuitSignals.select(record.input_networks),
+    bte_warp_drive_output_networks = CircuitSignals.select(record.output_networks),
     bte_warp_drive_output_signals = normalize_output_signals(output_signals(record))
   }
 end
@@ -767,9 +787,13 @@ function Drive.apply_settings(record, tags)
     record[key] = Drive.normalize_condition(tags["bte_warp_drive_" .. key])
   end
   record.read_on = tags.bte_warp_drive_read_on ~= false
+  -- Settings copied before the colors could be chosen use both.
+  record.input_networks = CircuitSignals.select(tags.bte_warp_drive_input_networks)
+  record.output_networks = CircuitSignals.select(tags.bte_warp_drive_output_networks)
   record.output_signals = normalize_output_signals(tags.bte_warp_drive_output_signals
     or legacy_output_signals(tags --[[@as LegacyWarpOutputs]], "bte_warp_drive_"))
   if record.publisher then
+    CircuitSignals.set_outputs(record.publisher, record.entity, record.output_networks)
     record.publisher.slots = nil
   end
   return true

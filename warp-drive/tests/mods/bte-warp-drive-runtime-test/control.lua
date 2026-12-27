@@ -29,7 +29,7 @@ local PHASE_DEADLINES = {
   post_warp_lockout = 950,
   circuit_and_revocation = 30,
   relocation = 30,
-  audit_regressions = 110
+  audit_regressions = 130
 }
 
 ---@param name string
@@ -743,7 +743,7 @@ script.on_nth_tick(10, function()
       gui_event("on_display_changed", {player_index = player.index})
       local body = find_gui_element(settings_frame, "bte_warp_drive_body")
       local expected_height = math.max(240, math.min(500,
-        player.display_resolution.height / player.display_scale - 280))
+        player.display_resolution.height / player.display_scale - 290))
       if not body or body.style.minimal_height ~= expected_height then
         fail("display change did not update GUI height")
       end
@@ -1868,6 +1868,29 @@ script.on_nth_tick(10, function()
     Drive.apply_settings(local_rec, quiet)
     Drive.update_output_signals(local_rec, tile_platform, 44)
     if publisher.counts[density] ~= 44 then fail("readings did not resume after paste") end
+    -- The colors travel with copied settings, and older settings without them use both.
+    local red_id, green_id = defines.wire_connector_id.circuit_red, defines.wire_connector_id.circuit_green
+    ---@param id defines.wire_connector_id
+    ---@return integer
+    local function wires(id)
+      return local_rec.entity.get_wire_connector(id, true).real_connection_count
+    end
+    quiet.bte_warp_drive_input_networks = {red = true, green = false}
+    quiet.bte_warp_drive_output_networks = {red = false, green = true}
+    Drive.apply_settings(local_rec, quiet)
+    local copied = Drive.serialize_settings(local_rec)
+    if copied.bte_warp_drive_input_networks.green or not copied.bte_warp_drive_input_networks.red
+        or copied.bte_warp_drive_output_networks.red or not copied.bte_warp_drive_output_networks.green then
+      fail("copied settings lost the wire colors")
+    end
+    if wires(red_id) ~= 0 or wires(green_id) ~= 1 then
+      fail("pasted output colors did not rewire the publisher")
+    end
+    quiet.bte_warp_drive_input_networks, quiet.bte_warp_drive_output_networks = nil, nil
+    Drive.apply_settings(local_rec, quiet)
+    if wires(red_id) ~= 1 or wires(green_id) ~= 1 then
+      fail("settings without colors did not use both")
+    end
     Drive.set_output_signal(local_rec, "T", nil)
     local sampled = false
     Drive.update_output_signals(local_rec, tile_platform, function()
@@ -1996,9 +2019,16 @@ script.on_nth_tick(10, function()
 
   elseif phase == "audit_regressions" and elapsed == 50 then
     if game.players[1] and circuit_signal("iron-plate") then fail("settings paste left density on the wire") end
-    -- 8. A condition on one of the drive's own readings counts it once, although the drive publishes
-    -- it on both wire colors.
+    -- 8. With one wire, a condition on one of the drive's own readings counts it once, although the
+    -- drive publishes it on both wire colors.
     local audit_platform = storage.drive.surface.platform
+    local p = storage.drive.position
+    storage.lamp_wire = assert(storage.drive.surface.create_entity({name = "constant-combinator", position = {p.x + 9, p.y + 9}, force = "player"}))
+    for _, id in pairs({defines.wire_connector_id.circuit_red, defines.wire_connector_id.circuit_green}) do
+      storage.drive.get_wire_connector(id, true).disconnect_all(defines.wire_origin.player)
+    end
+    local red = defines.wire_connector_id.circuit_red
+    storage.drive.get_wire_connector(red, true).connect_to(storage.lamp_wire.get_wire_connector(red, true), false)
     remote.call("bte-warp-drive-runtime-test", "set_mode", audit_platform.index, "detector")
     storage.own_density = math.floor(Research.tachyon_density(audit_platform))
     local own = drive_tags({detector_stop = {enabled = true,
@@ -2019,11 +2049,26 @@ script.on_nth_tick(10, function()
         or not remote.call("bte-warp-drive-runtime-test", "start_detector", platform.index) then
       fail("a condition on the drive's own tachyon density counted the reading twice")
     end
+    remote.call("bte-warp-drive-runtime-test", "stop_detector", platform.index)
+    local own = drive_tags({detector_stop = {enabled = true,
+      first_signal = {type = "virtual", name = "signal-T"}, comparator = ">", constant = 0}})
+    own.bte_warp_drive_mode = "detector"
+    script.raise_script_revive({entity = storage.drive, tags = own})
+  elseif phase == "audit_regressions" and elapsed == 80 then
+    -- Its own readings alone do not control the drive: a condition needs a wire. The paste published
+    -- the readings again at 70, and the wires carry them a tick later, so this waits for the next step.
+    if remote.call("bte-warp-drive-runtime-test", "start_detector", platform.index) then
+      fail("a wired drive ignored a condition on its own tachyon density")
+    end
+    storage.lamp_wire.destroy()
+    if not remote.call("bte-warp-drive-runtime-test", "start_detector", platform.index) then
+      fail("a condition still held without a wire")
+    end
     -- 9. Readings that share a signal are added up.
     local shared = drive_tags()
     shared.bte_warp_drive_output_signals = {W = false, D = {name = "iron-plate"}, C = false, S = false, T = {name = "iron-plate"}}
     script.raise_script_revive({entity = storage.drive, tags = shared})
-  elseif phase == "audit_regressions" and elapsed == 80 then
+  elseif phase == "audit_regressions" and elapsed == 100 then
     ---@cast platform ConnectedTestPlatform
     local expected = storage.own_density + math.ceil((1 - platform.distance) * platform.space_connection.length)
     local sum = circuit_signal("iron-plate")
@@ -2034,7 +2079,7 @@ script.on_nth_tick(10, function()
     local silent = drive_tags()
     silent.bte_warp_drive_read_on = false
     script.raise_script_revive({entity = storage.drive, tags = silent})
-  elseif phase == "audit_regressions" and elapsed == 100 then
+  elseif phase == "audit_regressions" and elapsed == 120 then
     local output = platform.surface.find_entities_filtered({name = "bte-warp-drive-circuit-output"})[1]
     local section = output and output.get_or_create_control_behavior().get_section(1)
     for index = 1, section and section.filters_count or 0 do

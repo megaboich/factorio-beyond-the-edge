@@ -30,7 +30,7 @@ BTE_GUI_TEST=1 ./warp-drive/tests/run-runtime-tests.sh
 A game window opens and closes three times. Leave it alone. `./tests/run-all-tests.sh` includes these runs.
 
 1. `bte-warp-drive-runtime-test` repeats the platform test with a player. Its `if player then` steps check the window in every state of the drive: research, warp, speed grace, lockout, charging, and circuit conditions. They also check settings paste, and that the window closes on a surface change or a cutscene. The success marker is the same as in the headless run.
-2. `bte-warp-drive-gui-test` checks the order of the operating modes, the signal counts, the green condition rows, the wire status, and edits through the window's own handlers. It also uses the signal or constant dialog: search, quality, signal, slider, constant, right click, and closing. The success marker is `WARP_GUI_PASS`.
+2. `bte-warp-drive-gui-test` checks the order of the operating modes, the signal counts, the green condition rows, the circuit panel that needs a wire, the color checkboxes, and edits through the window's own handlers. It also uses the signal or constant dialog: search, quality, signal, slider, constant, right click, and closing. The success marker is `WARP_GUI_PASS`.
 3. The window test runs again with `bte-warp-drive-many-signals-test`, which adds 24 item groups. The runner chooses a UI scale of at least 125% from the display and window heights. The dialog must list all the groups and fit on a screen with at most 850 logical pixels of height.
 
 Screenshots of each state are in `~/Library/Caches/bte-factorio/write-data/script-output/warp-drive-gui/`. Run it after any change to `scripts/gui.lua`, `scripts/circuit_gui.lua`, or `scripts/circuit_picker.lua`.

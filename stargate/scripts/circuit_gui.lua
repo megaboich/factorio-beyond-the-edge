@@ -1,5 +1,5 @@
--- The circuit network controls of a building's window: status heading, conditions, and signal pickers
--- that show the current value in their corner, as a roboport does.
+-- The circuit network controls of a building's window: the network IDs, the Input and Output
+-- sections, conditions, and signal pickers that show the current value in their corner, as a roboport does.
 -- stargate/scripts/circuit_gui.lua is the original and warp-drive/scripts/circuit_gui.lua a verbatim
 -- copy: mods are packaged alone and cannot share files. Captions, tags, and event handling stay in the
 -- window's own module.
@@ -45,12 +45,18 @@ end
 
 -- Element names, all starting with the prefix:
 --   body, left_frame, left_scroll, left, and the same for right     the two panels of the window
---   circuit_light, circuit_status                                   the heading
+--   circuit_red, circuit_green                                      the heading
+--   input_red, input_green, output_red, output_green                the colors of a section
 --   <key>_use, _row, _signal, _count, _comparator                   a condition
 --   <key>_second, _second_count                                     its second signal or constant
 --   signal_<key>, count_<key>                                       a signal row
 ---@class CircuitGuiConfig
 ---@field prefix string Starts every element name. The mod defines the label style `<prefix>count_label`.
+
+---@class CircuitWindowPlace
+---@field location GuiLocation.struct
+---@field width integer
+---@field height integer
 
 ---@class CircuitConditionOptions
 ---@field caption LocalisedString
@@ -65,10 +71,17 @@ end
 -- The width of the section, the same in every window.
 CircuitGui.WIDTH = 246
 -- The window below its header: the building's own controls on the left, the circuit network on the right.
--- The right panel fits the section, its padding, and a scrollbar.
+-- The right panel fits the sections and a scrollbar.
 CircuitGui.LEFT_WIDTH = 520
-local PANEL_GAP, RIGHT_WIDTH = 8, CircuitGui.WIDTH + 40
+local SECTION_WIDTH = CircuitGui.WIDTH + 24
+local PANEL_GAP, RIGHT_WIDTH = 8, SECTION_WIDTH + 16
 CircuitGui.PAGE_WIDTH = CircuitGui.LEFT_WIDTH + PANEL_GAP + RIGHT_WIDTH
+-- The whole window without the circuit network, about half of the right panel narrower. The left panel fills it.
+CircuitGui.COMPACT_WIDTH = 680
+
+local COLORS = {"red", "green"}
+-- How many signals a network's tooltip lists.
+local TOOLTIP_SIGNALS = 30
 
 -- The decider combinator's own row and slots, plain and while the condition is true.
 local ROW_STYLES = {[false] = "decider_combinator_condition_frame", [true] = "decider_combinator_fulfilled_condition_frame"}
@@ -86,15 +99,6 @@ function CircuitGui.short_count(n)
     end
   end
   return tostring(n)
-end
-
----@param parent LuaGuiElement
----@param name string
----@param size integer
-local function light(parent, name, size)
-  local sprite = parent.add({type = "sprite", name = name, sprite = "utility/status_inactive"})
-  sprite.style.size = size
-  sprite.style.stretch_image_to_widget_size = true
 end
 
 ---@param parent LuaGuiElement
@@ -127,9 +131,11 @@ end
 ---@param body LuaGuiElement
 ---@param prefix string
 ---@param width integer
+---@param framed boolean
 ---@return LuaGuiElement
-local function panel(body, prefix, width)
-  local frame = body.add({type = "frame", name = prefix .. "_frame", direction = "vertical", style = "inside_shallow_frame"})
+local function panel(body, prefix, width, framed)
+  local frame = body.add({type = framed and "frame" or "flow", name = prefix .. "_frame", direction = "vertical",
+    style = framed and "inside_shallow_frame" or nil})
   frame.style.width = width
   frame.style.vertically_stretchable = true
   local scroll = frame.add({type = "scroll-pane", name = prefix .. "_scroll", direction = "vertical", style = "naked_scroll_pane"})
@@ -140,37 +146,114 @@ local function panel(body, prefix, width)
 end
 
 -- The two panels below the window's header. Returns the left one for the building's own controls, and
--- the right one for the circuit network. The window sets the height.
+-- the right one for the circuit network, whose sections have their own frames. The window sets the height.
+-- Unless `shown`, the right one is hidden, but it exists, so a window can fill it in either case.
 ---@param window LuaGuiElement
 ---@param config CircuitGuiConfig
+---@param shown boolean
 ---@return LuaGuiElement,LuaGuiElement
-function CircuitGui.panels(window, config)
+function CircuitGui.panels(window, config, shown)
   local body = window.add({type = "flow", name = config.prefix .. "body", direction = "horizontal"})
   body.style.top_margin = 8
   body.style.horizontal_spacing = PANEL_GAP
-  local left = panel(body, config.prefix .. "left", CircuitGui.LEFT_WIDTH)
+  local left = panel(body, config.prefix .. "left", shown and CircuitGui.LEFT_WIDTH or CircuitGui.COMPACT_WIDTH, true)
   left.style.padding = 12
-  local right = panel(body, config.prefix .. "right", RIGHT_WIDTH)
-  right.style.top_padding = 8
-  right.style.bottom_padding = 8
-  right.style.left_padding = 12
-  right.style.right_padding = 12
+  local right = panel(body, config.prefix .. "right", RIGHT_WIDTH, false)
   right.style.vertical_spacing = 8
-  right.style.width = CircuitGui.WIDTH + 24
+  right.style.width = SECTION_WIDTH
+  body[config.prefix .. "right_frame"].visible = shown
   return left, right
 end
 
--- The section heading, with a light and a text for the wires on the right.
+-- The place and size of a window that is about to be rebuilt, for CircuitGui.place. nil while the game
+-- still centers the window, which overrides its location.
+---@param window LuaGuiElement?
+---@param config CircuitGuiConfig
+---@return CircuitWindowPlace?
+function CircuitGui.placed(window, config)
+  local header, body = window and window[config.prefix .. "header"], window and window[config.prefix .. "body"]
+  local location = window and window.location
+  if not (window and location and header and body) or window.auto_center then return nil end
+  ---@cast location GuiLocation.struct
+  return {location = location, width = header.style.minimal_width, height = body.style.minimal_height}
+end
+
+-- Centers a new window on the screen, or a rebuilt one where the old one was. Only the panels change
+-- their size. `reserved` is the height of everything else, with a margin.
+---@param player LuaPlayer
+---@param window LuaGuiElement
+---@param config CircuitGuiConfig
+---@param old CircuitWindowPlace?
+---@param reserved integer
+function CircuitGui.place(player, window, config, old, reserved)
+  if not old then
+    window.force_auto_center()
+    return
+  end
+  window.auto_center = false
+  local width = window[config.prefix .. "header"].style.minimal_width
+  local height = window[config.prefix .. "body"].style.minimal_height
+  local scale, screen = player.display_scale, player.display_resolution
+  local x = old.location.x + (old.width - width) * scale / 2
+  local y = old.location.y + (old.height - height) * scale / 2
+  window.location = {
+    x = math.floor(math.max(0, math.min(x, screen.width - width * scale))),
+    y = math.floor(math.max(0, math.min(y, screen.height - (height + reserved) * scale)))
+  }
+end
+
+-- Says in the bottom right corner of the window's header that no wire is connected.
 ---@param parent LuaGuiElement
 ---@param config CircuitGuiConfig
 ---@param caption LocalisedString
-function CircuitGui.heading(parent, config, caption)
+---@param tooltip LocalisedString
+function CircuitGui.unwired(parent, config, caption, tooltip)
+  parent.add({type = "empty-widget"}).style.vertically_stretchable = true
+  local row = parent.add({type = "flow", name = config.prefix .. "unwired", direction = "horizontal"})
+  row.style.vertical_align = "center"
+  filler(row)
+  local light = row.add({type = "sprite", sprite = "utility/status_not_working", tooltip = tooltip})
+  light.style.size = 14
+  light.style.stretch_image_to_widget_size = true
+  row.add({type = "label", caption = caption, tooltip = tooltip})
+end
+
+-- The title, and on the right the connected networks as a radar shows them.
+---@param parent LuaGuiElement
+---@param config CircuitGuiConfig
+function CircuitGui.heading(parent, config)
   local title = parent.add({type = "flow", direction = "horizontal"})
   title.style.vertical_align = "center"
-  title.add({type = "label", style = "heading_2_label", caption = caption})
+  title.style.width = SECTION_WIDTH
+  title.style.right_padding = 8
+  title.add({type = "label", style = "frame_title", caption = {"gui-control-behavior.circuit-connection"}})
   filler(title)
-  light(title, config.prefix .. "circuit_light", 14)
-  title.add({type = "label", name = config.prefix .. "circuit_status"})
+  for _, color in ipairs(COLORS) do title.add({type = "label", name = config.prefix .. "circuit_" .. color}) end
+end
+
+-- The Input or Output section, as in the circuit connection panel of the game's own buildings: a header
+-- with a checkbox for each wire color, and the flow for the section's content, which is returned.
+-- The checkboxes are tagged `networks = side` and `color`.
+---@param parent LuaGuiElement
+---@param config CircuitGuiConfig
+---@param side "input"|"output"
+---@return LuaGuiElement
+function CircuitGui.section(parent, config, side)
+  local frame = parent.add({type = "frame", direction = "vertical", style = "inside_shallow_frame"})
+  frame.style.width = SECTION_WIDTH
+  local header = frame.add({type = "frame", direction = "horizontal", style = "subheader_frame"})
+  header.style.horizontally_stretchable = true
+  header.add({type = "label", style = "subheader_caption_label", caption = {"gui-arithmetic." .. side}})
+  filler(header)
+  for _, color in ipairs(COLORS) do
+    header.add({type = "checkbox", name = config.prefix .. side .. "_" .. color, state = true,
+      caption = {"gui-network-selector." .. color .. "-label"}, tooltip = {"gui-network-selector." .. color .. "-connected"},
+      tags = {networks = side, color = color}}).style.right_margin = 8
+  end
+  local content = frame.add({type = "flow", direction = "vertical"})
+  content.style.padding = {8, 12}
+  content.style.vertical_spacing = 4
+  return content
 end
 
 -- A bold checkbox that switches the rows below it on.
@@ -227,14 +310,49 @@ function CircuitGui.condition(parent, config, key, options)
   signal_button(row, config, key .. "_second", key .. "_second_count", options.tags, SLOT_STYLES[false]).locked = true
 end
 
--- Shows whether a wire is connected. `status` says so in words.
+-- The signals on a network as rich text, one per line, for a tooltip. The game's own panel of
+-- signals is not available to mods.
+---@param network LuaCircuitNetwork
+---@return string
+local function contents(network)
+  local lines, signals = {}, network.signals or {}
+  for i = 1, math.min(#signals, TOOLTIP_SIGNALS) do
+    local id, count = signals[i].signal, signals[i].count
+    local kind = id.type or "item"
+    local quality = id.quality and id.quality ~= "normal" and ",quality=" .. id.quality or ""
+    lines[i] = "[" .. (kind == "virtual" and "virtual-signal" or kind) .. "=" .. id.name .. quality .. "] " .. CircuitGui.short_count(count)
+  end
+  if #signals > TOOLTIP_SIGNALS then lines[#lines + 1] = "…" end
+  return table.concat(lines, "\n")
+end
+
+-- Shows the ID of the network on each connected wire, with its signals in the tooltip.
 ---@param view table<string,LuaGuiElement>
 ---@param config CircuitGuiConfig
----@param wired boolean?
----@param status LocalisedString
-function CircuitGui.show_wires(view, config, wired, status)
-  view[config.prefix .. "circuit_light"].sprite = wired and "utility/status_working" or "utility/status_inactive"
-  view[config.prefix .. "circuit_status"].caption = status
+---@param entity LuaEntity
+---@param publisher CircuitPublisher?
+function CircuitGui.show_wires(view, config, entity, publisher)
+  for _, color in ipairs(COLORS) do
+    local label, network = view[config.prefix .. "circuit_" .. color], CircuitSignals.network(entity, publisher, color)
+    label.visible = network ~= nil
+    if network then
+      label.caption = {"", {"gui-control-behavior." .. color .. "-network-id", network.network_id}, " [img=info]"}
+      label.tooltip = {"", "[font=default-bold]", {"description." .. color .. "-circuit-network"}, "[/font]\n", contents(network)}
+    end
+  end
+end
+
+-- Shows which colors a section uses.
+---@param view table<string,LuaGuiElement>
+---@param config CircuitGuiConfig
+---@param side "input"|"output"
+---@param selection CircuitNetworkSelection?
+---@param enabled boolean?
+function CircuitGui.show_networks(view, config, side, selection, enabled)
+  local chosen = CircuitSignals.select(selection)
+  for _, color in ipairs(COLORS) do
+    CircuitGui.show_switch(view, config.prefix .. side .. "_" .. color, chosen[color], enabled)
+  end
 end
 
 ---@param view table<string,LuaGuiElement>
@@ -290,7 +408,7 @@ end
 
 -- Syncs a condition. `read` gives a signal's value on the wires, and `on` whether the condition is in
 -- use. `enabled` is false while the player may not change it. The row is green while the condition is
--- in use and true.
+-- in use and true. Without a wire on a selected input color, `read` gives nil and the counts stay blank.
 ---@param view table<string,LuaGuiElement>
 ---@param config CircuitGuiConfig
 ---@param key string
@@ -312,10 +430,21 @@ function CircuitGui.show_condition(view, config, key, condition, read, on, enabl
     style_row(row, lit)
     picker.style, other.style = SLOT_STYLES[lit], SLOT_STYLES[lit]
   end
-  show_picker(picker, view[prefix .. "count"], first, on and first and (left or 0) or nil)
+  show_picker(picker, view[prefix .. "count"], first, left)
   local index = CircuitSignals.COMPARATOR_INDEX[condition.comparator] or 1
   if comparator.selected_index ~= index then comparator.selected_index = index end
-  show_second(other, view[prefix .. "second_count"], condition, on and second and (right or 0) or nil)
+  show_second(other, view[prefix .. "second_count"], condition, right)
+end
+
+-- The names of the heading's labels and the color checkboxes, for a window's check of its own layout.
+---@param config CircuitGuiConfig
+---@return string[]
+function CircuitGui.network_elements(config)
+  local names = {}
+  for _, side in ipairs({"circuit", "input", "output"}) do
+    for _, color in ipairs(COLORS) do names[#names + 1] = config.prefix .. side .. "_" .. color end
+  end
+  return names
 end
 
 -- The names of a condition's elements, for a window's check of its own layout.

@@ -150,8 +150,8 @@ function Audit.steps(strict)
     {120, function()
       local own = call("state", a.gc.unit_number).signals.E
       expect("1.3: the gate has energy to read", own > 0, true)
-      expect("1.3: with red and green wired, the input counts the gate's own reading once",
-        call("circuit_input", a.gc.unit_number, {type = "virtual", name = "signal-E"}), own)
+      expect("1.3: with red and green wired, the input counts the gate's own reading twice, as in the game's own buildings",
+        call("circuit_input", a.gc.unit_number, {type = "virtual", name = "signal-E"}), 2 * own)
       -- 2.3.1: a reading on a signal of another quality keeps that quality.
       if prototypes.quality["rare"] then
         call("set_circuit", a.gc.unit_number, "signal", "E", {type = "virtual", name = "signal-E", quality = "rare"})

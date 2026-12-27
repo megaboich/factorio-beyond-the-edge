@@ -68,7 +68,7 @@ Selecting a finished gate opens its window. The top shows what the gate is doing
 
 ![The gate window: the status at the top, operation, stored energy, and train station on the left, and the circuit network on the right](docs/gate-window.webp)
 
-**Direction**, **Train station**, and **Circuit network** appear only after their research. They have their own sections: [One-way and two-way connections](#one-way-and-two-way-connections), [Train station mode](#train-station-mode), and [Circuit network](#circuit-network).
+**Direction**, **Train station**, and **Circuit connection** appear only after their research, and **Circuit connection** only while a wire is connected. They have their own sections: [One-way and two-way connections](#one-way-and-two-way-connections), [Train station mode](#train-station-mode), and [Circuit network](#circuit-network).
 
 - **Name:** A new gate gets a name such as *Nauvis gate 1*. Its **ID** is a separate number for circuit control. It stays the same when the gate is renamed and is never reused.
 - **Destination:** Chooses the gate to connect to. Each gate keeps its own destination, and several gates can share one. A gate marked **Busy** is in another connection. It can be chosen before that connection closes. In multiplayer with several forces, the list also shows the gates of the other forces. See [Multiplayer with several forces](#multiplayer-with-several-forces).
@@ -257,7 +257,9 @@ With [Cybersyn 2](https://mods.factorio.com/mod/cybersyn2) installed:
 
 ## Circuit network
 
-After **Stargate circuit control** research, red and green wires connect to the gate next to the control panel in the bottom left corner. Every signal below can be changed in the gate window.
+After **Stargate circuit control** research, red and green wires connect to the gate next to the control panel in the bottom left corner. Every signal below can be changed in the gate window. Without a wire, the window shows **Circuit not connected**. Its **Circuit connection** panel appears once a wire is connected. The numbers in its title are the IDs of the connected networks, with their signals in the tooltip.
+
+The **Input** and **Output** sections of the window each have an **R** and a **G** checkbox for the red and the green wire, as in other buildings. The gate reads its destination and conditions only from the selected input colors, and sends its values only on the selected output colors. All colors are selected at first. With both wires connected, conditions count the gate's own values twice, as in other buildings. To count them once, select only one color under **Output**.
 
 - **Set destination by signal:** The destination signal (`G` by default) chooses a gate by ID. For example, `G=3` chooses the gate with ID 3. It does not open the gate. If the value is 0 or not the ID of another gate, the destination is **None**. A new value takes effect once the gate is no longer connected.
 - **Activate if** and **Deactivate if:** Each compares a signal with a second signal or a constant. The row turns green while the condition is true. For example, `X>0` activates the gate and `Y>0` closes the connection. Deactivation takes priority. An open connection stays open when `X` disappears. While `X` stays on, the gate reopens after each cooldown.
@@ -274,7 +276,9 @@ After **Stargate circuit control** research, red and green wires connect to the 
 
 The <img src="docs/active-stargate-signal.png" width="24" height="24" alt=""> **Active Stargate** signal is an icon for circuits, map markers, station names, and chat. No gate uses it by default. Gate messages in chat show it before each gate's name.
 
-**Tip:** An open gate stays open without traffic. Set **Deactivate if** to `L>60` to close it after a minute without a crossing.
+**Tip:** Gates on the same wire add up their values, also through radars. To connect several gates to one network, use it only as **Input**, for example on red, and select only **G** under **Output** for the gate's own values.
+
+**Tip:** An open gate stays open without traffic. Set **Deactivate if** to `L>60` to close it after a minute without a crossing. The gate reads its own values too, if their color is also selected under **Input**. With both wires connected, select only one color under **Output**, or the gate closes after 30 seconds.
 
 ## Map settings
 

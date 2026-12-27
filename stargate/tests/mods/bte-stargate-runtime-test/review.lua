@@ -1,6 +1,6 @@
 -- Interactions between station layouts, circuits, saved games, and the two ends of a link.
 local Review = {}
-local RED = defines.wire_connector_id.circuit_red
+local RED, GREEN = defines.wire_connector_id.circuit_red, defines.wire_connector_id.circuit_green
 ---@param method string
 ---@param ... unknown
 ---@return unknown
@@ -32,16 +32,19 @@ local function gate(s, x)
 end
 
 ---@param id integer
+---@param color defines.wire_connector_id?
 ---@return LuaLogisticSection?
-local function wire(id)
+---@return LuaEntity
+local function wire(id, color)
+  color = color or RED
   local g = game.get_entity_by_unit_number(id)
   ---@cast g -nil
-  local comb = g.surface.create_entity{name = "constant-combinator", position = {-8, 5}, force = "player"}
+  local comb = g.surface.create_entity{name = "constant-combinator", position = {-8, color == RED and 5 or 6}, force = "player"}
   ---@cast comb -nil
-  comb.get_wire_connector(RED, true).connect_to(g.get_wire_connector(RED, true), false)
+  comb.get_wire_connector(color, true).connect_to(g.get_wire_connector(color, true), false)
   local behavior = comb.get_or_create_control_behavior()
   ---@cast behavior LuaConstantCombinatorControlBehavior
-  return behavior.get_section(1)
+  return behavior.get_section(1), comb
 end
 
 ---@param id integer
@@ -53,9 +56,10 @@ end
 
 ---@param id integer
 ---@param name string
+---@param color defines.wire_connector_id?
 ---@return integer
-local function value(id, name)
-  return game.get_entity_by_unit_number(id).get_signal({type = "virtual", name = "signal-" .. name}, RED)
+local function value(id, name, color)
+  return game.get_entity_by_unit_number(id).get_signal({type = "virtual", name = "signal-" .. name}, color or RED)
 end
 
 ---@class TestVirtualSignal : SignalID, SignalFilter.struct
@@ -99,7 +103,7 @@ end
 ---@param expect fun(label:string,actual:unknown,expected:unknown)
 ---@return GateTestStep[]
 function Review.steps(expect)
-  local a, b, c, x, y, z, victim, stop
+  local a, b, c, x, y, z, victim, stop, green_input
   return {
     {1, function()
       for _, key in ipairs({"experimental-gates", "multiple-gates", "circuit-control", "duplex", "rail-transit", "double-track"}) do
@@ -167,6 +171,71 @@ function Review.steps(expect)
       local loco = z.find_entities_filtered{name = "locomotive"}[1]
       expect("temporary gate stop uses the live connection regardless of IDs", loco and loco.train.station, stop)
       for _, s in pairs({x, y, z}) do game.delete_surface(s) end
+    end},
+    -- The colors of the Input and Output sections. X is 3 on red and 5 on green, and G is B's ID on red only.
+    {1, function()
+      x = lab("networks")
+      a, b = gate(x), gate(x, 30)
+      local red = assert(wire(a))
+      red.set_slot(1, {value = virtual("X"), min = 3})
+      red.set_slot(2, {value = virtual("G"), min = call("state", b).id})
+      local green
+      green, green_input = wire(a, GREEN)
+      assert(green).set_slot(1, {value = virtual("X"), min = 5})
+      call("set_charge", a, 1e8)
+      call("write_condition_values", a, virtual("X"), 3, "3", "deactivate")
+    end},
+    {10, function()
+      expect("both input colors add up", call("circuit_input", a, virtual("X")), 8)
+      expect("readings go out on both colors", value(a, "E") > 0 and value(a, "E"), value(a, "E", GREEN))
+      expect("a reading on both colors counts twice, as in the game's own buildings", call("circuit_input", a, virtual("E")), 2 * value(a, "E"))
+      expect("X = 3 is false for the sum", call("field", a, "stop"), false)
+      call("set_network", a, "output", "red", false)
+    end},
+    {10, function()
+      expect("no reading on red", value(a, "E"), 0)
+      expect("readings stay on green", value(a, "E", GREEN) > 0, true)
+      expect("a reading on one color counts once", call("circuit_input", a, virtual("E")), value(a, "E", GREEN))
+      expect("the player's red wire still works", call("circuit_input", a, virtual("X")), 8)
+      call("set_network", a, "input", "green", false)
+      call("set_circuit", a, "address_on", true)
+    end},
+    {10, function()
+      expect("red input alone", call("circuit_input", a, virtual("X")), 3)
+      expect("green readings stay out of the red input", call("circuit_input", a, virtual("E")), 0)
+      expect("conditions follow the input color", call("field", a, "stop"), true)
+      expect("so does the destination", call("state", a).partner, b)
+      call("rebuild")
+    end},
+    {10, function()
+      expect("a rebuild keeps the output color", value(a, "E") == 0 and value(a, "E", GREEN) > 0, true)
+      expect("a rebuild keeps the input color", call("circuit_input", a, virtual("X")), 3)
+      call("set_circuit", a, "read_on", false)
+    end},
+    {10, function() call("set_circuit", a, "read_on", true) end},
+    {10, function()
+      expect("a new publisher uses the output color", value(a, "E") == 0 and value(a, "E", GREEN) > 0, true)
+      call("set_network", a, "input", "red", false)
+      call("set_network", a, "input", "green", true)
+      call("set_network", a, "output", "red", true)
+      call("set_network", a, "output", "green", false)
+    end},
+    {10, function()
+      expect("green input alone", call("circuit_input", a, virtual("X")), 5)
+      expect("readings moved to red", value(a, "E") > 0 and value(a, "E", GREEN), 0)
+      green_input.destroy()
+    end},
+    {10, function()
+      expect("an input color without a wire reads nothing", call("circuit_input", a, virtual("X")), nil)
+      expect("and its conditions are off", call("field", a, "stop"), nil)
+      expect("readings still go out on red", value(a, "E") > 0, true)
+      call("set_network", a, "output", "red", false)
+      call("set_network", a, "input", "green", false)
+    end},
+    {10, function()
+      expect("no output color, no readings", value(a, "E") + value(a, "E", GREEN), 0)
+      expect("no input color, no input", call("circuit_input", a, virtual("X")), nil)
+      game.delete_surface(x)
     end},
     {1, function()
       x = lab("migration")

@@ -191,7 +191,7 @@ local function practical_researched(force)
 end
 
 -- True when a condition is enabled, has a first signal, and holds on the summed red and green
--- networks (Drive.input). A disabled or incomplete condition is never true.
+-- networks (Drive.input). A disabled or incomplete condition, or one without a wire, is never true.
 ---@param record WarpRecord
 ---@param condition WarpCondition
 ---@return boolean

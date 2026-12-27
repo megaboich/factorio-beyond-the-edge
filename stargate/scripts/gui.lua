@@ -2,7 +2,7 @@
 -- may hold a prototype name rather than a signal.
 ---@class GateControl : LuaGuiElement
 ---@field elem_value SignalID?
----@field tags {key:string,signal:string,use:string,ids:integer[]}
+---@field tags {key:string,signal:string,use:string,networks:"input"|"output",color:"red"|"green",ids:integer[]}
 
 ---@alias GateView table<string,LuaGuiElement>
 
@@ -22,7 +22,7 @@ local Gui = {}
 
 local GATE = "bte-stargate"
 local WINDOW = "bte_stargate_window"
-local LAYOUT_VERSION = 21
+local LAYOUT_VERSION = 23
 local STATION = "bte-stargate-station"
 -- The station-mode choices, in the drop-down's order; nil is off.
 local MODES = {false, "single", "right", "left"}
@@ -30,13 +30,12 @@ local MODES = {false, "single", "right", "left"}
 -- The preview is as large as the Warp Drive window's, so both headers have the same height. It shows
 -- the gate's 14 tiles and the towers' tops, which reach over the footprint's north edge.
 local PREVIEW_SIZE, PREVIEW_TILES, PREVIEW_CENTER_Y = 156, 14.6, 0.7
--- The left panel's content, clear of its padding and a scrollbar.
-local WIDTH = CircuitGui.LEFT_WIDTH - 36
+-- The left panel's padding and a scrollbar.
+local PANEL_MARGIN = 36
 local LABEL_WIDTH, LABEL_GAP = 102, 8
-local FIELD_WIDTH = WIDTH - LABEL_WIDTH - LABEL_GAP
 local BUTTON_GAP = 8
 -- The panels' height. The reserved part is the title, the header, and a margin.
-local PAGE_HEIGHT_MIN, PAGE_HEIGHT_MAX, PAGE_HEIGHT_RESERVED = 240, 650, 270
+local PAGE_HEIGHT_MIN, PAGE_HEIGHT_MAX, PAGE_HEIGHT_RESERVED = 240, 680, 270
 -- Without the circuit panel the left one sets the height: its fixed controls, then what else is shown.
 local CONTROLS_HEIGHT, HAZARD_HEIGHT, STATION_HEIGHT, TRACKS_HEIGHT = 310, 90, 80, 170
 local CIRCUIT_WIDTH = CircuitGui.WIDTH
@@ -50,8 +49,8 @@ local REQUIRED_ELEMENTS = {
   "bte_stargate_title", "bte_stargate_time", "bte_stargate_preview",
   "bte_stargate_activity", "bte_stargate_facts_line", "bte_stargate_route_label", "bte_stargate_route", "bte_stargate_transit_label",
   "bte_stargate_transit", "bte_stargate_last_shutdown_label", "bte_stargate_last_shutdown",
-  "bte_stargate_partner_notice", "bte_stargate_address", "bte_stargate_circuit_status", "bte_stargate_right_frame",
-  "bte_stargate_circuit_light", "bte_stargate_circuit_notice",
+  "bte_stargate_partner_notice", "bte_stargate_address", "bte_stargate_right_frame",
+  "bte_stargate_circuit_notice",
   "bte_stargate_name", "bte_stargate_partner_label", "bte_stargate_partner", "bte_stargate_partner_id",
   "bte_stargate_name_id", "bte_stargate_address_use", "bte_stargate_read_use", "bte_stargate_signal_G", "bte_stargate_count_G",
   "bte_stargate_station_section", "bte_stargate_station_label", "bte_stargate_station",
@@ -61,6 +60,9 @@ for _, side in ipairs({"local", "link"}) do
   for _, part in ipairs({"row", "charge", "energy"}) do
     REQUIRED_ELEMENTS[#REQUIRED_ELEMENTS + 1] = "bte_stargate_" .. side .. "_" .. part
   end
+end
+for _, name in ipairs(CircuitGui.network_elements(CIRCUIT)) do
+  REQUIRED_ELEMENTS[#REQUIRED_ELEMENTS + 1] = name
 end
 local CONDITIONS = {"activate", "deactivate"}
 for _, key in ipairs(CONDITIONS) do
@@ -133,11 +135,20 @@ local function double_mode(record)
   return record.railway == "right" or record.railway == "left"
 end
 
--- The research that decides which parts the window has. The window is rebuilt when this changes.
----@param force LuaForce
+-- Whether the window has the circuit panel. Without a wire, none of its settings has an effect.
+---@param record StargateRecord
+---@return boolean
+local function has_circuits(record)
+  return Progression.has(record.entity.force, "circuit-control") and Circuits.wired(record) == true
+end
+
+-- The research and the wire that decide which parts the window has. The window is rebuilt when this changes.
+---@param record StargateRecord
 ---@return string
-local function features(force)
-  return (Progression.has(force, "circuit-control") and "circuits " or "") .. (Progression.has(force, "duplex") and "two-way" or "")
+local function features(record)
+  local force = record.entity.force
+  local circuits = has_circuits(record) and "circuits " or Progression.has(force, "circuit-control") and "unwired " or ""
+  return circuits .. (Progression.has(force, "duplex") and "two-way" or "")
 end
 
 local TONES = {
@@ -370,7 +381,7 @@ local function update_body_height(player, body, record)
   if not body then return end
   local available = math.floor(player.display_resolution.height / player.display_scale - PAGE_HEIGHT_RESERVED)
   local wanted, force = PAGE_HEIGHT_MAX, record.entity.force
-  if not Progression.has(force, "circuit-control") then
+  if not has_circuits(record) then
     wanted = CONTROLS_HEIGHT + (settings.global["bte-stargate-deadly-kawoosh"].value and HAZARD_HEIGHT or 0)
       + ((Railway.can_enable(force) or record.railway) and STATION_HEIGHT or 0) + (record.railway and TRACKS_HEIGHT or 0)
   end
@@ -387,7 +398,7 @@ local function refresh(player, record)
     return
   end
   local view = CircuitGui.view(window, LAYOUT_VERSION, REQUIRED_ELEMENTS)
-  if not view or window.tags.railway ~= (record.railway or false) or window.tags.features ~= features(record.entity.force) then
+  if not view or window.tags.railway ~= (record.railway or false) or window.tags.features ~= features(record) then
     open(player, record)
     return
   end
@@ -438,14 +449,15 @@ local function refresh(player, record)
   end
   view.bte_stargate_hazard_box.visible = can_activate and settings.global["bte-stargate-deadly-kawoosh"].value == true
   local circuits = Progression.has(force, "circuit-control")
-  view.bte_stargate_right_frame.visible = circuits
   local target = Gate.address(record)
   local busy = target and not (record.link and target == partner) and Gate.locked(target)
   local wired = circuits and Circuits.wired(record)
-  CircuitGui.show_wires(view, CIRCUIT, wired, text(wired and "wired" or "unwired"))
+  CircuitGui.show_wires(view, CIRCUIT, record.entity, record.publisher)
   view.bte_stargate_circuit_notice.visible = busy == true
   ---@cast target -nil
   if busy then view.bte_stargate_circuit_notice.caption = busy_reason(target) end
+  CircuitGui.show_networks(view, CIRCUIT, "input", record.input_networks, circuits)
+  CircuitGui.show_networks(view, CIRCUIT, "output", record.output_networks, circuits)
   local addressed = Circuits.addressed(record)
   CircuitGui.show_switch(view, "bte_stargate_address_use", addressed, circuits)
   -- Only an ID of no gate is shown. A valid one already shows as the destination, and 0 selects none.
@@ -532,7 +544,8 @@ end
 ---@param window LuaGuiElement
 ---@param entity LuaEntity
 ---@param width integer
-local function header(player, window, entity, width)
+---@param unwired boolean
+local function header(player, window, entity, width, unwired)
   local summary = width - PREVIEW_SIZE - 44
   local frame = window.add({type = "frame", name = "bte_stargate_header", direction = "horizontal",
     style = "inside_shallow_frame_with_padding"})
@@ -546,6 +559,7 @@ local function header(player, window, entity, width)
   camera.style.size = PREVIEW_SIZE
   local main = row.add({type = "flow", direction = "vertical"})
   main.style.width = summary
+  main.style.minimal_height = PREVIEW_SIZE
   main.style.vertical_spacing = 4
   local status_row = main.add({type = "flow", direction = "horizontal"})
   status_row.style.vertical_align = "center"
@@ -564,10 +578,12 @@ local function header(player, window, entity, width)
     facts.add({type = "label", name = "bte_stargate_" .. key .. "_label"}).style.font_color = {0.7, 0.7, 0.7}
     detail(facts, key, summary - 120)
   end
+  if unwired then CircuitGui.unwired(main, CIRCUIT, text("unwired"), text("unwired-tip")) end
 end
 
 ---@param parent LuaGuiElement
-local function energy_panel(parent)
+---@param width integer
+local function energy_panel(parent, width)
   heading(parent, "stored-energy")
   parent.add({type = "checkbox", name = "bte_stargate_keep_charged", state = false,
     caption = text("keep-charged"), tooltip = text("keep-charged-tooltip")})
@@ -580,7 +596,7 @@ local function energy_panel(parent)
       tooltip = text("charge-tooltip")})
     labels.add({type = "empty-widget"}).style.horizontally_stretchable = true
     labels.add({type = "label", name = prefix .. "energy", style = "bold_label"})
-    row.add({type = "progressbar", name = prefix .. "charge", style = "production_progressbar"}).style.width = WIDTH
+    row.add({type = "progressbar", name = prefix .. "charge", style = "production_progressbar"}).style.width = width
   end
 end
 
@@ -588,7 +604,8 @@ end
 -- run on each track. The window is rebuilt when the mode changes (open() / refresh()).
 ---@param parent LuaGuiElement
 ---@param record StargateRecord
-local function station_panel(parent, record)
+---@param width integer
+local function station_panel(parent, record, width)
   parent = parent.add({type = "flow", name = "bte_stargate_station_section", direction = "vertical"})
   parent.style.vertical_spacing = 6
   parent.add({type = "line"})
@@ -604,7 +621,7 @@ local function station_panel(parent, record)
   end
   row.add({type = "drop-down", name = "bte_stargate_station", selected_index = mode,
     tooltip = text("station-tooltip"), items = {text("station-off"), text("station-single"),
-      text("station-right"), text("station-left")}}).style.width = FIELD_WIDTH
+      text("station-right"), text("station-left")}}).style.width = width - LABEL_WIDTH - LABEL_GAP
   if not record.railway then return end
   local layout = parent.add({type = "flow", name = "bte_stargate_layout", direction = "horizontal"})
   layout.style.horizontal_spacing = 8
@@ -615,44 +632,49 @@ local function station_panel(parent, record)
   local explanation = layout.add({type = "label",
     caption = text("station-" .. record.railway .. (one_way and "-one-way" or "") .. "-explanation")})
   explanation.style.single_line = false
-  explanation.style.maximal_width = WIDTH - 150 - 10
+  explanation.style.maximal_width = width - 150 - 10
 end
 
 ---@param panel LuaGuiElement
 local function circuit_panel(panel)
-  CircuitGui.heading(panel, CIRCUIT, text("circuit"))
+  CircuitGui.heading(panel, CIRCUIT)
   local notice = detail(panel, "circuit_notice", CIRCUIT_WIDTH)
   notice.style.font_color = {1, 0.72, 0.4}
   notice.visible = false
-  CircuitGui.switch(panel, "bte_stargate_address_use",
+  local input = CircuitGui.section(panel, CIRCUIT, "input")
+  CircuitGui.switch(input, "bte_stargate_address_use",
     {caption = text("address-use"), tooltip = text("address-tip"), tags = {use = "address"}})
-  local address_row = CircuitGui.signal_row(panel, CIRCUIT, "G", {caption = text("address-signal"), tags = {signal = "G"}})
+  local address_row = CircuitGui.signal_row(input, CIRCUIT, "G", {caption = text("address-signal"), tags = {signal = "G"}})
   address_row.style.left_padding = 28
-  local resolved = panel.add({type = "flow", direction = "horizontal"})
+  local resolved = input.add({type = "flow", direction = "horizontal"})
   resolved.style.width = CIRCUIT_WIDTH
   resolved.add({type = "empty-widget"}).style.horizontally_stretchable = true
   resolved.add({type = "label", name = "bte_stargate_address"})
-  panel.add({type = "line"})
+  input.add({type = "line"})
   for _, key in ipairs(CONDITIONS) do
-    CircuitGui.condition(panel, CIRCUIT, key, {caption = text(key .. "-if"), tooltip = text(key .. "-tip"), tags = {key = key}})
+    CircuitGui.condition(input, CIRCUIT, key, {caption = text(key .. "-if"), tooltip = text(key .. "-tip"), tags = {key = key}})
   end
-  panel.add({type = "line"})
-  CircuitGui.switch(panel, "bte_stargate_read_use",
+  local output = CircuitGui.section(panel, CIRCUIT, "output")
+  CircuitGui.switch(output, "bte_stargate_read_use",
     {caption = text("read-use"), tooltip = text("read-tip"), tags = {use = "read"}})
   for _, key in ipairs(Circuits.keys) do
-    CircuitGui.signal_row(panel, CIRCUIT, key, {caption = text("output-" .. key), tags = {signal = key}})
+    CircuitGui.signal_row(output, CIRCUIT, key, {caption = text("output-" .. key), tags = {signal = key}})
   end
 end
 
 ---@param player LuaPlayer
 ---@param record StargateRecord
 open = function(player, record)
-  close(player)
   local entity = record.entity
-  -- Without Circuit control, the gate reads and writes nothing, and the window has no circuit panel.
-  local width = Progression.has(entity.force, "circuit-control") and CircuitGui.PAGE_WIDTH or CircuitGui.LEFT_WIDTH
+  local place = storage.open_gui[player.index] == entity.unit_number and CircuitGui.placed(window_of(player), CIRCUIT) or nil
+  close(player)
+  -- Without Circuit control or a wire, the gate reads and writes nothing, and the window has no circuit panel.
+  local circuits = has_circuits(record)
+  local width = circuits and CircuitGui.PAGE_WIDTH or CircuitGui.COMPACT_WIDTH
+  local content = (circuits and CircuitGui.LEFT_WIDTH or CircuitGui.COMPACT_WIDTH) - PANEL_MARGIN
+  local field = content - LABEL_WIDTH - LABEL_GAP
   local window = player.gui.screen.add({type = "frame", name = WINDOW, direction = "vertical"})
-  window.tags = {layout_version = LAYOUT_VERSION, railway = record.railway or false, features = features(entity.force)}
+  window.tags = {layout_version = LAYOUT_VERSION, railway = record.railway or false, features = features(record)}
   local titlebar = window.add({type = "flow", direction = "horizontal"})
   titlebar.drag_target = window
   titlebar.add({type = "label", name = "bte_stargate_title", style = "frame_title",
@@ -664,10 +686,10 @@ open = function(player, record)
   titlebar.add({type = "sprite-button", name = "bte_stargate_close", style = "frame_action_button",
     sprite = "utility/close", tooltip = {"gui.close-instruction"}})
 
-  header(player, window, entity, width)
-  local inner, right = CircuitGui.panels(window, CIRCUIT)
+  header(player, window, entity, width, not circuits and Progression.has(entity.force, "circuit-control"))
+  local inner, right = CircuitGui.panels(window, CIRCUIT, circuits)
   inner.style.vertical_spacing = 6
-  inner.style.width = WIDTH + 24
+  inner.style.width = content + 24
   circuit_panel(right)
   heading(inner, "operation")
   local actions = inner.add({type = "flow", direction = "horizontal"})
@@ -675,19 +697,19 @@ open = function(player, record)
   for _, key in ipairs(CONDITIONS) do
     local button = actions.add({type = "button", name = "bte_stargate_" .. key, caption = {"bte-stargate-gui." .. key},
       style = key == "activate" and "green_button" or "red_button"})
-    button.style.width = math.floor((WIDTH - BUTTON_GAP) / 2)
+    button.style.width = math.floor((content - BUTTON_GAP) / 2)
     button.style.height = 32
     button.style.font = "default-bold"
   end
   local hazard_box = inner.add({type = "frame", name = "bte_stargate_hazard_box",
     direction = "vertical", style = "deep_frame_in_shallow_frame"})
-  hazard_box.style.width = WIDTH
+  hazard_box.style.width = content
   hazard_box.style.top_margin = 2
   -- Without resize_to_sprite = false and stretch_image_to_widget_size, a sprite draws at its raw
   -- pixel width and stops short of the frame edge when custom-ui-scale > 1.
   local top_stripe = hazard_box.add({type = "sprite", sprite = "bte-stargate-hazard-stripe",
     resize_to_sprite = false})
-  top_stripe.style.width = WIDTH
+  top_stripe.style.width = content
   top_stripe.style.height = 6
   top_stripe.style.stretch_image_to_widget_size = true
   local warning = hazard_box.add({type = "flow", direction = "horizontal"})
@@ -706,28 +728,28 @@ open = function(player, record)
     caption = text("hazard-title")})
   warning_title.style.font = "default-bold"
   warning_title.style.font_color = {0.98, 0.78, 0.14}
-  local warning_text = detail(warning_copy, "hazard", WIDTH - 64)
+  local warning_text = detail(warning_copy, "hazard", content - 64)
   warning_text.caption = text("hazard-tip")
   warning_text.style.font_color = {0.9, 0.87, 0.8}
   local bottom_stripe = hazard_box.add({type = "sprite", sprite = "bte-stargate-hazard-stripe",
     resize_to_sprite = false})
-  bottom_stripe.style.width = WIDTH
+  bottom_stripe.style.width = content
   bottom_stripe.style.height = 6
   bottom_stripe.style.stretch_image_to_widget_size = true
   local grid = inner.add({type = "table", column_count = 2})
   grid.style.vertical_spacing = 6
   grid.style.horizontal_spacing = LABEL_GAP
   grid.style.top_margin = 8
-  local notice = detail(inner, "partner_notice", WIDTH)
+  local notice = detail(inner, "partner_notice", content)
   notice.style.font_color = {1, 0.72, 0.4}
   notice.visible = false
   inner.add({type = "line"})
-  energy_panel(inner)
+  energy_panel(inner, content)
   grid.add({type = "label", caption = {"bte-stargate-gui.name"}}).style.width = LABEL_WIDTH
   local name_cell = grid.add({type = "flow", direction = "horizontal"})
   name_cell.style.vertical_align = "center"
-  name_cell.style.width = FIELD_WIDTH
-  name_cell.add({type = "textfield", name = "bte_stargate_name", text = record.name}).style.width = FIELD_WIDTH - 70
+  name_cell.style.width = field
+  name_cell.add({type = "textfield", name = "bte_stargate_name", text = record.name}).style.width = field - 70
   name_cell.add({type = "empty-widget"}).style.horizontally_stretchable = true
   name_cell.add({type = "label", name = "bte_stargate_name_id", style = "bold_label"})
   grid.add({type = "label", name = "bte_stargate_direction_label", caption = text("direction"), tooltip = text("direction-tip")})
@@ -737,18 +759,18 @@ open = function(player, record)
     tooltip = {"bte-stargate-gui.partner-tooltip"}})
   local cell = grid.add({type = "flow", direction = "horizontal"})
   cell.style.vertical_align = "center"
-  cell.style.width = FIELD_WIDTH
+  cell.style.width = field
   local partner = cell.add({type = "drop-down", name = "bte_stargate_partner",
     tooltip = {"bte-stargate-gui.partner-tooltip"}})
-  partner.style.width = FIELD_WIDTH - 70
+  partner.style.width = field - 70
   cell.add({type = "empty-widget"}).style.horizontally_stretchable = true
   cell.add({type = "label", name = "bte_stargate_partner_id", style = "bold_label"})
-  station_panel(inner, record)
+  station_panel(inner, record, content)
 
   storage.open_gui[player.index] = entity.unit_number
-  window.force_auto_center()
   player.opened = window
   refresh(player, record)
+  if window.valid then CircuitGui.place(player, window, CIRCUIT, place, PAGE_HEIGHT_RESERVED) end
 end
 
 ---@param player_index integer
@@ -991,6 +1013,9 @@ function Gui.on_checked(event)
   local circuits = Progression.has(record.entity.force, "circuit-control")
   if element.name == "bte_stargate_keep_charged" then
     Gate.set_keep_charged(record, element.state)
+  elseif element.tags.networks then
+    local tags = element.tags
+    if circuits then Circuits.set_network(record, tags.networks, tags.color, element.state) end
   elseif element.tags.use == "address" then
     if circuits then record.address_on = element.state end
   elseif element.tags.use == "read" then

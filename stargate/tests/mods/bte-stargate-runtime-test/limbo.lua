@@ -389,6 +389,15 @@ local function circuit_window(player, lone, expect)
     field.text = "99999999999"
     event("on_picker_event", field, defines.events.on_gui_confirmed)
     expect("a huge constant clamps to int32", call("state", id).deactivate.constant, 2147483647)
+    -- The colors in the section headers.
+    for _, side in ipairs({"input", "output"}) do
+      local box = assert(element(window, "bte_stargate_" .. side .. "_red"))
+      expect(side .. " starts on both colors", box.state and element(window, "bte_stargate_" .. side .. "_green").state, true)
+      box.state = false
+      event("on_checked", box, defines.events.on_gui_checked_state_changed)
+      expect("unticking red saves the " .. side .. " colors", serpent.line(call("field", id, side .. "_networks")), "{green = true, red = false}")
+    end
+    expect("a condition without its color shows no value", row("activate"), "decider_combinator_condition_frame")
     call("set_circuit", id, "activate_on", false)
     call("set_circuit", id, "deactivate_on", false)
     lone.input.destroy()
@@ -407,12 +416,14 @@ local function basic_window(player, lone, expect)
   ---@param direction boolean
   ---@param station boolean
   ---@param circuits boolean
-  local function parts(label, direction, station, circuits)
+  ---@param unwired boolean
+  local function parts(label, direction, station, circuits, unwired)
     local window = assert(player.gui.screen.bte_stargate_window)
     expect(label .. ": direction", element(window, "bte_stargate_direction").visible, direction)
     expect(label .. ": direction label", element(window, "bte_stargate_direction_label").visible, direction)
     expect(label .. ": train station", element(window, "bte_stargate_station_section").visible, station)
     expect(label .. ": circuit network", element(window, "bte_stargate_right_frame").visible, circuits)
+    expect(label .. ": circuit not connected", element(window, "bte_stargate_unwired") ~= nil, unwired)
   end
   ---@param name string
   local function shot(name)
@@ -422,30 +433,42 @@ local function basic_window(player, lone, expect)
   local step = (lone.step or 0) + 1
   lone.step = step
   if step == 1 then
-    parts("everything researched", true, true, true)
+    parts("everything researched, no wire", true, true, false, true)
+    shot("unwired")
+  elseif step == 2 then
     -- An open window follows research at once.
     for _, key in ipairs({"duplex", "rail-transit", "circuit-control"}) do techs["bte-stargate-" .. key].researched = false end
-  elseif step == 3 then
-    parts("nothing researched", false, false, false)
+  elseif step == 4 then
+    parts("nothing researched", false, false, false, false)
     shot("basic")
-  elseif step == 5 then
+  elseif step == 6 then
     techs["bte-stargate-rail-transit"].researched = true
     expect("a one-way station is available", call("set_station", id, "single"), true)
-  elseif step == 7 then
+  elseif step == 8 then
     call("open_window", player.index, id)
-    parts("only trains researched", false, true, false)
+    parts("only trains researched", false, true, false, false)
     local layout = assert(element(player.gui.screen.bte_stargate_window, "bte_stargate_layout"))
     expect("the layout text does not mention two-way mode", layout.children[2].caption[1],
       "bte-stargate-gui.station-single-one-way-explanation")
-  elseif step == 8 then
+  elseif step == 9 then
     shot("one-way-station")
-  elseif step == 10 then
+    local p, red = lone.gate.position, defines.wire_connector_id.circuit_red
+    lone.wire = assert(lone.gate.surface.create_entity({name = "constant-combinator", position = {p.x + 8, p.y + 10}, force = "player"}))
+    lone.gate.get_wire_connector(red, true).connect_to(lone.wire.get_wire_connector(red, true))
+  elseif step == 11 then
     call("set_station", id, nil)
+    call("open_window", player.index, id)
+    parts("a wire without research", false, true, false, false)
     for _, key in ipairs({"duplex", "circuit-control"}) do techs["bte-stargate-" .. key].researched = true end
     call("open_window", player.index, id)
-    parts("researched again", true, true, true)
+    parts("researched and wired", true, true, true, false)
+    lone.wire.destroy()
+    -- Any control refreshes the window, which drops the panel with the wire.
+    call("gui_event", "on_checked", {name = defines.events.on_gui_checked_state_changed, player_index = player.index,
+      element = element(assert(player.gui.screen.bte_stargate_window), "bte_stargate_keep_charged")})
+    parts("the wire removed", true, true, false, true)
   end
-  return step == 10
+  return step == 11
 end
 
 -- A gate of another force is listed with its owner. Selecting it warns, but does not prevent activation.

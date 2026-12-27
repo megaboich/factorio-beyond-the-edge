@@ -38,6 +38,19 @@ function Circuits.addressed(record) return record.address_on ~= false end
 ---@return boolean
 function Circuits.reads(record) return record.read_on ~= false end
 
+-- Switches a wire color on or off for the gate's inputs or its readings.
+---@param record StargateRecord
+---@param side "input"|"output"
+---@param color "red"|"green"
+---@param on boolean
+function Circuits.set_network(record, side, color, on)
+  local key = side .. "_networks"
+  record[key] = CircuitSignals.select(record[key], color, on)
+  if side == "output" and record.publisher then
+    CircuitSignals.set_outputs(record.publisher, record.entity, record.output_networks)
+  end
+end
+
 ---@param record StargateRecord
 function Circuits.remove(record)
   local publisher = record.publisher
@@ -143,7 +156,7 @@ local function create_publisher(record)
     force = record.entity.force, create_build_effect_smoke = false})
   ---@cast output LuaEntity
   output.destructible = false
-  record.publisher = CircuitSignals.create_publisher(record.entity, output)
+  record.publisher = CircuitSignals.create_publisher(record.entity, output, record.output_networks)
   return record.publisher
 end
 
@@ -163,7 +176,7 @@ end
 ---@return boolean
 local function matches(record, condition, red, green)
   return CircuitSignals.holds(condition, function(signal)
-    return CircuitSignals.read(record.entity, record.publisher, signal, red, green)
+    return CircuitSignals.read(record.entity, signal, red, green)
   end)
 end
 
@@ -213,23 +226,28 @@ function Circuits.read(record, research, now)
     return
   end
   if passive then return true end
+  red, green = CircuitSignals.inputs(record.entity, record.publisher, record.input_networks)
+  if not (red or green) then
+    record.address, record.stop, record.start = nil, nil, nil
+    return reads
+  end
   -- A missing signal reads 0, which is no gate's ID.
   local address = Circuits.addressed(record) and Circuits.signal(record, "G")
-  record.address = address and CircuitSignals.read(record.entity, record.publisher, address, red, green) or nil
+  record.address = address and CircuitSignals.read(record.entity, address, red, green) or nil
   record.stop = Circuits.uses(record, "deactivate") and matches(record, record.deactivate, red, green)
   record.start = not record.stop and Circuits.uses(record, "activate") and matches(record, record.activate, red, green)
   return reads
 end
 
--- What the wires bring to the gate on `signal`, red and green added, or nil while unwired.
+-- What the selected input colors bring to the gate on `signal`, added up, or nil while they have no wire.
 ---@param record StargateRecord
 ---@param signal SignalID?
 ---@return number?
 function Circuits.input(record, signal)
   if not (signal and record.entity.valid) then return nil end
-  local red, green = CircuitSignals.wires(record.entity, record.publisher)
+  local red, green = CircuitSignals.inputs(record.entity, record.publisher, record.input_networks)
   if not (red or green) then return nil end
-  return CircuitSignals.read(record.entity, record.publisher, signal, red, green)
+  return CircuitSignals.read(record.entity, signal, red, green)
 end
 
 return Circuits

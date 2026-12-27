@@ -178,9 +178,11 @@ After that, the drive cannot enter warp again for **10 s**.
 
 ## Circuit network
 
-Red and green wires connect to the terminal at the front left of the drive. Conditions use the sum of both networks. The drive's own signals count once.
+Red and green wires connect to the terminal at the front left of the drive. Without a wire, the drive window shows **Circuit not connected**, and conditions have no effect. Once a wire is connected, the **Circuit connection** panel appears. The numbers in its title are the IDs of the connected networks, with their signals in the tooltip.
 
-The drive window shows the current value of each signal in the corner of its slot. Each condition compares a signal with a second signal or a constant. Its row turns green while the condition is true. To choose the second signal or the constant, click the right slot. A right click clears it.
+The **Input** and **Output** sections of the panel each have an **R** and a **G** checkbox for the red and the green wire, as in other buildings. All colors are selected at first. Conditions use the sum of the selected input colors. With both wires connected, the drive's own signals count twice, as in other buildings. To count them once, select only one color under **Output**.
+
+The panel shows the current value of each signal in the corner of its slot. Each condition compares a signal with a second signal or a constant. Its row turns green while the condition is true. To choose the second signal or the constant, click the right slot. A right click clears it.
 
 | Condition | Effect while true |
 | --- | --- |
@@ -191,7 +193,7 @@ The drive window shows the current value of each signal in the corner of its slo
 
 If both conditions of a pair are true, **Disengage** and **Stop** take priority. Only the conditions of the selected operating mode are active.
 
-With **Read warp drive signals** on, the drive sends these outputs to the network. Each output can use another signal. Clear a signal to leave that output out. **W**, **D**, **C**, and **S** are available after **Practical Warp Drive** research.
+With **Read warp drive signals** on, the drive sends these outputs on the selected output colors. Each output can use another signal. Clear a signal to leave that output out. **W**, **D**, **C**, and **S** are available after **Practical Warp Drive** research.
 
 | Default signal | Value |
 | --- | --- |

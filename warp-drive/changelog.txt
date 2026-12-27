@@ -6,9 +6,11 @@ Date: 2026-12-22
   Changes:
     - Reworked the circuit network section of the drive window. It shows the current value of every signal, and conditions turn green while they are true.
     - One checkbox, Read warp drive signals, replaces the checkbox of each output. Clear a signal to leave that output out. Existing drives keep their outputs, and new drives send all of them.
+    - The drive window has checkboxes to use the red wire, the green wire, or both, separately for input and output.
+    - Circuit conditions need a wire. Without one, they have no effect, and the drive window hides them. Before, conditions on the drive's own signals worked without a wire.
     - The tachyon density chart is easier to read.
   Bugfixes:
-    - Circuit conditions counted the drive's own signals twice. Check conditions that use them: C > 50 was true at a charge of 26 %.
+    - With one wire connected, circuit conditions counted the drive's own signals twice. Check conditions that use them: C > 50 was true at a charge of 26 %. With both wires, they still count twice, as in other buildings, unless only one output color is selected.
     - Two outputs can now use the same signal. Their values are added up.
     - The drive window no longer updates up to a second late.
     - Fixed a crash when a condition used a signal from a removed mod.

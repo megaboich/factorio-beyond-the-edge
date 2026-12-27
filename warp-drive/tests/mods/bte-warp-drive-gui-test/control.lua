@@ -211,16 +211,17 @@ local steps = {
         or not elements.bte_warp_drive_signal_T_row.visible then
       fail("the window did not show only the tachyon density before Practical research")
     end
-    if elements.bte_warp_drive_circuit_status.caption[1] ~= "bte-warp-drive.circuit-unwired" then
-      fail("an unwired drive did not say so")
-    end
-    -- The drive publishes its density on both colors, but the condition counts it once.
-    expect_counts(elements, {count_T = "8.7k", detector_start_count = "8.7k", detector_stop_count = ""})
-    if elements.bte_warp_drive_detector_start_row.style.name ~= "decider_combinator_fulfilled_condition_frame"
-        or elements.bte_warp_drive_detector_stop_row.style.name ~= "decider_combinator_condition_frame" then
-      fail("the row was not green exactly while its condition was true")
+    if not elements.bte_warp_drive_unwired or elements.bte_warp_drive_right_frame.visible
+        or elements.bte_warp_drive_detector_start_row.style.name ~= "decider_combinator_condition_frame" then
+      fail("a drive without a wire did not say so, or still had circuit conditions")
     end
     screenshot("1-research")
+    local window = game.players[1].gui.screen.bte_warp_drive_window
+    log("WARP_GUI_CENTERED: " .. serpent.line({window.location, window.auto_center}))
+    -- As after dragging the window: the game no longer centers it.
+    window.auto_center = false
+    window.location = {x = 300, y = 100}
+    storage.window_center = 300 + window.bte_warp_drive_header.style.minimal_width * game.players[1].display_scale / 2
   end,
   [41] = function()
     game.forces["player"].technologies["bte-practical-warp-drive"].researched = true
@@ -230,7 +231,25 @@ local steps = {
   end,
   [130] = function()
     screenshot("2-detector")
-    local mode = view().bte_warp_drive_mode_switch
+    local elements = view()
+    if elements.bte_warp_drive_unwired or not elements.bte_warp_drive_right_frame.visible then
+      fail("connecting a wire did not bring the circuit panel")
+    end
+    local player = game.players[1]
+    local window = player.gui.screen.bte_warp_drive_window
+    local center = window.location.x + window.bte_warp_drive_header.style.minimal_width * player.display_scale / 2
+    log("WARP_GUI_PLACE: " .. serpent.line({window.location, window.auto_center, center, storage.window_center}))
+    if math.abs(center - storage.window_center) > 2 or window.location.y > 100 then
+      fail("the window did not stay where the player put it")
+    end
+    -- The drive publishes its density on both colors, and with both wires the condition counts it twice,
+    -- as in the game's own buildings.
+    expect_counts(elements, {count_T = "8.7k", detector_start_count = "17k", detector_stop_count = ""})
+    if elements.bte_warp_drive_detector_start_row.style.name ~= "decider_combinator_fulfilled_condition_frame"
+        or elements.bte_warp_drive_detector_stop_row.style.name ~= "decider_combinator_condition_frame" then
+      fail("the row was not green exactly while its condition was true")
+    end
+    local mode = elements.bte_warp_drive_mode_switch
     if not mode.enabled then
       fail("Practical research did not unlock the operating mode")
     end
@@ -243,8 +262,11 @@ local steps = {
         or not elements.bte_warp_drive_warp_circuit_panel.visible then
       fail("moving the switch to the left did not select warp drive")
     end
-    if elements.bte_warp_drive_circuit_status.caption[1] ~= "bte-warp-drive.circuit-wired" then
-      fail("a wired drive did not show its wires")
+    local label = elements.bte_warp_drive_circuit_green
+    local network = storage.drive.get_circuit_network(defines.wire_connector_id.circuit_green)
+    if not label.visible or tostring(label.caption[2][2]) ~= tostring(network.network_id)
+        or not string.find(tostring(label.tooltip[5]), "[virtual-signal=signal-A] 1.2k", 1, true) then
+      fail("a wired drive did not show its networks and their signals")
     end
     -- Both colors bring 1,200 of A. The engage condition is off, so its count is blank.
     expect_counts(elements, {deactivate_count = "2.4k", deactivate_second_count = "0", activate_count = "",
@@ -266,12 +288,39 @@ local steps = {
       fail("a cleared output returned to its default signal")
     end
     expect_counts(elements, {count_T = ""})
+    -- One input color brings A once.
+    local red = elements.bte_warp_drive_input_red
+    red.state = false
+    changed("on_gui_checked_state_changed", red)
+    expect_counts(elements, {activate_count = "1.2k"})
+    red.state = true
+    changed("on_gui_checked_state_changed", red)
+    expect_counts(elements, {activate_count = "2.4k"})
+    local green = elements.bte_warp_drive_output_green
+    green.state = false
+    changed("on_gui_checked_state_changed", green)
+  end,
+  [152] = function()
+    -- Without a wire on the only input color, a condition reads nothing, which is not 0.
+    local elements = view()
+    local red, id = elements.bte_warp_drive_input_red, defines.wire_connector_id.circuit_green
+    local connector, input = storage.drive.get_wire_connector(id, true), storage.input.get_wire_connector(id, true)
+    connector.disconnect_from(input)
+    red.state = false
+    changed("on_gui_checked_state_changed", red)
+    expect_counts(elements, {activate_count = "", deactivate_count = "", deactivate_second_count = "", activate_second_count = "80"})
+    connector.connect_to(input, false)
+    red.state = true
+    changed("on_gui_checked_state_changed", red)
   end,
   [170] = function()
     local elements = view()
     if storage.drive.get_signal(virtual("T"), defines.wire_connector_id.circuit_red) ~= 0
         or storage.drive.get_signal(virtual("D"), defines.wire_connector_id.circuit_red) == 0 then
       fail("clearing one output did not remove exactly that signal from the network")
+    end
+    if storage.drive.get_signal(virtual("D"), defines.wire_connector_id.circuit_green) ~= 0 then
+      fail("the drive kept sending on an unticked color")
     end
     local read = elements.bte_warp_drive_read_use
     read.state = false

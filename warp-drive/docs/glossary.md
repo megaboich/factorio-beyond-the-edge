@@ -36,7 +36,7 @@ Use these texts word for word. When one changes, update every place listed with 
 | Effect on other research | **science boost**, **boost** | Tachyon Science Boost | Available after **Practical Warp Drive** research. |
 | Laboratories that receive the bonus | **laboratories on the platform**, **onboard laboratories**, **laboratories on planets** | local branch, relay branch, remote transfer | "Relay" appears only as the name of a factor in the formula. |
 | Circuit conditions | **Engage if**, **Disengage if**, **Start detector if**, **Stop detector if**, **Start boost if**, **Stop boost if** | "if condition" | These are the GUI labels, in the same form as **Activate if** in Stargate. |
-| Circuit outputs | **output**, **signal** | telemetry | The GUI checkbox is **Read warp drive signals**. The GUI section is **Circuit network**. |
+| Circuit outputs | **output**, **signal** | telemetry | The GUI checkbox is **Read warp drive signals**. The GUI panel is **Circuit connection**, as in the base game. |
 
 ## Describing what the mod does
 
