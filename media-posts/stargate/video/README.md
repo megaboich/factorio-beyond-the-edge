@@ -108,7 +108,7 @@ For a new take with Stargate 0.2.0, the director selects Gleba gate 2 and activa
 
 ## Clip 7: biters through the gate (trailer)
 
-A short clip for the trailer, separate from the demo video (`SAVE=".../Continents - stargate-trailer3.zip"`, `LENGTH=33 ./record.sh 7` and `LENGTH=41 ./record.sh 7b`, kept in `v5-lure/`). It is night on both planets, as in the save, and **Deadly opening burst** is on. Played by `lure.lua`.
+A short clip for the trailer ([plan](trailer-plan.md)), separate from the demo video (`SAVE=".../Continents - stargate-trailer3.zip"`, `LENGTH=33 ./record.sh 7` and `LENGTH=41 ./record.sh 7b`, kept in `v5-lure/`). It is night on both planets, as in the save, and **Deadly opening burst** is on. Played by `lure.lua`.
 
 The same run is filmed twice, each time with a camera that moves on its own (`moves` in `clips.lua`): **7** on Nauvis and **7b** on Aquilo. `./lure_split.py` joins them into `lure-split.mp4` (29.0 s, 1440p) with a sliding split screen. `record.sh` saves each take's log next to its recording; move both into `v5-lure/` before joining.
 
