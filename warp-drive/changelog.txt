@@ -14,6 +14,7 @@ Date: 2026-12-22
     - Two outputs can now use the same signal. Their values are added up.
     - The drive window no longer updates up to a second late.
     - Fixed a crash when a condition used a signal from a removed mod.
+    - Fixed a crash when loading a save after a mod change while a space platform was waiting for its starter pack.
 ---------------------------------------------------------------------------------------------------
 Version: 0.2.0
 Date: 2026-12-10
