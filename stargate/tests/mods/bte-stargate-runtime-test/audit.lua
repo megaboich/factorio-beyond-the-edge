@@ -380,6 +380,7 @@ function Audit.steps(strict)
       expect("the barrier stays up through the last tick of limbo", a.tbb.count_entities_filtered({name = "bte-stargate-train-block"}), 1)
     end},
     {1, function()
+      call("messages")
       expect("the barrier clears at tick 204 even with a manual locomotive against it",
         a.tbb.count_entities_filtered({name = "bte-stargate-train-block"}), 0)
       expect("an obstructed exit cannot keep the train in limbo", #call("parked", a.tba.name), 0)
@@ -395,6 +396,8 @@ function Audit.steps(strict)
         not a.opposing.valid or a.opposing.health < a.opposing.max_health, true)
       expect("the locomotive trapped in the ring is wrecked", a.arrived ~= nil and not a.arrived.valid, true)
       expect("the collision leaves no pending transfer", call("rail_transfers"), 0)
+      local sent = call("messages")
+      expect("the force is told once about the crash", #sent == 1 and sent[1].force .. " " .. sent[1].key, "player bte-stargate-notice.train-blocked")
       for _, loco in ipairs(a.tbb.find_entities_filtered({type = "locomotive"})) do loco.destroy() end
     end},
     {10, function()

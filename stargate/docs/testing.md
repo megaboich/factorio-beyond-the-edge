@@ -122,6 +122,16 @@ The Stargate suites run [LuaLS](../../docs/dev/lua-static-checking.md) before st
 - Expired `rail_guard` entries are pruned.
 - A removed gate leaves no rails behind.
 
+**Other forces, limbo safety, and gates without tracks** (`rivals.lua`)
+- A character with personal lasers, a hostile character, a hostile car with an armed driver, and a unit at 5 health wait in limbo together. Nobody is hurt, no offspring appear, and all can be damaged again on arrival. A traveler that was indestructible before stays so. A stray unit in limbo is removed on rebuild. Characters have no player, so the armor fires as it would for a player.
+- A gate selects a gate of another force by hand and by ID, and the pair survives the periodic checks. The other force gets one message when the wormhole starts to form.
+- A train of one force arrives whole at a station of a hostile force. Dispatcher routes leave that gate out.
+- An automatic and a manual train enter a gate whose partner has no tracks. Every carriage is wrecked, the driver survives on foot, the gate is undamaged, and all parking slots return. Each force gets one message per train.
+- A 15-carriage train spans two gate pairs, and the last gate has no tracks. Every carriage is wrecked there, none is left on the way, and one message is sent.
+- A carriage that runs over a car on arrival takes damage, although it cannot be damaged in limbo.
+- Destroying the receiver with a train in transit sends one message about the train. The owner and the connected force each get one message about the gate. A gate removed without being destroyed sends none.
+- The window test (`BTE_RIDER_TEST=1`) checks the owner in the destination list, the warning for a hostile gate, and the text for a force with a cease-fire.
+
 ### Audit regressions
 
 `easy.lua` checks the easy research setting on a new force. Researching or reversing either version of an upgrade does the same to the other. Switching the setting shows the other version of every upgrade, moves the research queue to it, and keeps both the current and saved progress fractions. An easy upgrade grants the same feature.

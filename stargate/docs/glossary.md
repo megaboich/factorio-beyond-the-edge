@@ -44,6 +44,7 @@ This also rules out show terms the mod does not use (see the table below), quote
 | Ending a connection | **deactivate**, **close**, **shutdown** (noun) | hang up, disengage | |
 | The link between two open gates | **wormhole** in descriptions; **connection** for its gameplay state (timer, operating time, cooldown) | portal, tunnel, bridge | "The connection closes after 5 minutes", not "the wormhole closes". |
 | The open gate | **open gate**, **ring** (where travelers enter), **wormhole** (what forms when the gate opens) | veil, event horizon, puddle, portal surface | Players walk or drive "into the open gate" or "into the ring". For the look, say "rippling blue surface" or "rippling blue light". "Veil" stays an internal name in code and technical docs only. |
+| The signal with the open gate icon | **Active Stargate** | portal signal | Shown before gate names in chat messages. |
 | The dangerous opening effect | **opening burst** | kawoosh (in rules and settings), explosion | The setting is **Deadly opening burst**. |
 | The opening vortex | **kawoosh**, **unstable vortex** | water column, column of water | It looks like water, but it is a surge of raw energy. Use "kawoosh" only to describe the opening itself, as in the manual's activation section and [`kawoosh.md`](kawoosh.md). |
 | Roles in a connection | **sending gate** (sender), **receiving gate** (receiver) | origin gate, outgoing gate, incoming gate | |

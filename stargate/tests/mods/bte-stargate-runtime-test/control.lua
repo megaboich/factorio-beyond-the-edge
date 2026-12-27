@@ -10,6 +10,7 @@
 ---@field pushed boolean?
 ---@field closed boolean?
 ---@field jam boolean?
+---@field trackless boolean?
 ---@field skip boolean?
 ---@field unpowered boolean?
 ---@field approach boolean?
@@ -457,7 +458,7 @@ local function start_chain(case)
   for k = 2, case.pairs + 1 do
     local s = lab("bte-test-chain-" .. case.id .. "-" .. k, case.curve and 0 or 100, case.pressure and 15 or 6)
     surfaces[k] = s
-    local arrival = gate(s, 0, "left")
+    local arrival = gate(s, 0, not (case.trackless and k > case.pairs) and "left" or nil)
     if not case.unpowered then power(s, 0) end
     connect(previous, arrival)
     if case.trial then
@@ -2348,7 +2349,7 @@ local steps = {
   end},
 
   -- Solid-ground random destinations (skipping 100 % water chunks), legacy 0.1.0 save migration,
-  -- force merges & cross-force unpairing, surface deletion mid-limbo, blocked arrivals,
+  -- force merges & pairs whose forces diverge, surface deletion mid-limbo, blocked arrivals,
   -- station train limits, mid-transfer pair refusal, and full character + train cargo conservation.
   {5, function()
     -- Cover chunk (0, 0) on Nauvis with water so Destinations.location must skip it for solid ground.
@@ -2407,7 +2408,7 @@ local steps = {
   {320, function()
     local debt = storage.debt
     expect("force merge preserves station research", debt.merged.technologies["bte-stargate-rail-transit"].researched, true)
-    -- Scripted force divergence between paired gates must unpair them cleanly on prune.
+    -- A pair whose gates come to belong to different forces stays paired.
     debt.fg2.force = game.forces["enemy"]
     debt.dchar = debt.ds.create_entity({name = "character", position = {1, 3}, force = "player"})
   end},
@@ -2421,7 +2422,7 @@ local steps = {
 
   {330, function()
     local debt = storage.debt
-    expect("mismatched-force pair is broken by prune", remote.call("bte-stargate-test", "state", debt.fg1.unit_number).partner, nil)
+    expect("a pair survives a change of force", remote.call("bte-stargate-test", "state", debt.fg1.unit_number).partner, debt.fg2.unit_number)
     game.delete_surface(debt.fs)
     expect("traveller from a deleted surface recovers safely onto a valid surface",
       debt.dchar.valid and debt.dchar.surface.valid and debt.dchar.surface.name ~= "bte-stargate-limbo", true)
@@ -3102,6 +3103,7 @@ local steps = {
   end},
 }
 for _, step in ipairs(Audit.steps(expect)) do steps[#steps + 1] = step end
+for _, step in ipairs(require("rivals").steps(expect)) do steps[#steps + 1] = step end
 for _, step in ipairs(require("review").steps(expect)) do steps[#steps + 1] = step end
 for _, step in ipairs(require("easy").steps(expect)) do steps[#steps + 1] = step end
 -- The scheduled second gate closes after dispatch. The first gate must pause releases
@@ -3117,6 +3119,24 @@ steps[#steps + 1] = {1400, function()
   expect("reopen the scheduled exit", call("set_enabled", chain.departures[2].unit_number, true), true)
 end}
 steps[#steps + 1] = {2250, check_chain}
+-- A train that spans two gate pairs, the last of which ends at a gate without tracks.
+steps[#steps + 1] = {5, function()
+  call("messages")
+  start_chain({id = "trackless", pairs = 2, wagons = 14, trackless = true})
+end}
+steps[#steps + 1] = {2250, function()
+  local chain = storage.chain
+  storage.chain = nil
+  expect("trackless chain: both transfers ran at once", chain.both >= 2, true)
+  expect("trackless chain: no transfer is left running", call("rail_transfers"), 0)
+  for k, s in ipairs(chain.surfaces) do
+    expect("trackless chain: no carriage is left on surface " .. k, s.count_entities_filtered({type = {"locomotive", "cargo-wagon"}}), 0)
+  end
+  expect("trackless chain: every carriage is wrecked at the last gate", chain.surfaces[3].count_entities_filtered({type = "corpse",
+    name = {"locomotive-remnants", "cargo-wagon-remnants"}}), 15)
+  local sent = call("messages")
+  expect("trackless chain: one message", #sent == 1 and sent[1].key, "bte-stargate-notice.train-derailed")
+end}
 steps[#steps + 1] = {5, function()
     log("STARGATE_TEST_PASS: filters, exact slots, completion, staged build, replacement, grid snapping, gate pairing, power, circuit, transfer, vehicle and enemy transfer, train transfer, and mining paths completed")
 end}

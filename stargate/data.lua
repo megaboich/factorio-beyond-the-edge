@@ -4,6 +4,7 @@ require("prototypes.rails")
 require("prototypes.recipes")
 require("prototypes.technologies")
 require("prototypes.gui")
+require("prototypes.signals")
 require("prototypes.cybersyn")
 
 -- The construction site's bill of materials, published so other mods (overhauls) can replace it in

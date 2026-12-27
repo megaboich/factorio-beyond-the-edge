@@ -68,7 +68,7 @@ for vanilla in 0 1; do
   BTE_VANILLA=$vanilla "$RUN" run 120 "$PACKAGE" > "$TEST_ROOT/smoke.log"
   printf 'STARGATE_TEST_PASS: fresh-save smoke test (%s)\n' "$label"
 
-  BTE_VANILLA=$vanilla "$RUN" run 69000 "$PACKAGE" "$HELPER" | tee "$TEST_ROOT/run.log"
+  BTE_VANILLA=$vanilla "$RUN" run 75000 "$PACKAGE" "$HELPER" | tee "$TEST_ROOT/run.log"
 
   if ! grep -q 'STARGATE_TEST_PASS: filters, exact slots, completion, staged build, replacement, grid snapping, gate pairing, power, circuit, transfer, vehicle and enemy transfer, train transfer, and mining paths completed' "$TEST_ROOT/run.log"; then
     printf 'Stargate runtime test did not emit its pass marker (%s)\n' "$label" >&2

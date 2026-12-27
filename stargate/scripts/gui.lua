@@ -94,6 +94,16 @@ local function label(r, colour_only)
   return "[font=default-bold][color=#5ee0ff]" .. r.name .. "[/color][/font]"
 end
 
+-- The name of the force that owns `other`, and whether it is hostile, unless it is `record`'s own.
+---@param record StargateRecord
+---@param other StargateRecord
+---@return string?,boolean?
+local function foreign(record, other)
+  local mine, theirs = record.entity.force, other.entity.force
+  if mine.index == theirs.index then return end
+  return theirs.name, mine.is_enemy(theirs) or theirs.is_enemy(mine)
+end
+
 ---@param seconds number
 ---@return string
 local function clock(seconds)
@@ -105,6 +115,16 @@ end
 ---@return LocalisedString
 local function text(key, ...)
   return {"bte-stargate-gui." .. key, ...}
+end
+
+-- `name` followed by the force that owns the gate, red if it is hostile, unless it is `record`'s own.
+---@param record StargateRecord
+---@param other StargateRecord
+---@param name string
+---@return LocalisedString
+local function owned_name(record, other, name)
+  local force, hostile = foreign(record, other)
+  return force and text("owned-gate", name, force, hostile and "#ff6a5a" or "#8fd18f") or name
 end
 
 ---@param record StargateRecord
@@ -255,7 +275,7 @@ local function refresh_header(view, record, partner, reason)
 
   local link = record.link
   local route = link and (link.duplex and "two-way-with" or record.passive and "receiving-from") or "sending-to"
-  fact(view, "route", link ~= nil and partner ~= nil, text(route), partner and label(partner) or "")
+  fact(view, "route", link ~= nil and partner ~= nil, text(route), partner and owned_name(record, partner, label(partner)) or "")
   local traveling = link ~= nil and link.opened ~= nil or (record.inbound or 0) > 0
   local incoming, outgoing = record.inbound or 0, link and partner and partner.inbound or 0
   local traffic = link and link.duplex and "transit-both" or link and not record.passive and "transit-out" or "transit-in"
@@ -291,8 +311,8 @@ local function busy_reason(target)
   return text("busy-crossing", label(target))
 end
 
--- Factorio disables a whole drop-down, not individual entries. Mark unavailable gates
--- in the list. They can still be selected; activation waits until they are free.
+-- Factorio disables a whole drop-down, not individual entries. Mark unavailable gates and those of
+-- other forces in the list. They can still be selected; activation waits until a busy one is free.
 ---@param dropdown LuaGuiElement
 ---@param record StargateRecord
 local function fill_partners(dropdown, record)
@@ -303,14 +323,17 @@ local function fill_partners(dropdown, record)
     local other = candidates[i]
     if other.unit_number == record.partner then selected = i + 1 end
     if Gate.locked(other) and not (record.link and Gate.partner(record) == other) then busy[i] = true end
+    local force, hostile = foreign(record, other)
     parts[i] = other.unit_number .. (busy[i] and "!" or "=") .. other.name
+      .. (force and (hostile and "\t!" or "\t=") .. force or "")
   end
   -- Replacing items closes an expanded picker. Only do it when the visible list changed.
   local sig = table.concat(parts, "\n")
   if dropdown.tags.sig ~= sig then
     local items, ids = {text("no-partner")}, {0}
     for i, other in ipairs(candidates) do
-      items[i + 1] = busy[i] and text("busy-gate", other.name) or other.name
+      local caption = owned_name(record, other, other.name)
+      items[i + 1] = busy[i] and text("busy-gate", caption) or caption
       ids[i + 1] = other.unit_number
     end
     dropdown.items = items
@@ -403,8 +426,13 @@ local function refresh(player, record)
   local notice = view.bte_stargate_partner_notice
   -- The selected destination's own connection, while it keeps this gate from activating.
   local destination = Gate.selected(record)
+  local owner, hostile
+  if destination then owner, hostile = foreign(record, destination) end
   if destination and not record.link and Gate.locked(destination) then
     notice.caption, notice.visible = busy_reason(destination), true
+  elseif destination and owner then
+    -- A warning only: the gate can still activate.
+    notice.caption, notice.visible = text(hostile and "hostile-gate" or "other-force-gate", label(destination), owner), true
   else
     notice.visible = false
   end

@@ -12,6 +12,9 @@ Date: 2026-12-16
     - New technology, Stargate duplex mode: two-way travel. Both gates need power, while in one-way mode only the sending gate does.
     - New technology, Double track Stargates: separate arrival and departure tracks in two-way mode.
     - New technology, Multiple gates per surface: more than one gate on a surface.
+    - In multiplayer, gates can connect to gates of other forces, including hostile ones. The destination list shows the owner, and that force gets a message when the connection opens.
+    - New chat messages with the location when a gate is destroyed, and when a train is destroyed at a gate or lost in transit.
+    - New signal, Active Stargate: an icon of an open gate for circuits, map markers, station names, and chat.
     - New gate window with the state of the connection, a timer, charging progress, and the reason why the last connection closed.
     - New map setting, Deadly opening burst (off by default): the opening burst kills characters and other creatures, and destroys vehicles, trains, and most buildings on the gate and up to 4 tiles in front of it. Nothing survives in the ring while the gate opens, and electric arcs hurt creatures next to the ring of a charging gate.
     - New map setting, Allow two-way travel (on by default): paired gates can send in both directions after research.
@@ -30,6 +33,8 @@ Date: 2026-12-16
     - Cars and tanks without a driver roll to a stop about 30 tiles from the gate.
     - Arriving trains run over characters, creatures, and vehicles behind the ring instead of losing carriages to them.
     - Closed station gates stop manually driven trains.
+    - Trains can enter a gate when the other gate has no tracks, and are destroyed on arrival. Automatic trains used to wait at the signal, so check gates that trains use.
+    - Characters, vehicles, creatures, and trains cannot be attacked while in transit.
     - If the power fails, the carriage halfway through the sending gate is destroyed. After a normal shutdown, trains finish crossing.
     - Saves from 0.1 keep their gate pairings, tracks, circuit conditions, and the research their gates already use.
   Graphics:

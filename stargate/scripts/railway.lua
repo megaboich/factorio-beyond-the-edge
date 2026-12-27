@@ -8,13 +8,15 @@
 -- that signal and takes a train whose front crosses the edge; Railway.update (every tick) drives it
 -- in, parks each carriage behind the veil on a rail in limbo for LIMBO_TICKS (as long as a
 -- character's trip), then clones it onto the partner's arrival lane, drives the arriving part out,
--- smashes carriages that cannot come out, and gives the complete train its schedule back.
+-- smashes carriages that cannot come out, and gives the complete train its schedule back. A partner
+-- without tracks takes trains too: every carriage is wrecked in front of it (derail()).
 local Gate = require("scripts.gate")
 local Progression = require("scripts.progression")
 local Station = require("scripts.rail_station")
 local Transfer = require("scripts.transfer")
 local Parking = require("scripts.rail_parking")
 local Riders = require("scripts.rail_riders")
+local Notices = require("scripts.notices")
 
 ---@class GateCar
 ---@field car LuaEntity
@@ -25,7 +27,8 @@ local Riders = require("scripts.rail_riders")
 ---@field first boolean?
 ---@field flashed boolean?
 ---@field viewed boolean?
----@field rider {character:LuaEntity,player:integer?,unit:integer?,to:integer?}?
+---@field rider {character:LuaEntity,player:integer?,unit:integer?,to:integer?,shielded:boolean?}?
+---@field shielded boolean? Whether it could be damaged before limbo; nil in older saves.
 ---@field watchers integer[]?
 
 ---@class GateSchedule
@@ -71,6 +74,10 @@ local Riders = require("scripts.rail_riders")
 ---@field jammed boolean?
 ---@field led boolean?
 ---@field pushing boolean?
+---@field trackless boolean? The partner has no tracks: every carriage is wrecked there.
+---@field force integer? The train's force, for messages; nil in older saves.
+---@field exit_name string? The partner's name, for a message once it is gone.
+---@field reported boolean? Whether the loss of this train has been reported.
 
 local Railway = {}
 
@@ -413,6 +420,14 @@ local function spawn_y(target, name)
   return center(target).y + ARRIVAL_END + half_length(name) - 0.5
 end
 
+-- The arrival lane's offset from the centre. Without tracks, trains come out in the middle.
+---@param target StargateRecord
+---@return number
+local function arrive_dx(target)
+  local spec = layout(target)
+  return spec and spec.arrive or 0
+end
+
 -- Where the next carriage of kind `name` appears: on the partner's arrival lane, its front at the
 -- back of the arrival pocket, still behind the ring's plane, so it drives out through the veil. After the first,
 -- each is placed exactly one coupling length behind the previous one, which room() lets move at
@@ -427,7 +442,7 @@ local function spawn_position(target, name, last)
   if last and last.valid then
     y = math.max(y, last.position.y - half_length(last.name) - half_length(name))
   end
-  return {x = center(target).x + layout(target).arrive, y = y}
+  return {x = center(target).x + arrive_dx(target), y = y}
 end
 
 -- Whether the arrival lane has room for a carriage of kind `name`: the previous clone has moved a
@@ -592,7 +607,8 @@ end
 local function start(record, target, train, car, chain)
   local transfer = {
     from = record.entity.unit_number, to = target.entity.unit_number, car = car,
-    delay = LIMBO_TICKS, queue = {}, next_out = 1, sent = 0
+    delay = LIMBO_TICKS, queue = {}, next_out = 1, sent = 0,
+    trackless = not layout(target) or nil, force = car.force_index, exit_name = target.name
   }
   local needed = carriages(train, chain)
   -- Parking reserves capacity before the schedule is captured below.
@@ -771,7 +787,8 @@ local function admit(record, target, car, train, departing, arriving)
   return false
 end
 
--- Sends any train that has reached the edge of an open station gate whose partner is a station too.
+-- Sends any train that has reached the edge of an open station gate. The partner needs no station:
+-- without tracks, the train is wrecked there.
 function Railway.check()
   if not storage.rail_receiving then Railway.init_storage() end
   if next(held_trains()) then
@@ -803,7 +820,7 @@ function Railway.check()
       local ready = false
       if record.open and not incoming then
         local target = Gate.partner(record)
-        if target and target.entity.valid and layout(target) and not receiving(target) then
+        if target and target.entity.valid and not receiving(target) then
           -- Also closed while limbo has no parking slot for the train it last had to turn away.
           ready = Station.exit_clear(target) and Parking.free() >= (record.slots_needed or 1)
         end
@@ -812,7 +829,7 @@ function Railway.check()
       if rail.valid and rail.trains_in_block > 0 and record.entity.valid then
         local target = Gate.partner(record)
         -- A receiving veil blocks even reserved automatic trains and handovers from another gate.
-        local linked = not incoming and not record.receiving and (target and layout(target) and not receiving(target)) == true
+        local linked = not incoming and not record.receiving and target ~= nil and not receiving(target)
         local filter = record.depart_filter or Station.departure_filter(record, spec.depart)
         local exit = linked and Gate.is_open(record) and target or nil
         local surface = record.surface or record.entity.surface
@@ -868,7 +885,8 @@ local function park(transfer, record, car)
   clone.train.manual_mode = true
   clone.train.speed = 0
   local delay = transfer.delay or 0
-  local entry = {car = clone, slot = slot, due = game.tick + delay, speed = transfer.speed or SPEED, first = first}
+  local entry = {car = clone, slot = slot, due = game.tick + delay, speed = transfer.speed or SPEED, first = first,
+    shielded = Transfer.shield(clone)}
   local receiver = Gate.get(transfer.to)
   -- advance checks the receiver before either side of this train steps.
   ---@cast receiver -nil
@@ -960,6 +978,7 @@ local function release(transfer, target, entry, obstructed)
     clone.destroy()
     return false
   end
+  if entry.shielded then clone.destructible = true end
   if entry.first and Railway.hooks.released then Railway.hooks.released(car, clone) end
   Parking.release(entry)
   car.destroy()
@@ -1005,6 +1024,24 @@ local function debris(surface, car, position, direction)
   car.destroy({raise_destroy = true})
 end
 
+-- The force that owns the train, for messages.
+---@param transfer GateTrain
+---@return LuaForce?
+local function owner(transfer)
+  return transfer.force and game.forces[transfer.force] or nil
+end
+
+-- Tells the train's force and the gate's what became of a train, once per train.
+---@param transfer GateTrain
+---@param target StargateRecord
+---@param key string
+local function report(transfer, target, key)
+  if transfer.reported then return end
+  transfer.reported = true
+  Notices.send({target.entity.force, owner(transfer)}, key, Notices.gate(target.name),
+    Notices.place(target.entity.surface, center(target)))
+end
+
 -- A local collision throws the driver onto the apron, between the tracks of a double gate or
 -- east of the single track. Only a crewed carriage needs a search for a safe spot.
 ---@param target StargateRecord
@@ -1015,7 +1052,7 @@ local function wreck(target, car, position, entry)
   local surface = target.entity.surface
   local driver = Riders.eject(car)
   if driver or entry and entry.rider then
-    local c, arrive = center(target), layout(target).arrive
+    local c, arrive = center(target), arrive_dx(target)
     local x = c.x + (arrive == 0 and 2 or arrive / 2)
     local spot = surface.find_non_colliding_position("character", {x, c.y + EDGE - 1}, 4, 0.25) or {x, c.y + EDGE - 1}
     if driver and driver.valid then driver.teleport(spot, surface) end
@@ -1051,6 +1088,7 @@ local function crush(transfer, target)
       end
     end
     wreck(target, last, last.position)
+    report(transfer, target, "train-blocked")
     last = ahead
   end
   transfer.last = last
@@ -1083,6 +1121,7 @@ local function crash(transfer, target, car, entry)
     Parking.release(entry)
   end
   wreck(target, car, position, entry)
+  report(transfer, target, "train-blocked")
 end
 
 -- The saved schedule with the gate's own stop passed (unless `keep_gate_stop` is set, for carriages
@@ -1487,8 +1526,50 @@ function Gate.cut_train(record)
   end
 end
 
+-- Wrecks `car` at `pos` and leaves it burning. Flames and lights expire on their own and cannot hurt
+-- riders or start a forest fire.
+---@param surface LuaSurface
+---@param car LuaEntity
+---@param pos MapPosition
+local function burn(surface, car, pos)
+  debris(surface, car, pos, COMPASS[math.random(0, 7) * 2])
+  local ticks = math.random(300, 540)
+  rendering.draw_animation({animation = "bte-stargate-wreck-flame", surface = surface, target = pos,
+    render_layer = "explosion", animation_offset = math.random(0, 89), time_to_live = ticks})
+  rendering.draw_light({sprite = "utility/light_medium", surface = surface, target = pos, scale = 2,
+    color = {1, 0.4, 0.08}, intensity = 0.8, time_to_live = ticks})
+end
+
+-- How far beyond the gate's edge a derailed carriage may slide, in tiles, and that distance for each
+-- tile a tick of its speed.
+local SLIDE_MIN, SLIDE_PER_SPEED = 3, 9
+-- How far to the side it may end up. Its driver lands beyond that.
+local SLIDE_WIDTH = 5
+
+-- Parked carriage `entry` comes out of a gate without tracks. The first lands straight ahead, the rest
+-- pile up around it, further out the faster the train was. Each hits whoever stands where it lands.
+---@param transfer GateTrain
+---@param target StargateRecord
+---@param entry GateCar
+local function derail(transfer, target, entry)
+  local surface, c, car = target.entity.surface, center(target), entry.car
+  local pos = {x = c.x, y = c.y + EDGE + 2}
+  if transfer.next_out > 1 then
+    pos.x = pos.x + (math.random() * 2 - 1) * SLIDE_WIDTH
+    pos.y = pos.y + math.random() * (SLIDE_MIN + SLIDE_PER_SPEED * entry.speed)
+  end
+  run_over(car, surface, pos)
+  Parking.release(entry)
+  burn(surface, car, pos)
+  if entry.rider then
+    local aside = {c.x + SLIDE_WIDTH + 4, c.y + EDGE + 2}
+    Riders.land(entry, surface, surface.find_non_colliding_position("character", aside, 8, 0.25) or aside)
+  end
+  report(transfer, target, "train-derailed")
+end
+
 -- Scatter successive cars around the survivors, a golden angle apart so long trains fill the
--- clearing. Flames and lights expire on their own and cannot hurt riders or start a forest fire.
+-- clearing.
 ---@param surface LuaSurface
 ---@param point MapPosition
 ---@param car LuaEntity
@@ -1497,12 +1578,7 @@ local function scatter(surface, point, car, angle)
   local radius = 5 + 9 * math.random()
   local pos = {x = point.x + radius * math.cos(angle), y = point.y + radius * math.sin(angle)}
   pos = surface.find_non_colliding_position("character", pos, 4, 0.5) or point
-  debris(surface, car, pos, COMPASS[math.random(0, 7) * 2])
-  local ticks = math.random(300, 540)
-  rendering.draw_animation({animation = "bte-stargate-wreck-flame", surface = surface, target = pos,
-    render_layer = "explosion", animation_offset = math.random(0, 89), time_to_live = ticks})
-  rendering.draw_light({sprite = "utility/light_medium", surface = surface, target = pos, scale = 2,
-    color = {1, 0.4, 0.08}, intensity = 0.8, time_to_live = ticks})
+  burn(surface, car, pos)
 end
 
 -- Loss of the receiving gate collapses this hop. Choose one visited world for the entire queue,
@@ -1521,6 +1597,10 @@ local function collapse(transfer, deleting_surface)
   ---@type LuaSurface?, MapPosition?
   local surface, point
   if anchor then surface, point = Transfer.emergency_landing(anchor, deleting_surface) end
+  if surface and point and transfer.exit_name then
+    Notices.send({owner(transfer)}, "train-lost", Notices.gate(transfer.exit_name),
+      Notices.place(surface, {x = point.x or point[1], y = point.y or point[2]}))
+  end
   local angle = math.random() * 2 * math.pi
   for i = transfer.next_out, transfer.sent do
     local entry = transfer.queue[i]
@@ -1628,7 +1708,7 @@ local function announce(transfer, target, entry, tick)
   end
   if not entry.flashed and tick >= entry.due - SPLASH_PEAK_TICKS then
     entry.flashed = true
-    splash(target, layout(target).arrive, entry.speed)
+    splash(target, arrive_dx(target), entry.speed)
     if not transfer.body_out then
       transfer.body_out = tick
       local t = center(target)
@@ -1756,6 +1836,12 @@ local function step_out(transfer, target, handed, tick)
     Riders.recover(entry, target)
     return
   end
+  if transfer.trackless then
+    derail(transfer, target, entry)
+    Gate.leave(target, true)
+    queue[head], transfer.next_out = nil, head + 1
+    return
+  end
   local fits = room(transfer, target, entry.car.name)
   if not (fits or not handed and blocked(transfer)) then
     return
@@ -1852,7 +1938,7 @@ end
 ---@return nil
 local function advance(index, transfer, tick)
   local target = Gate.get(transfer.to)
-  if not (target and layout(target)) then
+  if not (target and (layout(target) or transfer.trackless)) then
     -- Silent removal by another script, before the periodic gate cleanup.
     end_departure(transfer, transfer.car)
     collapse(transfer)

@@ -29,6 +29,12 @@ Before any transfer, `Transfer` checks that the traveler's prototype meets the d
 
 Travelers appear inside an already open portal or just south of a [receiving veil](architecture.md#receiving-veil), as far from its center [to the side](architecture.md#collision-barriers-and-portal-trigger-zone) as they entered. `Transfer.mark_arrived` records the gate and traveler in `storage.arrived` to prevent an immediate return. Each scan that finds the traveler in that portal renews the hold for `60` ticks (`1 s`). This also covers a Spidertron whose body settles back inside the ring. The hold applies only to that traveler at that gate.
 
+### Safety in limbo
+
+Everything in limbo is indestructible. `Transfer.shield` sets `destructible = false` on the traveler and returns the earlier value, which the transfer or the parked carriage keeps in `shielded`. Every way out restores it: `finish()` in `transfer.lua` (before `crush`), `release()` in `railway.lua`, `Riders.land`, and the recovery of orphaned characters. A traveler that another mod made indestructible stays so. Trips started in an older version have no saved value and are left alone. Clones copy `destructible`, so the clone is restored, not the original. `run_over` works out the damage of a parked carriage itself, so tanks can still wreck one.
+
+This is needed because characters stay active, and all characters on foot share one spot. Personal lasers fire by themselves at hostile characters and vehicles. In a headless test of the earlier version, a hostile character died during the wait. A pentapod killed in limbo also released active wrigglers. With everything indestructible, lasers do not fire at all ([probe](../../docs/dev/factorio-runtime.md)). `Transfer.rebuild` removes units in limbo that belong to no transfer.
+
 ### Blocked exits
 
 `Gate.arrival` looks for a free spot up to `ARRIVAL_SHIFT` (3 tiles) from where the traveler should come out, and never behind a receiving veil. If there is none, the traveler is placed there anyway and `crush` in `scripts/transfer.lua` decides who survives. The traveler and each obstacle it touches hit each other with `impact` damage equal to their own health, until one of them is gone. Resistances, armor, and shields apply as usual. In a headless probe, characters and cars died against a locomotive, while tanks and Spidertrons won. Something indestructible always wins.

@@ -572,6 +572,10 @@ def check_graphics(t):
         prototype = t.raw["item" if "kit" in name else "assembling-machine"].get(name)
         if prototype:
             t.check(f"{name} icon", prototype.get("icon"), f"__bte-stargate__/graphics/icons/{icon}.png")
+    signal = t.prototype("virtual-signal", "bte-stargate-active")
+    if signal:
+        t.check("active gate signal icon", signal.get("icon"), "__bte-stargate__/graphics/icons/stargate-active.png")
+        t.check("active gate signal is offered to players", signal.get("hidden", False), False)
 
 
 def check_technology(t):
