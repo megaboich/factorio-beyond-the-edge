@@ -16,7 +16,7 @@ The mod adds:
 2. Research **Stargate artifact decryption** and craft a **Stargate Construction Kit**.
 3. Place the kit on a planet to create a **Construction Site**, then deliver the bulk materials to it. The gate assembles itself in 60 s.
 4. Build a second gate on another planet in the same way, because a gate needs another gate to connect to. Players can build only one gate per planet until **Multiple gates per surface** is researched.
-5. In the gate window, select the other gate under **Destination**, then select **Activate**. The sending gate first charges its capacitors to the full **10 GJ** from spare network power, at up to **1 GW**. While the connection is open, it needs another **1 GW**. The receiving gate needs no power.
+5. In the gate window, select the other gate under **Destination**, then select **Activate**. Keep both gates and the area in front of them clear, because the [opening burst](#deadly-opening-burst) is deadly. The sending gate first charges its capacitors to the full **10 GJ** from spare network power, at up to **1 GW**. While the connection is open, it needs another **1 GW**. The receiving gate needs no power.
 6. Walk or drive into the open gate. The connection stays open for up to 5 minutes. To return, wait until it closes, either by deactivation at the sending gate or at the time limit. Then activate the other gate.
 7. After **Stargate rail transit** research, a gate can become a train station that sends whole trains to its partner.
 
@@ -76,7 +76,7 @@ Selecting a finished gate opens its window. The top shows what the gate is doing
 
 ### Activating a gate
 
-After **Activate** is pressed, the gate charges its capacitors, which takes about 10 s with enough spare power, and then opens in **4.2 s**. An unstable vortex, the **kawoosh**, bursts out of the ring during this time. It is dangerous only with the [Deadly opening burst](#deadly-opening-burst) map setting on. When the window shows **Active**, characters and vehicles can enter the gate. Trains need a [station gate](#train-station-mode).
+After **Activate** is pressed, the gate charges its capacitors, which takes about 10 s with enough spare power, and then opens in **4.2 s**. An unstable vortex, the **kawoosh**, bursts out of the ring during this time. It kills and destroys what is in its path unless the [Deadly opening burst](#deadly-opening-burst) map setting is off. When the window shows **Active**, characters and vehicles can enter the gate. Trains need a [station gate](#train-station-mode).
 
 ![An open Stargate: aqua ripples cross the ring above the concrete approach](docs/stargate-active.gif)
 
@@ -280,7 +280,7 @@ The <img src="docs/active-stargate-signal.png" width="24" height="24" alt=""> **
 
 | Setting | Default | Effect |
 | --- | --- | --- |
-| **Deadly opening burst** | Off | Every opening kills and destroys what is on the gate or in front of it. Arcs hurt creatures next to the ring of a charging gate. See [below](#deadly-opening-burst). |
+| **Deadly opening burst** | On, or off in saves from 0.1 | Every opening kills and destroys what is on the gate or in front of it. Arcs hurt creatures next to the ring of a charging gate. See [below](#deadly-opening-burst). |
 | **Allow two-way travel** | On | Paired gates can send in both directions. |
 | **Allow double tracks** | On | Two-way station gates can use separate arrival and departure tracks. |
 | **Allow multiple gates per planet** | On | Players can build more than one gate per planet. Turning it off destroys every gate except the oldest on each planet. |
@@ -303,7 +303,7 @@ The burst is dangerous at both gates. Keep both gates and the area in front of t
 
 - **Killed:** characters, biters, and other creatures.
 - **Destroyed:** vehicles, trains, buildings, construction ghosts, and trees.
-- **Spared:** flooring, rails, rail signals, and low objects such as belts, pipes, lamps, and combinators.
+- **Spared:** flooring, rails, rail signals, and low objects such as belts, pipes, lamps, and combinators. Automatic trains that wait at the [entry signal](#signaling-and-transit-rules) are out of its reach.
 
 ## Compatibility and technical details
 

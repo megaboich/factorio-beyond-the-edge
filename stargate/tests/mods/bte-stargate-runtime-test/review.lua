@@ -266,9 +266,38 @@ function Review.steps(expect)
     end, ready = function() return call("field", a, "veil_from") ~= nil end},
     {70, function()
       expect("destroyed gate cancels the strike and restores speed", victim.valid and victim.character_running_speed_modifier, 0.25)
+      game.delete_surface(x)
+      game.delete_surface(y)
+    end},
+    -- An automatic train stops at the entry signal just clear of the burst.
+    {1, function()
+      x, y = lab("queue"), lab("queue-exit")
+      a, b = station(x), station(y)
+      call("harmless_kawoosh", {x.name, y.name})
+      call("pair", a, b)
+      victim = assert(x.create_entity{name = "locomotive", position = {1, 23}, direction = defines.direction.north, force = "player"})
+      victim.insert{name = "coal", count = 10}
+      victim.train.get_schedule().add_record{station = call("station", a).backer_name, wait_conditions = {{type = "time", ticks = 6000}}}
+      victim.train.manual_mode = false
+    end},
+    {400, function()
+      expect("the train waits at the entry signal", victim.valid and victim.train.state, defines.train_state.wait_signal)
+      assert(call("set_enabled", a, true))
+    end},
+    {70, function()
+      expect("the burst spares it", victim.valid and victim.health, victim.max_health)
       call("harmless_kawoosh", true)
       game.delete_surface(x)
       game.delete_surface(y)
+    end, ready = function() return call("field", a, "veil_from") ~= nil end},
+    -- In a save from before the setting existed, every opening has been harmless so far.
+    {1, function()
+      expect("the update turns the burst off in an older save", call("update_settings", nil)["deadly-kawoosh"], false)
+      expect("and leaves the other settings alone", settings.global["bte-stargate-allow-two-way"].value, true)
+      expect("canceling the review keeps it off", call("review_cancel") and settings.global["bte-stargate-deadly-kawoosh"].value, false)
+      call("set_setting", "deadly-kawoosh", true)
+      expect("a later update keeps the chosen value", call("update_settings", {["deadly-kawoosh"] = true})["deadly-kawoosh"], true)
+      call("review_cancel")
     end}
   }
 end

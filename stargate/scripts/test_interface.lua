@@ -294,6 +294,16 @@ return function(rebuild)
     review_apply = function(states)
       Review.apply(states)
     end,
+    -- Runs an update of a save that has reviewed only the settings in `seen`, or none. Returns the values
+    -- the review then shows.
+    ---@param seen table<string,boolean>?
+    ---@return GateSettings
+    update_settings = function(seen)
+      storage.reviewed_settings = seen
+      if not seen then storage.applied_settings = nil end
+      Review.configuration_changed()
+      return storage.applied_settings
+    end,
     review_cancel = function()
       Review.cancel()
       return storage.review_held == nil

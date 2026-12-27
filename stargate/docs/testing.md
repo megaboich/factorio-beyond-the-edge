@@ -136,7 +136,7 @@ The Stargate suites run [LuaLS](../../docs/dev/lua-static-checking.md) before st
 
 `easy.lua` checks the easy research setting on a new force. Researching or reversing either version of an upgrade does the same to the other. Switching the setting shows the other version of every upgrade, moves the research queue to it, and keeps both the current and saved progress fractions. An easy upgrade grants the same feature.
 
-`review.lua` checks station teardown with cleared circuit slots, upgrading mixed signal tables, remapping and summing readouts, disappearing mod prototypes, and 0.1 enable wires carrying a valid gate ID. It also covers a gate destroyed before the strike, direction changes against a warm route cache, and track downgrades.
+`review.lua` checks station teardown with cleared circuit slots, upgrading mixed signal tables, remapping and summing readouts, disappearing mod prototypes, and 0.1 enable wires carrying a valid gate ID. It also covers a gate destroyed before the strike, direction changes against a warm route cache, and track downgrades. An automatic train that waits at the entry signal survives the burst undamaged. A new game starts with **Deadly opening burst** on. The update of a save that has never reviewed the setting turns it off, canceling the review keeps it off, and a later update keeps the chosen value.
 
 Ordinary trains with permanent and temporary gate stops take the open two-way connection and reach their next scheduled stop. One entrance has another destination selected. The other has no destination selected and a lower-ID caller in the dispatcher graph. The graphics run replaces a gate during settings review without changing the removal count.
 

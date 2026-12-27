@@ -4,7 +4,7 @@
 ---@type ModBoolSettingPrototype[]
 local toggles = {
   {type = "bool-setting", name = "bte-stargate-deadly-kawoosh", setting_type = "runtime-global",
-    default_value = false, order = "a"},
+    default_value = true, order = "a"},
   {type = "bool-setting", name = "bte-stargate-allow-two-way", setting_type = "runtime-global",
     default_value = true, order = "b"},
   {type = "bool-setting", name = "bte-stargate-allow-double-track", setting_type = "runtime-global",

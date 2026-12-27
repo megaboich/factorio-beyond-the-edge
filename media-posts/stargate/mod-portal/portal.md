@@ -31,7 +31,7 @@ Build Stargates on your planets and open a wormhole between paired gates. Charac
 
 ### How it works
 
-Research **Stargate artifact decryption**, build gates on two planets, and power the sending gate. It needs a lot of energy: a 10 GJ charge to open, then about 1 GW while open. Choose the other gate as the destination and activate it.
+Research **Stargate artifact decryption**, build gates on two planets, and power the sending gate. It needs a lot of energy: a 10 GJ charge to open, then about 1 GW while open. Choose the other gate as the destination and activate it. Keep clear of both gates while they open: the opening burst is deadly, unless you turn off the **Deadly opening burst** map setting.
 
 At first, you can build one gate per planet. Travel is one-way, and a connection stays open for up to 5 minutes. Research unlocks:
 
