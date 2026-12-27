@@ -847,8 +847,8 @@ local steps = {
     expect("rear two rows survive", storage.safe.valid, true)
     expect("behind the ring is lethal past the safe strip", storage.exposed.valid, false)
     storage.safe.destroy()
-    -- From here on the burst is harmless, except in the tests about it. Trains waiting at an entry
-    -- signal stand in its plume, and the crossing tests would lose them.
+    -- From here on the burst is harmless, except in the tests about it. The crossing tests
+    -- place travelers in its path while the gates open.
     call("harmless_kawoosh", true)
     local plume = storage.plume
     expect("lamps and combinators on the platform survive the burst", plume.lamp.valid and plume.combinator.valid, true)
@@ -3144,10 +3144,9 @@ end}
 
 script.on_event(defines.events.on_entity_died, Receiving.died)
 script.on_event(defines.events.on_tick, function()
-  -- The suites check the hazard, which a new game leaves off.
-  if not storage.deadly_set then
-    storage.deadly_set = true
-    call("set_setting", "deadly-kawoosh", true)
+  if not storage.deadly_checked then
+    storage.deadly_checked = true
+    expect("the opening burst is deadly in a new game", settings.global["bte-stargate-deadly-kawoosh"].value, true)
   end
   -- The graphics run has a player and exercises real controller changes. The headless base has none.
   if game.players[1] then

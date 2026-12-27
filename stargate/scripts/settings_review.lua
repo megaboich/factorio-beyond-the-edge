@@ -360,6 +360,13 @@ function Review.configuration_changed()
   for _, key in ipairs(SETTINGS) do
     if not seen[key] then new = true end
   end
+  -- On by default, but openings were harmless in saves from before 0.2.0. There it stays off until an
+  -- admin turns it on.
+  if not seen["deadly-kawoosh"] then
+    storage.review_writing = true
+    settings.global["bte-stargate-deadly-kawoosh"] = {value = false}
+    storage.review_writing = nil
+  end
   applied()
   if not new then return end
   storage.reviewed_settings = {}
