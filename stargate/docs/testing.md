@@ -287,3 +287,12 @@ For a live check, keep a second player connected so the server keeps ticking. Di
 ## Not covered
 
 The headless suite does not exercise GUI, visuals, or real inserter and belt feeding in a visible game. The rider test calls the disconnect handlers in single player. Network disconnections and multiplayer synchronization require a live session. A visible game runs unattended as in [Seeing what is drawn](#seeing-what-is-drawn). For GUI, a probe there can open a window and call `game.take_screenshot{show_gui = true}`. `player.opened` needs the character within reach.
+
+Multiplayer is documented as experimental in the manual, the changelog, and the Mod Portal page, because no session with several connected players has been run. Check these before removing that label:
+
+- Two players of hostile forces cross on foot at the same time, with personal lasers equipped. Neither is hurt in transit, and both can be hurt after arrival.
+- A player disconnects while crossing on foot, in a vehicle, and as a train driver, then rejoins before and after the arrival time. The character must not stay in limbo or stay indestructible.
+- Each player sees only their own crossing cutscene.
+- Two players of different forces have windows open for the same pair of gates while one of them activates it.
+- Chat messages reach every player of the right forces, and no others.
+- No desync occurs during any of these.

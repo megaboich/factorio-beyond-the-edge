@@ -92,6 +92,8 @@ If the gate stays at **Charging**, **No spare power**, or **Charging stalled**, 
 
 ### Gates of other forces
 
+⚠️ **Experimental:** This has not been tested in a game with several players. Please report problems on [GitHub Issues](https://github.com/megaboich/factorio-beyond-the-edge/issues).
+
 In multiplayer, a gate can connect to any finished gate, including gates of hostile forces. The **Destination** list shows the owner after the name of each such gate. A hostile owner is shown in red, and the window shows a warning when the gate is selected. The gate can still be activated.
 
 When the wormhole starts to form, the force that owns the other gate gets a chat message with the location of its gate. In two-way mode, that force can also come through.
@@ -307,6 +309,7 @@ The burst is dangerous at both gates. Keep both gates and the area in front of t
 
 - **Dependencies:** `base >= 2.1.0`. Optional: `space-age >= 2.1.0`, `LogisticTrainNetwork >= 2.7.1`, and `cybersyn2 >= 0.6.1`.
 - **Other mods:** Overhaul mods can replace the construction materials, kit recipe, and research costs. Site deliveries are rounded up to whole stacks.
+- **Multiplayer:** Experimental. The mod is tested with one player and with characters of several forces, but not with several connected players.
 - **Saves from 0.1:** Gate pairings, station tracks, and circuit conditions are kept, together with the research the gates already use.
 - **Technical references:**
   - [Architecture](docs/architecture.md): entities, layers, collision, power, and [sounds](docs/architecture.md#gate-sounds).

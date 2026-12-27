@@ -12,7 +12,7 @@ Date: 2026-12-16
     - New technology, Stargate duplex mode: two-way travel. Both gates need power, while in one-way mode only the sending gate does.
     - New technology, Double track Stargates: separate arrival and departure tracks in two-way mode.
     - New technology, Multiple gates per surface: more than one gate on a surface.
-    - In multiplayer, gates can connect to gates of other forces, including hostile ones. The destination list shows the owner, and that force gets a message when the connection opens.
+    - Experimental: in multiplayer, gates can connect to gates of other forces, including hostile ones. The destination list shows the owner, and that force gets a message when the connection opens.
     - New chat messages with the location when a gate is destroyed, and when a train is destroyed at a gate or lost in transit.
     - New signal, Active Stargate: an icon of an open gate for circuits, map markers, station names, and chat.
     - New gate window with the state of the connection, a timer, charging progress, and the reason why the last connection closed.
