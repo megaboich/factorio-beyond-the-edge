@@ -332,7 +332,7 @@ The <img src="docs/active-stargate-signal.png" width="24" height="24" alt=""> **
 
 Turning off an "Allow" setting hides its research and takes the feature away from existing gates. Completed research works again when the setting is turned back on.
 
-The **settings review** window previews how a change would affect the current game. It opens when an update adds new settings, or when an admin changes a setting that affects existing gates. The change then waits until the admin selects **Apply**.
+The **settings review** window previews how a change would affect the current game. It opens when an update adds new settings, or when an admin makes a change that conflicts with existing gates. The change then waits until the admin selects **Apply**.
 
 ### Deadly opening burst
 

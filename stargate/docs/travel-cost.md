@@ -11,7 +11,7 @@ cost = weight × energy per tonne × distance factor
 - **Weight:** A fixed value for characters, vehicles, creatures, and carriages. Only wagons add their cargo and fluid. Inventories are not read for anything but wagons.
 - **Distance factor:** The shortest path along the space connections, divided by 15,000 km, and at least 1. It is 1 on one surface, on surfaces without a planet, and when no route exists. Hidden connections are skipped: mods with moving planets add them as shorter and longer variants of a route. Another mod can [supply the distance](#distance-source).
 
-`scripts/travel_cost.lua` only computes costs. The `bte-stargate-travel-cost` map setting turns the feature on. It changes nothing on existing gates, so the settings review applies it at once.
+`scripts/travel_cost.lua` only computes costs. The `bte-stargate-travel-cost` map setting turns the feature on. It applies to existing gates at once. It destroys or converts none of them, so the settings review shows no conflict.
 
 ## Payment
 
