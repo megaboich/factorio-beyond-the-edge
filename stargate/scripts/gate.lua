@@ -85,6 +85,8 @@ local Notices = require("scripts.notices")
 ---@field flow {tick: integer, upkeep: number, charging: number, leak: number}?
 ---@field console LuaEntity?
 ---@field console_incoming LuaEntity? Placed while something is on its way here.
+---@field console_charge LuaEntity? Placed while the bank holds charge.
+---@field charge_step integer? How much of the charge strip is lit.
 ---@field lamps GateLamps?
 ---@field duplex boolean?
 ---@field auto_duplex boolean?
@@ -785,6 +787,15 @@ function Gate.charge(record)
   return (bank(record).charge or 0) / capacity()
 end
 
+-- Draws every gate's charge on its control panel. A switched-off gate leaks without being polled,
+-- so this looks at them all (control.lua, every LAMP_TICKS).
+function Gate.show_charges()
+  local cap = capacity()
+  for _, record in pairs(storage.gates) do
+    if record.center then Visuals.show_charge(record, (bank(record).charge or 0) / cap) end
+  end
+end
+
 ---@param record StargateRecord
 ---@return table<string,number>
 function Gate.signals(record)
@@ -792,7 +803,7 @@ function Gate.signals(record)
 end
 
 -- Raise after renumbering the variations or changing the readings (Gate.update).
-local GATE_LOOK = 4
+local GATE_LOOK = 5
 
 -- Keep a burst already underway, and keep the gate locked through the entire fade.
 ---@param record StargateRecord

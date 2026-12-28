@@ -73,7 +73,7 @@ local COMPANIONS = {
   "bte-stargate-rail", "bte-stargate-rail-hidden", "bte-stargate-station",
   "bte-stargate-exit-signal", "bte-stargate-entry-signal", "bte-stargate-entry-control",
   "bte-stargate-train-block", "bte-stargate-tug", "bte-stargate-circuit-output", "bte-stargate-console",
-  "bte-stargate-console-incoming"
+  "bte-stargate-console-incoming", "bte-stargate-console-charge"
 }
 local CLONED = {
   {filter = "name", name = SITE},
@@ -204,12 +204,14 @@ script.on_event(defines.events.on_entity_cloned, function(event_data)
   end
   local name = entity.name
   if name == GATE or name == SITE or name == ASSEMBLING then
-    -- Clear any companions cloned in the same batch before registering fresh ones.
+    -- Clear any companions cloned in the same batch before registering fresh ones. The search goes by
+    -- their boxes, which touch the footprint of a gate right beside them, so check where each one stands.
     local p = entity.position
     for _, stray in pairs(entity.surface.find_entities_filtered({
         name = COMPANIONS, area = {{p.x - 6, p.y - 6}, {p.x + 8, p.y + 8}}})) do
       if stray.valid then
-        stray.destroy()
+        local at = stray.position
+        if math.abs(at.x - p.x - 1) < 7 and math.abs(at.y - p.y - 1) < 7 then stray.destroy() end
       end
     end
     built(entity)
@@ -247,6 +249,7 @@ script.on_nth_tick(Gate.TRANSFER_TICKS, function()
 end)
 script.on_nth_tick(Gate.LAMP_TICKS, function()
   if storage.lamp_fades and next(storage.lamp_fades) then Gate.fade_lamps() end
+  Gate.show_charges()
 end)
 -- Gates charge every tick. Ripples, arrivals, and the run out of the ring are timed per tick,
 -- only while someone travels. So is the fade of a closing veil, only while one runs.

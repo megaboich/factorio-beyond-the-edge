@@ -446,35 +446,43 @@ def check_graphics(t):
     if frost:
         t.check("site frost draws its frozen site", frost["picture"]["layers"][0]["filename"].endswith("construction-site-frozen.png"), True)
         t.check("site frost collides with nothing", frost.get("collision_mask", {}).get("layers"), {})
-    # The console's screens, white and tinted at runtime by the gate's direction (scripts/gate_visuals.lua),
-    # over the body's lamps and under the back veil.
-    console = t.prototype("simple-entity-with-owner", "bte-stargate-console")
-    if console:
-        picture = console.get("picture", {})
-        t.check("console render layer", console.get("render_layer", "object"), "lower-object")
-        t.check("console collides with nothing", console.get("collision_mask", {}).get("layers"), {})
-        t.check("console draws its white screens", picture.get("filename", "").endswith("stargate-console.png"), True)
-        t.check("console takes its colour at runtime", (picture.get("apply_runtime_tint"), picture.get("draw_as_glow")), (True, True))
-        t.check("console covers the lamps it tints", picture.get("blend_mode", "normal"), "normal")
-    # Its small screen and strip blink while something is on its way here: each a frame that shows them,
-    # where the console draws them, and a frame from an empty part of the same sheet.
-    incoming = t.prototype("simple-entity-with-owner", "bte-stargate-console-incoming")
-    if incoming and console:
-        width, alpha = alpha_rows(t.mods["bte-stargate"] / "graphics/entity/stargate/stargate-console.png")
-        height, covered = len(alpha), 0
-        t.check("incoming lights draw over the console", incoming.get("render_layer"), "lower-object-above-shadow")
-        for part in incoming["animations"][0]["layers"]:
-            drawn = []
-            for frame in part["frame_sequence"]:
-                top = part["y"] + (frame - 1) * part["height"]
-                drawn.append(sum(v > 0 for row in alpha[top:top + part["height"]] for v in row[part["x"]:part["x"] + part["width"]]))
-            t.check("incoming lights blink on and off", (drawn[0] > 0, drawn[1:]), (True, [0]))
-            covered += drawn[0]
-            top = part["y"] + (part["frame_sequence"][0] - 1) * part["height"]
-            t.check("incoming lights cover the console's own", [round(v, 4) for v in part["shift"]],
-                    [round(picture["shift"][0] + (part["x"] + (part["width"] - width) / 2) / 64, 4),
-                     round(picture["shift"][1] + (top + (part["height"] - height) / 2) / 64, 4)])
-        t.check("the large screen keeps showing the role", covered < sum(v > 0 for row in alpha for v in row) / 2, True)
+    # The console's three lights, each cut from its own part of one white sheet: the gate's role, the
+    # blinking arrival light, and the charge (scripts/gate_visuals.lua).
+    entities = {name: t.prototype("simple-entity-with-owner", f"bte-stargate-console{name}") for name in ("", "-incoming", "-charge")}
+    if all(entities.values()):
+        path = t.mods["bte-stargate"] / "graphics/entity/stargate/stargate-console.png"
+        (width, alpha), height = alpha_rows(path), png_size(path)[1]
+        shift = exported_shift(t, "__bte-stargate__/graphics/entity/stargate/stargate-console.png")
+
+        def lit(x, y, w, h):
+            return {(column, row) for row in range(y, min(y + h, height)) for column in range(x, x + w) if alpha[row][column]}
+
+        role, incoming = entities[""]["picture"], entities["-incoming"]["animations"][0]
+        steps = entities["-charge"]["pictures"]
+        for name, entity in entities.items():
+            t.check(f"console{name} render layer", entity.get("render_layer", "object"), "lower-object")
+            t.check(f"console{name} collides with nothing", entity.get("collision_mask", {}).get("layers"), {})
+            t.check(f"console{name} keeps its variation", entity.get("random_variation_on_create"), False)
+        for sprite in [role, incoming, *steps]:
+            t.check("console light comes from the white sheet", (sprite["filename"].endswith("stargate-console.png"), sprite.get("draw_as_glow")), (True, True))
+            t.check("console light sits on its own lens", [round(v, 4) for v in sprite["shift"]],
+                    [round(shift[0] + (sprite["x"] + (sprite["width"] - width) / 2) / 64, 4),
+                     round(shift[1] - 2 + (sprite["y"] + (sprite["height"] - height) / 2) / 64, 4)])
+        t.check("role and charge take their color at runtime", {s.get("apply_runtime_tint") for s in [role, *steps]}, {True})
+        parts = [lit(s["x"], s["y"], s["width"], s["height"]) for s in (role, incoming, steps[-1])]
+        t.check("pixels of the sheet in none of the three lights", len(lit(0, 0, width, height) - set().union(*parts)), 0)
+        t.check("no light shows part of another", sum(map(len, parts)), len(set().union(*parts)))
+        t.check("the arrival light goes dark between blinks",
+                (incoming.get("frame_count"), len(lit(incoming["x"], incoming["y"] + incoming["height"], incoming["width"], incoming["height"]))), (2, 0))
+        t.check("the charge strip has 20 steps (CHARGE_STEPS in scripts/gate_visuals.lua)", len(steps), 20)
+        lengths = [len(lit(s["x"], s["y"], s["width"], s["height"])) for s in steps]
+        t.check("the charge strip grows with every step", lengths[0] > 0 and all(a < b for a, b in zip(lengths, lengths[1:])), True)
+        # The status lamps must not light the console, or its lights could never go dark.
+        lamps_width, lamps = alpha_rows(path.with_name("stargate-glow-lights.png"))
+        lamps_shift = exported_shift(t, "__bte-stargate__/graphics/entity/stargate/stargate-glow-lights.png")
+        left = round((shift[0] - lamps_shift[0]) * 64 + (lamps_width - width) / 2)
+        top = round((shift[1] - lamps_shift[1]) * 64 + (len(lamps) - height) / 2)
+        t.check("the status lamps leave the console dark", sum(lamps[top + y][left + x] > 2 for x, y in lit(0, 0, width, height)), 0)
     # The veil, whole, twice: a back part under every entity and a front part over them all, each its
     # cover (normal blending) and its light (additive), both drawn as glow.
     for name, layer, part in (("bte-stargate-veil", "lower-object-above-shadow", "back"),

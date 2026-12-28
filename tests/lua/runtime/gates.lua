@@ -18,3 +18,4 @@
 ---@field receiving 'forming'|'steady'|'closing'|nil
 ---@field console Color?
 ---@field console_incoming boolean
+---@field console_charge {step:integer, color:Color}?

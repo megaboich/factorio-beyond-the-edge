@@ -53,7 +53,8 @@ function setBase(root, name) {
       }
       else if (top) mesh.material = tagged(material, name, topClip);
       else if (name === "frost" || pass === "base") mesh.material = tagged(material, frozen ? "frost" : "base");
-      else if (lamps && source === root.userData.lights) mesh.material = tagged(root.userData.whiteLamp, name, name === "lamps-high" ? topClip : lowClip);
+      // The console's screens and strip are lit by the console layer alone, so they can go dark.
+      else if (lamps && source === root.userData.lights && !mesh.userData.console) mesh.material = tagged(root.userData.whiteLamp, name, name === "lamps-high" ? topClip : lowClip);
       else if (lock && (pass === "locks" || name === "locks" || name === "locks-high")) mesh.material = tagged(source, name, name === "locks-high" ? topClip : lowClip);
       else mesh.material = material;
     }
@@ -90,8 +91,8 @@ export default {
     ...["", "-single", "-double", "-high"].map(suffix => ({name: `glow-locks${suffix}`, tag: `locks${suffix}`,
       variant: `locks${suffix}`, frames: 1, glow: true, preview: {variant: ["-single", "-double"].includes(suffix)
         ? suffix.slice(1) : ["active", "opening", "closing", "passage", "alarm"]}})),
-    // The console's screens and status strip, plain white: the game draws them over the lamps,
-    // tinted by the gate's direction (CONSOLE_TINTS in scripts/gate.lua), while a link is up.
+    // The console's screens and status strip, plain white: the game cuts out each light and tints it
+    // by what it shows (CONSOLE_LIGHTS in prototypes/entities.lua).
     { name: "console", tag: "console", variant: "console", frames: 1, webgl: true, preview: {variant: "active"} },
     // Where the corner devices show, plain white: stargate-devices-bake.mjs cuts them out of the
     // finished pictures with it, for the layer the game sorts with other entities, then deletes it.

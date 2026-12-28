@@ -144,14 +144,18 @@ Each crossing takes **3.4 s**. A traveler who enters on their left also comes ou
 | Red | Charging, or open with less power than it needs |
 | Dark | Closed without power |
 
-During a connection, the control panel in the bottom left corner of the gate shows the gate's role:
+The control panel in the bottom left corner of the gate has three lights:
 
-| Control panel | Meaning |
-| --- | --- |
-| Green | Sending gate of a one-way connection |
-| Red | Receiving gate of a one-way connection |
-| Cyan | Either gate of a two-way connection |
-| Blinking orange | Travelers or trains are on their way to this gate |
+| Control panel | Light | Meaning |
+| --- | --- | --- |
+| **Large screen** | Green | Sending gate of a one-way connection |
+| | Red | Receiving gate of a one-way connection |
+| | Cyan | Either gate of a two-way connection |
+| | Dark | No connection |
+| **Small screen** | Blinking orange | Travelers or trains are on their way to this gate |
+| | Dark | Nothing is on its way |
+| **Bar** | Red to green | Charge of the capacitor bank. The bar gets longer as the bank charges, and is full and green when the bank is full. |
+| | Dark | The bank is empty |
 
 ## Power consumption
 

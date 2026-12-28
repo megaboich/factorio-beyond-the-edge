@@ -283,30 +283,34 @@ local function lamps(name)
   return part(name, {blend_mode = "additive", draw_as_glow = true, apply_runtime_tint = true})
 end
 
--- While something is on its way to the gate, the console's small screen and its status strip blink in
--- this color over the gate's role. Each is a two-frame animation cut from the console's sheet: its own
--- place, and an empty part of the sheet above or below it ({x, y, width, height} of the first frame).
+-- The console's three lights, each cut from its white sheet and dark unless its companion is placed
+-- (scripts/gate_visuals.lua): the large screen shows the gate's role, the small one blinks while
+-- something is on its way here, and the strip shows the charge.
+local CONSOLE_LIGHTS = {
+  role = {x = 0, y = 0, width = 37, height = 38},
+  incoming = {x = 37, y = 3, width = 20, height = 27},
+  charge = {x = 10, y = 57, width = 45, height = 9}
+}
+-- The small screen's color and how long it stays on and off. Its second frame is the empty part of
+-- the sheet below it.
 local INCOMING_TINT = {1, 0.5, 0.05}
 local INCOMING_TICKS = 30
-local INCOMING_PARTS = {
-  {x = 37, y = 3, width = 20, height = 27, frames = {1, 2}},
-  {x = 0, y = 47, width = 57, height = 10, frames = {2, 1}}
-}
----@return Animation
-local function incoming_lights()
-  local sheet = require(gate_sprites .. "console")
-  local layers = {}
-  for i, piece in ipairs(INCOMING_PARTS) do
-    local shown = piece.y + (piece.frames[1] - 1) * piece.height
-    layers[i] = {
-      filename = gate_sprites .. "console.png", x = piece.x, y = piece.y, width = piece.width, height = piece.height,
-      line_length = 1, frame_count = 2, frame_sequence = piece.frames, animation_speed = 1 / INCOMING_TICKS,
-      scale = 0.5, priority = "high", draw_as_glow = true, tint = INCOMING_TINT,
-      shift = {sheet.shift[1] + (piece.x + (piece.width - sheet.width) / 2) / 64,
-        sheet.shift[2] - BODY + (shown + (piece.height - sheet.height) / 2) / 64}
-    }
-  end
-  return {layers = layers}
+-- The strip fills from the left in this many steps, one variation each (the same number in
+-- scripts/gate_visuals.lua).
+local CHARGE_STEPS = 20
+---@param name 'role'|'incoming'|'charge'
+---@param options Animation|Sprite
+---@param share number? How much of the light's width to draw, from the left.
+---@return Animation|Sprite
+local function console_light(name, options, share)
+  local sheet, piece = require(gate_sprites .. "console"), CONSOLE_LIGHTS[name]
+  local width = math.ceil(piece.width * (share or 1))
+  options.filename = gate_sprites .. "console.png"
+  options.x, options.y, options.width, options.height = piece.x, piece.y, width, piece.height
+  options.scale, options.priority, options.draw_as_glow = 0.5, "high", true
+  options.shift = {sheet.shift[1] + (piece.x + (width - sheet.width) / 2) / 64,
+    sheet.shift[2] - BODY + (piece.y + (piece.height - sheet.height) / 2) / 64}
+  return options
 end
 
 -- A layout's lamp and lock light (tools/sprites/stargate-lamps-bake.mjs): the lamps every layout
@@ -339,7 +343,7 @@ end
 
 ---@param name string
 ---@param render_layer RenderLayer
----@param picture 'main'|'top'|'devices'|'console'|'incoming'|'back'|'front'
+---@param picture 'main'|'top'|'devices'|'console'|'incoming'|'charge'|'back'|'front'
 ---@return SimpleEntityWithOwnerPrototype
 local function companion(name, render_layer, picture)
   local entity = {
@@ -411,11 +415,16 @@ local function companion(name, render_layer, picture)
     entity.pictures = {{layers = {device(part("devices")), device(lamps("glow-lights-devices"))}},
       {layers = {device(part("devices-frozen"))}}, {layers = {device(part("devices"))}}}
   elseif picture == "console" then
-    -- The console's screens and status strip, white, over the lamps they cover. scripts/gate_visuals.lua
-    -- places it only while the gate is linked and sets its colour (entity.color) by direction.
-    entity.picture = part("console", {apply_runtime_tint = true, draw_as_glow = true})
+    -- Placed only while the gate is linked, in the color of its role (entity.color).
+    entity.picture = console_light("role", {apply_runtime_tint = true})
   elseif picture == "incoming" then
-    entity.animations = {incoming_lights()}
+    entity.animations = {console_light("incoming", {line_length = 1, frame_count = 2,
+      animation_speed = 1 / INCOMING_TICKS, tint = INCOMING_TINT})}
+  elseif picture == "charge" then
+    entity.pictures = {}
+    for step = 1, CHARGE_STEPS do
+      entity.pictures[step] = console_light("charge", {apply_runtime_tint = true}, step / CHARGE_STEPS)
+    end
   elseif picture == "top" then
     local locks = part("glow-locks-high", {blend_mode = "additive", draw_as_glow = true})
     entity.pictures = {{layers = {part("top"), lamps("glow-lights-high"), locks}}, {layers = {part("top-frozen")}},
@@ -452,8 +461,8 @@ end
 data:extend({
   companion("bte-stargate-body", "floor-mechanics", "main"),
   companion("bte-stargate-console", "lower-object", "console"),
-  -- One layer up, so it always covers the console's screens.
-  companion("bte-stargate-console-incoming", "lower-object-above-shadow", "incoming"),
+  companion("bte-stargate-console-incoming", "lower-object", "incoming"),
+  companion("bte-stargate-console-charge", "lower-object", "charge"),
   companion("bte-stargate-devices", "object", "devices"),
   companion("bte-stargate-top", "elevated-object", "top"),
   companion("bte-stargate-veil", "lower-object-above-shadow", "back"),

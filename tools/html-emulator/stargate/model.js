@@ -31,7 +31,7 @@ export const LAMP_FADE_SECONDS = G.LAMP_FADE_TICKS / 60;
 /** @type {Record<Direction, Rgb>} */
 export const CONSOLE = { sending: rgb(G.CONSOLE_TINTS.sending, "sending"), receiving: rgb(G.CONSOLE_TINTS.receiving, "receiving"),
   duplex: rgb(G.CONSOLE_TINTS.duplex, "duplex") };
-/** Blinks over part of the console while something is on its way to the gate. */
+/** The console's small screen, blinking while something is on its way to the gate. */
 export const INCOMING = rgb(SCRIPTS.entities.INCOMING_TINT, "INCOMING_TINT");
 /** The opening's veil loop and shutdown: frames per second. */
 export const VEIL_FPS = SCRIPTS.entities.VEIL_FRAMES / SCRIPTS.entities.VEIL_TICKS * 60;
@@ -114,6 +114,8 @@ export function createModel(burst = GAME_BURST) {
     /** @type {Rails} */ rails: "off",
     /** @type {Direction} */ direction: "sending",
     /** @type {Traveller} */ traveller: "person",
+    /** How full the bank was at `gateSince`, 0 to 1. */
+    bank: 0,
     /** Whether the network supplies less than the gate needs. */
     short: false,
     /** The lamps' color, or the one they turn to, since `at`. */
@@ -168,10 +170,42 @@ function boltBeams(state, a, b) {
   return points.slice(1).map((to, i) => createBeam(random, points[i] ?? a, to));
 }
 
-/** How full the bank is: rising while charging, full from the discharge on. @param {State} state */
+/** Opening spends this share of the bank (power_bank.lua ACTIVATION_SHARE), and an open gate wins it back in about 37 s. */
+const OPENING_SHARE = 0.8, REFILL_SECONDS = 37;
+
+/**
+ * How full the bank is, 0 to 1. The view's receiving gate never charged.
+ * @param {State} state
+ * @param {number} [at]
+ */
+export function bankFill(state, at = state.time) {
+  if (state.direction === "receiving") return 0;
+  const { bank, gate } = state, t = Math.max(0, at - state.gateSince);
+  if (gate === "charging") return bank + (1 - bank) * Math.min(1, t / CHARGE_SECONDS);
+  if (gate === "discharging") return 1 - OPENING_SHARE * Math.min(1, t / DISCHARGE_SECONDS);
+  if (gate === "activating") return bank;
+  if (gate === "active") return state.short ? bank : Math.min(1, bank + OPENING_SHARE * t / REFILL_SECONDS);
+  return bank * Math.exp(-SCRIPTS.power_bank.LEAK_PER_SECOND * t);
+}
+
+/**
+ * The console's strip (gate_visuals.lua charge_light): how many steps are lit and their color, or
+ * null while the bank is empty or the gate frozen.
+ * @param {State} state
+ * @returns {{ step: number, tint: Rgb } | null}
+ */
+export function chargeLight(state) {
+  const share = bankFill(state), steps = SCRIPTS.entities.CHARGE_STEPS;
+  if (!isComplete(state) || state.gate === "frozen" || share <= 0) return null;
+  const step = share >= G.CHARGE_FULL ? steps : Math.max(1, Math.floor(share * steps));
+  const t = 2 * (step - 1) / (steps - 1), half = t < 1 ? 0 : 1, a = t - half;
+  const from = rgb(G.CHARGE_TINTS[half], "CHARGE_TINTS"), to = rgb(G.CHARGE_TINTS[half + 1], "CHARGE_TINTS");
+  return { step, tint: [from[0] + (to[0] - from[0]) * a, from[1] + (to[1] - from[1]) * a, from[2] + (to[2] - from[2]) * a] };
+}
+
+/** How full the bank is for the strikes: rising while charging, full from the discharge on. @param {State} state */
 export function chargeFill(state) {
-  if (state.gate !== "charging") return 1;
-  return Math.min(1, (state.time - state.gateSince) / CHARGE_SECONDS);
+  return state.gate === "charging" ? bankFill(state) : 1;
 }
 
 /** Starts the strikes due by now, on the gate's three-tick updates (Arcs.update). @param {State} state */
@@ -263,6 +297,9 @@ export function setGate(state, gate, at = state.time) {
   // Activate is a replay button. Starting another take should not play shutdown over its charge.
   if (!isOpen(gate) && isOpen(state.gate) && gate !== "charging") sound(state, "close");
   if (gate === "active" && state.gate !== "active") state.veilSince = at;
+  // Opening leaves a reserve, also when a button skips the charge.
+  const bank = bankFill(state, at);
+  state.bank = isOpen(gate) ? Math.max(bank, 1 - OPENING_SHARE) : bank;
   state.gate = gate;
   state.gateSince = at;
   turnLamps(state, at);
@@ -301,7 +338,7 @@ export function consoleState(state) {
 }
 
 /**
- * Whether the console's small screen and strip show orange now: they blink while something is on its
+ * Whether the console's small screen shows orange now: it blinks while something is on its
  * way to the gate shown (gate_visuals.lua signals_arrival). A one-way sending gate expects nothing.
  * @param {State} state
  */

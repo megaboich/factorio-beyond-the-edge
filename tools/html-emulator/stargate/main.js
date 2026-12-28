@@ -13,7 +13,7 @@ import { BEAM_SPRITES, drawBeam } from "../common/beam.js";
 import { frameAt, parseVariant, seeded } from "../common/math.js";
 import { rgbNumber } from "../common/painter.js";
 import { startEmulator } from "../common/shell.js";
-import { CONSOLE, INCOMING, PROTOTYPES, SCRIPTS, SHEET_DATA, TRAIN, VEIL_DY, VEIL_FPS, activate, arcLight, buildView, consoleState, createModel, gateLook, isComplete, isHumming, lampColor,
+import { CONSOLE, INCOMING, PROTOTYPES, SCRIPTS, SHEET_DATA, TRAIN, VEIL_DY, VEIL_FPS, activate, arcLight, buildView, chargeLight, consoleState, createModel, gateLook, isComplete, isHumming, lampColor,
   setDirection, setGate, setPhase, settleLamps, showsIncoming, startBuild, startTrain, startTransfer, status, trainLanes, trainView, transferPose, update, veilLight, veilTime } from "./model.js";
 
 const TILE = 64;
@@ -77,20 +77,25 @@ function addLamps(model, lanes) {
 }
 
 /**
- * Adds the parts of the console that blink, cut out of its sheet as in prototypes/entities.lua:
- * `incoming-0` and `incoming-1`.
+ * Adds the console's lights, cut out of its sheet as in prototypes/entities.lua: `console-role`,
+ * `console-incoming`, and the charge strip's steps, `console-charge-1` and up.
  * @param {Model} model
  */
-function addIncoming(model) {
+function addConsole(model) {
   const screens = model.sheets.console;
   if (!screens) throw new Error("stargate-console: not loaded");
   const { width, height, shift } = screens.meta;
-  SCRIPTS.entities.INCOMING_PARTS.forEach((piece, i) => {
-    const y = piece.y + ((piece.frames[0] ?? 1) - 1) * piece.height;
-    const meta = { ...screens.meta, x: piece.x, y, width: piece.width, height: piece.height,
-      shift: /** @type {[number, number]} */ ([shift[0] + (piece.x + (piece.width - width) / 2) / 64, shift[1] + (y + (piece.height - height) / 2) / 64]) };
-    model.sheets[`incoming-${i}`] = makeSheet(screens.frame(0), meta, { glow: true });
-  });
+  const { CONSOLE_LIGHTS, CHARGE_STEPS } = SCRIPTS.entities;
+  /** @param {string} name @param {{ x: number, y: number, width: number, height: number }} piece @param {number} [share] */
+  const cut = (name, piece, share = 1) => {
+    const lit = Math.ceil(piece.width * share);
+    const meta = { ...screens.meta, x: piece.x, y: piece.y, width: lit, height: piece.height,
+      shift: /** @type {[number, number]} */ ([shift[0] + (piece.x + (lit - width) / 2) / 64, shift[1] + (piece.y + (piece.height - height) / 2) / 64]) };
+    model.sheets[`console-${name}`] = makeSheet(screens.frame(0), meta, { glow: true });
+  };
+  cut("role", CONSOLE_LIGHTS.role);
+  cut("incoming", CONSOLE_LIGHTS.incoming);
+  for (let step = 1; step <= CHARGE_STEPS; step++) cut(`charge-${step}`, CONSOLE_LIGHTS.charge, step / CHARGE_STEPS);
 }
 const LAMP_LOOK = { blend: /** @type {const} */ ("add"), glow: true };
 /** @typedef {"stargate-site" | `stargate-stage${1 | 2 | 3 | 4 | 5}` | "stargate" | "stargate-ruin"} ModelName */
@@ -313,10 +318,13 @@ function drawScene(painter) {
   // render under ?out=. Nothing here passes behind the devices, so the base's picture of them is enough.
   const devices = models.stargate.sheets["glow-lights-devices"] ? ["glow-lights-devices"] : [];
   lamps(["glow-lights", ...devices, ...LANE_PIECES[rails || "off"].map((piece) => `lamps-${piece}`)], rails === "double" ? "locks-upper" : "glow-locks");
-  // As the game: while linked, the console's screens show the gate's direction over their lamps.
+  // As the game: the console's large screen shows the gate's direction while linked, the small one
+  // blinks for arrivals, and the strip shows the charge.
   const direction = consoleState(state);
-  if (direction) sheet(painter, model, "console", 0, { tint: CONSOLE[direction] });
-  if (showsIncoming(state)) for (const i of SCRIPTS.entities.INCOMING_PARTS.keys()) sheet(painter, model, `incoming-${i}`, 0, { tint: INCOMING });
+  if (direction) sheet(painter, model, "console-role", 0, { tint: CONSOLE[direction] });
+  if (showsIncoming(state)) sheet(painter, model, "console-incoming", 0, { tint: INCOMING });
+  const charge = chargeLight(state);
+  if (charge) sheet(painter, model, `console-charge-${charge.step}`, 0, { tint: charge.tint });
   if (complete) veilPart(painter, "back", look, t);
   const pose = transferPose(state);
   if (pose && pose.alpha > 0) traveller(painter, 0, pose.y, pose.alpha, pose.south ?? false);
@@ -386,7 +394,7 @@ void startEmulator({
     travellerFlash = makeSheet(flash, { width: flash.height, height: flash.height, shift: [0, 0],
       line_length: sheet.frame_count, frame_count: sheet.frame_count, halfRes: true }, sheet);
     addLamps(models.stargate, lanes);
-    addIncoming(models.stargate);
+    addConsole(models.stargate);
     opening = loadedOpening;
     const { meta, pixelsPerTile } = opening.burst;
     if (BURST_ROOM) BOUNDS.bottom = Math.ceil((meta.shift[1] + meta.height / (2 * pixelsPerTile)) * TILE + 40) / TILE;

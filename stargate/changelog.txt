@@ -41,9 +41,11 @@ Date: 2026-12-16
   Graphics:
     - Redrew the gate in a style closer to the base game.
     - New opening, closing, and crossing effects. Destroyed gates explode and burn.
-    - The control panel shows whether the gate is sending, receiving, or two-way, and blinks orange while travelers or trains are on their way to it.
+    - The control panel shows whether the gate is sending, receiving, or two-way, and how full its capacitor bank is. A small screen blinks orange while travelers or trains are on their way to the gate.
   Sounds:
     - New sounds for opening, closing, and crossing, and a hum while the gate is in use.
+  Bugfixes:
+    - Fixed a gate losing its graphics when another mod copied a gate or a construction site right next to it.
 ---------------------------------------------------------------------------------------------------
 Version: 0.1.2
 Date: 2026-12-12
