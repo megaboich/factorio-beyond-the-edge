@@ -45,6 +45,7 @@
 local Destinations = require("scripts.destinations")
 local Gate = require("scripts.gate")
 local TravelCost = require("scripts.travel_cost")
+local Hazards = require("scripts.hazards")
 
 local Transfer = {}
 
@@ -490,8 +491,14 @@ function Transfer.start(entity, record)
   end
   local partner = Gate.partner(record)
   if not partner or not allowed(entity, partner.entity.surface) then return end
-  -- Travelers never wait: a gate low on energy takes what it can spare.
-  Gate.spend(record, TravelCost.quote(record, partner, {entity}), record.cleared)
+  -- An earlier traveler of the same scan may have closed the connection.
+  if not Gate.is_open(record) then return end
+  -- Nothing waits at the ring: it crosses, or it dies there and the gate closes.
+  if not Gate.spend(record, TravelCost.quote(record, partner, {entity})) then
+    Hazards.destroy(entity, record.entity)
+    Gate.overdraw(record)
+    return
+  end
   -- End any arrival run-out still driving this traveller, handing riders back to their characters
   -- before `watching` starts the next gate's departure cutscene.
   stop_exits_for(entity)

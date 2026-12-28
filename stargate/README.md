@@ -182,16 +182,19 @@ With the **Travel energy cost** [map setting](#map-settings) on, the sending gat
 | --- | --- | --- |
 | Character, with any inventory | 0.5 t | 50 MJ |
 | Car, tank, or Spidertron, with any cargo | 1 t | 100 MJ |
+| Biter or any other creature | 1 t | 100 MJ |
 | Locomotive or empty wagon | 1 t | 100 MJ |
 | Cargo wagon with 4,000 iron plates | 5 t | 500 MJ |
 | Full fluid wagon | 6 t | 600 MJ |
 
 - **Cargo:** Only cargo in wagons adds weight. Items weigh the same as in a rocket. 10,000 units of fluid weigh 1 t.
 - **Distance:** The cost follows the shortest space route. It is the same up to 15,000 km, such as from Nauvis to Vulcanus. Longer routes cost more in proportion: Nauvis to Aquilo is 45,000 km and costs three times as much.
-- **Travelers** never wait. If the gate is low on energy, it takes what it can spare. Biters and other creatures cross at no cost.
-- **Trains** wait until the gate has enough energy for the whole train, and pay before the first carriage crosses. The gate keeps 1 GJ for its upkeep. No train costs more than about 9 GJ, so even the heaviest train can go once the capacitors are full.
+- **Trains** stop at the [entry signal](#signaling-and-transit-rules) until the gate has enough energy for the whole train. Each carriage pays as it goes through the ring. A train that costs more than the 10 GJ a gate can store never gets a green signal and blocks the track until it is unloaded or removed.
+- **Everything else** goes straight in, including trains driven by hand and trains still coming out of another gate.
 
-For example, a locomotive with four wagons of iron plates costs 2.1 GJ to a nearby planet. A gate has about 2 GJ left after opening, so the train waits a few seconds.
+⚠️ **Out of energy:** Whatever is in the ring when the energy runs out is destroyed: the wagon, the vehicle with everyone in it, or the character. The connection then closes. Carriages behind it stay at the gate, cut off, and those already through still arrive. A Spidertron or a pack of biters that jumps in with a train can use up the energy the train needs.
+
+For example, a locomotive with four wagons of iron plates costs 2.1 GJ to a nearby planet. A gate has about 2 GJ left after opening and refills at 200 MW, so the train waits a moment.
 
 ### Freezing on Aquilo
 
@@ -238,7 +241,7 @@ A train goes wherever the gate is connected when it enters. If **Nauvis Gate** i
 - **Long trains:** A train can be longer than the track between two gates and pass through several gates at once. An automatic train that is still coming out of one gate does not wait at the next one if that gate's partner has no tracks. It enters and is destroyed.
 - **Collisions:** An arriving train runs over what stands behind or in front of the ring. Tanks and the largest biters can survive this and wreck carriages.
 - **Blocked exits:** If an arriving train stops before its last carriage is out, the gate pushes it forward. If the train cannot move, the carriages still crossing are destroyed with their cargo.
-- **Shutdown:** A train that has started to cross finishes its crossing. If the sending gate runs out of power instead, the carriage halfway through the ring is destroyed. The carriages behind it stop at the gate, and those already through still arrive.
+- **Shutdown:** A train that has started to cross finishes its crossing. If the sending gate runs out of energy instead, the carriage halfway through the ring is destroyed with its driver. The carriages behind it stop at the gate, and those already through still arrive.
 - **Gate destruction:** If the sending gate is destroyed, carriages in transit still arrive. If the receiving gate is destroyed, they are lost with their cargo. Their drivers land together at a random place on a planet they have visited.
 - **Messages:** When a train is destroyed on arrival, players get a chat message with the location. If the receiving gate is destroyed, they get a message with the landing place. In multiplayer, these messages go to the force that owns the train, and the first one also goes to the force that owns the gate.
 
@@ -310,7 +313,7 @@ The <img src="docs/active-stargate-signal.png" width="24" height="24" alt=""> **
 | **Allow multiple gates per planet** | On | Players can build more than one gate per planet. Turning it off destroys every gate except the oldest on each planet. |
 | **Allow unlimited operation** | On | Connections can stay open with no time limit. Otherwise, they close after 38 minutes at most. |
 | **Cheat: easy research for gate features** | Off | Every upgrade costs only tier 1 science packs: 1,000 × 60 s, or 2,000 × 60 s in tier 3. Turning it on or off keeps all research and progress. |
-| **Travel energy cost** | Off | The sending gate spends stored energy on travelers and trains, by weight and distance. Trains wait until it has enough. See [Travel energy cost](#travel-energy-cost). |
+| **Travel energy cost** | Off | The sending gate spends stored energy on everything it sends, by weight and distance. If it runs out, what is in the ring is destroyed and the connection closes. See [Travel energy cost](#travel-energy-cost). |
 
 Turning off an "Allow" setting hides its research and takes the feature away from existing gates. Completed research works again when the setting is turned back on.
 

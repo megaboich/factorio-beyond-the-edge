@@ -13,6 +13,8 @@ local cost = {{
     -- A character, and a car, tank, or Spidertron, whatever they carry.
     character = 500,
     vehicle = 1000,
+    -- A biter or any other unit, whatever its size.
+    creature = 1000,
     -- A locomotive or an empty wagon.
     carriage = 1000,
     -- One unit of fluid in a wagon. 10 units of molten iron make a plate of 1 kg.

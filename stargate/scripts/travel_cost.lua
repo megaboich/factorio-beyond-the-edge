@@ -19,6 +19,7 @@ local FACTOR_TICKS = 60
 ---@field reference_distance number Kilometers.
 ---@field character number Kilograms, as are the other weights.
 ---@field vehicle number
+---@field creature number
 ---@field carriage number
 ---@field fluid number
 
@@ -45,14 +46,14 @@ function TravelCost.enabled()
   return settings.global["bte-stargate-travel-cost"].value == true
 end
 
--- What `entity` counts as, in kilograms. Creatures are free, so they cannot drain a gate.
+-- What `entity` counts as, in kilograms.
 ---@param entity LuaEntity
 ---@return number
 local function weight(entity)
   local spec, kind = data(), entity.type
   if kind == "character" then return spec.character end
   if kind == "car" or kind == "spider-vehicle" then return spec.vehicle end
-  if kind == "unit" or kind == "spider-unit" then return 0 end
+  if kind == "unit" or kind == "spider-unit" then return spec.creature end
   -- A locomotive's inventory holds only its fuel.
   if kind == "locomotive" then return spec.carriage end
   local grams = 0

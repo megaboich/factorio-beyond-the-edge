@@ -31,13 +31,13 @@ remote.add_interface("bte-stargate", {
     local from, to = ends(gate)
     return from and to and TravelCost.quote(from, to, {traveler}) or nil
   end,
-  -- The cost of sending a whole train, at most what a full gate can spend.
+  -- The cost of sending a whole train.
   ---@param gate LuaEntity
   ---@param train LuaTrain
   ---@return number?
   train_travel_cost = function(gate, train)
     local from, to = ends(gate)
-    return from and to and math.min(TravelCost.quote(from, to, train.carriages), Gate.travel_limit()) or nil
+    return from and to and TravelCost.quote(from, to, train.carriages) or nil
   end,
   -- Registers the remote function that supplies the distance between two surfaces, in kilometers. It
   -- is saved with the game.

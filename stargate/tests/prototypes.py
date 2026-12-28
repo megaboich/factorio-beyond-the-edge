@@ -250,8 +250,8 @@ def check_buildings(t):
             power and [power.get("data", {}).get(k) for k in ("capacity", "upkeep", "charge_rate", "refill")], [10e9, 1e9, 1e9, 200e6])
     cost = t.prototype("mod-data", "bte-stargate-travel-cost")
     t.check("travel cost of 100 MJ per tonne up to 15,000 km, and the weights the README lists in kg",
-            cost and [cost["data"].get(k) for k in ("energy_per_tonne", "reference_distance", "character", "vehicle", "carriage", "fluid")],
-            [100e6, 15000, 500, 1000, 1000, 0.1])
+            cost and [cost["data"].get(k) for k in ("energy_per_tonne", "reference_distance", "character", "vehicle", "creature", "carriage", "fluid")],
+            [100e6, 15000, 500, 1000, 1000, 1000, 0.1])
     # Opening and shutdown never swap walls. Every power/frost state keeps the selected base,
     # below the back veil, with only the upper arch above travellers. The north corners' devices sort
     # with other entities, so what stands behind them is drawn behind them.

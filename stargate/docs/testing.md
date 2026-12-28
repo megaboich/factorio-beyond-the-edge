@@ -164,14 +164,13 @@ The graphics run (`BTE_RIDER_TEST=1`) checks the status and Activate button on a
 
 - **Costs:** characters, vehicles, creatures, locomotives, wagons, cargo, and fluids, distance between planets, and signal `M`. Costs are 0 while the setting is off.
 - **Interface:** quotes, and a distance source with valid and invalid answers, including one that asks for a quote itself.
-- **Travelers:** each pays once. With too little energy, a character still crosses, the connection stays open, and the gate keeps its reserve.
+- **Travelers:** characters and biters pay once. A character or a Spidertron with a driver that cannot pay dies, nobody arrives, and the connection closes with the reason `travel-energy`.
 - **Entry signal:** green while no train is turned away. A train that approaches a gate with just enough energy arrives within 3 ticks of one at a full gate.
 - **Stacker:** two lanes with chain signals and another one after their junction. With just enough energy, a train loses no time. Without it, two trains stop at their chain signals, and the second one is not slowed down when the first is turned away. The heavier one stays while there is only enough for the lighter one, and both cross in the end. A train is also turned away while another stands in the queue.
 - **Uneven lanes:** a heavy train far back in a long lane reserves the way before a light one close to the gate, and the other way round. The gate has to know which one it is.
-- **Paying in full:** travelers leave the energy for a train on its way alone. If the store is emptied after the train was let through, it stands before the ring, then crosses and keeps its schedule.
-- **Alerts:** no train may enter the `no_path` state in any step, as players would get an alert.
-- **Waiting:** an automatic train waits at the signal under its own schedule. A train driven by hand waits before the ring. A train still coming out of another gate waits at the next one. Each then crosses whole and pays once.
-- **Leaving:** a train that costs more than the cap leaves with a full store. Others leave when the distance shrinks or the setting is turned off.
+- **Alerts:** no train may be in the `no_path` state a tick after it entered it, as players would get an alert.
+- **Waiting:** an automatic train waits at the signal under its own schedule. It leaves when there is enough energy, when the distance shrinks, or when the setting is turned off. A train that costs more than a full store never leaves.
+- **Cut trains:** when the energy is used up after a train was let through, one wagon is lost, the locomotive arrives, and the rest stays coupled at the gate. A locomotive driven by hand into a gate without energy is lost with its driver. A train still coming out of another gate enters the next one without waiting, and is cut in the same way.
 
 The pass marker is `STARGATE_COST_TEST_PASS`.
 

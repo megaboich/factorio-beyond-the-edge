@@ -238,8 +238,12 @@ local function status(record, partner, reason)
   if record.railway and not partner.railway then
     return "waiting", "status-open", text("status-open-no-trains")
   end
-  if record.energy_needed then
-    return "waiting", "status-open", text("train-waits", energy(record.energy_needed), energy(Gate.travel_reserve()))
+  local train, joules = Railway.travel_need(record)
+  if train == "waits" then
+    if joules > Gate.full_charge() then return "bad", "status-open", text("train-too-heavy", energy(joules)) end
+    return "waiting", "status-open", text("train-waits", energy(joules))
+  elseif train then
+    return "good", "status-open", text("train-" .. train, energy(joules))
   end
   if duplex then return "good", "status-open", text("duplex-detail") end
   return "good", "status-open", text("sending-detail")
