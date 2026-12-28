@@ -1,0 +1,13 @@
+{
+  "name": "bte-warp-drive-gui-test",
+  "version": "0.0.1",
+  "title": "Warp Drive GUI Test",
+  "author": "Warp Drive test suite",
+  "factorio_version": "2.1",
+  "dependencies": [
+    "base >= 2.1.0",
+    "space-age >= 2.1.0",
+    "bte-warp-drive >= 0.2.1",
+    "? bte-warp-drive-many-signals-test"
+  ]
+}

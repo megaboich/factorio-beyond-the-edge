@@ -1,9 +1,11 @@
 // The Stargate's state over time: construction, the gate's states, a walk through, and a train
 // through a station gate, as scripts/gate.lua, transfer.lua, and railway.lua run them, with their
-// constants from game-data.json. The opening uses the burst timing from kawoosh.json.
+// constants and animation sequences from game-data.json.
 // Time is in game seconds. No DOM or Pixi here: tests run it in Node.
 /** @import { LightOptions, Rgb, SoundEvent } from "../common/types.ts" */
 /** @import { Carriage, Direction, GateLook, GateState, Phase, Rails, Train, Transfer, TransferPose, Traveller, TravellerSplash } from "./types.ts" */
+/** @import { Beam } from "../common/beam.js" */
+import { createBeam } from "../common/beam.js";
 import { rgb, sheetData } from "../common/game-data.js";
 import { frameAt, smoothstep } from "../common/math.js";
 import data from "./game-data.json" with { type: "json" };
@@ -21,15 +23,19 @@ export const VEIL_DY = SCRIPTS.entities.VEIL_DY;
 export const BUILD_SECONDS = 9;
 export const STAGES = /** @type {const} */ (["site", "stage1", "stage2", "stage3", "stage4", "stage5"]);
 /** @type {Record<"cyan" | "red" | "yellow", Rgb>} */
-export const LAMP = { cyan: rgb(SCRIPTS.entities.LAMP_TINTS.cyan.map((v) => v / 255), "cyan"), red: rgb(SCRIPTS.entities.LAMP_TINTS.red.map((v) => v / 255), "red"),
-  yellow: rgb(SCRIPTS.entities.LAMP_TINTS.yellow.map((v) => v / 255), "yellow") };
-/** The console's colour by the gate's direction while linked (gate.lua CONSOLE_TINTS). */
+export const LAMP = { cyan: rgb(G.LAMP_TINTS.cyan.map((v) => v / 255), "cyan"), red: rgb(G.LAMP_TINTS.red.map((v) => v / 255), "red"),
+  yellow: rgb(G.LAMP_TINTS.yellow.map((v) => v / 255), "yellow") };
+/** How long the lamps take to turn to a new color (gate_visuals.lua LAMP_FADE_TICKS). */
+export const LAMP_FADE_SECONDS = G.LAMP_FADE_TICKS / 60;
+/** The console's colour by the gate's direction while linked (gate_visuals.lua CONSOLE_TINTS). */
 /** @type {Record<Direction, Rgb>} */
 export const CONSOLE = { sending: rgb(G.CONSOLE_TINTS.sending, "sending"), receiving: rgb(G.CONSOLE_TINTS.receiving, "receiving"),
   duplex: rgb(G.CONSOLE_TINTS.duplex, "duplex") };
+/** Blinks over part of the console while something is on its way to the gate. */
+export const INCOMING = rgb(SCRIPTS.entities.INCOMING_TINT, "INCOMING_TINT");
 /** The opening's veil loop and shutdown: frames per second. */
 export const VEIL_FPS = SCRIPTS.entities.VEIL_FRAMES / SCRIPTS.entities.VEIL_TICKS * 60;
-/** The closing veil's fade (gate.lua FADE_TICKS), in seconds. */
+/** The closing veil's fade (gate_visuals.lua FADE_TICKS), in seconds. */
 export const CLOSING_SECONDS = G.FADE_TICKS / 60;
 /** `utility/light_medium` is 300 px at 32 px a tile: 9.375 tiles across at scale 1. */
 const LIGHT_MEDIUM_TILES = 9.375;
@@ -86,10 +92,14 @@ function travellerSplash(state, y, ticks) {
 
 const SPLASH_LIGHT = { scale: 3.5, intensity: 0.9, color: /** @type {Rgb} */ ([0.3, 0.85, 1]), ticks: 48 };
 
-/** @typedef {{ frameCount: number, fps: number, veilAlpha: readonly number[] }} Burst */
+// gate_visuals.lua holds the last frame for an extra slot to cover the gate update interval.
+// The open veil takes over at VEIL_FORM_TICKS, before that slot starts.
+const burstSpeed = G.KAWOOSH.frames / G.KAWOOSH.ticks;
+const GAME_BURST = { frameCount: G.VEIL_FORM_TICKS * burstSpeed, fps: 60 * burstSpeed };
+/** @typedef {{ frameCount: number, fps: number, veilAlpha?: readonly number[] }} Burst */
 
-/** @param {Burst} burst the opening's timing and veil handover */
-export function createModel(burst) {
+/** @param {Burst} [burst] Only a local render supplies opacity weights for the active veil. */
+export function createModel(burst = GAME_BURST) {
   return {
     burst,
     time: 0,
@@ -104,6 +114,10 @@ export function createModel(burst) {
     /** @type {Rails} */ rails: "off",
     /** @type {Direction} */ direction: "sending",
     /** @type {Traveller} */ traveller: "person",
+    /** Whether the network supplies less than the gate needs. */
+    short: false,
+    /** The lamps' color, or the one they turn to, since `at`. */
+    lamp: { tint: /** @type {keyof typeof LAMP} */ ("cyan"), from: LAMP.cyan, at: 0 },
     /** Tiles a second; the game's default SPEED is 0.3 tiles a tick. */
     trainSpeed: RW.SPEED * 60,
     trainCars: 4,
@@ -131,14 +145,9 @@ export const TIPS = Array.from({ length: 9 }, (_, i) => {
 const PAIRS = TIPS.flatMap((_, i) => [3, 4].map((offset) => [i, (i + offset) % 9]));
 /** @typedef {[number, number]} Point */
 /**
- * One strike: the four beams of charge_arcs.lua bolt(), each cut by the engine into 1-tile segments
- * (the Tesla chain beam's desired_segment_length) with a random body and start frame.
- * @typedef {{ from: Point, to: Point, segments: { body: number, start: number }[] }} Beam
+ * One strike: the four beams of charge_arcs.lua bolt().
  * @typedef {{ born: number, from: Point, to: Point, beams: Beam[] }} Arc
  */
-/** The Tesla chain beam's bodies, and its frames at one per two ticks (sprites/tesla-chain.webp). */
-export const CHAIN = { bodies: 6, frames: 20, ticksPerFrame: 2 };
-
 /**
  * A jagged bolt from a to b as charge_arcs.lua bolt(): three bends at about each quarter, pushed
  * sideways by 3.5 to 10 % of the length, alternately left and right, the last beam ending on b.
@@ -156,12 +165,7 @@ function boltBeams(state, a, b) {
     sign = -sign;
   }
   points.push(b);
-  return points.slice(1).map((to, i) => {
-    const from = points[i] ?? a;
-    const count = Math.max(1, Math.round(Math.hypot(to[0] - from[0], to[1] - from[1])));
-    return { from, to, segments: Array.from({ length: count }, () => ({
-      body: Math.floor(random() * CHAIN.bodies), start: Math.floor(random() * CHAIN.frames) })) };
-  });
+  return points.slice(1).map((to, i) => createBeam(random, points[i] ?? a, to));
 }
 
 /** How full the bank is: rising while charging, full from the discharge on. @param {State} state */
@@ -213,6 +217,32 @@ function sound(state, name, gain = 1) {
   if (file) state.sounds.push({ file, volume: volume * gain });
 }
 
+/** @param {State} state @returns {keyof typeof LAMP} */
+function lampTarget(state) {
+  // As the game: yellow from the discharge until the veil settles, red while charging or short of power.
+  if (state.gate === "discharging" || state.gate === "activating") return "yellow";
+  return state.short || state.gate === "charging" ? "red" : "cyan";
+}
+
+/** The lamps' color at a moment, on its way from the last one (gate_visuals.lua Visuals.fade_lamps). @param {State} state @param {number} [at] @returns {Rgb} */
+export function lampColor(state, at = state.time) {
+  const { tint, from } = state.lamp, to = LAMP[tint];
+  const a = smoothstep((at - state.lamp.at) / LAMP_FADE_SECONDS);
+  return [from[0] * (1 - a) + to[0] * a, from[1] * (1 - a) + to[1] * a, from[2] * (1 - a) + to[2] * a];
+}
+
+/** Starts the lamps' turn to the color the gate now calls for. @param {State} state @param {number} at */
+function turnLamps(state, at) {
+  const tint = lampTarget(state);
+  if (tint !== state.lamp.tint) state.lamp = { tint, from: lampColor(state, at), at };
+}
+
+/** Shows the lamps' color at once, for recordings that start in the middle. @param {State} state */
+export function settleLamps(state) {
+  const tint = lampTarget(state);
+  state.lamp = { tint, from: LAMP[tint], at: state.time };
+}
+
 /** @param {GateState} gate */
 const isOpen = (gate) => gate === "activating" || gate === "active";
 
@@ -235,6 +265,7 @@ export function setGate(state, gate, at = state.time) {
   if (gate === "active" && state.gate !== "active") state.veilSince = at;
   state.gate = gate;
   state.gateSince = at;
+  turnLamps(state, at);
 }
 
 /**
@@ -253,7 +284,7 @@ export function setDirection(state, direction) {
 }
 
 /**
- * What the console shows (gate.lua console_state): the gate's direction from activation until the link
+ * What the console shows (gate_visuals.lua console_state): the gate's direction from activation until the link
  * ends, and through the fade of a receiving veil. On a one-way link the view stands for the sending
  * gate while something leaves and for the receiving gate while it arrives.
  * @param {State} state
@@ -267,6 +298,20 @@ export function consoleState(state) {
   if (pose) return pose.arriving ? "receiving" : "sending";
   if (state.train && state.rails !== "off") return state.train.only === "out" ? "receiving" : "sending";
   return state.direction;
+}
+
+/**
+ * Whether the console's small screen and strip show orange now: they blink while something is on its
+ * way to the gate shown (gate_visuals.lua signals_arrival). A one-way sending gate expects nothing.
+ * @param {State} state
+ */
+export function showsIncoming(state) {
+  const role = consoleState(state);
+  if (role === null || role === "sending") return false;
+  const { transfer, train } = state;
+  const coming = transfer ? transfer.departed && !transfer.arrived
+    : train !== null && state.rails !== "off" && state.gate === "active" && train.only === "out" && train.gone.length < state.trainCars;
+  return !!coming && Math.floor(state.time * 60 / SCRIPTS.entities.INCOMING_TICKS) % 2 === 0;
 }
 
 /** @param {State} state @param {Phase} phase */
@@ -306,6 +351,7 @@ export function startTrain(state, only) {
 export function update(state, time) {
   const dt = Math.max(0, time - state.time);
   state.time = time;
+  turnLamps(state, time);
   if (state.building !== null && time - state.building >= BUILD_SECONDS) {
     state.building = null;
     state.phase = "finished";
@@ -335,11 +381,14 @@ export function gateLook(state) {
   switch (state.gate) {
     case "activating": {
       const { fps, frameCount, veilAlpha } = state.burst;
-      const burst = Math.min(frameCount - 1, frameAt(since, fps));
-      return { alpha: Math.min(1, since / 0.35), burst, veilAlpha: veilAlpha[burst] ?? 0 };
+      const slot = Math.min(frameCount - 1, frameAt(since, fps));
+      if (veilAlpha) return { alpha: veilAlpha[slot] ?? 0, burst: slot };
+      const burst = PROTOTYPES.opening.burst_sequence[slot], veilFrame = PROTOTYPES.opening.veil_sequence[slot];
+      if (burst === undefined || veilFrame === undefined) throw new Error(`Missing opening frame ${slot}`);
+      return { alpha: 1, burst, veilFrame };
     }
     case "active": return { alpha: 1 };
-    case "closing": return { alpha: 1, veilAlpha: closingAlpha(since) };
+    case "closing": return { alpha: closingAlpha(since) };
     default: return { alpha: 0 };
   }
 }
@@ -350,7 +399,7 @@ export function veilTime(state) {
 }
 
 /**
- * How much of the veil and its light is left while it dissolves (gate.lua Gate.fade_veils): the
+ * How much of the veil and its light is left while it dissolves (gate_visuals.lua Visuals.fade_veils): the
  * open veil, still rippling, fades out eased over FADE_TICKS.
  * @param {number} closing seconds
  */
@@ -359,7 +408,7 @@ export function closingAlpha(closing) {
 }
 
 /**
- * The veil's light (gate.lua veil_glow): it crests as the aperture fills, then eases into the steady
+ * The veil's light (gate_visuals.lua veil_glow): it crests as the aperture fills, then eases into the steady
  * pool, at RING_Z - VEIL_LIGHT_UP. Only while the gate is open.
  * @param {State} state
  * @returns {LightOptions | null}
@@ -392,10 +441,10 @@ function updateTransfer(state) {
   }
   const after = (VANISH_Y[state.traveller] - y) / WALK_SPEED;
   if (after < 0) return;
-  // A random splash with a carriage's whoosh as he vanishes, and again as he appears at the partner.
+  // A random splash with a soft whoosh as he vanishes, and again as he appears at the partner.
   const cross = () => {
     sound(state, state.traveller === "person" ? "person" : "vehicle");
-    sound(state, "wagon");
+    sound(state, "traveller");
   };
   if (!transfer.departed) { transfer.departed = true; cross(); }
   if (after >= TRIP_SECONDS && !transfer.arrived) { transfer.arrived = true; cross(); }

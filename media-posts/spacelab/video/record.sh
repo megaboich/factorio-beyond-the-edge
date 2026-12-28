@@ -55,6 +55,7 @@ done
 sed -e 's/^; full-screen=.*/full-screen=false/' -e 's/^full-screen=.*/full-screen=false/' \
     -e 's/^ui-scale-mode=.*/ui-scale-mode=manual-pixels/' \
     -e "s/^; custom-ui-scale=.*/custom-ui-scale=${UI_SCALE:-1}/" -e "s/^custom-ui-scale=.*/custom-ui-scale=${UI_SCALE:-1}/" \
+    -e 's/^;* *hide-achievement-popups=.*/hide-achievement-popups=true/' \
     -e '/^;* *show-fps=/d' -e 's/^\[debug\]$/[debug]\
 show-fps=never/' \
     "$USER_DATA/config/config.ini" > "$RUN/config.ini"

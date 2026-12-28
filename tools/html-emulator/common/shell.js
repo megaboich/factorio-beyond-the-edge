@@ -214,7 +214,7 @@ export async function startEmulator(spec) {
     const hooks = capture ? spec.capture?.() : undefined;
     if (hooks) {
       layout();
-      window.previewInfo = { W: renderer.width, H: renderer.height, TILE: CAPTURE_PIXELS_PER_TILE, periods: hooks.periods };
+      window.previewInfo = { W: renderer.width, H: renderer.height, TILE: CAPTURE_PIXELS_PER_TILE, periods: hooks.periods, fps: hooks.fps };
       window.SPRITE_META = hooks.meta;
       window.showFrame = (variant, index) => {
         clock.time = hooks.show(variant, index);
@@ -234,8 +234,11 @@ export async function startEmulator(spec) {
       let last = performance.now(), frames = 0, fpsSince = last;
       /** @param {number} ms */
       const loop = (ms) => {
-        const real = Math.min(0.1, (ms - last) / 1000);
-        last = ms;
+        // The first animation timestamp can predate texture warm-up. Keep the clock at
+        // zero until the display catches up, or ?kawoosh starts on a negative frame.
+        const now = Math.max(last, ms);
+        const real = Math.min(0.1, (now - last) / 1000);
+        last = now;
         clock.dt = clock.paused ? 0 : real * speed.value;
         clock.time += clock.dt;
         sounds?.follow({ paused: clock.paused, rate: speed.value });

@@ -1,32 +1,6 @@
 local space_age = mods["space-age"] ~= nil
 
-local packs = {
-  {"automation-science-pack", 1}, {"logistic-science-pack", 1}, {"chemical-science-pack", 1},
-  {"production-science-pack", 1}, {"utility-science-pack", 1}, {"space-science-pack", 1}
-}
-if space_age then
-  for _, pack in pairs({"metallurgic-science-pack", "agricultural-science-pack", "electromagnetic-science-pack",
-      "cryogenic-science-pack"}) do
-    packs[#packs + 1] = {pack, 1}
-  end
-end
-
 local base_icon = {icon = "__bte-stargate__/graphics/technology/stargate.png", icon_size = 256, scale = 0.5, shift = {0, 0}}
-
--- Keep the published name so old saves retain the kit and their research progress.
-local first = {
-  type = "technology", name = "bte-stargate-experimental-gates",
-  icon = base_icon.icon, icon_size = 256, order = "z-stargate-a",
-  effects = {{type = "unlock-recipe", recipe = "bte-stargate-construction-kit"}}
-}
-if space_age then
-  first.research_trigger = {type = "scripted", icon = "__space-age__/graphics/icons/scrap.png",
-    trigger_description = {"bte-stargate-technology.scrap"}}
-else
-  first.prerequisites = {"space-science-pack", "speed-module-3", "productivity-module-3", "efficiency-module-3"}
-  first.unit = {count = 1000, time = 60, ingredients = packs}
-end
-data:extend({first})
 
 -- Upgrades come in three tiers. Each tier adds science packs and the technologies that unlock them, so
 -- the tree never offers research that no lab can run yet: Vulcanus and Fulgora first, matching the
@@ -41,13 +15,47 @@ local tiers = space_age and {
   {"production-science-pack", "utility-science-pack"},
   {},
 }
--- In the base game the first technology already requires every pack technology up to tier 2.
+-- In the base game the decryption already requires every pack technology up to tier 2.
 local unlocks = space_age and {
   {"production-science-pack", "utility-science-pack", "metallurgic-science-pack", "electromagnetic-science-pack"},
   {"agricultural-science-pack", "cryogenic-science-pack"},
   {"promethium-science-pack"},
 } or {{}, {}, {}}
 local FINAL_TIER = #tiers
+
+-- Mining completes this one (scripts/progression.lua, DISCOVERY). A technology cannot have both a
+-- trigger and a science cost, so the decryption that unlocks the kit is a second technology.
+local discovery = space_age and {icon = "__space-age__/graphics/icons/scrap.png", text = "scrap"}
+  or {icon = "__base__/graphics/icons/stone.png", text = "stone"}
+local artifacts = {
+  type = "technology", name = "bte-stargate-ancient-artifacts", order = "z-stargate-0",
+  -- The gate is only a dark outline until its records are decrypted.
+  icons = {
+    {icon = base_icon.icon, icon_size = 256, scale = 0.5, tint = {0.3, 0.3, 0.35, 1}},
+    {icon = discovery.icon, icon_size = 64, scale = 0.65, shift = {-42, 42}}
+  },
+  research_trigger = {type = "scripted", icon = discovery.icon,
+    trigger_description = {"bte-stargate-technology." .. discovery.text}}
+}
+
+-- Keep the published name so old saves retain the kit and their research progress.
+local first = {
+  type = "technology", name = "bte-stargate-experimental-gates",
+  icon = base_icon.icon, icon_size = 256, order = "z-stargate-a",
+  prerequisites = {artifacts.name},
+  effects = {{type = "unlock-recipe", recipe = "bte-stargate-construction-kit"}},
+  unit = {count = 1000, time = 60, ingredients = {}}
+}
+-- Space Age: tier 1, so that the kit needs no research from Gleba or Aquilo. Base game: every pack
+-- except military, and the kit's modules.
+for tier = 1, space_age and 1 or 2 do
+  for _, pack in pairs(tiers[tier]) do first.unit.ingredients[#first.unit.ingredients + 1] = {pack, 1} end
+end
+for _, tech in pairs(space_age and unlocks[1]
+    or {"space-science-pack", "speed-module-3", "productivity-module-3", "efficiency-module-3"}) do
+  first.prerequisites[#first.prerequisites + 1] = tech
+end
+data:extend({artifacts, first})
 
 ---@param tier integer
 ---@return [string, integer][], string[]

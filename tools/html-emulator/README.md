@@ -37,19 +37,21 @@ The frame rate shows in the top right corner of the view, as `FPS: 60`. While a 
 
 On a phone (a window up to 760 pixels wide), the view fills the screen and the quick actions sit below it. The menu button at the top right opens every other control. Escape closes it.
 
-The Stargate page draws trains, rails, the character, and the tank from the base game's sprites. `sprites/extract.mjs` flattens each object into a single still picture, with lighter shadows than the game's. It also takes the Tesla chain beam frames from Space Age (`sprites/tesla-chain.webp`) for the charge arcs, and copies the arcs' zap sound (`sprites/electric-large-close.ogg`). **Activate** plays the game's sequence: the bank charges with strikes (shortened to 4 s), discharges for 1 s with strikes at their fastest and yellow lamps, then the arcs stop and the kawoosh forms.
+The Stargate page draws trains, rails, the character, and the tank from the base game's sprites. `sprites/extract.mjs` flattens each object into a single still picture, with lighter shadows than the game's. It also takes the Tesla chain beam from Space Age for the charge arcs (`sprites/tesla-chain.webp`, with the sparks at its two ends in `tesla-start.webp` and `tesla-end.webp`), and copies the arcs' zap sound (`sprites/electric-large-close.ogg`). **Activate** plays the game's sequence: the bank charges with strikes (shortened to 4 s), discharges for 1 s with strikes at their fastest and yellow lamps, then the arcs stop and the kawoosh forms.
+
+The Warp Drive's arcs are the same beam, drawn by the same code (`common/beam.js`). The game draws a lightning bolt with a shader, so the page draws a stand-in in its colours and timing, over the game's own ground streamers (`sprites/lightning-streamers.webp`).
 
 Only the Stargate has a **Night** switch. The Warp Drive and the Growth Facility stand on space platforms, where it is always day. As in the game, game lights such as the Warp Drive's charge flashes therefore do not show there.
 
 ### Stargate activation
 
-**Direction** in the **Link** section sets the gate's role. As in the game, the control panel at the front left lights from activation until the connection closes: green while sending, red while receiving, and amber on a two-way connection. A receiving gate opens without charging. On a one-way connection the page shows the sending gate while a traveler or train leaves, and the receiving gate while it arrives.
+**Direction** in the **Link** section sets the gate's role. As in the game, the control panel at the front left lights from activation until the connection closes: green while sending, red while receiving, and cyan on a two-way connection. Its small screen and strip blink orange while something is on its way to the gate shown. A receiving gate opens without charging. On a one-way connection the page shows the sending gate while a traveler or train leaves, and the receiving gate while it arrives.
 
 The gate starts humming as it charges. The same loop plays at a fixed volume through discharge, the kawoosh, and the open veil. **Shut down** stops the hum and plays the closing rush. The hiss ends as the veil disappears, followed by a soft echo.
 
 **Activate** plays the complete opening once. The rim lights up and the centre flares as the veil forms. The burst pulls back, rebounds, and settles into the active veil. Press **Activate** to replay it. The **Speed** slider slows the motion for inspection. A track makes the veil's transparency easier to judge.
 
-The [activation demo](http://127.0.0.1:8791/tools/html-emulator/stargate/?activate) uses the same source as the game's opening. The WebP carries the moving mist from ignition through recoil. Its JSON gives the strength of the active veil on each frame. The mod supplies the gate, active veil, and shutdown. See the [design history and reproduction steps](../../stargate/docs/kawoosh.md) before replacing the two files.
+The [activation demo](http://127.0.0.1:8791/tools/html-emulator/stargate/?activate) uses the five PNG sheets in the mod. The burst plays at 16 pixels per tile. Four shorter sheets bring back the veil as the mist returns through the ring. The [opening guide](../../stargate/docs/kawoosh.md) explains how to render a new version and check it in the game and the emulator.
 
 ### Stargate crossings
 
@@ -59,9 +61,9 @@ Use **Train speed** to compare slow and fast crossings. Above 30 tiles/s, each w
 
 ## Principles
 
-- **The game's files.** By default each page loads the same PNG sheets the mod ships (`<mod>/graphics/`) and reads each sheet's size, offset, and frame layout from the `.lua` file next to it, as the prototypes do with `util.sprite_load`. Sounds come from `<mod>/resources/audio/`. The Stargate activation described above is the exception.
+- **The game's files.** By default each page loads the PNG sheets the mod ships (`<mod>/graphics/`). It reads the layout from the `.lua` file next to each sheet. For the Stargate opening, several sheets share one layout file, so the page reads the final sizes, offsets, and frame sequences from Factorio's resolved prototypes in `game-data.json`. Sounds come from `<mod>/resources/audio/`.
 - **The game's rules, read from the game.** Each page's `game-data.json` holds the constants of the mod's scripts and the values of its resolved prototypes: frame counts, blend modes, glow flags, tints, animation speeds, timings, and sounds. `npm run game-data` regenerates it with Factorio, and the tests fail when it is stale. Draw order and the few values the mod does not define stay in the page code, each with a comment.
-- **Game time.** Animations run at 60 ticks a second, and frame timing follows the prototype's `animation_speed`. The Speed slider scales game time.
+- **Game time.** Animations run at 60 ticks a second, and frame timing follows the prototype's `animation_speed`, which the engine multiplies by half the crafting speed for the Growth Facility. The Speed slider scales game time.
 - **Night as in the game.** At night the world is multiplied by a lightmap of the ambient colour, the game's lights, and every `draw_as_glow` layer, as Factorio does. Compared with a game screenshot at midnight, the Stargate's colours match to within two levels out of 255.
 - **Shared parts.** `common/` holds the page shell, the drawing layer, asset loading, sound, floors, and controls. Each page has a model (`<mod>/model.js`, its state machine, tested in Node) and a view (`<mod>/main.js`).
 - **Ground.** `sprites/grass.webp` (Nauvis grass) and `sprites/platform.webp` (space platform floor) are laid out once from the game's terrain, so each building stands on the ground it is built on: the Stargate on grass, and the Warp Drive and Growth Facility on a platform.
@@ -75,7 +77,8 @@ Add these to a page's address:
 | `?out=<dir>` | Loads `render.mjs` output from `tools/sprites/out/<dir>/` instead of the mod, to preview renders before exporting. `?out=.` reads `tools/sprites/out/` itself. |
 | `?sounds=<dir>` | Plays sounds from `<dir>` (relative to the page), under the mod's file names, to audition new sounds before replacing the mod's files. |
 | `?activate` | Stargate only: plays the activation on page load. |
-| `?kawoosh=local` | Stargate only: reads the latest burst PNG and metadata from `tools/sprites/out/` while tuning the animation. `?out=` still selects the gate artwork. |
+| `?kawoosh` | Stargate only: starts the game's opening at the first ripple, skipping the charge and discharge. |
+| `?kawoosh=local` | Stargate only: previews the latest 32-pixel-per-tile render from `tools/sprites/out/` before baking it. `?out=` selects the gate artwork separately. |
 | `?capture` | Waits for scripted frames instead of playing, and exposes `showFrame(variant, frame)` for `tools/sprites/gif.mjs --showcase` and the visual tests. Stargate variants take flags, such as `active@night,double`, and the Stargate also exposes `showBurst` for the burst alone. Use `?capture&activate` to inspect the full burst frame by frame. |
 
 `tools/sprites/out/` is a local cache that can lag behind the mod. An old render there once drew the Stargate's veil at twice its size, so check the default mode before judging a render.

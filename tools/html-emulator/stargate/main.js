@@ -1,41 +1,30 @@
 // Stargate emulator: the view over model.js. Every look of the gate on one page, with the game's
-// own sprites and sounds. Activate plays the complete opening (kawoosh.webp, see
-// stargate/docs/kawoosh.md). The finished gate is drawn in the game's layers: the floor under
+// own sprites and sounds. The finished gate is drawn in the game's layers: the floor under
 // everything, the building (with the lights below the ring's top), the back veil, travellers and
 // trains, the upper arc with its own lights, then the front veil and the effects over it.
 /** @import { Bounds, Model, Rgb, Sheet, SheetMeta, SheetOptions, SoundHandle } from "../common/types.ts" */
 /** @import { Painter } from "../common/painter.js" */
 /** @import { Action, Choice, Slider, Toggle } from "../common/ui.js" */
 /** @import { BurstJson, Carriage, Direction, GateLook, GateState, Phase, Rails, Traveller } from "./types.ts" */
-/** @import { Texture } from "pixi.js" */
 /** @import { Arc, Burst } from "./model.js" */
 import { REPO, loadFloor, loadModel, loadSprites, loadTexture, makeSheet, params, request } from "../common/assets.js";
 import { SoundBank } from "../common/audio.js";
+import { BEAM_SPRITES, drawBeam } from "../common/beam.js";
 import { frameAt, parseVariant, seeded } from "../common/math.js";
 import { rgbNumber } from "../common/painter.js";
 import { startEmulator } from "../common/shell.js";
-import { CHAIN, CONSOLE, LAMP, PROTOTYPES, SCRIPTS, SHEET_DATA, TRAIN, VEIL_DY, VEIL_FPS, activate, arcLight, buildView, consoleState, createModel, gateLook, isComplete, isHumming,
-  setDirection, setGate, setPhase, startBuild, startTrain, startTransfer, status, trainLanes, trainView, transferPose, update, veilLight, veilTime } from "./model.js";
+import { CONSOLE, INCOMING, PROTOTYPES, SCRIPTS, SHEET_DATA, TRAIN, VEIL_DY, VEIL_FPS, activate, arcLight, buildView, consoleState, createModel, gateLook, isComplete, isHumming, lampColor,
+  setDirection, setGate, setPhase, settleLamps, showsIncoming, startBuild, startTrain, startTransfer, status, trainLanes, trainView, transferPose, update, veilLight, veilTime } from "./model.js";
 
 const TILE = 64;
 /**
- * A charging strike as the engine draws its beams: each 1-tile segment one frame of the Tesla chain
- * beam (sprites/tesla-chain.webp), stretched to the segment and turned along it, additive and glowing.
+ * A charging strike: its four beams, one after the other.
  * @param {Painter} painter
  * @param {Arc} arc
  * @param {number} time game seconds
  */
 function arcBeams(painter, arc, time) {
-  const step = Math.floor((time - arc.born) * 60 / CHAIN.ticksPerFrame);
-  for (const beam of arc.beams) {
-    const dx = beam.to[0] - beam.from[0], dy = beam.to[1] - beam.from[1];
-    const n = beam.segments.length, turn = Math.atan2(dy, dx) / (2 * Math.PI);
-    beam.segments.forEach(({ body, start }, i) => {
-      const t = (i + 0.5) / n;
-      painter.sheet(sprites["tesla-chain"], body * CHAIN.frames + (start + step) % CHAIN.frames, {
-        x: beam.from[0] + dx * t, y: beam.from[1] + dy * t, scaleX: Math.hypot(dx, dy) / n, turn, blend: "add", glow: true });
-    });
-  }
+  for (const beam of arc.beams) drawBeam(painter, sprites, beam, (time - arc.born) * 60);
 }
 /**
  * The ambient light at midnight (daytime 0.5) on Nauvis, as the lightmap's base. Fitted to a Factorio
@@ -86,6 +75,23 @@ function addLamps(model, lanes) {
   upper.shift = [locks.meta.shift[0], locks.meta.shift[1] + (UPPER_LOCKS - locks.meta.height) / 2 / 64];
   model.sheets["locks-upper"] = makeSheet(locks.frame(0), upper, LAMP_LOOK);
 }
+
+/**
+ * Adds the parts of the console that blink, cut out of its sheet as in prototypes/entities.lua:
+ * `incoming-0` and `incoming-1`.
+ * @param {Model} model
+ */
+function addIncoming(model) {
+  const screens = model.sheets.console;
+  if (!screens) throw new Error("stargate-console: not loaded");
+  const { width, height, shift } = screens.meta;
+  SCRIPTS.entities.INCOMING_PARTS.forEach((piece, i) => {
+    const y = piece.y + ((piece.frames[0] ?? 1) - 1) * piece.height;
+    const meta = { ...screens.meta, x: piece.x, y, width: piece.width, height: piece.height,
+      shift: /** @type {[number, number]} */ ([shift[0] + (piece.x + (piece.width - width) / 2) / 64, shift[1] + (y + (piece.height - height) / 2) / 64]) };
+    model.sheets[`incoming-${i}`] = makeSheet(screens.frame(0), meta, { glow: true });
+  });
+}
 const LAMP_LOOK = { blend: /** @type {const} */ ("add"), glow: true };
 /** @typedef {"stargate-site" | `stargate-stage${1 | 2 | 3 | 4 | 5}` | "stargate" | "stargate-ruin"} ModelName */
 /** @type {Record<Phase, ModelName>} */
@@ -114,7 +120,7 @@ const BOUNDS = { left: -550 / TILE, right: 550 / TILE, top: -540 / TILE, bottom:
 const BURST_ROOM = !params.has("capture") || params.has("activate");
 
 const S = PROTOTYPES.sounds;
-const sounds = new SoundBank("stargate/resources/audio", [PROTOTYPES.hum.file, ...S.open.files, ...S.close.files, ...S.person.files, ...S.wagon.files,
+const sounds = new SoundBank("stargate/resources/audio", [PROTOTYPES.hum.file, ...S.open.files, ...S.close.files, ...S.person.files, ...S.wagon.files, ...S.traveller.files,
   ...S.vehicle.files, ...S["train-body"].files, ...S["train-body-loop"].files, ...S["charge-zap"].files], S["charge-zap"].files);
 /** @type {SoundHandle | null} */
 let hum = null;
@@ -138,8 +144,8 @@ function playSounds() {
 }
 /** @type {Record<ModelName, Model>} */
 const models = /** @type {Record<ModelName, Model>} */ ({});
-/** @type {Sheet} */
-let burstSheet;
+/** @type {Awaited<ReturnType<typeof loadOpening>>} */
+let opening;
 /** @type {Sheet} */
 let travellerFlash;
 /** @type {ReturnType<typeof createModel>} */
@@ -147,7 +153,7 @@ let state;
 /** @type {Awaited<ReturnType<typeof loadFloor>>} */
 let grass;
 const SPRITES = /** @type {const} */ (["locomotive-north", "locomotive-south", "cargo-wagon", "character-north", "character-south",
-  "tank-north", "tank-south", "rail", "tesla-chain"]);
+  "tank-north", "tank-south", "rail", ...BEAM_SPRITES]);
 /** @type {Record<typeof SPRITES[number], Sheet>} */
 let sprites;
 /** @type {{ phase: Choice<Phase>, build: Action, gate: Choice<GateState>, direction: Choice<Direction>,
@@ -155,22 +161,31 @@ let sprites;
  *   night: Toggle, grass: Toggle, shadow: Toggle, lights: Toggle, red: Toggle }} */
 let ui;
 
-// Load the burst from the source used by the game bake. The gate and veil come from the mod.
-// ?kawoosh=local reads the renderer's latest sheet directly while tuning a new candidate.
-/** @returns {Promise<Burst>} */
-async function loadBurst() {
-  const local = params.get("kawoosh") === "local";
-  const path = local ? "../../sprites/out/stargate-kawoosh" : "kawoosh";
-  // The picture is requested with its metadata, so the loading count is complete from the start.
-  const [json, texture] = await Promise.all([/** @type {Promise<BurstJson>} */ (request(`${path}.json`, "json")),
-    loadTexture(local ? `${path}-kawoosh.png` : `${path}.webp`)]);
-  const meta = local ? json.sheets?.kawoosh : json.sheet;
-  const veilAlpha = local ? json.sheets?.["cover-veil-front"]?.preview?.opacity : json.veilAlpha;
-  if (!meta || !veilAlpha || veilAlpha.length !== meta.frame_count) throw new Error(`${path}.json has no burst sheet or veil handover`);
-  // The first pass sets coverage. The second adds light in drawScene.
-  burstSheet = makeSheet(texture, meta, { blend: "normal", glow: true });
-  if (BURST_ROOM) BOUNDS.bottom = Math.ceil(meta.shift[1] * TILE + meta.height * (meta.halfRes ? 1 : 0.5) + 40) / TILE;
-  return { frameCount: meta.frame_count, fps: json.fps, veilAlpha };
+/** The resolved opening shifts include VEIL_DY. @param {typeof PROTOTYPES.opening.burst} layout */
+async function openingSheet({ sheet, width, height, line_length, dx, dy }) {
+  const data = SHEET_DATA[sheet];
+  if (!data) throw new Error(`${sheet}: not in game-data.json`);
+  const texture = await loadTexture(`${REPO}stargate/graphics/entity/stargate/${sheet}.png`);
+  return makeSheet(texture, { width, height, line_length, shift: [dx, dy], frame_count: data.frame_count,
+    pixelsPerTile: 32 / data.scale }, data);
+}
+
+/** @returns {Promise<{ burst: Sheet, back: Sheet[], front: Sheet[], preview?: Burst }>} */
+async function loadOpening() {
+  if (params.get("kawoosh") === "local") {
+    // Before baking, the renderer supplies the opacity of the ordinary veil on each frame.
+    const path = "../../sprites/out/stargate-kawoosh";
+    const [json, texture] = await Promise.all([/** @type {Promise<BurstJson>} */ (request(`${path}.json`, "json")),
+      loadTexture(`${path}-kawoosh.png`)]);
+    const meta = json.sheets.kawoosh, veilAlpha = json.sheets["cover-veil-front"]?.preview?.opacity;
+    if (!meta || !veilAlpha || veilAlpha.length !== meta.frame_count) throw new Error(`${path}.json has no burst sheet or veil handover`);
+    const burst = makeSheet(texture, { ...meta, shift: [meta.shift[0], meta.shift[1] + VEIL_DY] }, { glow: true });
+    return { burst, back: [], front: [], preview: { frameCount: meta.frame_count, fps: json.fps, veilAlpha } };
+  }
+  const layers = PROTOTYPES.opening;
+  const [burst, back, front] = await Promise.all([openingSheet(layers.burst),
+    Promise.all(layers.back.map(openingSheet)), Promise.all(layers.front.map(openingSheet))]);
+  return { burst, back, front };
 }
 
 /**
@@ -194,9 +209,13 @@ function sheet(painter, model, layer, frame = 0, options = {}) {
  * @param {number} t veil loop time in seconds
  */
 function veilPart(painter, part, look, t) {
-  if (look.alpha <= 0 || look.veilAlpha === 0) return;
+  if (look.veilFrame !== undefined) {
+    for (const layer of opening[part]) painter.sheet(layer, look.veilFrame);
+    return;
+  }
+  if (look.alpha <= 0) return;
   const frame = look.burst ?? frameAt(t, VEIL_FPS);
-  const alpha = look.veilAlpha ?? 1;
+  const alpha = look.alpha;
   sheet(painter, "stargate", `cover-veil-${part}`, 0, { alpha });
   sheet(painter, "stargate", `glow-veil-${part}`, frame, { alpha });
 }
@@ -281,9 +300,7 @@ function drawScene(painter) {
   // Every layout is the plain gate with the one track strip on each lane, frozen or not.
   if (rails) for (const x of rails === "double" ? [-2, 2] : [0]) sheet(painter, model, "track", 0, { x });
   if (rails === "double") sheet(painter, model, "chevrons-right");
-  // As the game: red while short of power or charging, yellow from the discharge until the veil settles.
-  const lampTint = state.gate === "discharging" || state.gate === "activating" ? LAMP.yellow
-    : ui.red.value || state.gate === "charging" ? LAMP.red : LAMP.cyan;
+  const lampTint = lampColor(state);
   /** @param {string[]} lights @param {string} locks */
   const lamps = (lights, locks) => {
     if (!complete || frozen || !ui.lights.value) return;
@@ -299,6 +316,7 @@ function drawScene(painter) {
   // As the game: while linked, the console's screens show the gate's direction over their lamps.
   const direction = consoleState(state);
   if (direction) sheet(painter, model, "console", 0, { tint: CONSOLE[direction] });
+  if (showsIncoming(state)) for (const i of SCRIPTS.entities.INCOMING_PARTS.keys()) sheet(painter, model, `incoming-${i}`, 0, { tint: INCOMING });
   if (complete) veilPart(painter, "back", look, t);
   const pose = transferPose(state);
   if (pose && pose.alpha > 0) traveller(painter, 0, pose.y, pose.alpha, pose.south ?? false);
@@ -312,8 +330,8 @@ function drawScene(painter) {
   }
   if (look.burst !== undefined) {
     // The mist stores half its emitted colour. Add the light without covering the rails twice.
-    painter.sheet(burstSheet, look.burst, { y: VEIL_DY });
-    painter.sheet(burstSheet, look.burst, { y: VEIL_DY, blend: "add" });
+    painter.sheet(opening.burst, look.burst, { blend: "normal" });
+    painter.sheet(opening.burst, look.burst, { blend: "add" });
   }
   // The upper arch stays between the two veil parts, even during the handover.
   if (complete) veilPart(painter, "front", look, t);
@@ -352,8 +370,8 @@ void startEmulator({
 
   async load() {
     // Every file is requested at once, so the loading count does not grow part way.
-    const [burst, lanes, flash] = await Promise.all([
-      loadBurst(),
+    const [loadedOpening, lanes, flash] = await Promise.all([
+      loadOpening(),
       loadLanes("stargate/graphics/entity/stargate/stargate"),
       loadTexture(`${REPO}stargate/graphics/glow/traveller-splash.png`),
       loadFloor("grass").then((floor) => { grass = floor; }),
@@ -368,7 +386,11 @@ void startEmulator({
     travellerFlash = makeSheet(flash, { width: flash.height, height: flash.height, shift: [0, 0],
       line_length: sheet.frame_count, frame_count: sheet.frame_count, halfRes: true }, sheet);
     addLamps(models.stargate, lanes);
-    state = createModel(burst);
+    addIncoming(models.stargate);
+    opening = loadedOpening;
+    const { meta, pixelsPerTile } = opening.burst;
+    if (BURST_ROOM) BOUNDS.bottom = Math.ceil((meta.shift[1] + meta.height / (2 * pixelsPerTile)) * TILE + 40) / TILE;
+    state = createModel(opening.preview);
   },
 
   controls(panel) {
@@ -442,6 +464,7 @@ void startEmulator({
 
   update(clock) {
     const before = `${state.gate}|${state.phase}|${state.building}`;
+    state.short = ui.red.value;
     update(state, clock.time);
     if (`${state.gate}|${state.phase}|${state.building}` !== before) refresh();
     playSounds();
@@ -461,18 +484,19 @@ void startEmulator({
       show(variant, index) {
         const { name, flags } = parseVariant(variant);
         const rails = flags.has("double") ? "double" : flags.has("single") ? "single" : state.rails;
-        state = Object.assign(createModel(state.burst), { random: seeded(1), rails, direction: state.direction });
+        state = Object.assign(createModel(state.burst), { random: seeded(1), rails, direction: state.direction, short: ui.red.value });
         if (flags.has("night")) ui.night.value = true;
         // `unlit` turns the lamps off, to compare the veil across a change of lamp colour.
         ui.lights.value = !flags.has("unlit");
         setGate(state, /** @type {GateState} */ (name), 0);
+        settleLamps(state);
         state.sounds.length = 0;
-        return index / meta.fps;
+        return index / (name === "activating" ? state.burst.fps : meta.fps);
       },
       extras: {
         // The burst alone on a transparent canvas, for alpha measurements (stargate/docs/kawoosh.md).
         showBurst(painter, frame = 0) {
-          painter.sheet(burstSheet, frame, { y: VEIL_DY });
+          painter.sheet(opening.burst, frame, { blend: "normal" });
         }
       }
     };

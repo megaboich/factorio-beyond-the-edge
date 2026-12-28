@@ -38,12 +38,12 @@ Every round part therefore needs a correction that depends on how it lies:
 
 - **Use one set of values for the whole building.** The gate once had round parts scaled by 0.84, by 0.82, and not at all. Each looked acceptable alone, but not next to the others.
 - **For another camera angle `e`:** `BALL_HEIGHT = tan(e) × sqrt(1 - ROUND_DEPTH²)`. An end is exactly round at `sqrt(1 - cot(e)²)`, which is 0.54 at 50°. The gate uses 0.6, so its ends extend about 3% further.
-- **A tank that lies east to west** is drawn 1.3 times as thick as the same tank lying north to south. Give its cross-section the correction of a ball. This follows from the projection, but no model uses it yet.
-- **Turn first, then scale.** The correction is always along the world's z axis. `Rig.round(x, y, z, turn)` in `stargate-machines.js` returns a frame with the right order. In `stargate-parts.js`, use `round()` and `ball()` on the geometry.
+- **A tank that lies east to west** is drawn 1.3 times as thick as the same tank lying north to south. Give its cross-section the correction of a ball. The Warp Drive's front pump does this.
+- **Turn first, then scale.** The correction is always along the world's z axis. `Rig.round(x, y, z, turn)` in `lib/machines.js` returns a frame with the right order. In `stargate-parts.js`, use `round()` and `ball()` on the geometry.
 - **Correct a part once.** Children of a scaled group are already ovals. The Warp Drive's pumps stand inside such a group, and its spikes stand outside it.
 - **Move what touches the part.** Wires, pipes, and brackets that end on a round part must follow its new edge.
 - **Use at least 32 segments** for a round part wider than half a tile. Corners show at 20.
-- **Scripts draw ovals too.** `warp-drive/scripts/shockwaves.lua` moves asteroids along the ring's oval. `ROUND_DEPTH` is repeated there and in `growth-facility.js`, `warp-drive.js`, `warp-field.js`, and `stargate-machines.js`. Change all of them together.
+- **Scripts draw ovals too.** `warp-drive/scripts/shockwaves.lua` moves asteroids along the ring's oval. `ROUND_DEPTH` is defined in `lib/machines.js` and repeated there, in `warp-drive/scripts/arcs.lua`, and in `warp-field.js`. Change all of them together.
 
 ## Drawing order
 
@@ -56,7 +56,7 @@ Every round part therefore needs a correction that depends on how it lies:
 - **Vary the machinery.** A row of identical tanks looks copied. Replace a few with something else, such as a coil or a pressure tank, and keep the rest.
 - **Give corners a device with a clear outline.** The gate's north corners first had flat cabinets with a white cylinder on each, which looked plain. A transformer with three insulators and a glowing arc chamber replaced the cylinders. A device can rise about a tile above the north edge of the building, as tall vanilla machines do.
 - **Show how it works.** Pipes, hoses, and wires start at one machine and end at another. Use two or three leads of different color and thickness for each large device, and let long ones sag.
-- **Reuse the parts in `stargate-machines.js`:** `insulator`, `solenoid`, `toroid`, `fieldCoil`, `cryostat`, `transformer`, `arcChamber`, `tray`, `loom`, `hose`, `wire`, and `pipe`.
+- **Reuse the parts in `lib/machines.js`:** `insulator`, `solenoid`, `toroid`, `fieldCoil`, `cryostat`, `transformer`, `arcChamber`, `tray`, `loom`, `hose`, `wire`, and `pipe`.
 - **Size fittings to the part they sit on.** A small valve on the gate's tank looked like a red dot. With a handwheel at 80% of the tank's width, it is recognizable.
 - **Paint the base of a fitting like the surface under it.** A dark base under the red wheel looked like a hole in the white tank.
 
@@ -167,11 +167,13 @@ It prints vanilla's reference buildings and then each sprite, or only the given 
 - The gate is grayer than vanilla on purpose: it is gunmetal and concrete with small accents. Other buildings can use more color.
 - The numbers find a problem but do not prove a good picture. Decide by eye, in game.
 
-The Warp Drive and the Growth Facility were made before the wear and the finish. Their `p5` is 19 and 20, and their saturation is 0.08 and 0.11. Their upright round parts are ovals already, but most of their domes do not have the height correction for balls.
+The Warp Drive and the Growth Facility got the wear and the finish later. Their `p5` went from 19 and 20 to 5 and 10, and `fine` is now 14 and 13.
+
+**Grade a patch together with the hull around it.** The Growth Facility's fans are small animated crops of the hull (`mainPatches`). The finish compares each pixel with its surroundings, so a crop finished alone differed from the hull by up to 11 of 255 along its edge. `render.js` now adds 12 pixels of hull around each patch before the finish, and the first frame matches exactly.
 
 ## Icons
 
-- Icons are separate models with a simpler shape, because fine detail disappears at 32 pixels.
+- Icons are separate models with a simpler shape, because fine detail disappears at 32 pixels. The Warp Drive's icon and the technology pictures of the Warp Drive and the Growth Facility are made from the finished sprites instead (`tools/sprites/building-icons.mjs`), because their outlines stay clear when small.
 - `render.js` lights them with a sun 1.4 times as strong as the one for buildings, for the higher contrast of vanilla icons.
 - Compare them in the generated `<name>-preview.png`, which shows them in slots beside vanilla icons.
 

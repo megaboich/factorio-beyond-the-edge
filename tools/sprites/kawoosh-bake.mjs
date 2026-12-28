@@ -1,21 +1,21 @@
-// Bakes the Stargate's opening for the game from the emulator's layers, frame by frame:
+// Bake the Stargate opening for Factorio and the emulator from render.mjs output:
+//   (in tools/sprites) node render.mjs stargate-kawoosh
 //   node tools/sprites/kawoosh-bake.mjs
 // Keep the two covers and two additive lights separate. Canvas 'lighter' also adds alpha:
 // flattening onto transparency hides the rails and changes the colour at the loop boundary.
 // The game draws two synchronized animations. The four veil sheets only store the end of the loop
 // plus one shared blank frame for the time before the handover. The burst and the two covers are
 // soft mist with little detail, so they are stored at half the source resolution (REDUCE) and drawn
-// twice as large; the lights keep theirs to match the live veil exactly. Uses headless Chrome
-// through playwright-core (tools/html-emulator's dependency; CHROME_CHANNEL=chromium for Chromium).
-import { readFileSync, writeFileSync } from "node:fs";
-import { createRequire } from "node:module";
+// twice as large; the lights keep theirs to match the live veil exactly.
+import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { chromium } from "playwright-core";
 
-const ROOT = resolve(fileURLToPath(new URL(".", import.meta.url)), "../..");
-const { chromium } = createRequire(join(ROOT, "tools/html-emulator/package.json"))("playwright-core");
-const GATE = join(ROOT, "stargate/graphics/entity/stargate");
-const EMULATOR = join(ROOT, "tools/html-emulator/stargate");
+const HERE = fileURLToPath(new URL(".", import.meta.url));
+const GATE = resolve(HERE, "../../stargate/graphics/entity/stargate");
+const render = join(HERE, "out/stargate-kawoosh");
 
 /** The game reuses the original shifts; the bake needs only the source frame rectangles. */
 function sheetLua(name) {
@@ -24,13 +24,20 @@ function sheetLua(name) {
   return { width: number("width"), height: number("height"), line_length: number("line_length") };
 }
 
-const dataUrl = (file, type) => `data:${type};base64,${readFileSync(file).toString("base64")}`;
-const burst = JSON.parse(readFileSync(join(EMULATOR, "kawoosh.json"), "utf8"));
-const b = burst.sheet;
-const start = burst.veilAlpha.findIndex(a => a > 0) - 1;
-if (b.frame_count !== 48 || burst.veilAlpha.length !== b.frame_count || start < 0 || burst.veilAlpha.at(-1) !== 1) {
-  throw new Error("Expected one complete veil loop with a handover to the live veil");
+if (!existsSync(`${render}.json`) || !existsSync(`${render}-kawoosh.png`)) {
+  throw new Error("Missing opening render. Run node render.mjs stargate-kawoosh in tools/sprites first.");
 }
+const { sheets, fps } = JSON.parse(readFileSync(`${render}.json`, "utf8"));
+const b = sheets.kawoosh;
+const veilAlpha = sheets["cover-veil-front"]?.preview?.opacity;
+if (fps !== 15 || b?.frame_count !== 48 || !b.halfRes || veilAlpha?.length !== b.frame_count || veilAlpha[0] !== 0 || veilAlpha.at(-1) !== 1) {
+  throw new Error("Expected 48 half-resolution frames at 15 fps with a handover to the live veil");
+}
+// X was selected after this color encoding. Keep the same pixels before downsampling,
+// including lossless alpha, without saving or publishing a second sprite sheet.
+const mist = execFileSync("cwebp", ["-quiet", "-q", "91", "-alpha_q", "100", "-m", "5", "-mt", `${render}-kawoosh.png`, "-o", "-"],
+  { maxBuffer: 32 * 1024 * 1024 });
+const start = veilAlpha.findIndex(a => a > 0) - 1;
 const frames = b.frame_count - start;
 const columns = Math.ceil(Math.sqrt(frames));
 const layers = ["cover-veil-back", "glow-veil-back", "cover-veil-front", "glow-veil-front"];
@@ -43,7 +50,8 @@ try {
   const page = await browser.newPage();
   for (const name of ["kawoosh", ...layers]) {
     const moving = name === "kawoosh";
-    const url = moving ? dataUrl(join(EMULATOR, "kawoosh.webp"), "image/webp") : dataUrl(join(GATE, `stargate-${name}.png`), "image/png");
+    const url = moving ? `data:image/webp;base64,${mist.toString("base64")}`
+      : `data:image/png;base64,${readFileSync(join(GATE, `stargate-${name}.png`)).toString("base64")}`;
     const source = moving ? b : sheetLua(`stargate-${name}`);
     const cell = { width: Math.ceil(source.width / reduce(name)), height: Math.ceil(source.height / reduce(name)) };
     cells[name] = cell;
@@ -68,7 +76,7 @@ try {
           i % cols * cell.width + ox, Math.floor(i / cols) * cell.height + oy, w, h);
       }
       return canvas.toDataURL("image/png").split(",")[1];
-    }, { url, source, cell, scale: 1 / reduce(name), name, start, columns, alpha: burst.veilAlpha });
+    }, { url, source, cell, scale: 1 / reduce(name), name, start, columns, alpha: veilAlpha });
     const file = moving ? "stargate-kawoosh.png" : `stargate-kawoosh-${name}.png`;
     writeFileSync(join(GATE, file), Buffer.from(png, "base64"));
   }
@@ -76,7 +84,7 @@ try {
   await browser.close();
 }
 
-writeFileSync(join(GATE, "stargate-kawoosh.lua"), `-- Generated by tools/sprites/kawoosh-bake.mjs from the emulator's opening; re-run it instead of editing.
+writeFileSync(join(GATE, "stargate-kawoosh.lua"), `-- Generated by tools/sprites/kawoosh-bake.mjs from the opening render. Run it again to update the sheets.
 ---@type BteOpeningSheet
 local sheet = {
   width = ${cells.kawoosh.width},

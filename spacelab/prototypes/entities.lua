@@ -19,7 +19,10 @@ for direction = 1, 4 do
 end
 local circuit_wire_max_distance = circuit_source.circuit_wire_max_distance
 
-local animation_speed = (0.5 / 4) / 4
+local crafting_speed = 4
+-- The engine plays a crafting machine's animations at half its crafting speed, so this gives the
+-- 7.5 frames per second that the model is designed for.
+local animation_speed = (7.5 / 60) / (crafting_speed * 0.5)
 -- Sheets rendered by tools/sprites (models/growth-facility.js). Each layer's .lua carries the
 -- width, height, shift, and line_length that util.sprite_load reads, as vanilla graphics do.
 local sprite_path = "__bte-spacelab__/graphics/entity/growth-facility/growth-facility-"
@@ -57,11 +60,11 @@ local no_recipe_tint = {
 -- them out. This matches the order the model renders and previews them in.
 ---@type WorkingVisualisation[]
 local working_visualisations = {}
--- Four identical blades make a quarter-turn seamless. Ten poses played three
--- times per 16-frame mechanical loop retain the original 270-degree travel.
+-- Four identical blades make a quarter-turn seamless. Ten poses played six times
+-- per 16-frame mechanical loop turn the fans once in 1.4 seconds.
 for _, side in ipairs({"left", "right"}) do
   table.insert(working_visualisations, {always_draw = true, animation = sprite_layer("fan-" .. side, {
-    frame_count = 10, animation_speed = animation_speed * 30 / frame_count
+    frame_count = 10, animation_speed = animation_speed * 60 / frame_count
   })})
 end
 for _, recipe in pairs(recipe_channels) do
@@ -193,7 +196,7 @@ local growth_facility = {
     working_visualisations = working_visualisations
   },
   crafting_categories = {"bte-spacelab-growth"},
-  crafting_speed = 4,
+  crafting_speed = crafting_speed,
   energy_source = {
     type = "electric",
     usage_priority = "secondary-input",

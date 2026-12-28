@@ -49,6 +49,7 @@ done
 sed -e 's/^; full-screen=.*/full-screen=false/' -e 's/^full-screen=.*/full-screen=false/' \
     -e 's/^ui-scale-mode=.*/ui-scale-mode=manual-pixels/' \
     -e 's/^; custom-ui-scale=.*/custom-ui-scale=1/' -e 's/^custom-ui-scale=.*/custom-ui-scale=1/' \
+    -e 's/^;* *hide-achievement-popups=.*/hide-achievement-popups=true/' \
     -e '/^;* *show-fps=/d' -e 's/^\[debug\]$/[debug]\
 show-fps=never/' \
     "$USER_DATA/config/config.ini" > "$RUN/config.ini"  # show-fps: no FPS counter over the picture
@@ -77,4 +78,5 @@ REC=$!
 until grep -qE "DIRECTOR done|Error" "$LOG"; do sleep 0.5; done
 wait $REC || true  # stops by itself after -V seconds; interrupting can leave the file unfinished
 pkill -f "MacOS/factorio" || true
+cp "$LOG" "$OUT/$CLIP.log"  # its wall-clock times place the events in the recording
 grep -E "DIRECTOR|Error" "$LOG"

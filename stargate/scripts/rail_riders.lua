@@ -54,7 +54,7 @@ function Riders.board(entry, car, record, to, delay)
   local driver = Riders.eject(car)
   if not (driver and driver.valid) then return end
   local player = driver.player
-  entry.rider = {character = driver}
+  entry.rider = {character = driver, shielded = Transfer.shield(driver)}
   if delay > 0 and player and player.connected and player.controller_type == defines.controllers.character then
     entry.rider.player = player.index
     Transfer.watch_gate(player, record.entity, delay, driver.position, 20)
@@ -100,6 +100,7 @@ function Riders.land(entry, surface, position, car)
   if rider.player then storage.rail_viewers[rider.player] = nil end
   entry.rider = nil
   local player = rider.player and game.get_player(rider.player)
+  if character.valid and rider.shielded then character.destructible = true end
   if character.valid and surface and position then
     character.teleport(position, surface)
     if not car then
@@ -128,13 +129,15 @@ function Riders.release(entry, car)
 end
 
 -- An independently destroyed parking clone still has a working exit. Keep the unseated rider
--- inside the arrival zone without immediately taking the reverse trip.
+-- inside the arrival zone without immediately taking the reverse trip, clear of the wreck on a single track.
 ---@param entry GateCar
 ---@param target StargateRecord
 function Riders.recover(entry, target)
   if not entry.rider then return end
   local character = entry.rider.character
-  local surface, position = Gate.arrival(target, character.valid and character.name or "character")
+  local surface, position = Gate.arrival(target, character.valid and character.name or "character",
+    target.railway == "single" and -2.5 or 0)
+  if character.valid then position = surface.find_non_colliding_position(character.name, position, 8, 0.25) or position end
   Riders.land(entry, surface, position)
 end
 

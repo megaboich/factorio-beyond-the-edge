@@ -19,13 +19,12 @@ export type Traveller = "person" | "vehicle";
 
 /** How the veil looks at one moment. */
 export interface GateLook {
-  /** Overall veil presence from 0 to 1. */
+  /** Opacity multiplier. The game's opening already includes the fade in its pixels. */
   alpha: number;
   /** Frame of the opening burst while it plays. */
   burst?: number;
-  /** Opacity of the active veil layers during the handover from the burst. */
-  veilAlpha?: number;
-  /** Seconds since the shutdown started. */
+  /** Frame of the four short veil sheets, only during the game's opening. */
+  veilFrame?: number;
 }
 
 /** A walk through the gate, started at `at` (game seconds). */
@@ -75,12 +74,10 @@ export interface Carriage {
   out?: boolean;
 }
 
-/** The opening burst's metadata from kawoosh.json, or render.mjs output with ?kawoosh=local. */
+/** Unbaked render.mjs output, only for ?kawoosh=local. */
 export interface BurstJson {
   fps: number;
-  sheet?: import("../common/types.ts").SheetMeta;
-  sheets?: Record<string, import("../common/types.ts").SheetMeta & { preview?: { opacity?: number[] } }>;
-  veilAlpha?: number[];
+  sheets: Record<string, import("../common/types.ts").SheetMeta & { preview?: { opacity?: number[] } }>;
 }
 
 /** The radial flash at the traveller's body (ground point y plus its lift). */

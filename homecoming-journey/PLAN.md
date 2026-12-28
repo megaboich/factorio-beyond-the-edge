@@ -27,7 +27,7 @@ The mods talk only through versioned `remote` interfaces and custom events. No m
 | Without Homecoming | With Homecoming |
 | --- | --- |
 | Mechanoids guards rich resource deposits in Fulgoran ruins. | Mechanoids guards five ancient gate outposts, one on each planet. Raids target one or two cleared gates about every 30 minutes. |
-| Mining 10,000 scrap on Fulgora uncovers Fulgoran gate records, unlocking the kit and manual pairing. | The Nauvis signal leads to `DB 1` and *Ruin Deciphering*, then a one-way jump to Fulgora's gate (`HW 1`) that reveals Vulcanus, Gleba, and Aquilo. Stargate upgrades unlock after the first return trip, player gates after all five ancient gates, and the orbital finale follows. |
+| Mining 10,000 scrap on Fulgora uncovers encrypted gate records (`bte-stargate-ancient-artifacts`). Decrypting them in labs (`bte-stargate-experimental-gates`) unlocks the kit and manual pairing. | The Nauvis signal leads to `DB 1` and *Ruin Deciphering*, then a one-way jump to Fulgora's gate (`HW 1`) that reveals Vulcanus, Gleba, and Aquilo. Stargate upgrades unlock after the first return trip, player gates after all five ancient gates, and the orbital finale follows. |
 | Player gates pair freely after standalone discovery, initially one gate per planet. | Each planet has one ancient gate built by unknown precursors and reactivated by the Fulgorans. Restored ancient gates dial any discovered ancient gate and collapse into ruins when destroyed. Player gates and *Multiple gates per surface* unlock after all five ancient gates are restored. |
 
 ## 2. Gate network, site placement, and encounters
@@ -53,7 +53,7 @@ Restoring `fulgora-gate` yields **HW 1** and reveals the addresses of **all thre
 Two Stargate logistics tiers are optional. Neither blocks the databank research, and space platforms stay a full alternative:
 
 - **Stargate upgrades:** Completing the first return trip between restored ancient gates unlocks the Stargate upgrade technologies (`operating-time-1..3`, `unlimited`, `circuit-control`, `duplex`, `rail-transit`, and `double-track`, re-parented onto *Ruin Deciphering* via `data-updates.lua` so they do not wait for `bte-stargate-experimental-gates`).
-- **Player gates and multiple gates:** Restoring all five ancient gates completes `bte-stargate-experimental-gates` (replacing the standalone Fulgora scrap trigger) and unlocks `bte-stargate-multiple-gates` for research, allowing players to craft kits and build extra gates on any planet.
+- **Player gates and multiple gates:** Restoring all five ancient gates completes `bte-stargate-experimental-gates` (replacing the standalone scrap trigger and lab research; `bte-stargate-ancient-artifacts` stays disabled) and unlocks `bte-stargate-multiple-gates` for research, allowing players to craft kits and build extra gates on any planet.
 
 The Warp Drive needs a versioned first-activation event and query. On existing saves, drives that already jumped are found on configuration change, idempotently. The player never has to repeat the first jump, and the Warp Drive science bonus is never applied twice.
 

@@ -40,8 +40,8 @@ end
 ---@param s LuaSurface
 ---@return boolean
 local function yellow(s)
-  local body = s.find_entities_filtered({name = "bte-stargate-body"})[1]
-  return body ~= nil and body.graphics_variation >= 17
+  local lamps = call("field", s.find_entities_filtered({name = "bte-stargate"})[1].unit_number, "lamps")
+  return lamps ~= nil and lamps.tint == "yellow"
 end
 
 ---@param g LuaEntity
@@ -108,6 +108,29 @@ function Audit.steps(strict)
       expect("1.2: and its lamps leave yellow", yellow(a.sb), false)
       expect("2.4.1: a burst cancelled before it strikes kills no one", a.caught.valid, true)
       expect("2.4.1: and releases the held", a.caught.valid and a.caught.character_running_speed_modifier, 0)
+      -- The receiver can start another opening before the first strike's deadline.
+      a.other = gate(a.sa, 36)
+      call("pair", a.other.unit_number, a.gb.unit_number)
+      a.bystander = assert(a.sb.create_entity({name = "character", position = {1, 7}, force = "player"}))
+      a.bystander.character_running_speed_modifier = 0.25
+      call("set_charge", a.ga.unit_number, capacity)
+      assert(call("set_enabled", a.ga.unit_number, true))
+    end},
+    {1, function()
+      expect("the first burst holds the character", a.bystander.character_running_speed_modifier, -1)
+      assert(call("set_enabled", a.ga.unit_number, false))
+      expect("canceling releases the character immediately", a.bystander.character_running_speed_modifier, 0.25)
+      call("set_charge", a.other.unit_number, capacity)
+      assert(call("set_enabled", a.other.unit_number, true))
+    end, ready = function() return call("field", a.gb.unit_number, "receiving") == "forming" end},
+    {60, function()
+      expect("the receiver starts its second burst", call("field", a.gb.unit_number, "receiving"), "forming")
+    end},
+    {63, function()
+      expect("a canceled strike cannot kill during the next burst", a.bystander.valid, true)
+    end},
+    {1, function()
+      expect("the second strike kills on its own deadline", a.bystander.valid, false)
       call("harmless_kawoosh", true)
       for _, s in pairs({a.sa, a.sb}) do game.delete_surface(s) end
     end},
@@ -127,8 +150,8 @@ function Audit.steps(strict)
     {120, function()
       local own = call("state", a.gc.unit_number).signals.E
       expect("1.3: the gate has energy to read", own > 0, true)
-      expect("1.3: with red and green wired, the input counts the gate's own reading once",
-        call("circuit_input", a.gc.unit_number, {type = "virtual", name = "signal-E"}), own)
+      expect("1.3: with red and green wired, the input counts the gate's own reading twice, as in the game's own buildings",
+        call("circuit_input", a.gc.unit_number, {type = "virtual", name = "signal-E"}), 2 * own)
       -- 2.3.1: a reading on a signal of another quality keeps that quality.
       if prototypes.quality["rare"] then
         call("set_circuit", a.gc.unit_number, "signal", "E", {type = "virtual", name = "signal-E", quality = "rare"})
@@ -150,6 +173,30 @@ function Audit.steps(strict)
         local slot = behavior.get_section(1).get_slot(1)
         expect("2.3.1: the published reading keeps its quality", slot.value and slot.value.quality, "rare")
       end
+      call("set_charge", a.gc.unit_number, 0)
+    end},
+    {9, function()
+      expect("empty passive gate releases its publisher", a.sc.count_entities_filtered({name = "bte-stargate-circuit-output"}), 0)
+      call("set_field", a.gc.unit_number, "cool_until", game.tick + 55)
+    end},
+    {9, function()
+      expect("cooldown wakes a passive gate", a.gc.get_signal({type = "virtual", name = "signal-C"}, RED), 1)
+      call("set_field", a.gc.unit_number, "cool_until", game.tick)
+      call("write_condition_values", a.gc.unit_number, {type = "virtual", name = "signal-X"}, 3, "0", "deactivate")
+    end},
+    {9, function()
+      expect("an empty gate still checks active inputs", call("field", a.gc.unit_number, "stop"), true)
+      call("set_circuit", a.gc.unit_number, "deactivate_on", false)
+    end},
+    {9, function()
+      expect("disabling the condition clears a true stop", call("field", a.gc.unit_number, "stop"), nil)
+      expect("expired cooldown clears the wire", a.gc.get_signal({type = "virtual", name = "signal-C"}, RED), 0)
+      expect("the gate sleeps again", a.sc.count_entities_filtered({name = "bte-stargate-circuit-output"}), 0)
+      call("set_circuit", a.gc.unit_number, "signal", "E", {type = "virtual", name = "signal-E"})
+      call("set_charge", a.gc.unit_number, 100e6)
+    end},
+    {9, function()
+      expect("charge wakes the publisher after a remap", a.gc.get_signal({type = "virtual", name = "signal-E"}, GREEN) > 0, true)
       game.delete_surface(a.sc)
     end},
 
@@ -159,6 +206,16 @@ function Audit.steps(strict)
       a.gd, a.ge, a.gf = gate(a.sd), gate(a.se), gate(a.sf)
       call("set_duplex", a.ge.unit_number, true)
       expect("audit: a double-track gate", call("set_station", a.ge.unit_number, "right"), true)
+      -- A layout rebuild repairs missing pictures without replacing the station or its interlock.
+      local station = call("station", a.ge.unit_number)
+      local block = call("field", a.ge.unit_number, "train_block")
+      local upper = call("field", a.ge.unit_number, "top")
+      upper.destroy()
+      call("rebuild")
+      expect("rebuild restores exactly one arch", a.se.count_entities_filtered({name = "bte-stargate-top"}), 1)
+      expect("rebuild retains the station", call("station", a.ge.unit_number), station)
+      expect("rebuild retains the closed departure barrier", call("field", a.ge.unit_number, "train_block"), block)
+      expect("rebuild keeps both lanes", a.se.count_entities_filtered({name = "bte-stargate-rail"}), 6)
       call("pair", a.gd.unit_number, a.ge.unit_number)
       call("pair", a.gd.unit_number, a.gf.unit_number)
       expect("1.4: a dialer leaving a double-track gate returns to one-way", call("state", a.gd.unit_number).duplex, false)
@@ -318,12 +375,13 @@ function Audit.steps(strict)
         call("bank", a.tbb_gate.unit_number).tick, a.sleep_tick)
       feed(a.tbb_gate)
     end},
-    {239, function()
+    {131, function()
       expect("power returning wakes a receiver with keep charged", call("charge", a.tbb_gate.unit_number) > 0.99, true)
       expect("the barrier stays up through the last tick of limbo", a.tbb.count_entities_filtered({name = "bte-stargate-train-block"}), 1)
     end},
     {1, function()
-      expect("the barrier clears at tick 312 even with a manual locomotive against it",
+      call("messages")
+      expect("the barrier clears at tick 204 even with a manual locomotive against it",
         a.tbb.count_entities_filtered({name = "bte-stargate-train-block"}), 0)
       expect("an obstructed exit cannot keep the train in limbo", #call("parked", a.tba.name), 0)
       local arrived = a.driver.vehicle
@@ -338,6 +396,8 @@ function Audit.steps(strict)
         not a.opposing.valid or a.opposing.health < a.opposing.max_health, true)
       expect("the locomotive trapped in the ring is wrecked", a.arrived ~= nil and not a.arrived.valid, true)
       expect("the collision leaves no pending transfer", call("rail_transfers"), 0)
+      local sent = call("messages")
+      expect("the force is told once about the crash", #sent == 1 and sent[1].force .. " " .. sent[1].key, "player bte-stargate-notice.train-blocked")
       for _, loco in ipairs(a.tbb.find_entities_filtered({type = "locomotive"})) do loco.destroy() end
     end},
     {10, function()
@@ -361,7 +421,7 @@ function Audit.steps(strict)
       a.opposing.train.manual_mode = true
       a.opposing.train.speed = 1
     end, ready = function() return not a.front.valid end},
-    {312, function()
+    {204, function()
       local wagon = a.tbb.find_entities_filtered({type = "cargo-wagon"})[1]
       expect("a pushed wagon emerges on time without coupling to the obstruction",
         wagon ~= nil and a.opposing.valid and wagon.train ~= a.opposing.train and math.abs(wagon.train.speed) > 0, true)

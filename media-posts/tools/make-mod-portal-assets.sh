@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Mod Portal assets: the gallery screenshots in media-posts/<mod>/mod-portal/gallery/, cut from the demo-video recordings and in-game
 # screenshots in media-posts/video-demo-output/ (see ../video-workflow.md). Stargate's come from
-# ../stargate/mod-portal/screenshots/screenshots.sh.
+# ../stargate/mod-portal/screenshots/screenshots.sh, and the close pictures of the Warp Drive and the
+# Growth Facility from ../warp-drive/mod-portal/screenshots/screenshots.sh.
 #
 #   ./make-mod-portal-assets.sh [spacelab|warp-drive|stargate]     all mods, or only one
 set -euo pipefail
@@ -20,14 +21,14 @@ shot() { # video-or-image seconds output
   if [[ "$2" == - ]]; then "$FF" -loglevel error -y -i "$1" -vf scale=1920:1080:flags=lanczos -q:v 2 "$d"
   else "$FF" -loglevel error -y -ss "$2" -i "$1" -frames:v 1 -vf scale=1920:1080:flags=lanczos -q:v 2 "$d"; fi
 }
-shot "$SRC/spacelab/thumb/growth-close.png" - spacelab/mod-portal/gallery/1-growth-facilities.jpg
-shot "$SL_VIDEO" 60 spacelab/mod-portal/gallery/2-biter-egg-incubation.jpg
+shot "$SRC/buildings/halls.png" - spacelab/mod-portal/gallery/1-growth-facilities.jpg
+shot "$SRC/buildings/halls-close.png" - spacelab/mod-portal/gallery/2-biter-egg-incubation.jpg
 shot "$SL_VIDEO" 27 spacelab/mod-portal/gallery/3-shattered-synthesis.jpg
 shot "$SL_VIDEO" 39 spacelab/mod-portal/gallery/4-flurolite-condensation.jpg
 shot "$SRC/spacelab/thumb/labs-close.png" - spacelab/mod-portal/gallery/5-labs-in-orbit.jpg
 shot "$SRC/warp-drive/thumbnail-frames/frame-57.0.png" - warp-drive/mod-portal/gallery/1-warp-jump.jpg
 shot "$WD_VIDEO" 62 warp-drive/mod-portal/gallery/2-subspace.jpg
-shot "$WD_VIDEO" 90 warp-drive/mod-portal/gallery/3-warp-drive.jpg
+shot "$SRC/buildings/warp-close.png" - warp-drive/mod-portal/gallery/3-warp-drive.jpg
 shot "$WD_VIDEO" 45 warp-drive/mod-portal/gallery/4-charging.jpg
 shot "$WD_VIDEO" 75 warp-drive/mod-portal/gallery/5-warp-status.jpg
 shot "$WD_VIDEO" 115 warp-drive/mod-portal/gallery/6-space-map.jpg

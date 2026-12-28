@@ -1,0 +1,8 @@
+{
+  "name": "bte-warp-drive-runtime-test",
+  "version": "1.0.0",
+  "title": "Building screenshots",
+  "author": "megaboich",
+  "factorio_version": "2.1",
+  "dependencies": ["? bte-warp-drive", "? bte-spacelab"]
+}

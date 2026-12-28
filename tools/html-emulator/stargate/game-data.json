@@ -18,8 +18,30 @@
    "VEIL_LIGHT_UP": 1.6,
    "VEIL_LIGHT_STEADY": 180,
    "VEIL_FORM_TICKS": 192,
-   "TRAVEL_TICKS": 312,
+   "KAWOOSH": {
+    "frames": 49,
+    "ticks": 196
+   },
+   "TRAVEL_TICKS": 204,
    "FADE_TICKS": 60,
+   "LAMP_TINTS": {
+    "cyan": [
+     47,
+     210,
+     255
+    ],
+    "red": [
+     255,
+     42,
+     26
+    ],
+    "yellow": [
+     255,
+     196,
+     32
+    ]
+   },
+   "LAMP_FADE_TICKS": 60,
    "CONSOLE_TINTS": {
     "sending": [
      0.25,
@@ -32,9 +54,9 @@
      0.1
     ],
     "duplex": [
-     1,
-     0.57,
-     0.22
+     0.18,
+     0.82,
+     1
     ]
    }
   },
@@ -99,29 +121,188 @@
    "VEIL_DY": 0.09375,
    "VEIL_FRAMES": 48,
    "VEIL_TICKS": 192,
-   "LAMP_TINTS": {
-    "cyan": [
-     47,
-     210,
-     255
-    ],
-    "red": [
-     255,
-     42,
-     26
-    ],
-    "yellow": [
-     255,
-     196,
-     32
-    ]
-   }
+   "INCOMING_TINT": [
+    1,
+    0.5,
+    0.05
+   ],
+   "INCOMING_TICKS": 30,
+   "INCOMING_PARTS": [
+    {
+     "x": 37,
+     "y": 3,
+     "width": 20,
+     "height": 27,
+     "frames": [
+      1,
+      2
+     ]
+    },
+    {
+     "x": 0,
+     "y": 47,
+     "width": 57,
+     "height": 10,
+     "frames": [
+      2,
+      1
+     ]
+    }
+   ]
   }
  },
  "prototypes": {
   "hum": {
    "file": "stargate-hum.ogg",
    "volume": 0.8
+  },
+  "opening": {
+   "burst": {
+    "sheet": "stargate-kawoosh",
+    "width": 182,
+    "height": 273,
+    "line_length": 8,
+    "dx": 0.140625,
+    "dy": 3.546875
+   },
+   "back": [
+    {
+     "sheet": "stargate-kawoosh-cover-veil-back",
+     "width": 294,
+     "height": 250,
+     "line_length": 4,
+     "dx": 0,
+     "dy": 0.1484375
+    },
+    {
+     "sheet": "stargate-kawoosh-glow-veil-back",
+     "width": 296,
+     "height": 219,
+     "line_length": 4,
+     "dx": 0,
+     "dy": 0.640625
+    }
+   ],
+   "front": [
+    {
+     "sheet": "stargate-kawoosh-cover-veil-front",
+     "width": 294,
+     "height": 215,
+     "line_length": 4,
+     "dx": 0,
+     "dy": -0.390625
+    },
+    {
+     "sheet": "stargate-kawoosh-glow-veil-front",
+     "width": 296,
+     "height": 218,
+     "line_length": 4,
+     "dx": 0,
+     "dy": -0.34375
+    }
+   ],
+   "burst_sequence": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24,
+    25,
+    26,
+    27,
+    28,
+    29,
+    30,
+    31,
+    32,
+    33,
+    34,
+    35,
+    36,
+    37,
+    38,
+    39,
+    40,
+    41,
+    42,
+    43,
+    44,
+    45,
+    46,
+    47,
+    47
+   ],
+   "veil_sequence": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    10
+   ]
   },
   "discharge_ticks": 60,
   "build_ticks": 3600,
@@ -161,6 +342,17 @@
      "stargate-wagon-6.ogg"
     ],
     "volume": 0.56
+   },
+   "traveller": {
+    "files": [
+     "stargate-traveller-1.ogg",
+     "stargate-traveller-2.ogg",
+     "stargate-traveller-3.ogg",
+     "stargate-traveller-4.ogg",
+     "stargate-traveller-5.ogg",
+     "stargate-traveller-6.ogg"
+    ],
+    "volume": 0.39
    },
    "vehicle": {
     "files": [
@@ -397,13 +589,21 @@
    "animation_speeds": []
   },
   "stargate-console": {
-   "frame_count": 1,
+   "frame_count": 2,
    "scale": 0.5,
    "blend": "normal",
    "glow": true,
    "shadow": false,
-   "tints": [],
-   "animation_speeds": []
+   "tints": [
+    [
+     1,
+     0.5,
+     0.05
+    ]
+   ],
+   "animation_speeds": [
+    0.03333333333333333
+   ]
   },
   "stargate-cover-veil-back": {
    "frame_count": 1,
@@ -460,23 +660,7 @@
    "blend": "add",
    "glow": true,
    "shadow": false,
-   "tints": [
-    [
-     0.1843,
-     0.8235,
-     1
-    ],
-    [
-     1,
-     0.1647,
-     0.102
-    ],
-    [
-     1,
-     0.7686,
-     0.1255
-    ]
-   ],
+   "tints": [],
    "animation_speeds": []
   },
   "stargate-glow-lights-devices": {
@@ -485,23 +669,7 @@
    "blend": "add",
    "glow": true,
    "shadow": false,
-   "tints": [
-    [
-     0.1843,
-     0.8235,
-     1
-    ],
-    [
-     1,
-     0.1647,
-     0.102
-    ],
-    [
-     1,
-     0.7686,
-     0.1255
-    ]
-   ],
+   "tints": [],
    "animation_speeds": []
   },
   "stargate-glow-lights-high": {
@@ -510,23 +678,7 @@
    "blend": "add",
    "glow": true,
    "shadow": false,
-   "tints": [
-    [
-     0.1843,
-     0.8235,
-     1
-    ],
-    [
-     1,
-     0.1647,
-     0.102
-    ],
-    [
-     1,
-     0.7686,
-     0.1255
-    ]
-   ],
+   "tints": [],
    "animation_speeds": []
   },
   "stargate-glow-lights-lanes": {
@@ -535,23 +687,7 @@
    "blend": "add",
    "glow": true,
    "shadow": false,
-   "tints": [
-    [
-     0.1843,
-     0.8235,
-     1
-    ],
-    [
-     1,
-     0.1647,
-     0.102
-    ],
-    [
-     1,
-     0.7686,
-     0.1255
-    ]
-   ],
+   "tints": [],
    "animation_speeds": []
   },
   "stargate-glow-locks": {

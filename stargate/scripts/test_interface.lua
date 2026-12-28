@@ -1,4 +1,5 @@
 local Gate = require("scripts.gate")
+local CircuitSignals = require("scripts.circuit_signals")
 local Circuits = require("scripts.circuits")
 local Gui = require("scripts.gui")
 local Transfer = require("scripts.transfer")
@@ -9,6 +10,7 @@ local Riders = require("scripts.rail_riders")
 local Routes = require("scripts.routes")
 local Review = require("scripts.settings_review")
 local Progression = require("scripts.progression")
+local Notices = require("scripts.notices")
 
 ---@param rebuild fun()
 return function(rebuild)
@@ -39,7 +41,39 @@ return function(rebuild)
     return function(_, chunk) return set[chunk.x .. "," .. chunk.y] == true end
   end
 
+  -- Nothing can read a force's chat back, so keep what was sent to it.
+  local send = Notices.send
+  ---@param forces (LuaForce?)[]
+  ---@param key string
+  ---@param ... LocalisedString
+  ---@diagnostic disable-next-line: duplicate-set-field
+  Notices.send = function(forces, key, ...)
+    storage.test_messages = storage.test_messages or {}
+    local told = {}
+    for _, force in pairs(forces) do
+      if not told[force.index] then
+        told[force.index] = true
+        storage.test_messages[#storage.test_messages + 1] = {force = force.name, key = "bte-stargate-notice." .. key, gate = (...)}
+      end
+    end
+    send(forces, key, ...)
+  end
+
   remote.add_interface("bte-stargate-test", {
+    -- The messages sent since the last call.
+    ---@return {force:string,key:string,gate:LocalisedString}[]
+    messages = function()
+      local sent = storage.test_messages or {}
+      storage.test_messages = nil
+      return sent
+    end,
+    -- The gate the circuit address selects.
+    ---@param id integer
+    ---@return integer?
+    addressed = function(id)
+      local other = Gate.address(fixture(id))
+      return other and other.unit_number
+    end,
     ---@param id integer
     ---@param name string
     set_name = function(id, name)
@@ -79,7 +113,8 @@ return function(rebuild)
         id = record.id, duplex = record.duplex or false, locked = Gate.locked(record), cooldown = Gate.cooldown(record),
         signals = Gate.signals(record), activate = record.activate, deactivate = record.deactivate,
         last_shutdown = record.last_shutdown, railway = record.railway, receiving = record.receiving,
-        console = record.console and record.console.valid and record.console.color or nil}
+        console = record.console and record.console.valid and record.console.color or nil,
+        console_incoming = record.console_incoming ~= nil and record.console_incoming.valid}
     end,
     ---@param a integer
     ---@param b integer?
@@ -133,6 +168,12 @@ return function(rebuild)
     end,
     rail_transfers = function()
       return #storage.rail_transfers
+    end,
+    -- Whether a train has been accepted from or to this gate and has not finished crossing.
+    ---@param id integer
+    ---@return boolean
+    in_rail_transfer = function(id)
+      return not not Gate.in_rail_transfer(fixture(id))
     end,
     free_slots = Parking.free,
     -- Recreate the old dense queue and concrete reservations mid-crossing. The next tick must
@@ -202,6 +243,14 @@ return function(rebuild)
       local record = Gate.get(id)
       return record and record.keep_charged == true
     end,
+    -- A color checkbox of the window: `side` is "input" or "output", `color` "red" or "green".
+    ---@param id integer
+    ---@param side "input"|"output"
+    ---@param color "red"|"green"
+    ---@param on boolean
+    set_network = function(id, side, color, on)
+      Circuits.set_network(fixture(id), side, color, on)
+    end,
     -- Circuit settings as the window sets them: "address_on" or "read_on" to a boolean, or "signal"
     -- with a key (G or an output) and a SignalID, nil to clear it.
     ---@param id integer
@@ -223,11 +272,20 @@ return function(rebuild)
     ---@param constant_text string
     ---@param key string
     write_condition_values = function(id, signal, comparator_index, constant_text, key)
-      Gui.write_condition_values(fixture(id), signal, comparator_index, constant_text, key)
+      key = key or "activate"
+      Gui.set_condition(fixture(id), key, "first_signal", signal)
+      Gui.set_condition(fixture(id), key, "comparator", CircuitSignals.COMPARATORS[comparator_index])
+      Gui.set_condition(fixture(id), key, "constant", CircuitSignals.parse_constant(constant_text) or 0)
       -- Tests write a condition to use it, as a player ticks its box.
       Gui.use_condition(fixture(id), key or "activate", true)
     end,
     selection_changed = Gui.on_selection_changed,
+    -- Runs a window handler, as after a player's edit.
+    ---@param name string
+    ---@param event {name:defines.events,player_index:integer,element:LuaGuiElement?}
+    gui_event = function(name, event)
+      Gui[name](event)
+    end,
     -- Opens a gate's window as a click would; graphics probes screenshot it.
     ---@param player_index integer
     ---@param id integer
@@ -243,6 +301,16 @@ return function(rebuild)
     ---@param states GateSettings
     review_apply = function(states)
       Review.apply(states)
+    end,
+    -- Runs an update of a save that has reviewed only the settings in `seen`, or none. Returns the values
+    -- the review then shows.
+    ---@param seen table<string,boolean>?
+    ---@return GateSettings
+    update_settings = function(seen)
+      storage.reviewed_settings = seen
+      if not seen then storage.applied_settings = nil end
+      Review.configuration_changed()
+      return storage.applied_settings
     end,
     review_cancel = function()
       Review.cancel()

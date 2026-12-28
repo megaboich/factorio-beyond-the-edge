@@ -10,7 +10,7 @@
 import { loadFloor, loadModel } from "../common/assets.js";
 import { parseVariant } from "../common/math.js";
 import { startEmulator } from "../common/shell.js";
-import { PROTOTYPES, SHEET_DATA, createModel, sheetLayers, status, update } from "./model.js";
+import { ANIMATION_RATE, PROTOTYPES, SHEET_DATA, createModel, sheetLayers, status, update } from "./model.js";
 
 const MODEL = "growth-facility";
 const PREFIX = "growth-facility";
@@ -101,7 +101,7 @@ void startEmulator({
       show(variant, index) {
         const { name } = parseVariant(variant);
         Object.assign(state, createModel(), { recipe: name, mode: "working" });
-        state.ticks = index / (PROTOTYPES.visualisations.find((v) => v.sheet?.endsWith("fluid"))?.animation_speed ?? 1);
+        state.ticks = index / ((PROTOTYPES.visualisations.find((v) => v.sheet?.endsWith("fluid"))?.animation_speed ?? 1) * ANIMATION_RATE);
         state.time = state.ticks / 60;
         return state.time;
       }

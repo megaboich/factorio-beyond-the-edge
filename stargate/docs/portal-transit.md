@@ -5,7 +5,7 @@ This reference covers two runtime modules:
 - `scripts/transfer.lua`: how characters, crewed vehicles, and autonomous units cross between Stargates.
 - `scripts/destinations.lua`: how interrupted trains find emergency landing sites on visited surfaces.
 
-Train carriages wait on the same limbo surface for at least `312` ticks. Their drivers watch both gates. Destroying the receiver sends all riders still in transit to one emergency landing site. See [Drivers in transit](railway.md#drivers-in-transit) and the [Stargate manual](../README.md).
+Train carriages wait on the same limbo surface for at least `204` ticks. Their drivers watch both gates. Destroying the receiver sends all riders still in transit to one emergency landing site. See [Drivers in transit](railway.md#drivers-in-transit) and the [Stargate manual](../README.md).
 
 ## Entity transfer classes
 
@@ -17,15 +17,29 @@ Factorio handles players, vehicles, and AI units differently when they move betw
 - **Vehicles (`car`, `spider-vehicle`):**
   - The whole vehicle is teleported across surfaces. `LuaControl.teleport` keeps seated drivers, passengers, fuel, inventories, and equipment grids.
   - The vehicle waits in limbo with `disabled_by_script` while seated players watch the same gate cutscenes.
-  - On arrival it drives or walks `6.5` tiles south. Spidertron autopilot queues are cleared.
+  - On arrival it drives or walks `6.5` tiles south. A car or tank without a driver then slows down by `COAST_BRAKE` each tick and stops about `30` tiles from the ring. Factorio's friction alone let it roll about 75 tiles (headless probe). Spidertron autopilot queues are cleared.
 - **Units (`unit`, `spider-unit`):**
   - Factorio's `teleport` rejects cross-surface moves for AI unit types, so biters, spitters, and pentapods are cloned instead.
   - The clone goes into limbo (`disabled_by_script`) and the original is destroyed at the origin.
   - After the transit delay, the unit is cloned to the partner gate and given a southbound `go_to_location` command.
 
+`parking()` cycles through 400 positions in a 20 by 20 grid, 10 tiles apart. All gates share this grid for units and vehicles. Characters on foot wait at the center. The transfer ID selects a position without reserving it. A headless test sent 1,000 small biters through a single gate in one scan. They shared 400 positions, `I` reached 1,000, and all arrived. The [train parking pool](railway.md#parking-in-limbo) still had all 12,656 slots free. This measures simultaneous occupancy. Each unit still needs two clones and its own effects, so large groups can increase the time spent on one tick.
+
 Before any transfer, `Transfer` checks that the traveler's prototype meets the destination surface's `surface_conditions`. For example, it refuses a combustion car into zero pressure.
 
-Travelers appear inside an already open portal or just south of a [receiving veil](architecture.md#receiving-veil). `Transfer.mark_arrived` records the gate and traveler in `storage.arrived` to prevent an immediate return. Each scan that finds the traveler in that portal renews the hold for `60` ticks (`1 s`). This also covers a Spidertron whose body settles back inside the ring. The hold applies only to that traveler at that gate.
+Travelers appear inside an already open portal or just south of a [receiving veil](architecture.md#receiving-veil), as far from its center [to the side](architecture.md#collision-barriers-and-portal-trigger-zone) as they entered. `Transfer.mark_arrived` records the gate and traveler in `storage.arrived` to prevent an immediate return. Each scan that finds the traveler in that portal renews the hold for `60` ticks (`1 s`). This also covers a Spidertron whose body settles back inside the ring. The hold applies only to that traveler at that gate.
+
+### Safety in limbo
+
+Everything in limbo is indestructible. `Transfer.shield` sets `destructible = false` on the traveler and returns the earlier value, which the transfer or the parked carriage keeps in `shielded`. Every way out restores it: `finish()` in `transfer.lua` (before `crush`), `release()` in `railway.lua`, `Riders.land`, and the recovery of orphaned characters. A traveler that another mod made indestructible stays so. Trips started in an older version have no saved value and are left alone. Clones copy `destructible`, so the clone is restored, not the original. `run_over` works out the damage of a parked carriage itself, so tanks can still wreck one.
+
+This is needed because characters stay active, and all characters on foot share one spot. Personal lasers fire by themselves at hostile characters and vehicles. In a headless test of the earlier version, a hostile character died during the wait. A pentapod killed in limbo also released active wrigglers. With everything indestructible, lasers do not fire at all ([probe](../../docs/dev/factorio-runtime.md)). `Transfer.rebuild` removes units in limbo that belong to no transfer.
+
+### Blocked exits
+
+`Gate.arrival` looks for a free spot up to `ARRIVAL_SHIFT` (3 tiles) from where the traveler should come out, and never behind a receiving veil. If there is none, the traveler is placed there anyway and `crush` in `scripts/transfer.lua` decides who survives. The traveler and each obstacle it touches hit each other with `impact` damage equal to their own health, until one of them is gone. Resistances, armor, and shields apply as usual. In a headless probe, characters and cars died against a locomotive, while tanks and Spidertrons won. Something indestructible always wins.
+
+Nothing can be built in front of the ring, so only characters, vehicles, units, and rolling stock count as obstacles. Biters do not collide with each other, so a pack never crushes itself. A driver rescued from a wrecked carriage still gets a free spot up to 8 tiles away.
 
 ### Remote-controlled vehicles
 
@@ -37,19 +51,19 @@ Under Space Age remote driving, `vehicle.get_driver()` returns a `LuaPlayer` ins
 
 ## Character cutscene choreography
 
-![A 312-tick trip with two camera shots, then the walk out](portal-transit.svg)
+![A 204-tick trip with two camera shots, then the walk out](portal-transit.svg)
 
-`Gate.TRAVEL_TICKS` adds two seconds to the `192`-tick formation. `Gate.enter` chooses the camera cut for each traveler or carriage. A one-way receiver forms its veil on the same tick as its sender (`engage_receiver`), so travelers normally find it open and cut at tick `156`. Only a trip admitted before shutdown that reaches a receiver whose veil has already closed ignites it on demand; that first trip cuts at tick `54`, six ticks before the ignition at tick `60`.
+`Gate.TRAVEL_TICKS` is `204` ticks (`3.4 s`). The camera cuts to the receiver halfway, at tick `102` (`Gate.CUT_TICKS`), for every traveler and carriage. The receiver is [always open](architecture.md#receiving-veil) by then, even if the connection shuts down during the trip.
 
-1. **Departure (`156` or `54` ticks):**
+1. **Departure (`102` ticks):**
    - The character moves to `bte-stargate-limbo`.
    - A `cutscene` controller holds the camera on the origin gate and blocks `WASD` camera drift.
    - A fading cyan halo marks the [entry point](architecture.md#collision-barriers-and-portal-trigger-zone). It forms a tall oval on foot and a circle around a vehicle.
-2. **Arrival (`156` or `258` ticks):**
+2. **Arrival (`102` ticks):**
    - A cutscene camera cannot move to another surface directly. The character is briefly teleported to the destination surface, and a second `cutscene` controller starts on the arrival gate (or the raw landing coordinates).
    - The character returns to limbo in the same tick.
    - The same glow shines on the exit spot, then fades on the traveler as it steps out.
-   - The landing glow starts at tick `252`. The [crossing sounds](#crossing-sounds) play when the traveler appears at tick `312`.
+   - The landing glow starts at tick `144`. The [crossing sounds](#crossing-sounds) play when the traveler appears at tick `204`.
 3. **Run-out (`6.5` tiles south):**
    - The character appears on the south side of the veil. That gate does not send it back until it has been out of the portal for `60` ticks.
    - It walks south through per-tick `walking_state` updates under a tracking cutscene, so held movement keys cannot cut the walk short.
@@ -66,7 +80,7 @@ Both `transfer.lua` and `railway.lua` start their animations [half a tick early]
 
 ### Crossing sounds
 
-`play_crossing` in `scripts/transfer.lua` selects two layers from the traveler's type at each end of the trip. Characters use a random `bte-stargate-person` splash. Vehicles and units use `bte-stargate-vehicle`. Both add the same `bte-stargate-wagon` whoosh as a [train carriage](railway.md#crossing-sounds). Factorio picks a fresh variation at each end. See [gate sounds](architecture.md#gate-sounds) for the mix.
+`play_crossing` in `scripts/transfer.lua` selects two layers from the traveler's type at each end of the trip. Characters use a random `bte-stargate-person` splash. Vehicles and units use `bte-stargate-vehicle`. Both add a random `bte-stargate-traveller` whoosh. It is softer and quieter than the whoosh of a [train carriage](railway.md#crossing-sounds). Factorio picks a fresh variation at each end. See [gate sounds](architecture.md#gate-sounds) for the mix.
 
 Departure plays at the sending gate. On arrival, `sound_arrival` plays both layers directly to the travelers so camera distance does not reduce their volume. Other players on the destination surface hear them at the landing point. A trip already in progress in an older save uses the same mix. Only the pending arrival's surface and position need to be saved for playback.
 

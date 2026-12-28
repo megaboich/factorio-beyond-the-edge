@@ -1,4 +1,4 @@
----@alias GateBurst {gate:LuaEntity, surface:LuaSurface, cx:number, cy:number, at:integer}
+---@alias GateBurst {gate:LuaEntity, link:StargateLink?, surface:LuaSurface, cx:number, cy:number, at:integer, ring:EntitySearchFilters?, struck:boolean?}
 
 local Hazards = {}
 local protected = {["rail-signal"] = true, ["rail-chain-signal"] = true, ["rail-ramp"] = true,
@@ -11,39 +11,34 @@ local protected = {["rail-signal"] = true, ["rail-chain-signal"] = true, ["rail-
   ["lane-splitter"] = true, ["loader-1x1"] = true, ["loader"] = true, ["linked-belt"] = true,
   ["pipe"] = true, ["pipe-to-ground"] = true, ["heat-pipe"] = true, ["land-mine"] = true}
 
--- The burst column reaches full length at frame 16 of the kawoosh (4 ticks a frame, scripts/gate.lua
+-- The burst column reaches full length at frame 16 of the kawoosh (4 ticks a frame, scripts/gate_visuals.lua
 -- KAWOOSH). Everything caught dies then, in the middle of the burst rather than at ignition.
 local STRIKE = 64
 
--- Footprint except the two northern rows, plus an 8-tile-wide plume 6 tiles out of the front
--- (south) without its two far corner tiles.
----@param x number
----@param y number
----@return number[][],number[][]
-local function zones(x, y)
-  return {{x - 7, y - 5, x + 7, y + 7}, {x - 4, y + 7, x + 4, y + 13}},
-    {{x - 4, y + 12, x - 3, y + 13}, {x + 3, y + 12, x + 4, y + 13}}
+-- Every charging arc hurts the creatures within SHOCK_REACH tiles of the ring, which spans RING_HALF_WIDTH
+-- tiles to each side. A full charge is about 45 arcs: enough to kill small biters, not a healthy character.
+local SHOCK_DAMAGE, SHOCK_REACH = 4, 2
+local RING_Z, RING_HALF_WIDTH = 2, 5
+local CREATURES = {"character", "unit", "spider-unit"}
+
+-- Half-width in tiles of each row south of the gate, following the foam on frame 16.
+local PLUME = {3, 3, 3, 2}
+
+---@param burst GateBurst
+---@return BoundingBox
+local function bounds(burst)
+  return {{burst.cx - 7, burst.cy - 5}, {burst.cx + 7, burst.cy + 7 + #PLUME}}
 end
 
+-- Test entity centers, including ghosts. The two northern rows of the gate stay clear.
 ---@param p MapPosition.struct
----@param z number[]
+---@param burst GateBurst
 ---@return boolean
-local function within(p, z)
-  return p.x >= z[1] and p.x < z[3] and p.y >= z[2] and p.y < z[4]
-end
-
----@param p MapPosition.struct
----@param list number[][]
----@param corners number[][]
----@return boolean
-local function inside(p, list, corners)
-  for _, z in ipairs(corners) do
-    if within(p, z) then return false end
-  end
-  for _, z in ipairs(list) do
-    if within(p, z) then return true end
-  end
-  return false
+local function inside(p, burst)
+  local x, y = p.x - burst.cx, p.y - burst.cy
+  if y < -5 or y >= 7 + #PLUME then return false end
+  local half = y < 7 and 7 or PLUME[math.floor(y - 7) + 1]
+  return x >= -half and x < half
 end
 
 -- A caught character is held in place and dies with the gate as the cause when the column
@@ -54,7 +49,11 @@ end
 local function catch(character, gate, at)
   storage.kawoosh_victims = storage.kawoosh_victims or {}
   local key = character.unit_number
-  if storage.kawoosh_victims[key] then return end
+  local held = storage.kawoosh_victims[key]
+  if held then
+    held.at = math.min(held.at, at)
+    return
+  end
   ---@cast key -nil
   storage.kawoosh_victims[key] = {entity = character, gate = gate, position = character.position,
     speed = character.character_running_speed_modifier, at = at}
@@ -84,29 +83,54 @@ end
 ---@param burst GateBurst
 ---@return LuaEntity[]
 local function caught(burst)
-  local x, y = burst.cx, burst.cy
-  local list, corners = zones(x, y)
   local found = {}
-  for _, entity in pairs(burst.surface.find_entities_filtered({area = {{x - 7, y - 5}, {x + 7, y + 13}}})) do
+  for _, entity in pairs(burst.surface.find_entities_filtered({area = bounds(burst)})) do
     if entity.valid and entity.destructible and entity ~= burst.gate and not protected[entity.type]
         and not entity.type:match("^elevated%-.*rail") and entity.name ~= "bte-stargate-tug"
-        and inside(entity.position, list, corners) then
+        and inside(entity.position, burst) then
       found[#found + 1] = entity
     end
   end
   return found
 end
 
+-- Tests spare every burst (true), or all but those on chosen surfaces ({deadly = set of indices}).
+---@param record StargateRecord
+---@return boolean
+local function deadly(record)
+  local spared = storage.test_harmless_kawoosh
+  return settings.global["bte-stargate-deadly-kawoosh"].value == true
+    and not (spared == true or spared and not spared[record.surface.index])
+end
+
+-- One arc between the chevrons. Units get no attacker, so they do not turn on the gate.
+---@param record StargateRecord
+function Hazards.shock(record)
+  if not deadly(record) then return end
+  local gate, x, y = record.entity, record.cx, record.cy + RING_Z
+  local width = RING_HALF_WIDTH + SHOCK_REACH
+  for _, entity in pairs(record.surface.find_entities_filtered({type = CREATURES,
+      area = {{x - width, y - SHOCK_REACH}, {x + width, y + SHOCK_REACH}}})) do
+    local person = entity.valid and entity.type == "character"
+    if entity.valid and entity.destructible and not (person and entity.vehicle) then
+      local p = entity.position
+      local dx, dy = math.max(0, math.abs(p.x - x) - RING_HALF_WIDTH), p.y - y
+      if dx * dx + dy * dy <= SHOCK_REACH * SHOCK_REACH then
+        if person then entity.damage(SHOCK_DAMAGE, gate.force, "electric", gate, gate)
+        else entity.damage(SHOCK_DAMAGE, gate.force, "electric") end
+      end
+    end
+  end
+end
+
 -- At ignition, people in the zone are held so they cannot run clear. The column strikes STRIKE
--- ticks later and destroys whatever stands in the zone then.
+-- ticks later and destroys whatever stands in the zone then. Until the gate opens, the forming veil
+-- also kills every traveller in the ring at once, before and after the strike.
 ---@param record StargateRecord
 function Hazards.burst(record)
-  if not settings.global["bte-stargate-deadly-kawoosh"].value then return end
-  -- Tests spare every burst (true), or all but those on chosen surfaces ({deadly = set of indices}).
-  local spared = storage.test_harmless_kawoosh
-  if spared == true or spared and not spared[record.surface.index] then return end
-  local burst = {gate = record.entity, surface = record.surface, cx = record.cx, cy = record.cy,
-    at = game.tick + STRIKE}
+  if not deadly(record) then return end
+  local burst = {gate = record.entity, link = record.link, surface = record.surface, cx = record.cx, cy = record.cy,
+    at = game.tick + STRIKE, ring = record.search_filter}
   for _, entity in pairs(caught(burst)) do
     if entity.type == "character" then
       catch(entity, burst.gate, burst.at)
@@ -118,55 +142,78 @@ function Hazards.burst(record)
   table.insert(storage.kawoosh_bursts, burst)
 end
 
----@param victim {entity:LuaEntity,speed:number?}
-local function release(victim)
-  local character = victim.entity
-  if character.valid then character.character_running_speed_modifier = victim.speed or 0 end
+-- Release immediately, before another sender can hold the same character with a later deadline.
+---@param gate LuaEntity
+---@param at integer? Only release the victims of this strike when discarding an old burst.
+function Hazards.cancel(gate, at)
+  if not storage.kawoosh_victims then return end
+  for key, victim in pairs(storage.kawoosh_victims) do
+    if victim.gate == gate and (not at or victim.at == at) then
+      if victim.entity.valid then victim.entity.character_running_speed_modifier = victim.speed or 0 end
+      storage.kawoosh_victims[key] = nil
+    end
+  end
 end
 
--- Whether the gate still forms or holds its veil. A connection closed before the column reaches
--- full length cancels the strike.
+-- A new sender can reuse the receiver after 60 ticks, before the old strike at tick 64.
+-- Bursts saved before link tracking still expire as soon as formation stops.
+---@param burst GateBurst
+---@return boolean
+local function forming(burst)
+  local gate = burst.gate
+  local record = gate.valid and storage.gates[gate.unit_number]
+  return record and (not burst.link or record.link == burst.link) and record.veil_from ~= nil
+    and not record.open and record.receiving ~= "steady" or false
+end
+
+-- Kills with the gate as the cause. Factorio raises no alert for what a force destroys itself, so the
+-- losses of the gate's own force are credited to no force.
+---@param entity LuaEntity
 ---@param gate LuaEntity
----@return boolean?
-local function burning(gate)
-  if not gate.valid then return false end
-  local record = storage.gates[gate.unit_number]
-  return record and (record.veil_from ~= nil or record.open == true
-    or record.receiving == "forming" or record.receiving == "steady")
+local function kill(entity, gate)
+  local force = gate.force
+  if entity.force == force then entity.die(nil, gate) else entity.die(force, gate) end
+end
+
+---@param entity LuaEntity
+---@param gate LuaEntity
+local function destroy(entity, gate)
+  if entity.type == "character" then
+    catch(entity, gate, game.tick)
+    return
+  end
+  if vehicle(entity) then
+    for _, rider in pairs(riders(entity)) do catch(rider, gate, game.tick) end
+  end
+  if entity.valid and entity.health then kill(entity, gate)
+  elseif entity.valid and entity.type == "item-entity" then entity.destroy() end
+end
+
+-- The search returns bodies that only touch the ring's zone. Like the open gate, go by their centres.
+---@param burst GateBurst
+local function burn(burst)
+  local area = burst.ring.area
+  ---@cast area number[][]
+  for _, entity in pairs(burst.surface.find_entities_filtered(burst.ring)) do
+    if entity.valid and entity.destructible and not (entity.type == "character" and entity.vehicle) then
+      local p = entity.position
+      if p.x > area[1][1] and p.x < area[2][1] and p.y > area[1][2] and p.y < area[2][2] then
+        destroy(entity, burst.gate)
+      end
+    end
+  end
 end
 
 ---@param burst GateBurst
 local function strike(burst)
   local gate = burst.gate
-  if not (burst.surface.valid and burning(gate)) then
-    for key, victim in pairs(storage.kawoosh_victims or {}) do
-      if victim.gate == gate and victim.at == burst.at then
-        release(victim)
-        storage.kawoosh_victims[key] = nil
-      end
-    end
-    return
-  end
   for _, entity in pairs(caught(burst)) do
-    if entity.valid then
-      if entity.type == "character" then
-        catch(entity, gate, game.tick)
-      else
-        if vehicle(entity) then
-          for _, rider in pairs(riders(entity)) do catch(rider, gate, game.tick) end
-        end
-        if entity.valid and entity.health then entity.die(gate.force, gate)
-        elseif entity.valid and entity.type == "item-entity" then entity.destroy() end
-      end
-    end
+    if entity.valid then destroy(entity, gate) end
   end
   -- die() leaves a ghost of each building it kills, and robots would rebuild it in the burst's
   -- path, so the column also clears every ghost in its zone (old ones and those just left).
-  local x, y = burst.cx, burst.cy
-  local list, corners = zones(x, y)
-  for _, ghost in pairs(burst.surface.find_entities_filtered({area = {{x - 7, y - 5}, {x + 7, y + 13}},
-      type = "entity-ghost"})) do
-    if ghost.valid and inside(ghost.position, list, corners) then ghost.destroy() end
+  for _, ghost in pairs(burst.surface.find_entities_filtered({area = bounds(burst), type = "entity-ghost"})) do
+    if ghost.valid and inside(ghost.position, burst) then ghost.destroy() end
   end
 end
 
@@ -180,8 +227,17 @@ function Hazards.update()
   local now = game.tick
   local bursts = storage.kawoosh_bursts or {}
   for i = #bursts, 1, -1 do
-    if now >= bursts[i].at then
-      strike(table.remove(bursts, i))
+    local burst = bursts[i]
+    if not (burst.surface.valid and forming(burst)) then
+      if not burst.struck then Hazards.cancel(burst.gate, burst.at) end
+      table.remove(bursts, i)
+    else
+      if now >= burst.at and not burst.struck then
+        burst.struck = true
+        strike(burst)
+      end
+      -- Bursts saved before the ring was deadly have no ring.
+      if burst.ring then burn(burst) end
     end
   end
   for key, victim in pairs(storage.kawoosh_victims or {}) do
@@ -192,7 +248,7 @@ function Hazards.update()
       storage.kawoosh_victims[key] = nil
       character.character_running_speed_modifier = victim.speed or 0
       local gate = victim.gate
-      if gate and gate.valid then character.die(gate.force, gate) else character.die() end
+      if gate and gate.valid then kill(character, gate) else character.die() end
     else
       -- Keep it out of vehicles and in place: an ejected rider lands beside its wreck.
       local vehicle = character.vehicle

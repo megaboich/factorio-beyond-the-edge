@@ -93,24 +93,40 @@ for (const [facing, d] of /** @type {const} */ ([["north", 0], ["south", 32]])) 
 const RAIL_LAYERS = ["stone-path", "stone-path-inside", "ties", "backplates", "metals"].map((layer) => `rails/rail/rail-${layer}.png`);
 const RAIL = { w: 256, h: 256, y: 256, length: 2 * PIXELS_PER_TILE };
 
+/** The platform's fine clutter blurs at a third of the game's resolution, next to a sharp building. */
+const PLATFORM_PIXELS_PER_TILE = 64;
 /**
- * Floors, laid out at OUTPUT_PIXELS_PER_TILE in cells of one variation each, chosen by a
+ * Floors, laid out at `scale` pixels per tile in cells of one variation each, chosen by a
  * fixed hash of the cell. Grass is Nauvis grass-1's 4-tile variations (the row of 256 px cells at
  * y 320 in grass-1.png); the platform is the 2-tile space platform cells of space-platform-2x2.png.
  * The grass covers the Stargate view with the opening burst's room below; the platform is the Warp
  * Drive's 20 by 16 tile platform, and the Growth Facility shows the middle of the same picture.
  */
 const FLOORS = {
-  grass: { file: join(TERRAIN, "grass-1.png"), y: 320, pixels: 256, tiles: 4, rect: { left: -9, top: -9, right: 9, bottom: 19 }, origin: [-1, -1] },
-  platform: { file: join(SPACE_TERRAIN, "space-platform/space-platform-2x2.png"), y: 0, pixels: 128, tiles: 2, rect: { left: -10, top: -8, right: 10, bottom: 8 }, origin: [-10, -8] }
+  grass: { file: join(TERRAIN, "grass-1.png"), y: 320, pixels: 256, tiles: 4, rect: { left: -9, top: -9, right: 9, bottom: 19 }, origin: [-1, -1], scale: OUTPUT_PIXELS_PER_TILE },
+  platform: { file: join(SPACE_TERRAIN, "space-platform/space-platform-2x2.png"), y: 0, pixels: 128, tiles: 2, rect: { left: -10, top: -8, right: 10, bottom: 8 }, origin: [-10, -8], scale: PLATFORM_PIXELS_PER_TILE }
 };
-const FLOOR_PIXELS_PER_TILE = OUTPUT_PIXELS_PER_TILE;
 // The Tesla chain beam's body (space-age/prototypes/entity/beams.lua, get_chain_sprite), which the
-// Stargate's charge arcs draw: chain-body-1 to -6, 40 frames of 104 x 80 at animation_speed 0.5,
-// each over the thin chain-body-0 core. Every second frame is kept, one per two ticks as the game
-// shows them, at the game's 64 px a tile: one row per body, 20 frames each.
+// Stargate's and the Warp Drive's arcs draw: chain-body-1 to -6, 40 frames at animation_speed 0.5, each
+// over the thin chain-body-0 core. Each body has its own frame size and shift (from its .lua file), and
+// is placed by them in a common cell, so that the segments of a beam join, at the game's 64 px a tile:
+// one row per body, one frame per two ticks.
 const BEAM = join(DATA, "space-age/graphics/entity/beam");
-const CHAIN = { bodies: 6, frames: 20, step: 2, w: 104, h: 80, line_length: 10 };
+const CHAIN = { bodies: 6, frames: 40, w: 124, h: 108 };
+/** A sheet's frame size, shift in sheet pixels, and frames per row, from the .lua file beside it. @param {string} name */
+function beamSheet(name) {
+  const lua = readFileSync(join(BEAM, `${name}.lua`), "utf8");
+  const number = (/** @type {string} */ key) => Number(lua.match(new RegExp(`\\b${key} = (\\d+)`))?.[1]);
+  const [x = 0, y = 0] = (lua.match(/by_pixel\(([^)]+)\)/)?.[1] ?? "").split(",").map((v) => Number(v) * 2);
+  return { w: number("width"), h: number("height"), x, y, line_length: number("line_length") };
+}
+// The sparks at the beam's two ends, which both draw too: 20 frames each, in the game's sheets as they are.
+const CHAIN_ENDS = { "tesla-start": { file: join(BEAM, "chain-beam-START.png"), w: 92, h: 96 }, "tesla-end": { file: join(BEAM, "chain-beam-END.png"), w: 70, h: 74 } };
+// The eight ground streamers round a lightning strike (space-age/prototypes/entity/explosions.lua): 36 frames,
+// every third kept, at half the game's resolution, one row per streamer. Sizes are from their .lua files.
+const STREAMERS = { frames: 12, step: 3, line_length: 6, w: 136, h: 128, pixels_per_tile: 32,
+  sizes: [[166, 256], [244, 204], [270, 166], [196, 218], [140, 256], [234, 218], [264, 168], [214, 236]],
+  file: (/** @type {number} */ n) => join(DATA, `space-age/graphics/entity/lightning/lightning-streamer-${n}.png`) };
 // The arcs' zap (prototypes/entities.lua bte-stargate-charge-zap, the accumulator's close sound).
 const ZAP = join(DATA, "base/sound/open-close/electric-large-close.ogg");
 
@@ -122,6 +138,9 @@ try {
   for (const floor of Object.values(FLOORS)) urls[floor.file] = `data:image/png;base64,${readFileSync(floor.file).toString("base64")}`;
   for (let n = 0; n <= CHAIN.bodies; n++) {
     const file = join(BEAM, `chain-body-${n}.png`);
+    urls[file] = `data:image/png;base64,${readFileSync(file).toString("base64")}`;
+  }
+  for (const file of [...Object.values(CHAIN_ENDS).map((end) => end.file), ...STREAMERS.sizes.map((_, i) => STREAMERS.file(i + 1))]) {
     urls[file] = `data:image/png;base64,${readFileSync(file).toString("base64")}`;
   }
   await page.evaluate(async (urls) => {
@@ -293,13 +312,13 @@ try {
         }
       }
       return canvas.toDataURL("image/webp", 0.9);
-    }, { floor: { ...floor, file: floor.file }, scale: FLOOR_PIXELS_PER_TILE });
+    }, { floor: { ...floor, file: floor.file }, scale: floor.scale });
     write(name, webp);
     floors[name] = floor.rect;
     console.log(`${name}: floor over ${floor.rect.right - floor.rect.left} x ${floor.rect.bottom - floor.rect.top} tiles`);
   }
 
-  const chain = await page.evaluate(({ chain, beam }) => {
+  const chain = await page.evaluate(({ chain, beam, sheets }) => {
     const images = /** @type {Record<string, HTMLImageElement>} */ (/** @type {any} */ (window).images);
     const core = images[`${beam}/chain-body-0.png`];
     const canvas = document.createElement("canvas");
@@ -307,22 +326,54 @@ try {
     canvas.height = chain.h * chain.bodies;
     const context = /** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d"));
     for (let body = 0; body < chain.bodies; body++) {
-      const image = images[`${beam}/chain-body-${body + 1}.png`];
+      const image = images[`${beam}/chain-body-${body + 1}.png`], sheet = sheets[body];
       for (let f = 0; f < chain.frames; f++) {
-        const source = f * chain.step, x = f * chain.w, y = body * chain.h;
+        const x = f * chain.w, y = body * chain.h;
         // The core (64 x 4) sits on the frame's centre line; both are additive, so drawing them together is a sum.
         context.globalCompositeOperation = "lighter";
         if (core) context.drawImage(core, x + (chain.w - 64) / 2, y + (chain.h - 4) / 2);
-        if (image) context.drawImage(image, (source % chain.line_length) * chain.w, Math.floor(source / chain.line_length) * chain.h,
-          chain.w, chain.h, x, y, chain.w, chain.h);
+        if (image && sheet) context.drawImage(image, (f % sheet.line_length) * sheet.w, Math.floor(f / sheet.line_length) * sheet.h, sheet.w, sheet.h,
+          x + (chain.w - sheet.w) / 2 + sheet.x, y + (chain.h - sheet.h) / 2 + sheet.y, sheet.w, sheet.h);
       }
     }
     return canvas.toDataURL("image/webp", 0.95);
-  }, { chain: CHAIN, beam: BEAM });
+  }, { chain: CHAIN, beam: BEAM, sheets: Array.from({ length: CHAIN.bodies }, (_, i) => beamSheet(`chain-body-${i + 1}`)) });
   write("tesla-chain", chain);
   meta["tesla-chain"] = { width: CHAIN.w, height: CHAIN.h, shift: [0, 0], north: 0, pixels_per_tile: PIXELS_PER_TILE,
     line_length: CHAIN.frames, frame_count: CHAIN.frames * CHAIN.bodies };
   console.log(`tesla-chain: ${CHAIN.bodies} bodies of ${CHAIN.frames} frames`);
+  for (const [name, { file, w, h }] of Object.entries(CHAIN_ENDS)) {
+    write(name, await page.evaluate((file) => {
+      const image = /** @type {Record<string, HTMLImageElement>} */ (/** @type {any} */ (window).images)[file];
+      const canvas = document.createElement("canvas");
+      canvas.width = image?.width ?? 0;
+      canvas.height = image?.height ?? 0;
+      if (image) canvas.getContext("2d")?.drawImage(image, 0, 0);
+      return canvas.toDataURL("image/webp", 0.95);
+    }, file));
+    meta[name] = { width: w, height: h, shift: [0, 0], north: 0, pixels_per_tile: PIXELS_PER_TILE, line_length: 10, frame_count: 20 };
+    console.log(`${name}: 20 frames`);
+  }
+  write("lightning-streamers", await page.evaluate(({ frames, step, line_length, w, h, sizes, files }) => {
+    const images = /** @type {Record<string, HTMLImageElement>} */ (/** @type {any} */ (window).images);
+    const canvas = document.createElement("canvas");
+    canvas.width = w * frames;
+    canvas.height = h * sizes.length;
+    const context = /** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d"));
+    context.imageSmoothingQuality = "high";
+    sizes.forEach(([sw = 0, sh = 0], row) => {
+      const image = images[files[row] ?? ""];
+      for (let f = 0; image && f < frames; f++) {
+        const source = f * step;
+        context.drawImage(image, (source % line_length) * sw, Math.floor(source / line_length) * sh, sw, sh,
+          f * w + (w - sw / 2) / 2, row * h + (h - sh / 2) / 2, sw / 2, sh / 2);
+      }
+    });
+    return canvas.toDataURL("image/webp", 0.9);
+  }, { ...STREAMERS, file: null, files: STREAMERS.sizes.map((_, i) => STREAMERS.file(i + 1)) }));
+  meta["lightning-streamers"] = { width: STREAMERS.w, height: STREAMERS.h, shift: [0, 0], north: 0, pixels_per_tile: STREAMERS.pixels_per_tile,
+    line_length: STREAMERS.frames, frame_count: STREAMERS.frames * STREAMERS.sizes.length };
+  console.log(`lightning-streamers: ${STREAMERS.sizes.length} of ${STREAMERS.frames} frames`);
   copyFileSync(ZAP, join(HERE, "electric-large-close.ogg"));
 
   writeFileSync(join(HERE, "sheets.json"), `${JSON.stringify({ sheets: meta, floors }, null, 1)}\n`);

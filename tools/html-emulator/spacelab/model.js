@@ -24,6 +24,9 @@ export function recipeByName(name) {
 /** Seconds a craft takes: energy_required / crafting_speed. @param {Recipe} recipe */
 export const craftSeconds = (recipe) => recipe.energy_required / PROTOTYPES.crafting_speed;
 
+/** The engine plays a crafting machine's animations at half its crafting speed. */
+export const ANIMATION_RATE = PROTOTYPES.crafting_speed * 0.5;
+
 export function createModel() {
   return {
     /** @type {string | null} recipe prototype name */
@@ -90,7 +93,7 @@ export function sheetLayers(state) {
     if (!v.sheet) continue;
     const alpha = shown(state, v);
     if (alpha <= 0) continue;
-    layers.push({ sheet: v.sheet, frame: state.ticks * (v.animation_speed ?? 1), tint: v.tint ? rgb(v.tint, v.sheet) : null, alpha });
+    layers.push({ sheet: v.sheet, frame: state.ticks * (v.animation_speed ?? 1) * ANIMATION_RATE, tint: v.tint ? rgb(v.tint, v.sheet) : null, alpha });
   }
   return layers;
 }

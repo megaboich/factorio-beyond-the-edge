@@ -31,7 +31,7 @@ Build Stargates on your planets and open a wormhole between paired gates. Charac
 
 ### How it works
 
-Research Stargates, build a gate on each planet, and power the sending gate. It needs a lot of energy: a 10 GJ charge to open, then about 1 GW while open. Choose the other gate as the destination and activate it.
+Research **Stargate artifact decryption**, build gates on two planets, and power the sending gate. It needs a lot of energy: a 10 GJ charge to open, then about 1 GW while open. Choose the other gate as the destination and activate it. Keep clear of both gates while they open: the opening burst is deadly, unless you turn off the **Deadly opening burst** map setting.
 
 At first, you can build one gate per planet. Travel is one-way, and a connection stays open for up to 5 minutes. Research unlocks:
 
@@ -41,7 +41,7 @@ At first, you can build one gate per planet. Travel is one-way, and a connection
 - Circuit control.
 - More than one gate per planet.
 
-This is a late-game mod. With Space Age, Stargates unlock after you mine 10,000 scrap on Fulgora, and construction needs advanced materials.
+This is a late-game mod. Mine 10,000 scrap on Fulgora, or 10,000 stone without Space Age, to find ancient artifacts. Research then decrypts them and unlocks the Stargate. Construction needs advanced materials.
 
 Each gate stores energy in its own capacitors. They provide the discharge that opens the wormhole, and they keep the gate open through short power shortages.
 
@@ -57,6 +57,7 @@ https://github.com/megaboich/factorio-beyond-the-edge/tree/main/stargate
 - Works with or without Space Age.
 - Optional [LTN](https://mods.factorio.com/mod/LogisticTrainNetwork) and [Cybersyn 2](https://mods.factorio.com/mod/cybersyn2) support.
 - Safe to add to existing saves.
+- Multiplayer is experimental: it has not been tested with several connected players.
 - Other **Beyond the Edge** mods: [Space Lab](https://mods.factorio.com/mod/bte-spacelab) and [Warp Drive](https://mods.factorio.com/mod/bte-warp-drive).
 
 Bug reports and ideas are welcome on [GitHub Issues](https://github.com/megaboich/factorio-beyond-the-edge/issues) or the Discussion tab.

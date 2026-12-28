@@ -26,6 +26,7 @@ This document describes how the mod emulators in `tools/html-emulator/` are buil
 | `common/painter.js` | Drawing interface over Pixi, in tiles, with the night lightmap. |
 | `common/assets.js` | Loads sheets from the mod, from `render.mjs` output, or from `sprites/`. Limits concurrent requests and counts them for the loading message. |
 | `common/audio.js` | Sound through the Web Audio API, following the game clock. |
+| `common/beam.js` | The Tesla chain beam as the engine draws it, for the Stargate's and the Warp Drive's arcs. |
 | `common/game-data.js` | Checks and types the values read from `game-data.json`. |
 | `common/math.js` | Seeded randomness, frame timing, and recording variants. |
 | `sprites/` | Base game objects and floors prepared as one picture each by `sprites/extract.mjs`, with their sizes in `sheets.json`. |
@@ -66,11 +67,12 @@ Types live in `.ts` files that hold only type declarations. JavaScript files imp
 
 ## Base game sprites
 
-The pages draw a few base game pictures: the locomotive, cargo wagon, character, tank, and straight rail on the Stargate page, the Nauvis grass under the Stargate, and the space platform floor under the Warp Drive and the Growth Facility. `sprites/extract.mjs` reads them from the local Factorio install and prepares them in `sprites/` as WebP pictures at 21 pixels per tile, about a third of the game's 64:
+The pages draw a few base game pictures: the locomotive, cargo wagon, character, tank, and straight rail on the Stargate page, the Nauvis grass under the Stargate, and the space platform floor under the Warp Drive and the Growth Facility. `sprites/extract.mjs` reads them from the local Factorio install and prepares them in `sprites/` as WebP pictures at 21 pixels per tile, about a third of the game's 64. The platform floor keeps the full 64, because its fine clutter blurs next to a sharp building:
 
 - Each object is flattened into one still picture, as a screenshot would show it. The picture holds the shadow at half strength, the body, and the mask in its runtime colour. The character and tank take the default player colour. The wagon takes its prototype's default colour, and the locomotive its default red at half strength. The locomotive, character, and tank have two pictures, facing north and south. The single wagon picture serves both ways.
 - The rail is one seamless 2-tile length of all its layers. The page repeats it along each lane.
 - Each floor is laid out once over a fixed area, from the game's grass-1 4-tile cells or the space platform's 2-tile cells. The page places it without tiling. The grass covers the Stargate view with the opening burst's room below. The platform covers 20 by 16 tiles. The Warp Drive shows all of it, and the Growth Facility shows its middle.
+- The Tesla beam's six bodies are animations. Each is placed by its own shift in a common cell, so that the segments of a beam join. The sparks at its ends and the lightning's ground streamers are animations too.
 
 `sprites/sheets.json` gives each picture's size, its shift from the entity's centre, and where its body starts north of the centre. It also gives each floor's area in tiles. Sizes and shifts come from the base game's prototypes. An arriving carriage is placed by where its body starts, so it appears at the end of the hidden rails and no part of it shows north of the ring. `loadSprites` and `loadFloor` in `common/assets.js` load the pictures. Run `node sprites/extract.mjs` again after a game update. `FACTORIO_DATA` points it at another install.
 
@@ -98,7 +100,7 @@ Factorio draws 32 pixels per tile at zoom 1, and a player can zoom in to zoom 3.
 - `fill(color)` covers the view.
 - `light(options)` adds a game light. It only shows at night.
 - `glow(options)` adds a soft additive glow, for stand-ins of engine effects.
-- `shape(blend)` returns a cleared Pixi `Graphics` in tile units, for stand-ins such as bolts.
+- `shape(blend)` returns a cleared Pixi `Graphics` in tile units, for stand-ins such as the Warp Drive's lightning bolt, which the game draws with a shader.
 - `withHole(id, hole, draw)` draws with an elliptical hole cut out, through a Pixi inverse mask.
 
 The painter reuses pooled sprites and shapes, so a frame allocates nothing once warm, and Pixi batches sprites that share a texture and blend mode. Textures have mipmaps, so a building zoomed out stays smooth.
@@ -139,9 +141,13 @@ The Stargate view keeps two sound handles. `isHumming` controls one loop across 
 
 `tools/sprites/gif.mjs --showcase` and the visual tests record pages frame by frame. With `?capture`, the shell does not start the frame loop. It draws at 64 pixels per tile, keeps the WebGL drawing buffer so the canvas can be copied, and publishes `previewReady`, `previewInfo`, `SPRITE_META`, and `showFrame(variant, index)`.
 
-Each page's `capture()` defines its variants. A variant is a state name with optional flags after `@`, such as `active@night,double` on the Stargate. `show` rebuilds the model with a fixed seed, so a frame always looks the same.
+Each page's `capture()` defines its variants. A variant is a state name with optional flags after `@`, such as `active@night,double` on the Stargate. `show` rebuilds the model with a fixed seed, so a frame always looks the same. An index is one building frame, unless `capture()` gives its own `fps`: the Warp Drive counts game ticks. Its `cruise` variant is the README GIF's loop, 64 ticks of steady warp.
 
-For the [Stargate opening](../../stargate/docs/kawoosh.md#how-the-five-layers-fit-together), use `?capture&activate` to fit the whole column. `showFrame("activating@double", 20)` draws the composite. `showBurst(20)` draws just the normal pass on transparency for measuring alpha. It has half the emitted colour. In the complete scene the same sheet draws a second time additively. Both passes draw above the arch and below the front veil. `veilAlpha` supplies one weight per frame for all four veil layers.
+For the [Stargate opening](../../stargate/docs/kawoosh.md#how-the-five-layers-fit-together), use `?capture&activate` to fit the whole column. `showFrame("activating@double", 20)` draws the composite. `showBurst(20)` draws just the normal pass on transparency for measuring alpha. It has half the emitted color. In the complete scene the same sheet draws a second time additively. Both passes draw above the arch and below the front veil.
+
+`loadOpening` loads the five game PNGs. The two animation prototypes supply the final frame rectangles and shifts after `entities.lua` adjusts the covers. `game-data/spec.js` subtracts the gate's center from the shifts, leaving the six-pixel veil correction in place. It converts the two shared `frame_sequence` arrays to zero-based indices. `gateLook` advances both at `KAWOOSH.frames / KAWOOSH.ticks` frames per tick. The four veil sheets hold a blank frame through frame 37. The active loop starts at `VEIL_FORM_TICKS` (192 ticks), before the extra hold in the prototypes.
+
+Only `?kawoosh=local` reads the unbaked render and applies `veilAlpha` to the active veil at runtime. Compare frame 16 for reach, 20 to 32 for the [motion of the spray](../../stargate/docs/kawoosh.md#how-the-foam-returns), and 45 to 48 for the change to the ordinary loop.
 
 ## Tests
 
@@ -155,9 +161,9 @@ From `tools/html-emulator/`, after `npm install`:
 | `npm test` | All three. |
 | `npm run references` | Rewrites the visual references after an intended change. |
 
-The browser tests serve the repository themselves. Visual references are half-size JPEG frames. Each new frame is encoded the same way before comparing, so an unchanged render compares as identical. A frame fails at a mean difference above 1.5 out of 255, or with more than 0.5% of pixels off by more than 24. A 6-pixel shift of the veil fails four of the five Stargate frames. On a failure the frame and its reference are written to `tests/output/`.
+The browser tests serve the repository themselves. Visual references are half-size JPEG frames. Each new frame is encoded the same way before comparing, so an unchanged render compares as identical. A frame fails at a mean difference above 1.5 out of 255, or with more than 0.5% of pixels off by more than 24. The opening references cover ignition, full extension, and the handover on two tracks. On a failure the frame and its reference are written to `tests/output/`.
 
-The Stargate checks also read full-resolution pixels. Switching between one and two tracks at a fixed frame measures [rail visibility](../../stargate/docs/kawoosh.md#rail-visibility-at-full-extension) independently of the moving mist. The final three opening frames and the first active frame must match the same phase of the settled veil exactly on two tracks, by day and at night.
+The Stargate checks verify that activation requests each of the five game PNGs once. They also read full-resolution pixels. Switching between one and two tracks at a fixed frame measures [rail visibility](../../stargate/docs/kawoosh.md#rail-visibility-at-full-extension) independently of the moving mist. On two tracks, by day and at night, frames 45 to 47 must match the settled veil within 0.25 levels of mean absolute RGB difference. This allows for the change in cover resolution. Frame 48 must match active frame 0 exactly.
 
 The unit tests found a bug in the original emulator: it played a 21st charge buzz on the tick the charge completed. In `warp.lua` the drive enters warp first on that tick, so no buzz plays.
 

@@ -2,6 +2,7 @@
 
 import math
 import re
+import zlib
 
 from prototype_checks import KG, png_size
 
@@ -14,9 +15,10 @@ SPACE_AGE = {
             ("refined-concrete", 100), ("superconductor", 50), ("holmium-plate", 50)],
     "packs": ["automation-science-pack", "logistic-science-pack", "chemical-science-pack",
               "production-science-pack", "utility-science-pack", "space-science-pack",
-              "metallurgic-science-pack", "agricultural-science-pack", "electromagnetic-science-pack",
-              "cryogenic-science-pack"],
-    "prerequisites": [],
+              "metallurgic-science-pack", "electromagnetic-science-pack"],
+    "prerequisites": ["production-science-pack", "utility-science-pack", "metallurgic-science-pack",
+                      "electromagnetic-science-pack"],
+    "discovery": "scrap",
     # Upgrade tiers: the packs each tier adds, and the technologies that unlock them.
     "tiers": [
         (["automation-science-pack", "logistic-science-pack", "chemical-science-pack", "production-science-pack",
@@ -36,6 +38,7 @@ BASE_GAME = {
     "packs": ["automation-science-pack", "logistic-science-pack", "chemical-science-pack",
               "production-science-pack", "utility-science-pack", "space-science-pack"],
     "prerequisites": ["space-science-pack", "speed-module-3", "productivity-module-3", "efficiency-module-3"],
+    "discovery": "stone",
     "tiers": [
         (["automation-science-pack", "logistic-science-pack", "chemical-science-pack", "space-science-pack"], []),
         (["production-science-pack", "utility-science-pack"], []),
@@ -51,6 +54,27 @@ OVERRIDDEN = {"requirements": [("iron-plate", 200)], "slots": 2}
 ITEM_TYPES = ["item", "module", "capsule", "tool", "ammo", "armor", "gun", "repair-tool",
               "item-with-entity-data", "rail-planner", "spidertron-remote", "space-platform-starter-pack"]
 BUILDINGS = ["bte-stargate-construction-site", "bte-stargate-assembling", "bte-stargate"]
+
+
+def alpha_rows(path):
+    """The width and the alpha values, row by row, of an 8-bit RGBA PNG."""
+    raw, data, at = path.read_bytes(), b"", 8
+    while at < len(raw):
+        size = int.from_bytes(raw[at:at + 4], "big")
+        if raw[at + 4:at + 8] == b"IDAT":
+            data += raw[at + 8:at + 8 + size]
+        at += size + 12
+    (width, height), data = png_size(path), zlib.decompress(data)
+    stride, above, rows = 4 * width, bytes(4 * width), []
+    for y in range(height):
+        kind, line = data[y * (stride + 1)], bytearray(data[y * (stride + 1) + 1:(y + 1) * (stride + 1)])
+        for i in range(stride):
+            a, b, c = line[i - 4] if i >= 4 else 0, above[i], above[i - 4] if i >= 4 else 0
+            nearest = min((a, b, c), key=lambda v: abs(a + b - c - v))
+            line[i] = (line[i] + (0, a, b, (a + b) // 2, nearest)[kind]) & 255
+        above = bytes(line)
+        rows.append(line[3::4])
+    return width, rows
 
 
 def check(t):
@@ -76,7 +100,7 @@ def check(t):
 def check_sounds(t):
     """All shipped clips belong to the gate's hum or an active playback cue."""
     singles = ("open", "close", "vehicle", "train-body", "train-body-loop")
-    varied = ("person", "wagon")
+    varied = ("person", "wagon", "traveller")
     t.check("gate sound prototypes", t.names("sound", "bte-stargate-"),
             sorted(f"bte-stargate-{name}" for name in (*singles, *varied, "charge-zap")))
     # The gate's working sound supplies the hum. The charge zap uses a base game file.
@@ -248,14 +272,11 @@ def check_buildings(t):
                    ("main-double", ["chevrons-left"])] if label == "body" else [(label, [])]
         glow = {"body": "glow-lights", "top": "glow-lights-high", "devices": "glow-lights-devices"}[label]
         variations = companion.get("pictures", [])
-        # Three lit states per layout, then one unlit variation per layout (no power reaches the gate),
-        # then one yellow starting-up variation per layout.
-        t.check(f"{label} has three states, an unlit and a starting picture per layout", len(variations), 5 * len(layouts))
-        lit = 3 * len(layouts)
+        # A lit, a frozen, and an unlit picture (no power reaches the gate) per layout.
+        t.check(f"{label} has three pictures per layout", len(variations), 3 * len(layouts))
         for n, variation in enumerate(variations):
-            starting = n >= lit + len(layouts)
-            unlit = lit <= n < lit + len(layouts)
-            base, arrows = layouts[n - lit - len(layouts)] if starting else layouts[n - lit] if unlit else layouts[n // 3]
+            lit, unlit = n % 3 == 0, n % 3 == 2
+            base, arrows = layouts[n // 3]
             sprites = variation["layers"]
             suffix = base.removeprefix("main") if label == "body" else ""
             # Every layout is the plain gate with the one track strip on each lane, frozen or not.
@@ -263,7 +284,7 @@ def check_buildings(t):
             ground = ["main"] + strips if label == "body" else [base]
             if unlit:
                 parts = ground
-            elif starting or n % 3 < 2:
+            elif lit:
                 # The lamps every layout shows, the lamp pieces its tracks leave in view, then the locks.
                 pieces = {"": 3, "-single": 1, "-double": 1}[suffix] if label == "body" else 0
                 lights = glow if label == "body" else glow + suffix
@@ -274,11 +295,11 @@ def check_buildings(t):
                 parts = [f"{label}-frozen"]
             t.check(f"{label} variation {n + 1} sheets", [s["filename"].rsplit("stargate-", 1)[-1] for s in sprites],
                     [f"{name}.png" for name in parts + arrows])
-            if starting or (not unlit and n % 3 < 2):
-                lamp = sprites[len(ground)]
-                t.check(f"{label} lamps glow", (lamp.get("blend_mode"), lamp.get("draw_as_glow")), ("additive", True))
-                ready = variations[(n - lit - len(layouts)) * 3 if starting else (n // 3) * 3]["layers"][len(ground)].get("tint")
-                t.check(f"{label} alarm and start-up change tint", lamp.get("tint") != ready, starting or n % 3 == 1)
+            if lit:
+                lamps = sprites[len(ground):len(ground) + 1 + pieces]
+                t.check(f"{label} lamps glow", {(s.get("blend_mode"), s.get("draw_as_glow")) for s in lamps}, {("additive", True)})
+                t.check(f"{label} lamps, and nothing else, take their color at runtime",
+                        [s for s in sprites if s.get("apply_runtime_tint")], lamps)
             lanes = iter([-2, 2] if suffix == "-double" else [0])
             for sprite in sprites:
                 name = sprite["filename"].rsplit("/", 1)[-1]
@@ -433,7 +454,7 @@ def check_graphics(t):
     if frost:
         t.check("site frost draws its frozen site", frost["picture"]["layers"][0]["filename"].endswith("construction-site-frozen.png"), True)
         t.check("site frost collides with nothing", frost.get("collision_mask", {}).get("layers"), {})
-    # The console's screens, white and tinted at runtime by the gate's direction (scripts/gate.lua),
+    # The console's screens, white and tinted at runtime by the gate's direction (scripts/gate_visuals.lua),
     # over the body's lamps and under the back veil.
     console = t.prototype("simple-entity-with-owner", "bte-stargate-console")
     if console:
@@ -443,6 +464,25 @@ def check_graphics(t):
         t.check("console draws its white screens", picture.get("filename", "").endswith("stargate-console.png"), True)
         t.check("console takes its colour at runtime", (picture.get("apply_runtime_tint"), picture.get("draw_as_glow")), (True, True))
         t.check("console covers the lamps it tints", picture.get("blend_mode", "normal"), "normal")
+    # Its small screen and strip blink while something is on its way here: each a frame that shows them,
+    # where the console draws them, and a frame from an empty part of the same sheet.
+    incoming = t.prototype("simple-entity-with-owner", "bte-stargate-console-incoming")
+    if incoming and console:
+        width, alpha = alpha_rows(t.mods["bte-stargate"] / "graphics/entity/stargate/stargate-console.png")
+        height, covered = len(alpha), 0
+        t.check("incoming lights draw over the console", incoming.get("render_layer"), "lower-object-above-shadow")
+        for part in incoming["animations"][0]["layers"]:
+            drawn = []
+            for frame in part["frame_sequence"]:
+                top = part["y"] + (frame - 1) * part["height"]
+                drawn.append(sum(v > 0 for row in alpha[top:top + part["height"]] for v in row[part["x"]:part["x"] + part["width"]]))
+            t.check("incoming lights blink on and off", (drawn[0] > 0, drawn[1:]), (True, [0]))
+            covered += drawn[0]
+            top = part["y"] + (part["frame_sequence"][0] - 1) * part["height"]
+            t.check("incoming lights cover the console's own", [round(v, 4) for v in part["shift"]],
+                    [round(picture["shift"][0] + (part["x"] + (part["width"] - width) / 2) / 64, 4),
+                     round(picture["shift"][1] + (top + (part["height"] - height) / 2) / 64, 4)])
+        t.check("the large screen keeps showing the role", covered < sum(v > 0 for row in alpha for v in row) / 2, True)
     # The veil, whole, twice: a back part under every entity and a front part over them all, each its
     # cover (normal blending) and its light (additive), both drawn as glow.
     for name, layer, part in (("bte-stargate-veil", "lower-object-above-shadow", "back"),
@@ -453,7 +493,7 @@ def check_graphics(t):
         t.check(f"{name} render layer", companion.get("render_layer", "object"), layer)
         t.check(f"{name} collides with nothing", companion.get("collision_mask", {}).get("layers"), {})
         variations = companion.get("animations", [{}])
-        # One variation per starting frame, so scripts/gate.lua can start the loop on its first frame.
+        # One variation per starting frame, so scripts/gate_visuals.lua can start the loop on its first frame.
         t.check(f"{name} variations", len(variations), 48)
         t.check(f"{name} variations start on every frame", sorted(v["layers"][-1]["frame_sequence"][0] for v in variations), list(range(1, 49)))
         cover, veil = variations[0]["layers"]
@@ -507,6 +547,13 @@ def check_graphics(t):
         layers = transition.get("layers", [transition])
         t.check(f"{name} uses {sheet}", layers[0].get("filename", "").endswith(sheet), True)
         t.check(f"{name} blending", [layer.get("blend_mode", "normal") for layer in layers], modes)
+        if name == "kawoosh":
+            # The damage area follows the visible front of the burst at frame 16. Both passes
+            # must have the same tile scale and the gate's origin and veil corrections.
+            x, y = exported_shift(t, layers[0]["filename"])
+            for layer in layers[:2]:
+                t.check("opening burst pixels per tile", 32 / layer.get("scale", 1), 16)
+                t.check("opening burst aligned with gate center", layer.get("shift"), [x + 1, y + 1 + 6/64])
         for i, layer in enumerate(layers):
             label = f"{name} layer {i}"
             t.check(f"{label} glow", layer.get("draw_as_glow"), True)
@@ -533,17 +580,25 @@ def check_graphics(t):
         prototype = t.raw["item" if "kit" in name else "assembling-machine"].get(name)
         if prototype:
             t.check(f"{name} icon", prototype.get("icon"), f"__bte-stargate__/graphics/icons/{icon}.png")
+    signal = t.prototype("virtual-signal", "bte-stargate-active")
+    if signal:
+        t.check("active gate signal icon", signal.get("icon"), "__bte-stargate__/graphics/icons/stargate-active.png")
+        t.check("active gate signal is offered to players", signal.get("hidden", False), False)
 
 
 def check_technology(t):
     first = "bte-stargate-experimental-gates"
-    if PROFILE is BASE_GAME:
-        t.technology(first, count=1000, time=60, packs=STARGATE_PACKS, prerequisites=PREREQUISITES,
-                     unlocks=["bte-stargate-construction-kit"])
-    else:
-        tech = t.prototype("technology", first)
-        t.check("scrap discovery", tech.get("research_trigger", {}).get("type"), "scripted")
-        t.check("scrap unlocks kit", tech["effects"][0].get("recipe"), "bte-stargate-construction-kit")
+    artifacts = "bte-stargate-ancient-artifacts"
+    tech = t.prototype("technology", artifacts)
+    if tech:
+        trigger = tech.get("research_trigger", {})
+        t.check("artifact discovery", trigger.get("type"), "scripted")
+        t.check("artifact discovery text", trigger.get("trigger_description"),
+                ["bte-stargate-technology." + PROFILE["discovery"]])
+        t.check("artifacts have no science cost", tech.get("unit"), None)
+        t.check("artifacts unlock no recipe", tech.get("effects") or [], [])
+    t.technology(first, count=1000, time=60, packs=STARGATE_PACKS, prerequisites=[artifacts] + PREREQUISITES,
+                 unlocks=["bte-stargate-construction-kit"])
     # key: (tier, count, earlier upgrades)
     upgrades = {
         "operating-time-1": (1, 2000, []), "circuit-control": (1, 2000, []), "rail-transit": (1, 3000, []),
@@ -552,7 +607,7 @@ def check_technology(t):
         "unlimited": (3, 5000, ["operating-time-3"]), "multiple-gates": (3, 10000, []),
     }
     tiers = PROFILE["tiers"]
-    names = [first]
+    names = [artifacts, first]
     for key, (tier, cost, requires) in upgrades.items():
         names.append("bte-stargate-" + key)
         packs = [pack for added, _ in tiers[:tier] for pack in added]

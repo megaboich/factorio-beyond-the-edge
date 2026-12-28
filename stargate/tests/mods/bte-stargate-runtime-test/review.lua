@@ -1,6 +1,6 @@
 -- Interactions between station layouts, circuits, saved games, and the two ends of a link.
 local Review = {}
-local RED = defines.wire_connector_id.circuit_red
+local RED, GREEN = defines.wire_connector_id.circuit_red, defines.wire_connector_id.circuit_green
 ---@param method string
 ---@param ... unknown
 ---@return unknown
@@ -32,16 +32,19 @@ local function gate(s, x)
 end
 
 ---@param id integer
+---@param color defines.wire_connector_id?
 ---@return LuaLogisticSection?
-local function wire(id)
+---@return LuaEntity
+local function wire(id, color)
+  color = color or RED
   local g = game.get_entity_by_unit_number(id)
   ---@cast g -nil
-  local comb = g.surface.create_entity{name = "constant-combinator", position = {-8, 5}, force = "player"}
+  local comb = g.surface.create_entity{name = "constant-combinator", position = {-8, color == RED and 5 or 6}, force = "player"}
   ---@cast comb -nil
-  comb.get_wire_connector(RED, true).connect_to(g.get_wire_connector(RED, true), false)
+  comb.get_wire_connector(color, true).connect_to(g.get_wire_connector(color, true), false)
   local behavior = comb.get_or_create_control_behavior()
   ---@cast behavior LuaConstantCombinatorControlBehavior
-  return behavior.get_section(1)
+  return behavior.get_section(1), comb
 end
 
 ---@param id integer
@@ -53,9 +56,10 @@ end
 
 ---@param id integer
 ---@param name string
+---@param color defines.wire_connector_id?
 ---@return integer
-local function value(id, name)
-  return game.get_entity_by_unit_number(id).get_signal({type = "virtual", name = "signal-" .. name}, RED)
+local function value(id, name, color)
+  return game.get_entity_by_unit_number(id).get_signal({type = "virtual", name = "signal-" .. name}, color or RED)
 end
 
 ---@class TestVirtualSignal : SignalID, SignalFilter.struct
@@ -99,7 +103,7 @@ end
 ---@param expect fun(label:string,actual:unknown,expected:unknown)
 ---@return GateTestStep[]
 function Review.steps(expect)
-  local a, b, c, x, y, z, victim, stop
+  local a, b, c, x, y, z, victim, stop, green_input
   return {
     {1, function()
       for _, key in ipairs({"experimental-gates", "multiple-gates", "circuit-control", "duplex", "rail-transit", "double-track"}) do
@@ -168,11 +172,77 @@ function Review.steps(expect)
       expect("temporary gate stop uses the live connection regardless of IDs", loco and loco.train.station, stop)
       for _, s in pairs({x, y, z}) do game.delete_surface(s) end
     end},
+    -- The colors of the Input and Output sections. X is 3 on red and 5 on green, and G is B's ID on red only.
+    {1, function()
+      x = lab("networks")
+      a, b = gate(x), gate(x, 30)
+      local red = assert(wire(a))
+      red.set_slot(1, {value = virtual("X"), min = 3})
+      red.set_slot(2, {value = virtual("G"), min = call("state", b).id})
+      local green
+      green, green_input = wire(a, GREEN)
+      assert(green).set_slot(1, {value = virtual("X"), min = 5})
+      call("set_charge", a, 1e8)
+      call("write_condition_values", a, virtual("X"), 3, "3", "deactivate")
+    end},
+    {10, function()
+      expect("both input colors add up", call("circuit_input", a, virtual("X")), 8)
+      expect("readings go out on both colors", value(a, "E") > 0 and value(a, "E"), value(a, "E", GREEN))
+      expect("a reading on both colors counts twice, as in the game's own buildings", call("circuit_input", a, virtual("E")), 2 * value(a, "E"))
+      expect("X = 3 is false for the sum", call("field", a, "stop"), false)
+      call("set_network", a, "output", "red", false)
+    end},
+    {10, function()
+      expect("no reading on red", value(a, "E"), 0)
+      expect("readings stay on green", value(a, "E", GREEN) > 0, true)
+      expect("a reading on one color counts once", call("circuit_input", a, virtual("E")), value(a, "E", GREEN))
+      expect("the player's red wire still works", call("circuit_input", a, virtual("X")), 8)
+      call("set_network", a, "input", "green", false)
+      call("set_circuit", a, "address_on", true)
+    end},
+    {10, function()
+      expect("red input alone", call("circuit_input", a, virtual("X")), 3)
+      expect("green readings stay out of the red input", call("circuit_input", a, virtual("E")), 0)
+      expect("conditions follow the input color", call("field", a, "stop"), true)
+      expect("so does the destination", call("state", a).partner, b)
+      call("rebuild")
+    end},
+    {10, function()
+      expect("a rebuild keeps the output color", value(a, "E") == 0 and value(a, "E", GREEN) > 0, true)
+      expect("a rebuild keeps the input color", call("circuit_input", a, virtual("X")), 3)
+      call("set_circuit", a, "read_on", false)
+    end},
+    {10, function() call("set_circuit", a, "read_on", true) end},
+    {10, function()
+      expect("a new publisher uses the output color", value(a, "E") == 0 and value(a, "E", GREEN) > 0, true)
+      call("set_network", a, "input", "red", false)
+      call("set_network", a, "input", "green", true)
+      call("set_network", a, "output", "red", true)
+      call("set_network", a, "output", "green", false)
+    end},
+    {10, function()
+      expect("green input alone", call("circuit_input", a, virtual("X")), 5)
+      expect("readings moved to red", value(a, "E") > 0 and value(a, "E", GREEN), 0)
+      green_input.destroy()
+    end},
+    {10, function()
+      expect("an input color without a wire reads nothing", call("circuit_input", a, virtual("X")), nil)
+      expect("and its conditions are off", call("field", a, "stop"), nil)
+      expect("readings still go out on red", value(a, "E") > 0, true)
+      call("set_network", a, "output", "red", false)
+      call("set_network", a, "input", "green", false)
+    end},
+    {10, function()
+      expect("no output color, no readings", value(a, "E") + value(a, "E", GREEN), 0)
+      expect("no input color, no input", call("circuit_input", a, virtual("X")), nil)
+      game.delete_surface(x)
+    end},
     {1, function()
       x = lab("migration")
       a, b, c = gate(x), gate(x, 30), gate(x, 60)
       wire(a).set_slot(1, {value = virtual("G"), min = call("state", c).id})
       call("force_legacy_state", a, b)
+      call("set_charge", a, 1e8)
       call("set_field", a, "address_on", nil)
       call("set_field", a, "read_on", nil)
       local behavior = game.get_entity_by_unit_number(a).get_or_create_control_behavior()
@@ -184,7 +254,7 @@ function Review.steps(expect)
     {30, function()
       expect("0.1 enable G does not retarget", call("state", a).partner, b)
       expect("0.1 enable G still activates", call("state", a).enabled, true)
-      expect("0.1 wiring receives no new D signal", value(a, "D"), 0)
+      expect("0.1 wiring receives no new E signal", call("state", a).signals.E > 0 and value(a, "E"), 0)
       game.delete_surface(x)
     end},
     {1, function()
@@ -192,22 +262,23 @@ function Review.steps(expect)
       a, b = gate(x), gate(x, 32)
       wire(a)
       call("pair", a, b)
-      output(a, "D", virtual("Q"))
+      call("set_field", a, "cool_until", game.tick + 3600)
+      output(a, "C", virtual("Q"))
       call("set_station", a, "single")
     end},
     {10, function()
-      expect("station activation keeps output mapping", value(a, "Q"), call("state", b).id)
+      expect("station activation keeps output mapping", value(a, "Q") >= 59, true)
       -- Simulate an early 0.2 save with rail entities and picker values in the same table.
       local mixed = call("field", a, "rail_signals")
       mixed.G, mixed.E = virtual("Z"), false
       call("set_field", a, "signals", mixed)
       call("set_field", a, "rail_signals", nil)
       call("set_charge", a, 1e8)
-      output(a, "D", virtual("W"))
+      output(a, "C", virtual("W"))
       call("rebuild")
     end},
     {10, function()
-      expect("station rebuild keeps output mapping", value(a, "W"), call("state", b).id)
+      expect("station rebuild keeps output mapping", value(a, "W") >= 59, true)
       expect("old keyed selection survives", call("field", a, "circuit_signals").G.name, "signal-Z")
       expect("an explicit clear stays silent", value(a, "E"), 0)
       expect("rebuild drops the old signal", value(a, "Q"), 0)
@@ -223,8 +294,9 @@ function Review.steps(expect)
     end},
     {10, function()
       local readings = call("state", a).signals
-      expect("two readings sharing W are summed", value(a, "W"), readings.E + readings.D)
-      output(a, "D", nil)
+      expect("two readings sharing W are summed", readings.E > 1 and readings.C > 1
+        and math.abs(value(a, "W") - readings.E - readings.C) <= 1, true)
+      output(a, "C", nil)
       game.get_entity_by_unit_number(a).die()
       expect("destroying a gate clears its publisher", x.count_entities_filtered{name = "bte-stargate-circuit-output"}, 0)
       game.delete_surface(x)
@@ -263,9 +335,38 @@ function Review.steps(expect)
     end, ready = function() return call("field", a, "veil_from") ~= nil end},
     {70, function()
       expect("destroyed gate cancels the strike and restores speed", victim.valid and victim.character_running_speed_modifier, 0.25)
+      game.delete_surface(x)
+      game.delete_surface(y)
+    end},
+    -- An automatic train stops at the entry signal just clear of the burst.
+    {1, function()
+      x, y = lab("queue"), lab("queue-exit")
+      a, b = station(x), station(y)
+      call("harmless_kawoosh", {x.name, y.name})
+      call("pair", a, b)
+      victim = assert(x.create_entity{name = "locomotive", position = {1, 23}, direction = defines.direction.north, force = "player"})
+      victim.insert{name = "coal", count = 10}
+      victim.train.get_schedule().add_record{station = call("station", a).backer_name, wait_conditions = {{type = "time", ticks = 6000}}}
+      victim.train.manual_mode = false
+    end},
+    {400, function()
+      expect("the train waits at the entry signal", victim.valid and victim.train.state, defines.train_state.wait_signal)
+      assert(call("set_enabled", a, true))
+    end},
+    {70, function()
+      expect("the burst spares it", victim.valid and victim.health, victim.max_health)
       call("harmless_kawoosh", true)
       game.delete_surface(x)
       game.delete_surface(y)
+    end, ready = function() return call("field", a, "veil_from") ~= nil end},
+    -- In a save from before the setting existed, every opening has been harmless so far.
+    {1, function()
+      expect("the update turns the burst off in an older save", call("update_settings", nil)["deadly-kawoosh"], false)
+      expect("and leaves the other settings alone", settings.global["bte-stargate-allow-two-way"].value, true)
+      expect("canceling the review keeps it off", call("review_cancel") and settings.global["bte-stargate-deadly-kawoosh"].value, false)
+      call("set_setting", "deadly-kawoosh", true)
+      expect("a later update keeps the chosen value", call("update_settings", {["deadly-kawoosh"] = true})["deadly-kawoosh"], true)
+      call("review_cancel")
     end}
   }
 end

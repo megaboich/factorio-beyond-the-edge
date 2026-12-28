@@ -7,7 +7,7 @@
 /**
  * @typedef {Record<string, any>} Dump `data-raw-dump.json`: prototypes by type, then by name
  * @typedef {{ names?: Record<string, string> }} Locale a `*-locale.json` from the dump
- * @typedef {{ file: string, names: string[] }} ScriptSource
+ * @typedef {{ file: string | string[], names: string[] }} ScriptSource
  * @typedef {{ dir: string, mod: string, scripts: Record<string, ScriptSource>,
  *   prototypes: (dump: Dump, locale: { recipe: Locale }) => Record<string, unknown> }} PageSource
  */
@@ -49,6 +49,33 @@ function sound(dump, name) {
   /** @type {{ filename: string, volume?: number }[]} */
   const variations = value.variations ?? [{ filename: value.filename, volume: value.volume }];
   return { files: variations.map((v) => `${stem(v.filename)}.ogg`), volume: variations[0]?.volume ?? value.volume ?? 1 };
+}
+
+/**
+ * The four short veil sheets share a Lua layout with the burst. Read the final
+ * rectangles after sprite_load and the cover size overrides in entities.lua.
+ * @param {Dump} dump
+ * @param {[[number, number], [number, number]]} box
+ */
+function opening(dump, box) {
+  const back = proto(dump, "animation", "bte-stargate-kawoosh-back").layers;
+  const [mist, light, ...front] = proto(dump, "animation", "bte-stargate-kawoosh").layers;
+  // The emulator centers the building at (0, 0). The resolved shifts already include VEIL_DY.
+  const cx = (box[0][0] + box[1][0]) / 2, cy = (box[0][1] + box[1][1]) / 2;
+  /** @param {any} layer */
+  const layout = (layer) => ({ sheet: stem(layer.filename), width: layer.width, height: layer.height,
+    line_length: layer.line_length, dx: layer.shift[0] - cx, dy: layer.shift[1] - cy });
+  // Both mist passes share a texture. All four veil layers advance together.
+  /** @param {any[]} layers */
+  function sequence(layers) {
+    /** @type {number[]} */
+    const frames = layers[0].frame_sequence;
+    if (layers.some(layer => layer.frame_sequence.join() !== frames.join())) throw new Error("Stargate opening layers out of step");
+    return frames.map(frame => frame - 1); // Factorio numbers frames from one.
+  }
+  if (mist.filename !== light.filename) throw new Error("Expected both opening passes to share the mist sheet");
+  return { burst: layout(mist), back: back.map(layout), front: front.map(layout),
+    burst_sequence: sequence([mist, light]), veil_sequence: sequence([...back, ...front]) };
 }
 
 /** @type {PageSource[]} */
@@ -134,29 +161,35 @@ export const PAGES = [
     dir: "stargate",
     mod: "bte-stargate",
     scripts: {
-      gate: { file: "stargate/scripts/gate.lua", names: ["RING_Z", "PORTAL_FRONT", "ARRIVAL_DY", "VEIL_LIGHT", "VEIL_LIGHT_UP", "VEIL_LIGHT_STEADY",
-        "VEIL_FORM_TICKS", "TRAVEL_TICKS", "FADE_TICKS", "CONSOLE_TINTS"] },
+      gate: { file: ["stargate/scripts/gate.lua", "stargate/scripts/gate_visuals.lua"],
+        names: ["RING_Z", "PORTAL_FRONT", "ARRIVAL_DY", "VEIL_LIGHT", "VEIL_LIGHT_UP", "VEIL_LIGHT_STEADY",
+        "VEIL_FORM_TICKS", "KAWOOSH", "TRAVEL_TICKS", "FADE_TICKS", "LAMP_TINTS", "LAMP_FADE_TICKS",
+        "CONSOLE_TINTS"] },
       transfer: { file: "stargate/scripts/transfer.lua", names: ["ARRIVAL_TICKS", "SPLASH_TICKS", "HALO_SCALE", "PERSON_FRINGE",
         "FADE_TICKS", "FADE_INTENSITY", "ARRIVAL_INTENSITY", "CYAN", "EXIT_DISTANCE", "DRIVE_SPEED"] },
-      railway: { file: "stargate/scripts/railway.lua", names: ["LAYOUTS", "ARRIVAL_END", "EDGE", "RING_PLANE", "SPEED", "MAX_SPEED", "EASE_LENGTH",
+      railway: { file: ["stargate/scripts/railway.lua", "stargate/scripts/rail_station.lua"],
+        names: ["LAYOUTS", "ARRIVAL_END", "EDGE", "RING_PLANE", "SPEED", "MAX_SPEED", "EASE_LENGTH",
         "SPLASH_FRAMES", "SPLASH_TICKS", "SPLASH_PEAK_TICKS", "DEPART_LEAD_TICKS", "BODY_TICKS", "WHOOSH_SPEED"] },
       construction: { file: "stargate/scripts/construction.lua", names: ["BAR_WIDTH", "BAR_OFFSET"] },
       charge_arcs: { file: "stargate/scripts/charge_arcs.lua", names: ["slope", "radius", "FLASH_TICKS"] },
-      entities: { file: "stargate/prototypes/entities.lua", names: ["VEIL_DY", "VEIL_FRAMES", "VEIL_TICKS", "LAMP_TINTS"] }
+      entities: { file: "stargate/prototypes/entities.lua", names: ["VEIL_DY", "VEIL_FRAMES", "VEIL_TICKS", "INCOMING_TINT", "INCOMING_TICKS",
+        "INCOMING_PARTS"] }
     },
     prototypes(dump) {
       const plan = proto(dump, "mod-data", "bte-stargate-construction").data;
       const character = proto(dump, "character", "character").collision_box;
       const power = proto(dump, "mod-data", "bte-stargate-power").data;
-      const hum = proto(dump, "assembling-machine", "bte-stargate").working_sound.sound;
+      const gate = proto(dump, "assembling-machine", "bte-stargate");
+      const hum = gate.working_sound.sound;
       return {
         hum: { file: `${stem(hum.filename)}.ogg`, volume: hum.volume },
+        opening: opening(dump, gate.collision_box),
         discharge_ticks: power.discharge_ticks,
         build_ticks: plan.build_ticks,
         stages: plan.stages,
         // Half the character's length front to back: how far past the arrival line it appears.
         character_extent: character[1][1],
-        sounds: Object.fromEntries(["open", "close", "person", "wagon", "vehicle", "train-body", "train-body-loop", "charge-zap"]
+        sounds: Object.fromEntries(["open", "close", "person", "wagon", "traveller", "vehicle", "train-body", "train-body-loop", "charge-zap"]
           .map((name) => [name, sound(dump, `bte-stargate-${name}`)]))
       };
     }

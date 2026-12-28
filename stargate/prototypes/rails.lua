@@ -1,4 +1,4 @@
--- The gate's train station mode (scripts/railway.lua): plain vanilla rails laid through the lanes from
+-- The gate's train station mode (scripts/rail_station.lua): plain vanilla rails laid through the lanes from
 -- the gate's south edge to the ring, where they seem to end, hidden rails on behind it, and a hidden train stop beside the departure
 -- lane that names the gate in train schedules. Both are placed and removed by the script only.
 --
@@ -54,7 +54,7 @@ stop.drawing_boxes = nil
 stop.water_reflection = nil
 stop.working_sound = nil
 
--- Hidden signals at the gate's edge (scripts/railway.lua): one on the arrival lane, read before a
+-- Hidden signals at the gate's edge (scripts/rail_station.lua): one on the arrival lane, read before a
 -- train is sent here, and one on the departure lane for trains heading in, which the gate holds red
 -- until it can take a train (and which keeps a single track two-way for the pathfinder). Drawn under the ground, without lights, like the rails.
 -- `visible` keeps the vanilla pictures and lights: the entry signal shows players whether the gate

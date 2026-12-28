@@ -1,6 +1,6 @@
 # Stargate: clips filmed in separate takes, joined in sync
 
-Published: <https://www.youtube.com/watch?v=GeVcboYy4k0>. The YouTube title and description (`youtube-description.txt`), and thumbnail (`thumbnail.jpg`) are in this folder. Large media lives in the git-ignored `../../video-demo-output/stargate/`; shared tools and lessons are in the [video workflow](../../video-workflow.md).
+Published: <https://www.youtube.com/watch?v=GeVcboYy4k0>. The YouTube title and description (`youtube-description.txt`), and thumbnail (`thumbnail.jpg`) are in this folder. Large media lives in the git-ignored `../../video-demo-output/stargate/`; shared tools and lessons are in the [video workflow](../../video-workflow.md). Only clip 7 (`v5-lure/`) is still there. The recordings and edits of the published video were deleted in December 2026, so film its clips again into the folders named below before running `edit.py`.
 
 The opening sequence follows one train from Nauvis to Vulcanus and back, as a split screen while it passes through the gates. Why it is made this way, and what comes next, is in the [Stargate media strategy](../media-strategy.md). There is no voice; captions are burned in (stage 2).
 
@@ -23,7 +23,7 @@ It logs the trip's events (`sent`, `gone`, `arrived`, `stopped`, `loaded`, `back
 3. **Split screen** (`./split.py`, about 40 s): writes `opening.mp4`. It finds each clip in its recording from the black frames and lays all three on one timeline. A divider at x = D(t), eased over 1 s, slides Vulcanus in from the right as the train nears the gate, collapses Nauvis once the last carriage is through, and slides Nauvis back in for the second transfer. Each panel stays centred on its gate.
 4. **Plain cut** (`./cut.py`): joins the clips one after the other instead, as `preview.mp4`.
 
-Finished versions are kept with their recordings in `../../video-demo-output/stargate/v1-opening/` (one split screen, with its director and `split.py`) and `v2-opening/` (both split screens).
+The edit uses the version with both split screens, in `v2-opening/`.
 
 ## Clips 2 and 3: scripted scenes from a save chain
 
@@ -53,7 +53,7 @@ For a new take with Stargate 0.2.0, the director selects Gleba gate 2 and activa
 | 65.9 | `jumped` | Straight north into the gate; the cutscene. |
 | 69.7 to 72.7 | `arrived`, `end` | Out on Gleba. |
 
-**Clip 3, by car and Spidertron** (`SAVE=".../Continents-gates-video-3-start.zip" LENGTH=50 ./record.sh 3`, kept in `v3-journey/`, `journey.mp4` 38.4 s; earlier versions are in `v1-journey/` (train released on a timer) and `v2-journey/` (the Spidertron covering the signal)). The director switches the Nauvis-Fulgora gate back on (it stayed open from the previous take's charge). Train 76371 waits south of it at the gate's red entry signal, because the director parks a cargo wagon on the Fulgora gate's arrival track (x = 209, y = -302). The Spidertron stops back and to the right of the entry signal, so the signal stays in view, and the camera zooms back in to 1.1 for a caption. Then the director removes the wagon, the signal turns green, and the Spidertron walks in 75 ticks later, just as the locomotive reaches the ring. The zoom eases from 1.1 to 0.75 once the character boards the Spidertron, to show the whole train. The panel for the entity under the mouse is switched off on every tick, because a cutscene can bring it back. The car's route on Gleba hits no trees (logged).
+**Clip 3, by car and Spidertron** (`SAVE=".../Continents-gates-video-3-start.zip" LENGTH=50 ./record.sh 3`, kept in `v3-journey/`, `journey.mp4` 38.4 s). The director switches the Nauvis-Fulgora gate back on (it stayed open from the previous take's charge). Train 76371 waits south of it at the gate's red entry signal, because the director parks a cargo wagon on the Fulgora gate's arrival track (x = 209, y = -302). The Spidertron stops back and to the right of the entry signal, so the signal stays in view, and the camera zooms back in to 1.1 for a caption. Then the director removes the wagon, the signal turns green, and the Spidertron walks in 75 ticks later, just as the locomotive reaches the ring. The zoom eases from 1.1 to 0.75 once the character boards the Spidertron, to show the whole train. The panel for the entity under the mouse is switched off on every tick, because a cutscene can bring it back. The car's route on Gleba hits no trees (logged).
 
 | Time (s) | Event | What is seen |
 | --- | --- | --- |
@@ -68,7 +68,7 @@ For a new take with Stargate 0.2.0, the director selects Gleba gate 2 and activa
 | 31.5 to 31.7 | `spider_jumped` | The Spidertron and the locomotive go into the gate together. |
 | 35.2 to 38.2 | `fulgora`, `end` | Both come out on Fulgora. |
 
-**Clip 4, by train to Aquilo** (`SAVE=".../Continents-gates-video-4-start.zip" LENGTH=36 ./record.sh 4`, kept in `v2-ride/`, `ride.mp4` 30.9 s; `v1-ride/` is an earlier version at midday). It continues clip 3: the save starts with the character in the Spidertron in front of the Nauvis-Fulgora gate. The director holds the yellow train 77866 at its Fulgora stop in manual mode until the character is aboard its middle wagon, then sends it to its schedule's record 4, the Fulgora -> Aquilo gate. The zoom eases from 1.1 to 0.75 on boarding, to show the whole train. The save's own time of day is kept, so night falls during the ride across Fulgora and the gate glows in the dark. Played by `ride.lua`.
+**Clip 4, by train to Aquilo** (`SAVE=".../Continents-gates-video-4-start.zip" LENGTH=36 ./record.sh 4`, kept in `v2-ride/`, `ride.mp4` 30.9 s). It continues clip 3: the save starts with the character in the Spidertron in front of the Nauvis-Fulgora gate. The director holds the yellow train 77866 at its Fulgora stop in manual mode until the character is aboard its middle wagon, then sends it to its schedule's record 4, the Fulgora -> Aquilo gate. The zoom eases from 1.1 to 0.75 on boarding, to show the whole train. The save's own time of day is kept, so night falls during the ride across Fulgora and the gate glows in the dark. Played by `ride.lua`.
 
 | Time (s) | Event | What is seen |
 | --- | --- | --- |
@@ -105,6 +105,31 @@ For a new take with Stargate 0.2.0, the director selects Gleba gate 2 and activa
 | 19.2 | `jumped` | The character walks into the gate. |
 | 22.6 | `fulgora` | It comes out on Fulgora. |
 | 22.6 to 32.6 | `end` | Ten seconds on the Fulgora gate for closing captions. |
+
+## Clip 7: biters through the gate (trailer)
+
+A short clip for the trailer ([plan](trailer-plan.md)), separate from the demo video (`SAVE=".../Continents - stargate-trailer3.zip"`, `LENGTH=33 ./record.sh 7` and `LENGTH=41 ./record.sh 7b`, kept in `v5-lure/`). It is night on both planets, as in the save, and **Deadly opening burst** is on. Played by `lure.lua`.
+
+The same run is filmed twice, each time with a camera that moves on its own (`moves` in `clips.lua`): **7** on Nauvis and **7b** on Aquilo. `./lure_split.py` joins them into `lure-split.mp4` (29.0 s, 1440p) with a sliding split screen. `record.sh` saves each take's log next to its recording; move both into `v5-lure/` before joining.
+
+At the start of each take the director changes the loaded game, not the save:
+
+- It removes three of the armor's six exoskeletons, because the character looked too fast at 0.42 tiles per tick. It now runs at 0.285.
+- It raises the constant 800 in the decider combinator that opens the gate to 980, which leaves 3 more seconds for subtitles before the lure. The timer restarts at 1,000, so there is no room for more. The tick count starts at -180 instead, so the gate still discharges at 427.
+
+| Tick | Time (s) | What is seen |
+| --- | --- | --- |
+| -108 to 226 | 0 to 5.7 | The character strolls behind the gate and back: room for subtitles. |
+| 226 to 397 | 5.7 to 8.6 | It runs towards the biters, turns back when they give chase, and leads them to the gate. |
+| 418 to 480 | 9.0 to 10.0 | Aquilo slides in to 40% while arcs run over the Nauvis gate and the character passes in front of the ring. |
+| 487 to 679 | 10.1 to 13.4 | Both gates burst. The forming ring kills the biters that enter it, and the Nauvis burst kills about 12 more at 551. |
+| 575 to 950 | 11.6 to 18.0 | The character loops back and jumps in, comes out on Aquilo, and the biters follow. |
+| 950 to 1015 | 18.0 to 19.1 | Aquilo slides to the full frame as the first biters come through. |
+| 1015 to 1600 | 19.1 to 29.0 | They chase the character over the island. It flies out to sea, and the camera pulls back to the whole island, short of the map view. |
+
+- **Timing of the run:** the character must be east of x = 896 at tick 487, or the burst kills it. Turning back one tile deeper (x = 858) was too late. Reaching the gate before 679 leaves the character stuck in front of it, and the biters kill it.
+- **Bigger kill:** the burst reaches 11 tiles in front of the gate's center. Running along y = -98 and further east before turning south leads the biters through it; turning south earlier let them cut the corner, and only 3 died.
+- **Keeping the biters' interest:** biters more than about 40 tiles away stopped following, so the character waits 2 s on the island before it flies off.
 
 ## Stage 1: one seamless journey
 

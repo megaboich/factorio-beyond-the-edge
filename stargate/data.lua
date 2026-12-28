@@ -4,6 +4,7 @@ require("prototypes.rails")
 require("prototypes.recipes")
 require("prototypes.technologies")
 require("prototypes.gui")
+require("prototypes.signals")
 require("prototypes.travel_cost")
 require("prototypes.cybersyn")
 

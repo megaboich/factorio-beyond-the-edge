@@ -51,7 +51,7 @@ if [[ "${BTE_RIDER_TEST:-0}" == "1" || "${BTE_RIDER_TEST:-0}" == "replay" ]]; th
     saves="${BTE_FACTORIO_HOME:-$HOME/Library/Caches/bte-factorio}/write-data/saves"
     base=base.zip
     if [[ "${BTE_VANILLA:-0}" == 1 ]]; then base=base-vanilla.zip; fi
-    for tick in 6 115 322; do
+    for tick in 6 115 214; do
       mkdir "$TEST_ROOT/$tick"
       mv "$saves/_autosave-$prefix$tick.zip" "$TEST_ROOT/$tick/$base"
       BTE_FACTORIO_HOME="$TEST_ROOT/$tick" "$RUN" run 460 "$PACKAGE" "$HELPER" | tee "$TEST_ROOT/$tick.log"
@@ -68,7 +68,7 @@ for vanilla in 0 1; do
   BTE_VANILLA=$vanilla "$RUN" run 120 "$PACKAGE" > "$TEST_ROOT/smoke.log"
   printf 'STARGATE_TEST_PASS: fresh-save smoke test (%s)\n' "$label"
 
-  BTE_VANILLA=$vanilla "$RUN" run 69000 "$PACKAGE" "$HELPER" | tee "$TEST_ROOT/run.log"
+  BTE_VANILLA=$vanilla "$RUN" run 75000 "$PACKAGE" "$HELPER" | tee "$TEST_ROOT/run.log"
 
   if ! grep -q 'STARGATE_TEST_PASS: filters, exact slots, completion, staged build, replacement, grid snapping, gate pairing, power, circuit, transfer, vehicle and enemy transfer, train transfer, and mining paths completed' "$TEST_ROOT/run.log"; then
     printf 'Stargate runtime test did not emit its pass marker (%s)\n' "$label" >&2

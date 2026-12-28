@@ -19,7 +19,7 @@ local hazard_stripe = {
   type = "sprite",
   name = "bte-stargate-hazard-stripe",
   filename = "__bte-stargate__/graphics/gui/hazard-stripe.png",
-  width = 376,
+  width = 484,
   height = 6,
   flags = {"gui-icon"}
 }
@@ -36,7 +36,7 @@ data.raw["gui-style"]["default"]["bte_stargate_count_label"] = {
   parent_hovered_font_color = {1, 1, 1}
 }
 
--- The gate on the map, closed and open (scripts/gate.lua), drawn from the inventory icon's model by
+-- The gate on the map, closed and open (scripts/gate_visuals.lua), drawn from the inventory icon's model by
 -- tools/sprites/models/stargate-map.js and stargate-map-open.js.
 for _, name in pairs({"bte-stargate-map", "bte-stargate-map-open"}) do
   ---@type SpritePrototype

@@ -8,13 +8,17 @@ capitals, an orange accent bar, and a soft dark glow under the text.
 - Small video thumbnails for forum and Reddit posts (416x234, <mod>/video/thumbnail-small.jpg): each
   YouTube thumbnail reduced, with a play button over it, so it reads as a link to the video
 
-Frames come from the git-ignored video-demo-output/: the Space Lab v3 edit, and for the Stargate Mod
-Portal thumbnail a screenshot (../stargate/mod-portal/screenshots/screenshots.sh).
-Needs Pillow and ffmpeg:
+Frames come from the git-ignored video-demo-output/: the Space Lab v3 edit, and for the Space Lab and
+Stargate Mod Portal thumbnails screenshots (../warp-drive/mod-portal/screenshots/screenshots.sh and
+../stargate/mod-portal/screenshots/screenshots.sh). The Warp Drive's is recorded from its emulator page (portal_warp).
+The recordings and screenshots were deleted in December 2026, so only `small` works without making them
+again. The finished thumbnails are in git.
+Needs ffmpeg and Pillow (python3 -m venv ../video-demo-output/venv && ../video-demo-output/venv/bin/pip install pillow):
 
     ../video-demo-output/venv/bin/python mod-thumbnails.py          all of them
     ../video-demo-output/venv/bin/python mod-thumbnails.py small    only the small video thumbnails
     ../video-demo-output/venv/bin/python mod-thumbnails.py warp     the Warp Drive thumbnails
+    ../video-demo-output/venv/bin/python mod-thumbnails.py portal   only the Warp Drive and Space Lab Mod Portal thumbnails
     ../video-demo-output/venv/bin/python mod-thumbnails.py stargate only the Stargate Mod Portal thumbnail
 """
 import sys
@@ -26,6 +30,7 @@ from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter, ImageFo
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 OUT = HERE.parent / "video-demo-output"
+(OUT / "thumbs").mkdir(parents=True, exist_ok=True)
 FF = "/opt/homebrew/opt/ffmpeg-full/bin/ffmpeg"
 FONTS = Path.home() / "Library/Application Support/Steam/steamapps/common/Factorio/factorio.app/Contents/data/core/fonts"
 ORANGE = (255, 166, 39)
@@ -59,7 +64,6 @@ def glowed(layer, radius, gain=2):
 
 def frame(video, at, name):
     path = OUT / "thumbs" / name
-    path.parent.mkdir(parents=True, exist_ok=True)
     subprocess.run([FF, "-loglevel", "error", "-y", "-ss", str(at), "-i", str(video), "-frames:v", "1",
                     "-update", "1", str(path)], check=True)
     return Image.open(path).convert("RGB")
@@ -185,15 +189,15 @@ def portal(img, box, title, out, test=None, colour=None, size=120):
     print(out)
 
 
-def portal_warp(at=2, box=(60, 10, 300, 250), out=None):
-    """A frame of the README warp GIF (warp-drive/docs/warp-drive-warp.gif): the drive at warp
-    with its blue rings. The title is left-aligned in two lines at the Stargate title's size, with
+def portal_warp(box=(90, 10, 550, 470), out=None):
+    """The drive as warp starts, with an arc from every spike and the blue ring, recorded from the emulator
+    at full resolution (the README GIF is half that, with few colors). To record it again, serve the repository root and run in tools/sprites:
+    node gif.mjs warp-drive --showcase=mod --variants=warp --step=1 --area=-5,-6.2,5,3.8 --scale=1 --still=20
+      --server=http://127.0.0.1:8765 --out=../../media-posts/video-demo-output/buildings The title is left-aligned in two lines at the Stargate title's size, with
     a vertical orange bar beside it as in the YouTube thumbnails, over a light shade in the
     lower-left corner only."""
     s = 576
-    gif = Image.open(ROOT / "warp-drive" / "docs" / "warp-drive-warp.gif")
-    gif.seek(at)
-    img = gif.convert("RGB").crop(box).resize((s, s), Image.LANCZOS)
+    img = Image.open(OUT / "buildings" / "warp-drive-warp.png").convert("RGB").crop(box).resize((s, s), Image.LANCZOS)
     img = ImageEnhance.Contrast(ImageEnhance.Color(img).enhance(1.3)).enhance(1.12)
     corner = Image.new("L", (s, s), 0)
     ImageDraw.Draw(corner).ellipse((-260, 250, 380, 820), fill=150)
@@ -208,7 +212,7 @@ def portal_warp(at=2, box=(60, 10, 300, 250), out=None):
     d.rectangle((30, y + 34, 44, y + 103 + 122), fill=ORANGE + (255,))
     img.alpha_composite(glowed(layer, 10, 3))
     out = out or ROOT / "warp-drive" / "thumbnail.png"
-    img.convert("RGB").resize((144, 144), Image.LANCZOS).save(out)
+    img.convert("RGB").resize((144, 144), Image.LANCZOS).filter(ImageFilter.UnsharpMask(0.6, 60, 0)).save(out)
     img.convert("RGB").save(OUT / "thumbs" / (out.parent.name + "-576.png"))
     print(out)
 
@@ -243,7 +247,17 @@ def portal_stargate():
            lambda r, g, b: b > 170 and b > r + 80, (40, 150, 255))
 
 
+def portal_spacelab():
+    """A working hall of the ship in the Space Lab video (../warp-drive/mod-portal/screenshots/screenshots.sh)."""
+    halls = Image.open(OUT / "buildings" / "halls-close.png").convert("RGB")
+    portal(halls, (293, 0, 913, 620), "SPACE LAB", ROOT / "spacelab" / "thumbnail.png", warm_vats, (255, 170, 60))
+
+
 def main():
+    if sys.argv[1:] == ["portal"]:
+        portal_warp()
+        portal_spacelab()
+        return
     if sys.argv[1:] == ["stargate"]:
         portal_stargate()
         return
@@ -257,8 +271,7 @@ def main():
     if sys.argv[1:] == ["small"]:
         return
     youtube_spacelab()
-    hero = Image.open(OUT / "thumbs" / "spacelab-hero.png").convert("RGB")
-    portal(hero, (600, 40, 1320, 760), "SPACE LAB", ROOT / "spacelab" / "thumbnail.png", warm_vats, (255, 170, 60))
+    portal_spacelab()
     portal_stargate()
     portal_warp()
 

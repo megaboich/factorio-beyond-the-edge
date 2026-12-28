@@ -11,6 +11,9 @@ export BTE_LUA_CHECKED="$REPO_DIR"
 "$REPO_DIR/tests/run-prototype-tests.sh"
 "$REPO_DIR/warp-drive/tests/run-runtime-tests.sh"
 "$REPO_DIR/stargate/tests/run-runtime-tests.sh"
+# Only a graphics run has a player. These open a game window; leave it alone until it closes.
+BTE_GUI_TEST=1 "$REPO_DIR/warp-drive/tests/run-runtime-tests.sh"
+BTE_RIDER_TEST=1 "$REPO_DIR/stargate/tests/run-runtime-tests.sh"
 "$REPO_DIR/stargate/tests/run-ltn-tests.sh"
 "$REPO_DIR/stargate/tests/run-cybersyn-tests.sh"
 npm --prefix "$REPO_DIR/tools/html-emulator" test

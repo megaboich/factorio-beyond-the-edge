@@ -1,6 +1,6 @@
 # Stargate: Railway mechanics
 
-Technical reference for **Train station** mode. `scripts/railway.lua` owns motion and station infrastructure. `scripts/rail_parking.lua` manages parking capacity and rails. `scripts/rail_riders.lua` manages drivers and cameras. Prototypes live in `prototypes/rails.lua`, with station integration in `scripts/gate.lua` and `scripts/gui.lua`. Gameplay rules are in the [Stargate manual](../README.md). Automated dispatchers (**LTN** and **Cybersyn 2**) are covered in [logistic-trains.md](logistic-trains.md).
+Technical reference for **Train station** mode. `scripts/railway.lua` owns admission and motion. `scripts/rail_station.lua` owns the tracks, station, signals, and barrier. `scripts/rail_parking.lua` manages parking capacity and rails. `scripts/rail_riders.lua` manages drivers and cameras. Prototypes live in `prototypes/rails.lua`, with station integration in `scripts/gate.lua` and `scripts/gui.lua`. Gameplay rules are in the [Stargate manual](../README.md). Automated dispatchers (**LTN** and **Cybersyn 2**) are covered in [logistic-trains.md](logistic-trains.md).
 
 Design principle: **a train behaves like a standard Factorio train approaching a standard rail signal until its front crosses the gate's south threshold. Once the gate accepts it, the gate completes the transfer of the whole consist.**
 
@@ -27,7 +27,9 @@ Stargates never rotate, so internal rail lanes always run north to south. Depart
    - `bte-stargate-exit-signal` sits invisibly on the west side of the arrival lane at the south edge, facing north. It reports whether the rail block just beyond the partner's exit is clear and unreserved.
    - `bte-stargate-train-block` sits invisibly on the departure lane at `BARRIER_Y = 2.5` (spanning `2.0..3.0` relative to center, flush with the veil plane) whenever the gate cannot accept a train. It uses the `bte-stargate-train-barrier` collision layer, added only to rolling stock in `data-final-fixes.lua` (excluding `bte-stargate-tug`). Manual and remotely driven trains stop in front of the veil with no damage, while automatic pathfinding, rail signals, characters, vehicles, and units are unaffected.
 
-On a single track, an incoming reservation closes departures. The barrier stays in place throughout the first carriage's wait in limbo. `release()` removes it just before cloning the carriage. `occupied_lanes()` indexes active departures and single-track arrivals once per check. The barrier stays down while carriages pass, including during shutdown. It cannot return while stock overlaps its position or stands north of it.
+On a single track, an incoming reservation closes departures. The barrier stays in place throughout the first carriage's wait in limbo. `release()` removes it just before cloning the carriage. The barrier stays down while carriages pass, including during shutdown. It cannot return while stock overlaps its position or stands north of it.
+
+`index_transfers()` indexes occupied lanes and the train IDs at both ends of every transfer once per `Railway.check`. `admit()` records each accepted train immediately and replaces the arrival ID when removing a tug. A train can still be arriving while it enters another gate. Coupling changes IDs, so the indexes expire at the end of the check.
 
 A locomotive stopped at the barrier can couple to a clone even when the spawn box is clear. If the single track is occupied, `release()` places the first carriage one rail (2 tiles) farther north on the same tick. `move_out()` drives it forward without a tug, which could couple the two trains. The trains meet at speed and the normal collision rules apply.
 
@@ -40,7 +42,7 @@ A locomotive stopped at the barrier can couple to a clone even when the spawn bo
 
 Waiting trains stay targeted at the departure gate's own `train-stop` behind the red entry signal. Accepted trains are captured at `EDGE` before they reach that stop. Factorio therefore never pathfinds across surfaces early and never raises false "No path" alerts.
 
-The first parked carriage schedules the [receiving veil](architecture.md#receiving-veil). It spans the entire transfer, including gaps between carriages. A one-way receiver cannot take a departure or a handover. An automatic train already past a red signal waits for a new activation.
+An accepted train holds the [receiving veil](architecture.md#receiving-veil) for the entire transfer, from its acceptance at `EDGE` until its tail clears the partner's ring. A shutdown while its first carriage is still driving to the ring does not close the receiver. No further train is accepted after the shutdown. A one-way receiver cannot take a departure or a handover. An automatic train already past a red signal waits for a new activation.
 
 ## Carriage-by-carriage cross-surface cloning
 
@@ -61,7 +63,7 @@ A train is accepted when its front crosses `EDGE` into an eligible gate:
    - destroys it on the origin surface.
 
    The queue entry records the parked carriage, its slot, due tick, camera cut, departure speed, seated driver, and players who had its window open. `next_out` and `sent` bound the live entries. Removing the head clears one slot without shifting the queue.
-3. **Waiting in limbo (`LIMBO_TICKS = 312`):** Each carriage has its own deadline. See [Parking in limbo](#parking-in-limbo).
+3. **Waiting in limbo (`LIMBO_TICKS = 204`):** Each carriage has its own deadline. See [Parking in limbo](#parking-in-limbo).
 4. **Release at the partner (`release()`):** Once a carriage is due and the arrival pocket has room, it is cloned onto the partner's hidden northern rail, one coupling pitch `(joint_distance + connection_distance) / 2` behind the preceding carriage (`7` tiles for vanilla rolling stock), and the parked copy is destroyed. Its driver is seated again and its window reopens for the players who had it open. The arrival splash starts `SPLASH_PEAK_TICKS` before the carriage is due.
 5. **Arrival pace:** `arrival_speed()` divides the distance still needed for the next coupling by the ticks left until that carriage is due. It corrects for actual movement each tick. This keeps an accelerating train on time and a forced push inside the straight pocket. The speed recorded on release (`out_speed`) covers gaps without a future due tick. A clone that failed to couple is discarded before changing the delivery, moving the driver, or destroying the parked original.
 6. **Supersonic coupling guard:**
@@ -118,7 +120,7 @@ A seated character waits beside the parked carriage. The camera cuts to the part
 
 ### Crossing sounds
 
-Each gate plays a random `bte-stargate-wagon` whoosh as it starts `bte-stargate-splash` for a carriage. The six [shared whooshes](architecture.md#gate-sounds) play at a base gain of 0.56. The splash animation peaks 16 ticks after the sound starts.
+Each gate plays a random `bte-stargate-wagon` whoosh as it starts `bte-stargate-splash` for a carriage. The six [carriage whooshes](architecture.md#gate-sounds) play at a base gain of 0.56. The splash animation peaks 16 ticks after the sound starts.
 
 Above `WHOOSH_SPEED` (0.5 tiles per tick, or 30 tiles/s), more whooshes overlap. Each plays at `sqrt(30 / speed)` of its normal gain, with speed in tiles per second. At 60 tiles/s, twice as many carriages pass per second. The gain drops to 0.396, so each contributes half the sound energy.
 
@@ -156,12 +158,28 @@ A long train may reach a second station gate while its rear wagons still emerge 
 
 Tests cover a `31`-carriage train across `4` gate pairs, `8`-carriage logistic trains on tight loops, and a `61`-carriage train spanning three transfers at once. The last case consumes all unreserved capacity after the third gate accepts the train.
 
+### Partner without tracks
+
+The entry signal stays red while the partner has no station, so automatic trains wait. `Station.interlock` gets the signal and the barrier separately: the barrier opens, and a train driven by hand can enter. The signal is the only thing that stops automatic trains. `admit()` takes one that is already past it, such as a long train still emerging from another gate. `start()` sets `trackless` on the transfer. Carriages park in limbo as usual. As each falls due, `derail()` wrecks it in front of the partner instead of calling `release()`:
+
+- The first carriage lands straight ahead of the gate. The others land up to `SLIDE_WIDTH` tiles to either side, and further out the faster the train was (`SLIDE_MIN`, `SLIDE_PER_SPEED`).
+- `run_over` hits whoever stands where the carriage lands. The gate takes no damage.
+- The carriage and its cargo are destroyed. It leaves an explosion, remnants, and a harmless fire.
+- A driver lands on foot beside the wreckage with full control.
+
+The flag is set at admission. The partner is receiving from then on, so its station cannot change during the transfer. LTN and Cybersyn routes still use only station gates of the same force.
+
+### Messages
+
+`scripts/notices.lua` prints chat messages with a map link. `Notices.gate` puts the `bte-stargate-active` signal (`prototypes/signals.lua`) before each gate's name and colors the name cyan, as in the gate window. `report()` sends at most one per train to the train's force and the gate's force: `train-derailed` for a partner without tracks and `train-blocked` for a blocked exit. `collapse()` sends `train-lost` to the train's force when the receiver is destroyed. `advance_link` in `gate.lua` sends `incoming` when a gate of another force starts to open a connection. `Gate.removed` sends `gate-destroyed` when a finished gate dies, to its owner and to every force that was connected to it or had selected it. Mining a gate or deleting its surface sends nothing.
+
 ### Collisions and gate destruction
 
 `Gate.cut_train` handles loss of power at either required end, and a sending gate that cannot pay for a carriage ([travel energy cost](travel-cost.md)). An unpaid carriage is wrecked even if its rear has cleared the plane. Compare the leading carriage's bounding box to `RING_PLANE`. Park a carriage whose rear just cleared the plane. Wreck one spanning it, and leave a gap intact. `end_departure` releases the remaining reservations and removes the rear tug. The rear stops in manual mode. The queue and the exit continue normally. A planned shutdown skips this cut entirely.
 
 Once accepted at `EDGE`, a train cannot back out.
 
+- A carriage cannot be cloned onto a character, vehicle, or unit, so `run_over` clears its place behind the ring first. Both sides hit with `impact` damage equal to their health, as at a [blocked exit](portal-transit.md#blocked-exits). In a headless probe, characters, small biters, and cars died and every wagon arrived. A tank or behemoth biter won, and the wagon was wrecked. Legs of a Spidertron do not block the clone.
 - If the emerged front consist is fully blocked for `STUCK_TICKS` with no room for the next clone, `crash()` destroys every carriage still inside the ring (`EMERGED_SLACK`), then each remaining incoming carriage as it falls due. It spawns explosions and remnants at the partner gate. `wreck()` ejects seated drivers safely onto the central apron.
 - Destroying the partner wrecks stock on its internal rails. `collapse()` selects one emergency landing for the entire pending queue, excluding a surface being deleted. Surviving drivers land within three tiles of the same point. The carriages and cargo are destroyed. Each wreck gets an explosion, remnants, and a temporary flame animation and light for `300` to `540` ticks. These effects deal no damage. Connected consists outside both gates keep their schedules.
 - Destroying the departure gate wrecks the carriages on its internal rails and restores the schedule of the carriages left outside it. `end_departure()` releases unused capacity. Parked carriages still come out at the partner. The transfer finishes only after the queue empties and the last carriage clears the ring, is handed on, or is wrecked.

@@ -23,6 +23,7 @@
 import * as THREE from "three";
 import { random, textured } from "../lib/textures.js";
 import { beam, faceted, part, tube } from "../lib/geometry.js";
+import { BALL_HEIGHT, Rig, ROUND_DEPTH, WEAR } from "../lib/machines.js";
 
 const TAU = Math.PI * 2;
 const ELEVATION = 50;
@@ -57,8 +58,7 @@ const DIAGONALS = [[-1, -1], [1, -1], [-1, 1], [1, 1]];
 // The round core (caps, column, rings, cooling ring, and their light) is squashed front to
 // back to this fraction. The renderer keeps ground tiles square so the footprint matches the
 // game's grid, which would otherwise draw every flat circle as a circle; vanilla art draws them as
-// ovals about this tall. Duplicated in growth-facility.js and warp-field.js (the shockwave ring).
-const ROUND_DEPTH = 0.78;
+// ovals about this tall. Duplicated in warp-field.js (the shockwave ring).
 // The core column, from the earlier design, raised onto the taller plinth (old dais top 0.43).
 const LIFT = DAIS - 0.43;
 const CAP_BOTTOM = 0.89 + LIFT; // top of the lower injector cap
@@ -119,6 +119,8 @@ export default {
   tiles: [8, 8],
   height: 7,
   elevation: ELEVATION,
+  // See docs/dev/sprite-modeling.md, Contrast.
+  grade: { layers: ["main", "interior"], fine: 0.5, mid: 0.35, shadows: 0.65, toe: 22, floorShare: 0.2 },
   frames: 1,
   loop: LOOP,
   // A LOOP-frame loop lasts 64 ticks in game: 15 frames per second.
@@ -159,28 +161,30 @@ export default {
     root.userData = state;
     const rand = random(7);
 
+    // Paints, metals, and wear follow docs/dev/sprite-modeling.md, so the drive matches vanilla and the Stargate.
+    const worn = (material, wear) => { material.userData.wear = wear; return material; };
     const m = {
-      deck: textured({ color: 0x4a4843, grime: 0.6, rust: 0.26, scratches: 0.58, variation: 0.16, scale: 2.4, metalness: 0.45, roughness: 0.77, seed: 31 }),
-      // The plinth's own dark, evenly worn steel with a fine tread plate (0.13-tile lozenges), so the footprint stands out from the platform's grey floor.
-      plinth: textured({ color: 0x5f5f5c, tread: 6, bump: 6, grime: 0.15, rust: 0.05, scratches: 0.4, variation: 0.03, scale: 0.8, metalness: 0.55, roughness: 0.6, seed: 57 }),
-      plinthTier: textured({ color: 0x6b6a66, tread: 6, bump: 6, grime: 0.15, rust: 0.05, scratches: 0.35, variation: 0.03, scale: 0.8, metalness: 0.5, roughness: 0.58, seed: 59 }),
-      cap: textured({ color: 0x5c5d57, grime: 0.48, rust: 0.22, scratches: 0.45, variation: 0.1, scale: 1.6, metalness: 0.52, roughness: 0.62, seed: 33 }),
-      plate: textured({ color: 0x6c6e69, grime: 0.58, rust: 0.22, scratches: 0.45, variation: 0.12, scale: 1.5, metalness: 0.5, roughness: 0.56, seed: 35 }),
-      olive: textured({ color: 0x55624b, grime: 0.55, rust: 0.24, scratches: 0.45, scale: 1.1, metalness: 0.32, roughness: 0.6, seed: 51 }),
-      brass: textured({ color: 0x8a6a4c, grime: 0.45, scratches: 0.4, rust: 0.12, scale: 0.7, metalness: 0.72, roughness: 0.42, seed: 53 }),
-      valveRed: new THREE.MeshStandardMaterial({ color: 0xa83226, roughness: 0.45, metalness: 0.25 }),
-      // Dark, matte titanium-tungsten for the structural ribs.
-      rib: textured({ color: 0x2a2d32, grime: 0.4, scratches: 0.3, scale: 0.9, metalness: 0.35, roughness: 0.85, seed: 37 }),
-      dark: textured({ color: 0x383c41, grime: 0.5, rust: 0.2, scale: 1.2, metalness: 0.6, roughness: 0.55, seed: 39 }),
-      trim: textured({ color: 0x9aa0a6, grime: 0.35, scratches: 0.5, scale: 1, metalness: 0.75, roughness: 0.4, seed: 41 }),
-      bronze: textured({ color: 0x956a46, grime: 0.35, scratches: 0.28, scale: 0.8, metalness: 0.68, roughness: 0.58, seed: 43 }),
-      grating: textured({ color: 0x46494d, holes: 20, grime: 0.5, rust: 0.1, scale: 1.4, metalness: 0.6, roughness: 0.5, seed: 45 }),
-      // White insulated liquid-helium lines, lightly frosted.
-      // Insulated liquid-helium lines: grimy off-white lagging, not clean plastic.
-      frost: textured({ color: 0xb4b8b0, grime: 0.62, rust: 0.08, scratches: 0.35, variation: 0.14, scale: 0.7, metalness: 0.12, roughness: 0.75, seed: 47 }),
-      pipe: textured({ color: 0x7d8288, grime: 0.35, scratches: 0.4, rust: 0.08, scale: 0.8, metalness: 0.8, roughness: 0.35, seed: 49 }),
-      ceramic: new THREE.MeshStandardMaterial({ color: 0xd8d2c4, roughness: 0.35, metalness: 0 }),
-      cable: new THREE.MeshStandardMaterial({ color: 0x1d1f21, roughness: 0.7 })
+      // Tread plate (0.13-tile lozenges), and riveted plates let into the deck.
+      plinth: textured({ color: 0x5f5d56, tread: 6, bump: 6, grime: 0.15, scratches: 0.4, variation: 0.03, scale: 0.8, metalness: 0.55, roughness: 0.6, seed: 57, wear: WEAR.kerb }),
+      plinthTier: textured({ color: 0x69665e, tread: 6, bump: 6, grime: 0.15, scratches: 0.35, variation: 0.03, scale: 0.8, metalness: 0.5, roughness: 0.58, seed: 59, wear: WEAR.kerb }),
+      inlay: textured({ color: 0x3d3d3c, panels: 1, offset: 0.5, seam: 4, studs: 3, grime: 0.3, scratches: 0.4, scale: 1.1, metalness: 0.6, roughness: 0.48, seed: 5, wear: WEAR.dark }),
+      // The injector caps and pedestals: blue-gray enamel in riveted panels.
+      cap: textured({ color: 0x4d6070, panels: 1, offset: [0, 0.5], seam: 4, studs: 3, grime: 0.2, scratches: 0.3, scale: 1.1, metalness: 0.15, roughness: 0.38, seed: 76, wear: WEAR.paint }),
+      plate: textured({ color: 0x62615e, panels: 1, offset: 0.5, seam: 4, grime: 0.2, scratches: 0.3, scale: 1, metalness: 0.62, roughness: 0.45, seed: 77, wear: WEAR.steel }),
+      olive: textured({ color: 0x4d4f3c, grime: 0.2, scratches: 0.3, scale: 1.1, metalness: 0.15, roughness: 0.4, seed: 78, wear: WEAR.paint }),
+      brass: worn(new THREE.MeshStandardMaterial({ color: 0x7a6236, metalness: 0.75, roughness: 0.35 }), { grime: 0.5, edge: 0.4, bevel: 0.012 }),
+      valveRed: worn(new THREE.MeshStandardMaterial({ color: 0x8a2c20, roughness: 0.45, metalness: 0.2 }), { grime: 0.45, edge: 0.45, bevel: 0.01 }),
+      rib: textured({ color: 0x38393b, panels: 1, offset: 0.5, seam: 3, grime: 0.3, scratches: 0.4, scale: 0.9, metalness: 0.6, roughness: 0.46, seed: 37, wear: { ...WEAR.dark, edge: 0.6 } }),
+      dark: textured({ color: 0x373737, grime: 0.3, scratches: 0.4, scale: 1.1, metalness: 0.6, roughness: 0.48, seed: 39, wear: WEAR.dark }),
+      trim: textured({ color: 0x7c7a75, grime: 0.25, scratches: 0.35, scale: 0.9, metalness: 0.7, roughness: 0.36, seed: 41, wear: WEAR.steel }),
+      grating: textured({ color: 0x403b34, holes: 12, grime: 0.4, scale: 1.2, metalness: 0.6, roughness: 0.5, seed: 45, wear: WEAR.dark }),
+      // The liquid-helium tanks and lines: off-white insulated paint.
+      frost: textured({ color: 0x9c9787, grime: 0.2, scratches: 0.2, scale: 1, metalness: 0.1, roughness: 0.36, seed: 91, wear: WEAR.paint }),
+      pipe: textured({ color: 0x908e89, grime: 0.25, scratches: 0.35, scale: 0.8, metalness: 0.7, roughness: 0.35, seed: 49, wear: WEAR.steel }),
+      enamel: textured({ color: 0x545f66, grime: 0.2, scratches: 0.3, scale: 1.3, metalness: 0.15, roughness: 0.38, seed: 79, wear: WEAR.paint }),
+      ceramic: textured({ color: 0xcfc4a6, grime: 0.25, scratches: 0.15, scale: 1, metalness: 0.05, roughness: 0.35, seed: 89, wear: { grime: 0.5, bevel: 0.015 } }),
+      spike: textured({ color: 0x968d74, grime: 0.3, scratches: 0.15, scale: 1, metalness: 0.05, roughness: 0.35, seed: 90, wear: { grime: 0.6, bevel: 0.015 } }),
+      cable: worn(new THREE.MeshStandardMaterial({ color: 0x1b1a1a, roughness: 0.45, metalness: 0.1 }), { grime: 0.5, bevel: 0.004 })
     };
     const glass = (color, opacity, order) => {
       const material = new THREE.MeshStandardMaterial({ color, roughness: 0.3, metalness: 0, transparent: true, opacity, depthWrite: false, envMapIntensity: 1 });
@@ -238,6 +242,11 @@ export default {
       state.lamps.push({ material, cycles, phase, duty, on, off });
       return part(parent, geometry, material, position);
     };
+    // Steady light of the shared machine parts (lib/machines.js), in the lamps' layer.
+    const steady = tagged(new THREE.MeshStandardMaterial({ color: 0x0c2b33, emissive: 0x60e0ff, emissiveIntensity: 1.4, roughness: 0.4 }), "lamp");
+    state.lamps.push({ material: steady, cycles: 1, phase: 0, duty: 1, on: 1.4, off: 1.4 });
+    const rig = new Rig({ glow: steady, enamel: m.enamel, drum: m.frost, ceramic: m.ceramic });
+    const { hose, copper: winding, copperDark, red, yellow, cobalt, black, bright } = rig.m;
     /** A flat glowing disc on the deck, for light spilling from the core. */
     const pool = (radius, y) => {
       const mesh = part(root, new THREE.CircleGeometry(radius, 48), energy({ alpha: radial }), [0, y, 0], [-Math.PI / 2, 0, 0]);
@@ -308,7 +317,7 @@ export default {
         [Math.sin(a) * (r0 + r1) / 2, (BASE + 0.05 + DAIS - 0.04) / 2, Math.cos(a) * (r0 + r1) / 2]);
       rib.rotation.set(Math.atan2(r0 - r1, DAIS - BASE - 0.09), a, 0, "YXZ");
     }
-    part(root, loft(outlineAt(0.62), outlineAt(0.64), BASE, BASE + 0.018), m.trim);
+    part(root, loft(outlineAt(0.62), outlineAt(0.64), BASE, BASE + 0.018), m.inlay);
     // Riveted edge plates on the sloped skirt, between the fasteners.
     for (const side of [-1, 1]) for (const offset of [-0.75, 0.75]) {
       for (const [x, z, ry] of [[offset, side * (h - 0.33), 0], [side * (h - 0.33), offset, Math.PI / 2]]) {
@@ -358,11 +367,13 @@ export default {
     // Lower injector cap: a battered cast collar flaring onto the plinth, and a lamp strip facing the camera.
     part(root, new THREE.CylinderGeometry(CAP_RADIUS + 0.07, CAP_RADIUS + 0.3, CAP_BOTTOM - DAIS, 64), m.cap, [0, (DAIS + CAP_BOTTOM) / 2, 0]);
     part(root, new THREE.TorusGeometry(CAP_RADIUS + 0.09, 0.05, 8, 64).rotateX(Math.PI / 2), m.trim, [0, CAP_BOTTOM, 0]);
+    // Field winding round the collar, under the lip.
+    for (let k = 0; k < 4; k++) part(root, new THREE.TorusGeometry(CAP_RADIUS + 0.115 + k * 0.028, 0.03, 8, 96).rotateX(Math.PI / 2), k % 2 ? copperDark : winding, [0, CAP_BOTTOM - 0.075 - k * 0.055, 0]);
     part(root, new THREE.CylinderGeometry(TUBE_RADIUS + 0.11, TUBE_RADIUS + 0.2, TUBE_BOTTOM - CAP_BOTTOM, 64), m.dark, [0, (CAP_BOTTOM + TUBE_BOTTOM) / 2, 0]);
     for (let k = 0; k < 5; k++) {
       const a = -0.36 + k * 0.18;
       lamp(root, new THREE.BoxGeometry(0.09, 0.06, 0.04), [0x60e0ff, 0x60e0ff, 0x7dff9a, 0x60e0ff, 0x60e0ff][k],
-        [Math.sin(a) * (CAP_RADIUS + 0.2), DAIS + 0.3, Math.cos(a) * (CAP_RADIUS + 0.2)], { cycles: 4, phase: k * 0.13, duty: 0.7, on: 1.6, off: 0.5 }).rotation.set(-0.42, a, 0, "YXZ");
+        [Math.sin(a) * (CAP_RADIUS + 0.26), DAIS + 0.17, Math.cos(a) * (CAP_RADIUS + 0.26)], { cycles: 4, phase: k * 0.13, duty: 0.7, on: 1.6, off: 0.5 }).rotation.set(-0.42, a, 0, "YXZ");
     }
 
     // Structural ribs, turned half a step so the camera looks into the core between two of them.
@@ -389,7 +400,7 @@ export default {
     part(root, new THREE.CylinderGeometry(TUBE_RADIUS + 0.11, TUBE_RADIUS + 0.2, 0.18, 64), m.dark, [0, TUBE_TOP + 0.09, 0]);
     part(root, new THREE.CylinderGeometry(CAP_RADIUS - 0.06, CAP_RADIUS + 0.12, capTop - TUBE_TOP - 0.18, 64), m.cap, [0, (TUBE_TOP + 0.18 + capTop) / 2, 0]);
     part(root, new THREE.TorusGeometry(CAP_RADIUS + 0.05, 0.05, 8, 64).rotateX(Math.PI / 2), m.trim, [0, TUBE_TOP + 0.18, 0]);
-    part(root, new THREE.CylinderGeometry(0.93, CAP_RADIUS, 0.27, 64), m.plate, [0, capTop + 0.13, 0]);
+    part(root, new THREE.CylinderGeometry(0.93, CAP_RADIUS, 0.27, 64), m.cap, [0, capTop + 0.13, 0]);
     // Low armoured crown: a squat faceted housing under a grated vent, instead of a dome.
     part(root, faceted(new THREE.CylinderGeometry(0.5, 0.6, 0.3, 8)), m.dark, [0, capTop + 0.42, 0]);
     part(root, faceted(new THREE.CylinderGeometry(0.52, 0.52, 0.04, 8)), m.trim, [0, capTop + 0.58, 0]);
@@ -430,7 +441,7 @@ export default {
         const at = (r, y) => [Math.sin(a) * r, y, Math.cos(a) * r];
         tube(root, [at(0.6, capTop + 0.36), at(0.8, capTop + 0.31), at(0.95, plateY(0.95) + 0.05), at(1.15, plateY(1.15) + 0.05),
           at(1.33, plateY(1.33) + 0.05), at(1.44, capTop + 0.0), at(1.5, capTop - 0.12), at(CAP_RADIUS + 0.16, (TUBE_TOP + capTop) / 2),
-          at(RIB_RADIUS + 0.2, TUBE_TOP + 0.12)], 0.026, m.cable, 40);
+          at(RIB_RADIUS + 0.2, TUBE_TOP + 0.12)], 0.026, side < 0 ? black : [red, winding, yellow][i % 3], 40);
       }
       part(root, new THREE.BoxGeometry(0.32, 0.07, 0.12), m.brass, [Math.sin(rib) * 1.45, capTop + 0.02, Math.cos(rib) * 1.45]).rotation.y = rib;
     }
@@ -451,7 +462,7 @@ export default {
       // Battered round pedestal: a cast footing ring, a sloped collar, and a bolt circle.
       part(root, round(new THREE.CylinderGeometry(0.62, 0.66, 0.08, 32)), m.dark, [x, BASE + 0.04, z]);
       part(root, round(new THREE.CylinderGeometry(0.4, 0.58, 0.26, 32)), m.cap, [x, BASE + 0.21, z]);
-      part(root, round(new THREE.CylinderGeometry(0.42, 0.42, 0.04, 32)), m.trim, [x, BASE + 0.35, z]);
+      part(root, round(new THREE.CylinderGeometry(0.4, 0.42, 0.05, 32)), m.trim, [x, BASE + 0.43, z]);
       for (let k = 0; k < 6; k++) {
         const a = (k + 0.5) * TAU / 6;
         part(root, new THREE.CylinderGeometry(0.045, 0.055, 0.05, 6), m.trim, [x + Math.sin(a) * 0.52, BASE + 0.1, z + Math.cos(a) * 0.52 * ROUND_DEPTH]);
@@ -460,9 +471,15 @@ export default {
       for (let k = 0; k < 4; k++) {
         const y = BASE + 0.62 + k * 0.32;
         const r = mix(0.36, 0.24, k / 3);
-        part(root, round(new THREE.CylinderGeometry(r - 0.04, r, 0.07, 24)), m.trim, [x, y, z]);
-        part(root, round(new THREE.CylinderGeometry(r - 0.08, r - 0.08, 0.05, 24)), m.olive, [x, y + 0.06, z]);
+        // A ceramic shed on a dark neck, in a steel grading ring.
+        part(root, round(new THREE.CylinderGeometry(r * 0.72, r, 0.075, 32)), m.spike, [x, y + 0.02, z]);
+        part(root, round(new THREE.CylinderGeometry(r * 0.99, r * 0.94, 0.03, 32)), m.trim, [x, y - 0.03, z]);
+        part(root, round(new THREE.CylinderGeometry(r * 0.52, r * 0.62, 0.2, 32)), m.rib, [x, y + 0.13, z]);
       }
+      // A steel cap and a copper corona ring under the ball, and the primary winding on the pedestal.
+      part(root, round(new THREE.CylinderGeometry(0.13, 0.19, 0.1, 32)), m.pipe, [x, SPIKE_TOP - 0.1, z]);
+      part(root, new THREE.TorusGeometry(0.17, 0.035, 12, 40).rotateX(Math.PI / 2).scale(1, BALL_HEIGHT, ROUND_DEPTH), winding, [x, SPIKE_TOP - 0.03, z]);
+      for (let k = 0; k < 3; k++) part(root, new THREE.TorusGeometry(0.455 - k * 0.03, 0.03, 8, 48).rotateX(Math.PI / 2).scale(1, 1, ROUND_DEPTH), k % 2 ? copperDark : winding, [x, BASE + 0.27 + k * 0.05, z]);
       part(root, ball(0.19), m.brass, [x, SPIKE_TOP + 0.12, z]);
       // Drawn after the warp shock ring (renderOrder 9 over 8): the glow layers blend normally, so
       // the ring's rim passing in front of the rear tips would otherwise replace their light.
@@ -480,10 +497,10 @@ export default {
       const corner = PROJECTOR * Math.SQRT2;
       const ease = (points) => points.map(([x, y, z], i) => [x, y, z * (ROUND_DEPTH + (1 - ROUND_DEPTH) * (i / (points.length - 1)))]);
       const points = ease([at(CAP_RADIUS + 0.3, DAIS + 0.3), at(2.45, DAIS + 0.4), at(3.05, BASE + 0.5), at(corner - 0.38, BASE + 0.4)]);
-      tube(root, points, 0.13, m.dark, 32);
+      rig.hose(hose, points, 0.145, 0.1);
       const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)));
-      for (const t of [0.0, 0.3, 0.72, 1.0]) {
-        const collar = part(root, new THREE.CylinderGeometry(0.165, 0.165, 0.08, 16), m.trim, curve.getPoint(t).toArray());
+      for (const t of [0.0, 0.5, 1.0]) {
+        const collar = part(root, new THREE.CylinderGeometry(0.175, 0.175, 0.09, 24), m.trim, curve.getPoint(t).toArray());
         collar.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), curve.getTangent(t));
       }
     }
@@ -501,18 +518,19 @@ export default {
       // Sloped manifold housing on a wider footing, with a brass valve bonnet and red handwheel.
       part(g, faceted(new THREE.CylinderGeometry(0.42, 0.54, 0.37, 4, 1, false, Math.PI / 4)).scale(1.12, 1, 0.72), m.dark, [0, 0.19, 0]);
       part(g, faceted(new THREE.CylinderGeometry(0.44, 0.46, 0.04, 4, 1, false, Math.PI / 4)).scale(1.12, 1, 0.72), m.trim, [0, 0.39, 0]);
-      // The pumps sit in the squashed core group, so their round parts are already ovals.
-      const squash = (geometry) => geometry;
-      part(g, new THREE.CylinderGeometry(0.17, 0.17, 0.55, 20), m.frost, [-0.16, 0.59, 0], [0, 0, Math.PI / 2]);
-      for (const x of [-0.36, 0.04]) part(g, new THREE.CylinderGeometry(0.185, 0.185, 0.04, 20), m.dark, [x, 0.59, 0], [0, 0, Math.PI / 2]);
-      part(g, new THREE.CylinderGeometry(0.19, 0.19, 0.07, 20), m.pipe, [0.13, 0.59, 0], [0, 0, Math.PI / 2]);
-      part(g, squash(new THREE.CylinderGeometry(0.15, 0.15, 0.44, 20)), m.frost, [0.27, 0.63, 0]);
-      part(g, squash(new THREE.SphereGeometry(0.15, 20, 8, 0, TAU, 0, Math.PI / 2)), m.frost, [0.27, 0.85, 0]);
-      part(g, squash(new THREE.CylinderGeometry(0.16, 0.16, 0.04, 20)), m.dark, [0.27, 0.6, 0]);
+      // The pumps sit in the squashed core group, so their upright round parts are already ovals. The
+      // front and back ones lie east to west, where the camera would draw them 1.3 times too thick.
+      const lying = (r, length) => new THREE.CylinderGeometry(r, r, length, 32).scale(i % 2 ? 1 : BALL_HEIGHT, 1, 1);
+      part(g, lying(0.19, 0.55), m.frost, [-0.16, 0.59, 0], [0, 0, Math.PI / 2]);
+      for (const x of [-0.36, 0.04]) part(g, lying(0.205, 0.04), m.dark, [x, 0.59, 0], [0, 0, Math.PI / 2]);
+      part(g, lying(0.21, 0.07), m.pipe, [0.13, 0.59, 0], [0, 0, Math.PI / 2]);
+      part(g, new THREE.CylinderGeometry(0.16, 0.16, 0.44, 32), m.frost, [0.29, 0.63, 0]);
+      part(g, new THREE.SphereGeometry(0.16, 32, 12, 0, TAU, 0, Math.PI / 2).scale(1, BALL_HEIGHT, 1), m.frost, [0.29, 0.85, 0]);
+      for (const y of [0.56, 0.8]) part(g, new THREE.CylinderGeometry(0.17, 0.17, 0.035, 32), m.dark, [0.29, y, 0]);
       // Large red handwheel on a raised brass bonnet: rim, two crossed spokes, and a hub.
-      part(g, new THREE.CylinderGeometry(0.05, 0.075, 0.32, 10), m.brass, [-0.16, 0.9, 0]);
-      const wheel = part(g, squash(new THREE.TorusGeometry(0.22, 0.034, 8, 28).rotateX(Math.PI / 2)), m.valveRed, [-0.16, 1.07, 0]);
-      for (const turn of [0, Math.PI / 2]) part(wheel, new THREE.BoxGeometry(0.42, 0.03, 0.03), m.valveRed).rotation.y = turn;
+      part(g, new THREE.CylinderGeometry(0.045, 0.075, 0.2, 16), m.brass, [-0.16, 0.8, 0]);
+      const wheel = part(g, new THREE.TorusGeometry(0.18, 0.03, 10, 40).rotateX(Math.PI / 2), m.valveRed, [-0.16, 0.92, 0]);
+      for (const turn of [0, Math.PI / 2]) part(wheel, new THREE.BoxGeometry(0.34, 0.03, 0.03), m.valveRed).rotation.y = turn;
       part(wheel, new THREE.CylinderGeometry(0.05, 0.05, 0.06, 10), m.brass);
       lamp(g, new THREE.BoxGeometry(0.11, 0.05, 0.03), 0x60e0ff, [-0.22, 0.27, 0.28], { cycles: 6, phase: i * 0.21, duty: 0.5, on: 2 });
       tube(root, [
@@ -552,9 +570,9 @@ export default {
       // foot collar, two cryostat ribs, a lit charge band, and a ceramic insulator stack with a
       // steel terminal, joined by a dark busbar.
       for (const dx of [-0.36, 0, 0.36]) {
-        const r = 0.13, base = 0.1, height = 0.42;
+        const r = 0.155, base = 0.1, height = 0.42;
         part(g, can(new THREE.CylinderGeometry(r + 0.025, r + 0.04, 0.07, 16)), m.dark, [dx, base + 0.035, 0]);
-        part(g, can(new THREE.CylinderGeometry(r, r, height, 16)), m.pipe, [dx, base + height / 2, 0]);
+        part(g, can(new THREE.CylinderGeometry(r, r, height, 32)), m.enamel, [dx, base + height / 2, 0]);
         for (const f of [0.3, 0.55]) part(g, can(new THREE.CylinderGeometry(r + 0.012, r + 0.012, 0.025, 16)), m.plate, [dx, base + height * f, 0]);
         lamp(g, can(new THREE.CylinderGeometry(r + 0.006, r + 0.006, 0.04, 16)), 0x60e0ff, [dx, base + height * 0.8, 0], { cycles: 1, duty: 1, on: 1.4, off: 1.4 });
         part(g, can(new THREE.CylinderGeometry(r * 0.75, r, 0.04, 16)), m.plate, [dx, base + height + 0.02, 0]);
@@ -576,12 +594,32 @@ export default {
     for (const side of [-1, 1]) {
       capacitorBank(side * 1.6, -3.38, 0, [side * 0.9, -2.15]);
       capacitorBank(side * 3.38, -1.5, Math.PI / 2, [side * 2.6, -1.2]);
-      heatSink(side * 3.38, 1.5, Math.PI / 2, [side * 2.6, 1.2]);
     }
-    heatSink(1.6, 3.38, 0, [0.9, 2.15], 10, 0.4);
-    // A breaker lamp on the front fin stack's skid.
-    lamp(root, new THREE.BoxGeometry(0.07, 0.04, 0.03), 0xffb020, [2.15, BASE + 0.16, 3.6], { cycles: 3, phase: 0.4, duty: 0.5 });
+    heatSink(-3.38, 1.5, Math.PI / 2, [-2.6, 1.2]);
+    // A coolant tank faces the heat sink across the deck, and the transformer that feeds the
+    // injectors stands at the front.
+    rig.at(3.36, BASE, 1.5).cryostat(1.35, 0.23);
+    const TRANSFORMER = [1.4, 3.3], TRANSFORMER_SIZE = 0.72;
+    const feed = rig.round(TRANSFORMER[0], BASE, TRANSFORMER[1]);
+    feed.matrix.scale(new THREE.Vector3(TRANSFORMER_SIZE, TRANSFORMER_SIZE, TRANSFORMER_SIZE));
+    feed.transformer();
+    // A breaker lamp on the transformer's skid.
+    lamp(root, new THREE.BoxGeometry(0.07, 0.04, 0.03), 0xffb020, [1.98, BASE + 0.1, 3.62], { cycles: 3, phase: 0.4, duty: 0.5 });
+    // Leads from the bushings to the lower cap and the nearest spike, and a tray of control wires to the circuit terminal.
+    const bushing = (k) => [TRANSFORMER[0] + k * 0.48 * TRANSFORMER_SIZE, BASE + 1.33 * TRANSFORMER_SIZE, TRANSFORMER[1]];
+    rig.wire(red, [bushing(-1), [0.92, BASE + 0.82, 2.9], [0.76, BASE + 0.66, 2.4], [0.72, DAIS + 0.3, 1.72], [0.68, DAIS + 0.34, 1.22]], 0.026);
+    rig.wire(yellow, [bushing(0), [1.3, BASE + 0.7, 2.85], [1.14, BASE + 0.5, 2.4], [1.02, DAIS + 0.2, 1.68], [0.94, DAIS + 0.32, 1.1]], 0.024);
+    rig.wire(black, [bushing(1), [1.98, BASE + 0.8, 3.1], [2.2, BASE + 0.66, 2.92], [2.32, BASE + 0.5, 2.72]], 0.026);
+    rig.tray([-1.12, BASE + 0.03, 3.36], [0.7, BASE + 0.03, 3.36], 0.2, 8);
+    for (const side of [-1, 1]) {
+      // From each capacitor bank to the spike beside it, and along the deck to the conduit's foot.
+      rig.wire(side < 0 ? yellow : red, [[side * 1.96, BASE + 0.76, -3.38], [side * 2.14, BASE + 0.74, -3.2], [side * 2.3, BASE + 0.5, -2.95], [side * 2.4, BASE + 0.46, -2.78]], 0.022);
+      rig.wire(side < 0 ? red : winding, [[side * 3.38, BASE + 0.76, -1.86], [side * 3.3, BASE + 0.7, -2.1], [side * 3.0, BASE + 0.5, -2.3], [side * 2.84, BASE + 0.46, -2.4]], 0.022);
+      rig.loom([black, red, yellow, cobalt], [[side * 3.1, BASE + 0.14, -1.1], [side * 2.78, BASE + 0.06, -0.9], [side * 2.6, BASE + 0.3, -0.72], [side * 2.3, DAIS + 0.05, -0.62], [side * 1.72, DAIS + 0.12, -0.5]], 6, 0.05, 0.016);
+      rig.hose(hose, [[side * 3.2, BASE + 0.34, side > 0 ? 0.9 : 1.0], [side * 2.9, BASE + 0.42, 0.95], [side * 2.55, BASE + 0.46, 1.05], [side * 2.1, DAIS + 0.12, 1.0], [side * 1.6, DAIS + 0.2, 0.72]], 0.055, 0.045);
+    }
 
+    rig.flush(root);
     roundFrom = root.children.length;
     // Overlay contents. The quartz tube with glare streaks.
     const quartz = interior(glass(0xcfe8ff, 0.16, 4));

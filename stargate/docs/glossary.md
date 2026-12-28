@@ -18,6 +18,16 @@ Use these texts word for word. When one changes, update every place listed with 
 
 > Adds Stargates that open wormholes between planets, for one-way travel or two-way travel after research.
 
+**Artifact technology descriptions.** Used in `strings.cfg` (`[technology-description]`). They hint at the Fulgorans but never name them or their planet, because the technologies also exist without Space Age and other mods can change how they are unlocked. The story stays vague on purpose.
+
+**Ancient Stargate artifacts:**
+
+> Strange machine fragments lie buried in the ground, left behind by an ancient civilization. It mastered electricity, used up everything around it, and then departed. Nobody knows where. A first brief analysis suggests an incredible device: a ring that opens a portal to distant worlds, like a gate to the stars. The records engraved on the fragments are encrypted.
+
+**Stargate artifact decryption:**
+
+> Decrypts the records engraved on the ancient fragments. They describe how the ring opens, how much power it takes, and why it needs a second ring at the other end. They do not say where their authors went. This is enough knowledge to build a Stargate. Pair two gates for one-way travel on foot or in vehicles. A connection stays open for up to 5 minutes.
+
 ## No references to the TV series
 
 Do not mention the films or TV series, and do not compare the mod with them. Avoid phrases such as "as in the series", "like in the show", or "canon". Fans recognize the references on their own, and other players do not need them.
@@ -34,6 +44,7 @@ This also rules out show terms the mod does not use (see the table below), quote
 | Ending a connection | **deactivate**, **close**, **shutdown** (noun) | hang up, disengage | |
 | The link between two open gates | **wormhole** in descriptions; **connection** for its gameplay state (timer, operating time, cooldown) | portal, tunnel, bridge | "The connection closes after 5 minutes", not "the wormhole closes". |
 | The open gate | **open gate**, **ring** (where travelers enter), **wormhole** (what forms when the gate opens) | veil, event horizon, puddle, portal surface | Players walk or drive "into the open gate" or "into the ring". For the look, say "rippling blue surface" or "rippling blue light". "Veil" stays an internal name in code and technical docs only. |
+| The signal with the open gate icon | **Active Stargate** | portal signal | Shown before gate names in chat messages. |
 | The dangerous opening effect | **opening burst** | kawoosh (in rules and settings), explosion | The setting is **Deadly opening burst**. |
 | The opening vortex | **kawoosh**, **unstable vortex** | water column, column of water | It looks like water, but it is a surge of raw energy. Use "kawoosh" only to describe the opening itself, as in the manual's activation section and [`kawoosh.md`](kawoosh.md). |
 | Roles in a connection | **sending gate** (sender), **receiving gate** (receiver) | origin gate, outgoing gate, incoming gate | |
@@ -52,7 +63,7 @@ This also rules out show terms the mod does not use (see the table below), quote
 
 - **Main feature:** gates that players build and what crosses them: characters, vehicles, wildlife, and trains.
 - Name the vehicle types players know: cars, tanks, and Spidertrons. Name wagons only when it matters.
-- Say "instantly" or "arrive at the other gate". Each crossing still takes 5.2 s of cutscene, so do not promise zero travel time in rules text.
+- Say "instantly" or "arrive at the other gate". Each crossing still takes 3.4 s of cutscene, so do not promise zero travel time in rules text.
 - One-way travel is the default and two-way travel is a research upgrade. Say so whenever both modes appear in a summary.
 - For a return trip, say that the connection must close first (by deactivation at the sending gate or at the time limit), and that the other gate then activates.
 - A setup step that activates a gate also gives its power needs: a full 10 GJ charge from spare power at up to 1 GW, then 1 GW while open.

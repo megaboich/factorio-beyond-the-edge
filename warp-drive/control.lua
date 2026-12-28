@@ -16,8 +16,20 @@ Gui.configure({
   stop_detector = Warp.stop_detector
 })
 
-if script.active_mods["bte-warp-drive-runtime-test"] then
+if script.active_mods["bte-warp-drive-runtime-test"] or script.active_mods["bte-warp-drive-gui-test"] then
   remote.add_interface("bte-warp-drive-runtime-test", {
+    -- A test mod that requires these modules gets its own `storage`, so it reads records and runs
+    -- window handlers through here. The returned record is a copy.
+    ---@param platform_index integer
+    ---@return WarpRecord?
+    record = function(platform_index)
+      return Drive.get(platform_index)
+    end,
+    ---@param name string
+    ---@param event WarpGuiEvent
+    gui_event = function(name, event)
+      Gui.handlers[name](event)
+    end,
     ---@param platform_index integer
     ---@param value number?
     ---@return number?

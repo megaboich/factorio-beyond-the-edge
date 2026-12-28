@@ -1,4 +1,4 @@
-// The opening burst ("kawoosh", lib/kawoosh.js) on the finished gate. The emulator and
+// The opening burst ("kawoosh", lib/kawoosh.js) on the finished gate. The local preview and
 // kawoosh-bake.mjs use this model's moving overlay and the veil's opacity on each frame.
 //   node render.mjs stargate-kawoosh    then open out/stargate-kawoosh-preview.html
 import { RING, RING_Z, VEIL_BACK, veilFront } from "../lib/stargate-parts.js";

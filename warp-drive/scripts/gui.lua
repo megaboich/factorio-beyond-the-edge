@@ -1,3 +1,6 @@
+local CircuitGui = require("__bte-warp-drive__/scripts/circuit_gui")
+local CircuitPicker = require("__bte-warp-drive__/scripts/circuit_picker")
+local CircuitSignals = require("__bte-warp-drive__/scripts/circuit_signals")
 local Drive = require("__bte-warp-drive__/scripts/drive")
 local Research = require("__bte-warp-drive__/scripts/research")
 
@@ -22,26 +25,13 @@ local GUI_ENGAGE = "bte_warp_drive_engage"
 local GUI_DISENGAGE = "bte_warp_drive_disengage"
 local GUI_BOOST_START = "bte_warp_drive_boost_start"
 local GUI_BOOST_STOP = "bte_warp_drive_boost_stop"
-local GUI_OUTPUT_WARP_ENABLED = "bte_warp_drive_output_warp_enabled"
-local GUI_OUTPUT_WARP_SIGNAL = "bte_warp_drive_output_warp_signal"
-local GUI_OUTPUT_DISTANCE_ENABLED = "bte_warp_drive_output_distance_enabled"
-local GUI_OUTPUT_DISTANCE_SIGNAL = "bte_warp_drive_output_distance_signal"
-local GUI_OUTPUT_CHARGE_ENABLED = "bte_warp_drive_output_charge_enabled"
-local GUI_OUTPUT_CHARGE_SIGNAL = "bte_warp_drive_output_charge_signal"
-local GUI_OUTPUT_SPEED_ENABLED = "bte_warp_drive_output_speed_enabled"
-local GUI_OUTPUT_SPEED_SIGNAL = "bte_warp_drive_output_speed_signal"
-local GUI_OUTPUT_TACHYON_DENSITY_ENABLED = "bte_warp_drive_output_tachyon_density_enabled"
-local GUI_OUTPUT_TACHYON_DENSITY_SIGNAL = "bte_warp_drive_output_tachyon_density_signal"
+local GUI_READ = "bte_warp_drive_read_use"
 local GUI_CLOSE = "bte_warp_drive_close"
-local LAYOUT_VERSION = 25
-local LEFT_WIDTH = 520
--- Right scroll pane holds condition editors (232 px wide) and Read Signals rows with room left
--- for a vertical scrollbar on shorter screens.
-local CIRCUIT_PANEL_WIDTH = 276
-local CIRCUIT_PANEL_INNER_WIDTH = 236
-local PAGE_GAP = 8
-local PAGE_WIDTH = LEFT_WIDTH + PAGE_GAP + CIRCUIT_PANEL_WIDTH
-local HEADER_WIDTH = PAGE_WIDTH
+local LAYOUT_VERSION = 31
+-- The left panel's padding.
+local PANEL_MARGIN = 24
+---@type CircuitGuiConfig
+local CIRCUIT = {prefix = "bte_warp_drive_"}
 local PREVIEW_SIZE = 156
 -- The header preview is a live camera rather than an entity-preview, because the drive's core
 -- animation is drawn as script render objects that an entity-preview never shows. The building's
@@ -50,14 +40,15 @@ local PREVIEW_SIZE = 156
 local PREVIEW_OFFSET_Y = -1.02
 local PREVIEW_ZOOM = PREVIEW_SIZE / (32 * 10.2)
 local HEADER_GAP = 12
-local HEADER_MAIN_WIDTH = HEADER_WIDTH - 24 - PREVIEW_SIZE - HEADER_GAP
 local ACTION_BUTTON_GAP = 8
-local ACTION_BUTTON_WIDTH = (LEFT_WIDTH - 24 - ACTION_BUTTON_GAP) / 2
 local ACTION_BUTTON_HEIGHT = 32
 local STATUS_LABEL_WIDTH = 190
-local STATUS_VALUE_WIDTH = LEFT_WIDTH - 24 - STATUS_LABEL_WIDTH - 12
-local DENSITY_GRAPH_COLUMNS = 48
-local DENSITY_GRAPH_BAR_WIDTH = 10
+local STATUS_GAP = 12
+local DENSITY_GRAPH_COLUMNS = 40
+-- Column widths are multiples of this, so each is a whole number of pixels at 75%, 125%, and 150% UI scale
+-- and the chart stays as wide as its labels.
+local DENSITY_GRAPH_BAR_STEP = 4
+local DENSITY_GRAPH_PADDING = 4
 local DENSITY_GRAPH_HEIGHT = 44
 local DENSITY_GRAPH_LINE_THICKNESS = 4
 -- Non-linear horizontal axis (u = t^3): places 100k km near 30% width and 500k km right at the
@@ -67,61 +58,31 @@ local GRAPH_COLOR_ACTIVE = {1.0, 0.88, 0.25}
 local GRAPH_COLOR_PASSED = {0.25, 0.75, 1.0}
 local GRAPH_COLOR_AHEAD = {0.32, 0.42, 0.52}
 local PAGE_HEIGHT_MIN = 240
-local PAGE_HEIGHT_MAX = 460
+local PAGE_HEIGHT_MAX = 590
+-- Without the circuit panel, the left one sets the height.
+local COMPACT_HEIGHT_MAX = 500
 -- Display height left for the body panels after the title, header, and screen margin.
-local PAGE_HEIGHT_RESERVED = 340
+local PAGE_HEIGHT_RESERVED = 290
 local DETECTOR_MAX_POWER_WATTS = 1000000000
 local TICKS_PER_SECOND = 60
-local WARP_LEVEL_SIGNAL = {type = "virtual", name = "signal-W"}
-local DISTANCE_SIGNAL = {type = "virtual", name = "signal-D"}
-local CHARGE_SIGNAL = {type = "virtual", name = "signal-C"}
-local SPEED_SIGNAL = {type = "virtual", name = "signal-S"}
-local TACHYON_DENSITY_SIGNAL = {type = "virtual", name = "signal-T"}
-local CIRCUIT_COMPARATORS = {">", "<", "=", "≥", "≤", "≠"}
-local CIRCUIT_COMPARATOR_INDEX = {
-  [">"] = 1,
-  ["<"] = 2,
-  ["="] = 3,
-  ["≥"] = 4,
-  [">="] = 4,
-  ["≤"] = 5,
-  ["<="] = 5,
-  ["≠"] = 6,
-  ["!="] = 6
-}
-local OUTPUT_TOGGLE_FIELDS = {
-  [GUI_OUTPUT_WARP_ENABLED] = "output_warp_enabled",
-  [GUI_OUTPUT_DISTANCE_ENABLED] = "output_distance_enabled",
-  [GUI_OUTPUT_CHARGE_ENABLED] = "output_charge_enabled",
-  [GUI_OUTPUT_SPEED_ENABLED] = "output_speed_enabled",
-  [GUI_OUTPUT_TACHYON_DENSITY_ENABLED] = "output_tachyon_density_enabled"
-}
-local OUTPUT_SIGNAL_FIELDS = {
-  [GUI_OUTPUT_WARP_SIGNAL] = {"output_warp_signal", WARP_LEVEL_SIGNAL},
-  [GUI_OUTPUT_DISTANCE_SIGNAL] = {"output_distance_signal", DISTANCE_SIGNAL},
-  [GUI_OUTPUT_CHARGE_SIGNAL] = {"output_charge_signal", CHARGE_SIGNAL},
-  [GUI_OUTPUT_SPEED_SIGNAL] = {"output_speed_signal", SPEED_SIGNAL},
-  [GUI_OUTPUT_TACHYON_DENSITY_SIGNAL] = {"output_tachyon_density_signal", TACHYON_DENSITY_SIGNAL}
-}
--- Read Signals rows in display order: toggle element, signal element, locale stem, and whether the
--- output exists before Practical research, after it, or in both modes.
-local OUTPUTS = {
-  {GUI_OUTPUT_WARP_ENABLED, GUI_OUTPUT_WARP_SIGNAL, "output-warp-level", "practical"},
-  {GUI_OUTPUT_DISTANCE_ENABLED, GUI_OUTPUT_DISTANCE_SIGNAL, "output-distance", "practical"},
-  {GUI_OUTPUT_CHARGE_ENABLED, GUI_OUTPUT_CHARGE_SIGNAL, "output-charge", "practical"},
-  {GUI_OUTPUT_SPEED_ENABLED, GUI_OUTPUT_SPEED_SIGNAL, "output-speed", "practical"},
-  {GUI_OUTPUT_TACHYON_DENSITY_ENABLED, GUI_OUTPUT_TACHYON_DENSITY_SIGNAL, "output-tachyon-density", "both"}
-}
 -- The warp engage and disengage conditions, then the Tachyon Science Boost detector's start and
--- stop conditions, share one editor layout; their element names are
--- `bte_warp_drive_<key>_<part>`, and CONDITION_ELEMENTS maps each name back to its record field.
+-- stop conditions, share one editor layout (scripts/circuit_gui.lua). CONDITION_ELEMENTS maps the
+-- name of each editable element back to its record field.
+local WARP_CONDITIONS = {"activate", "deactivate"}
+local DETECTOR_CONDITIONS = {"detector_start", "detector_stop"}
 local CONDITION_KEYS = {"activate", "deactivate", "detector_start", "detector_stop"}
-local WARP_CONDITIONS = {activate = true, deactivate = true}
+local CONDITION_PARTS = {use = "enabled", signal = "first_signal", comparator = "comparator",
+  second = "second_signal"}
 local CONDITION_ELEMENTS = {}
 for _, key in ipairs(CONDITION_KEYS) do
-  for _, part in ipairs({"enabled", "first_signal", "comparator", "second_signal", "constant"}) do
-    CONDITION_ELEMENTS["bte_warp_drive_" .. key .. "_" .. part] = {key = key, part = part}
+  for part, field in pairs(CONDITION_PARTS) do
+    CONDITION_ELEMENTS["bte_warp_drive_" .. key .. "_" .. part] = {key = key, part = field}
   end
+end
+-- The picker of each published reading, by element name.
+local OUTPUT_ELEMENTS = {}
+for _, key in ipairs(Drive.OUTPUT_KEYS) do
+  OUTPUT_ELEMENTS["bte_warp_drive_signal_" .. key] = key
 end
 local REQUIREMENT_PRESENTATION = {
   pass = {"utility/check_mark_green", "green_label", "label"},
@@ -234,39 +195,12 @@ end
 ---@param practical boolean?
 ---@return string
 local function condition_locale(key, practical)
-  local stem = (key:gsub("_", "-")) .. "-condition"
-  return "bte-warp-drive." .. ((practical or WARP_CONDITIONS[key]) and "" or "research-") .. stem
-end
-
----@param a SignalID|PrototypeWithQuality|string|nil
----@param b SignalID?
----@return boolean
-local function signals_equal(a, b)
-  ---@cast a SignalID?
-  if (a == nil) ~= (b == nil) then
-    return false
-  end
-  if not a then
-    return true
-  end
-  ---@cast b -nil
-  return (a.type or "item") == (b.type or "item")
-    and a.name == b.name
-    and (a.quality or "normal") == (b.quality or "normal")
-end
-
----@param text string
----@return integer?
-local function clamp_constant(text)
-  local value = tonumber(text)
-  if not value then
-    return nil
-  end
-  return math.max(-2147483648, math.min(2147483647, math.floor(value)))
+  local warp = key == "activate" or key == "deactivate"
+  return "bte-warp-drive." .. ((practical or warp) and "" or "research-") .. key:gsub("_", "-") .. "-condition"
 end
 
 -- Builders. Every element that rendering touches has a unique name, so the view can index the
--- whole tree by name; see view_from_frame.
+-- whole tree by name; see CircuitGui.view.
 
 ---@param parent LuaGuiElement
 ---@param name string
@@ -282,20 +216,22 @@ end
 ---@param parent LuaGuiElement
 ---@param name string
 ---@param caption LocalisedString
-local function add_status_row(parent, name, caption)
+---@param width integer
+local function add_status_row(parent, name, caption, width)
   local row = parent.add({type = "flow", name = name .. "_row", direction = "horizontal"})
   local label = row.add({type = "label", name = name .. "_label", caption = caption})
   label.style.width = STATUS_LABEL_WIDTH
   label.style.single_line = false
   local value = row.add({type = "label", name = name, caption = ""})
-  value.style.width = STATUS_VALUE_WIDTH
+  value.style.width = width - STATUS_LABEL_WIDTH - STATUS_GAP
   value.style.single_line = false
 end
 
 ---@param parent LuaGuiElement
 ---@param name string
 ---@param caption LocalisedString
-local function add_requirement(parent, name, caption)
+---@param width integer
+local function add_requirement(parent, name, caption, width)
   local row = parent.add({type = "flow", name = name .. "_row", direction = "horizontal"})
   row.style.vertical_align = "center"
   local icon = row.add({type = "sprite", name = name .. "_icon", sprite = "utility/status_inactive"})
@@ -305,17 +241,18 @@ local function add_requirement(parent, name, caption)
   label.style.width = STATUS_LABEL_WIDTH - 22
   label.style.single_line = false
   local value = row.add({type = "label", name = name, caption = ""})
-  value.style.width = STATUS_VALUE_WIDTH
+  value.style.width = width - STATUS_LABEL_WIDTH - STATUS_GAP
   value.style.single_line = false
 end
 
 ---@param parent LuaGuiElement
 ---@param name string
 ---@param style string
-local function add_action_button(parent, name, style)
+---@param width integer
+local function add_action_button(parent, name, style, width)
   local button = parent.add({type = "button", name = name, caption = "", style = style})
   -- The two equal columns divide an even number of pixels.
-  button.style.width = math.floor(ACTION_BUTTON_WIDTH)
+  button.style.width = math.floor((width - ACTION_BUTTON_GAP) / 2)
   button.style.height = ACTION_BUTTON_HEIGHT
   button.style.font = "default-bold"
 end
@@ -324,23 +261,18 @@ end
 -- as a continuous line chart on a non-linear distance axis (u = t^3), highlighting the platform's
 -- current position along the route.
 ---@param parent LuaGuiElement
-local function add_density_graph(parent)
+---@param width integer
+local function add_density_graph(parent, width)
+  local bar_width = math.floor((width - 2 * DENSITY_GRAPH_PADDING) / DENSITY_GRAPH_COLUMNS / DENSITY_GRAPH_BAR_STEP) * DENSITY_GRAPH_BAR_STEP
   local container = parent.add({type = "flow", name = "bte_warp_drive_density_graph", direction = "vertical"})
-  container.style.top_margin = 4
   container.style.bottom_margin = 4
   container.style.vertical_spacing = 2
-  local header = container.add({type = "flow", direction = "horizontal"})
-  header.style.width = LEFT_WIDTH - 24
-  local title = header.add({type = "label", caption = {"bte-warp-drive.density-graph-title"}})
-  title.style.font_color = {0.75, 0.75, 0.75}
-  local spacer = header.add({type = "empty-widget"})
-  spacer.style.horizontally_stretchable = true
-  header.add({type = "label", name = "bte_warp_drive_density_graph_position", caption = ""})
-
+  add_status_row(container, "bte_warp_drive_density_graph_position", {"bte-warp-drive.density-graph-position"}, width)
   local plot_frame = container.add({type = "frame", style = "deep_frame_in_shallow_frame"})
+  plot_frame.style.top_margin = 4
   local bars = plot_frame.add({type = "flow", name = "bte_warp_drive_density_graph_bars", direction = "horizontal"})
   bars.style.horizontal_spacing = 0
-  bars.style.padding = 4
+  bars.style.padding = DENSITY_GRAPH_PADDING
   local usable_height = DENSITY_GRAPH_HEIGHT - DENSITY_GRAPH_LINE_THICKNESS
   for index = 1, DENSITY_GRAPH_COLUMNS do
     local u0 = ((index - 1) / DENSITY_GRAPH_COLUMNS) ^ DENSITY_GRAPH_X_EXPONENT
@@ -351,99 +283,69 @@ local function add_density_graph(parent)
     local y_top = math.min(DENSITY_GRAPH_HEIGHT, math.max(y0, y1) + DENSITY_GRAPH_LINE_THICKNESS)
     local seg_height = math.max(DENSITY_GRAPH_LINE_THICKNESS, y_top - y_bottom)
     local column = bars.add({type = "flow", direction = "vertical"})
-    column.style.width = DENSITY_GRAPH_BAR_WIDTH
+    column.style.width = bar_width
     column.style.height = DENSITY_GRAPH_HEIGHT
     column.style.vertical_spacing = 0
     if y_top < DENSITY_GRAPH_HEIGHT then
       local top = column.add({type = "empty-widget"})
-      top.style.width = DENSITY_GRAPH_BAR_WIDTH
+      top.style.width = bar_width
       top.style.height = DENSITY_GRAPH_HEIGHT - y_top
     end
     local bar = column.add({type = "progressbar", name = "bte_warp_drive_density_bar_" .. index, value = 1})
-    bar.style.width = DENSITY_GRAPH_BAR_WIDTH
-    bar.style.minimal_width = DENSITY_GRAPH_BAR_WIDTH
+    bar.style.width = bar_width
+    bar.style.minimal_width = bar_width
     bar.style.height = seg_height
     bar.style.bar_width = seg_height
     bar.style.color = GRAPH_COLOR_AHEAD
     if y_bottom > 0 then
       local bottom = column.add({type = "empty-widget"})
-      bottom.style.width = DENSITY_GRAPH_BAR_WIDTH
+      bottom.style.width = bar_width
       bottom.style.height = y_bottom
     end
   end
 
+  -- Distances only, at the chart's start, middle, and end. Each bar's tooltip gives the density there.
   local axis = container.add({type = "flow", direction = "horizontal"})
-  axis.style.width = LEFT_WIDTH - 24
-  local keys = {
-    "density-graph-axis-start",
-    "density-graph-axis-100k",
-    "density-graph-axis-knee",
-    "density-graph-axis-mid",
-    "density-graph-axis-end"
-  }
-  for index, key in ipairs(keys) do
-    if index > 1 then
-      local gap = axis.add({type = "empty-widget"})
-      gap.style.horizontally_stretchable = true
-    end
-    local label = axis.add({type = "label", caption = {"bte-warp-drive." .. key}})
+  axis.style.horizontal_spacing = 0
+  for _, spot in ipairs({{"start", "left"}, {"middle", "center"}, {"end", "right"}}) do
+    local label = axis.add({type = "label", name = "bte_warp_drive_density_graph_" .. spot[1]})
+    label.style.width = math.floor((DENSITY_GRAPH_COLUMNS * bar_width + 2 * DENSITY_GRAPH_PADDING) / 3)
+    label.style.horizontal_align = spot[2]
     label.style.font_color = {0.6, 0.6, 0.6}
   end
-end
-
--- One condition: a checkbox with a dot that lights green while the condition holds, then its
--- signal, comparator, and signal-or-constant editor.
----@param parent LuaGuiElement
----@param key string
----@param condition WarpCondition
-local function add_condition_editor(parent, key, condition)
-  local prefix = "bte_warp_drive_" .. key
-  local header = parent.add({type = "flow", name = prefix .. "_header", direction = "horizontal"})
-  header.style.vertical_align = "center"
-  header.style.top_margin = 2
-  header.style.width = CIRCUIT_PANEL_INNER_WIDTH
-  local checkbox = header.add({type = "checkbox", name = prefix .. "_enabled",
-    caption = {condition_locale(key, true)}, state = condition.enabled})
-  checkbox.style.horizontally_stretchable = true
-  local state = header.add({type = "sprite", name = prefix .. "_state", sprite = STATUS_ICONS.off})
-  state.style.size = 16
-  state.style.stretch_image_to_widget_size = true
-  local editor = parent.add({type = "flow", name = prefix .. "_editor", direction = "horizontal"})
-  editor.style.vertical_align = "center"
-  editor.style.top_margin = 0
-  editor.add({type = "choose-elem-button", name = prefix .. "_first_signal", elem_type = "signal",
-    signal = condition.first_signal})
-  local comparator = editor.add({type = "drop-down", name = prefix .. "_comparator",
-    items = CIRCUIT_COMPARATORS, selected_index = CIRCUIT_COMPARATOR_INDEX[condition.comparator] or 1})
-  comparator.style.width = 60
-  editor.add({type = "choose-elem-button", name = prefix .. "_second_signal", elem_type = "signal",
-    signal = condition.second_signal})
-  local constant = editor.add({type = "textfield", name = prefix .. "_constant",
-    text = tostring(condition.constant or 0), numeric = true, allow_decimal = false,
-    allow_negative = true})
-  constant.style.width = 80
+  axis.bte_warp_drive_density_graph_start.caption = {"bte-warp-drive.density-graph-start"}
 end
 
 ---@param parent LuaGuiElement
----@param output string[]
----@param record WarpRecord
-local function add_circuit_output(parent, output, record)
-  local enabled_name, signal_name, stem = output[1], output[2], output[3]
-  local row = parent.add({type = "flow", name = enabled_name .. "_row", direction = "horizontal"})
-  row.style.vertical_align = "center"
-  local checkbox = row.add({type = "checkbox", name = enabled_name, caption = {"bte-warp-drive." .. stem},
-    tooltip = {"bte-warp-drive." .. stem .. "-tooltip"}, state = record[OUTPUT_TOGGLE_FIELDS[enabled_name]] == true})
-  checkbox.style.width = CIRCUIT_PANEL_INNER_WIDTH - 44
-  local field = OUTPUT_SIGNAL_FIELDS[signal_name]
-  row.add({type = "choose-elem-button", name = signal_name, elem_type = "signal",
-    signal = record[field[1]] or field[2]})
+---@param name string
+---@param keys string[]
+---@return LuaGuiElement
+local function add_conditions(parent, name, keys)
+  local panel = parent.add({type = "flow", name = name, direction = "vertical"})
+  panel.style.vertical_spacing = 4
+  for _, key in ipairs(keys) do
+    local locale = condition_locale(key, true)
+    CircuitGui.condition(panel, CIRCUIT, key, {caption = {locale}, tooltip = {locale .. "-tooltip"}})
+  end
+  return panel
 end
 
 ---@param player LuaPlayer
+local function close_window(player)
+  CircuitGui.forget(player.index)
+  CircuitPicker.close(player, CIRCUIT)
+  local frame = player.gui.screen[GUI_NAME]
+  if frame then
+    frame.destroy()
+  end
+end
+
+---@param player LuaPlayer
+---@param wired boolean
 ---@return integer
-local function page_height(player)
+local function page_height(player, wired)
   local available = player.display_resolution.height / player.display_scale - PAGE_HEIGHT_RESERVED
-  return math.max(PAGE_HEIGHT_MIN, math.min(PAGE_HEIGHT_MAX, available))
+  return math.max(PAGE_HEIGHT_MIN, math.min(wired and PAGE_HEIGHT_MAX or COMPACT_HEIGHT_MAX, available))
 end
 
 ---@param player LuaPlayer
@@ -451,7 +353,7 @@ local function update_gui_height(player)
   local frame = player.gui.screen[GUI_NAME]
   local body = frame and frame.bte_warp_drive_body
   if body then
-    body.style.height = page_height(player)
+    body.style.height = page_height(player, frame.tags.wired == true)
   end
 end
 
@@ -461,14 +363,18 @@ local update_gui
 ---@param record WarpRecord
 local function draw_gui(player, record)
   local old = player.gui.screen[GUI_NAME]
-  if old then
-    old.destroy()
-  end
+  local place = old and old.tags.platform_index == record.platform_index and CircuitGui.placed(old, CIRCUIT) or nil
+  close_window(player)
   if not record.entity or not record.entity.valid then
     return
   end
+  -- Without a wire, the drive reads and sends nothing, and the window has no circuit panel.
+  local wired = Drive.wired(record)
+  local page = wired and CircuitGui.PAGE_WIDTH or CircuitGui.COMPACT_WIDTH
+  local summary = page - 24 - PREVIEW_SIZE - HEADER_GAP
+  local width = (wired and CircuitGui.LEFT_WIDTH or CircuitGui.COMPACT_WIDTH) - PANEL_MARGIN
   local frame = player.gui.screen.add({type = "frame", name = GUI_NAME, direction = "vertical"})
-  frame.tags = {platform_index = record.platform_index, layout_version = LAYOUT_VERSION}
+  frame.tags = {platform_index = record.platform_index, layout_version = LAYOUT_VERSION, wired = wired}
   frame.auto_center = true
   local title = frame.add({type = "flow", name = "bte_warp_drive_title", direction = "horizontal"})
   title.style.vertical_align = "center"
@@ -486,7 +392,7 @@ local function draw_gui(player, record)
   -- Header: live camera on the left; ship position, mode selector, and active-mode status on the right.
   local header_frame = frame.add({type = "frame", name = "bte_warp_drive_header",
     direction = "horizontal", style = "inside_shallow_frame_with_padding"})
-  header_frame.style.width = HEADER_WIDTH
+  header_frame.style.width = page
   local header = header_frame.add({type = "flow", direction = "horizontal"})
   header.style.horizontal_spacing = HEADER_GAP
   local preview_frame = header.add({type = "frame", style = "deep_frame_in_shallow_frame"})
@@ -496,14 +402,14 @@ local function draw_gui(player, record)
     surface_index = record.entity.surface.index, zoom = PREVIEW_ZOOM})
   preview.style.size = PREVIEW_SIZE
   local main = header.add({type = "flow", name = "bte_warp_drive_header_main", direction = "vertical"})
-  main.style.width = HEADER_MAIN_WIDTH
+  main.style.width = summary
   main.style.minimal_height = PREVIEW_SIZE
   main.style.vertical_spacing = 2
 
   -- 1. Operating mode switch bar, styled like Factorio's native entity mode switches.
   local mode_bar = main.add({type = "frame", name = "bte_warp_drive_mode_bar",
     direction = "horizontal", style = "subheader_frame"})
-  mode_bar.style.width = HEADER_MAIN_WIDTH
+  mode_bar.style.width = summary
   mode_bar.style.top_margin = 0
   mode_bar.style.bottom_margin = 4
   local mode_flow = mode_bar.add({type = "flow", direction = "horizontal"})
@@ -518,10 +424,10 @@ local function draw_gui(player, record)
     type = "switch",
     name = GUI_MODE_SWITCH,
     switch_state = "left",
-    left_label_caption = {"bte-warp-drive.mode-detector"},
-    right_label_caption = {"bte-warp-drive.mode-warp"},
-    left_label_tooltip = {"bte-warp-drive.mode-detector-tooltip"},
-    right_label_tooltip = {"bte-warp-drive.mode-warp-tooltip"}
+    left_label_caption = {"bte-warp-drive.mode-warp"},
+    right_label_caption = {"bte-warp-drive.mode-detector"},
+    left_label_tooltip = {"bte-warp-drive.mode-warp-tooltip"},
+    right_label_tooltip = {"bte-warp-drive.mode-detector-tooltip"}
   })
 
   -- 2. Active mode status headline, detail, and progress bar.
@@ -535,10 +441,10 @@ local function draw_gui(player, record)
   text.style.font = "default-large-bold"
   local detail = main.add({type = "label", name = "bte_warp_drive_status_detail", caption = ""})
   detail.style.single_line = false
-  detail.style.width = HEADER_MAIN_WIDTH
+  detail.style.width = summary
   local progress = main.add({type = "progressbar", name = "bte_warp_drive_status_progress", value = 0,
     style = "production_progressbar"})
-  progress.style.width = HEADER_MAIN_WIDTH
+  progress.style.width = summary
 
   -- 3. Route, destination, effective speed, and arrival ETA.
   local route_sep = main.add({type = "line"})
@@ -546,25 +452,14 @@ local function draw_gui(player, record)
   route_sep.style.bottom_margin = 2
   local route = main.add({type = "label", name = "bte_warp_drive_route", caption = ""})
   route.style.single_line = false
-  route.style.width = HEADER_MAIN_WIDTH
+  route.style.width = summary
   main.add({type = "label", name = "bte_warp_drive_travel", caption = ""})
+  if not wired then
+    CircuitGui.unwired(main, CIRCUIT, {"bte-warp-drive.circuit-unwired"}, {"bte-warp-drive.circuit-unwired-tooltip"})
+  end
 
-  -- Body: mode-specific controls and telemetry on the left, circuit control and Read Signals on the right.
-  local body = frame.add({type = "flow", name = "bte_warp_drive_body", direction = "horizontal"})
-  body.style.top_margin = 8
-  body.style.horizontal_spacing = PAGE_GAP
-
-  local left_frame = body.add({type = "frame", name = "bte_warp_drive_left_frame",
-    direction = "vertical", style = "inside_shallow_frame"})
-  left_frame.style.width = LEFT_WIDTH
-  left_frame.style.vertically_stretchable = true
-  local left_scroll = left_frame.add({type = "scroll-pane", name = "bte_warp_drive_left_scroll",
-    direction = "vertical", style = "naked_scroll_pane"})
-  left_scroll.style.horizontally_stretchable = true
-  left_scroll.style.vertically_stretchable = true
-  left_scroll.horizontal_scroll_policy = "never"
-  local left = left_scroll.add({type = "flow", name = "bte_warp_drive_left", direction = "vertical"})
-  left.style.padding = 12
+  -- Body: mode-specific controls and telemetry on the left, the circuit network on the right.
+  local left, right = CircuitGui.panels(frame, CIRCUIT, wired)
   left.style.vertical_spacing = 2
 
   -- Warp mode content.
@@ -573,29 +468,29 @@ local function draw_gui(player, record)
   local warp_controls = warp.add({type = "flow", name = "bte_warp_drive_warp_controls", direction = "horizontal"})
   warp_controls.style.horizontal_spacing = ACTION_BUTTON_GAP
   warp_controls.style.bottom_margin = 6
-  add_action_button(warp_controls, GUI_ENGAGE, "green_button")
-  add_action_button(warp_controls, GUI_DISENGAGE, "red_button")
+  add_action_button(warp_controls, GUI_ENGAGE, "green_button", width)
+  add_action_button(warp_controls, GUI_DISENGAGE, "red_button", width)
   local locked = warp.add({type = "label", name = "bte_warp_drive_warp_locked",
     caption = {"bte-warp-drive.mode-experimental-help"}})
   locked.style.single_line = false
-  locked.style.width = LEFT_WIDTH - 24
+  locked.style.width = width
   local requirements = warp.add({type = "flow", name = "bte_warp_drive_requirements", direction = "vertical"})
   add_heading(requirements, "bte_warp_drive_requirements_heading", {"bte-warp-drive.requirements-section"})
-  add_requirement(requirements, "bte_warp_drive_requirement_travel", {"bte-warp-drive.requirement-travel-label"})
-  add_requirement(requirements, "bte_warp_drive_requirement_clearance", {"bte-warp-drive.requirement-clearance-label"})
-  add_requirement(requirements, "bte_warp_drive_requirement_cooldown", {"bte-warp-drive.requirement-cooldown-label"})
-  add_requirement(requirements, "bte_warp_drive_requirement_speed", {"bte-warp-drive.requirement-speed-label"})
+  add_requirement(requirements, "bte_warp_drive_requirement_travel", {"bte-warp-drive.requirement-travel-label"}, width)
+  add_requirement(requirements, "bte_warp_drive_requirement_clearance", {"bte-warp-drive.requirement-clearance-label"}, width)
+  add_requirement(requirements, "bte_warp_drive_requirement_cooldown", {"bte-warp-drive.requirement-cooldown-label"}, width)
+  add_requirement(requirements, "bte_warp_drive_requirement_speed", {"bte-warp-drive.requirement-speed-label"}, width)
   local field = warp.add({type = "flow", name = "bte_warp_drive_field", direction = "vertical"})
   field.add({type = "line"}).style.top_margin = 6
   add_heading(field, "bte_warp_drive_field_heading", {"bte-warp-drive.field-section"})
-  add_status_row(field, "bte_warp_drive_reserve", {"bte-warp-drive.requirement-charge-label"})
-  add_status_row(field, "bte_warp_drive_reserve_detail", "")
-  add_status_row(field, "bte_warp_drive_charge_eta", {"bte-warp-drive.field-charge-eta-label"})
-  add_requirement(field, "bte_warp_drive_requirement_power", {"bte-warp-drive.requirement-power-label"})
-  add_requirement(field, "bte_warp_drive_requirement_acceleration", {"bte-warp-drive.requirement-acceleration-label"})
+  add_status_row(field, "bte_warp_drive_reserve", {"bte-warp-drive.requirement-charge-label"}, width)
+  add_status_row(field, "bte_warp_drive_reserve_detail", "", width)
+  add_status_row(field, "bte_warp_drive_charge_eta", {"bte-warp-drive.field-charge-eta-label"}, width)
+  add_requirement(field, "bte_warp_drive_requirement_power", {"bte-warp-drive.requirement-power-label"}, width)
+  add_requirement(field, "bte_warp_drive_requirement_acceleration", {"bte-warp-drive.requirement-acceleration-label"}, width)
   local field_idle = warp.add({type = "label", name = "bte_warp_drive_field_idle", caption = {"bte-warp-drive.field-idle"}})
   field_idle.style.single_line = false
-  field_idle.style.width = LEFT_WIDTH - 24
+  field_idle.style.width = width
   field_idle.style.top_margin = 8
   field_idle.style.font_color = {0.6, 0.6, 0.6}
 
@@ -605,68 +500,45 @@ local function draw_gui(player, record)
   local boost_controls = detector.add({type = "flow", name = "bte_warp_drive_boost_controls", direction = "horizontal"})
   boost_controls.style.horizontal_spacing = ACTION_BUTTON_GAP
   boost_controls.style.bottom_margin = 6
-  add_action_button(boost_controls, GUI_BOOST_START, "green_button")
-  add_action_button(boost_controls, GUI_BOOST_STOP, "red_button")
+  add_action_button(boost_controls, GUI_BOOST_START, "green_button", width)
+  add_action_button(boost_controls, GUI_BOOST_STOP, "red_button", width)
   add_heading(detector, "bte_warp_drive_detector_heading", "")
-  add_status_row(detector, "bte_warp_drive_signal_multiplier", {"bte-warp-drive.signal-multiplier"})
-  add_density_graph(detector)
+  add_status_row(detector, "bte_warp_drive_signal_multiplier", {"bte-warp-drive.signal-multiplier"}, width)
+  add_density_graph(detector, width)
   local signal = detector.add({type = "flow", name = "bte_warp_drive_signal_section", direction = "vertical"})
-  add_status_row(signal, "bte_warp_drive_detector_speed", {"bte-warp-drive.detector-speed"})
-  add_status_row(signal, "bte_warp_drive_detector_power_multiplier", {"bte-warp-drive.detector-power-signal"})
-  add_status_row(signal, "bte_warp_drive_tachyon_rate", {"bte-warp-drive.tachyon-rate"})
+  add_status_row(signal, "bte_warp_drive_detector_speed", {"bte-warp-drive.detector-speed"}, width)
+  add_status_row(signal, "bte_warp_drive_detector_power_multiplier", {"bte-warp-drive.detector-power-signal"}, width)
+  add_status_row(signal, "bte_warp_drive_tachyon_rate", {"bte-warp-drive.tachyon-rate"}, width)
   detector.add({type = "line"}).style.top_margin = 6
   add_heading(detector, "bte_warp_drive_research_heading", "")
-  add_status_row(detector, "bte_warp_drive_research_status", {"bte-warp-drive.research-status"})
-  add_status_row(detector, "bte_warp_drive_research_branch", {"bte-warp-drive.research-branch"})
-  add_status_row(detector, "bte_warp_drive_working_labs", {"bte-warp-drive.working-labs"})
-  add_status_row(detector, "bte_warp_drive_research_bonus", {"bte-warp-drive.research-bonus"})
-  add_status_row(detector, "bte_warp_drive_research_progress", {"bte-warp-drive.research-progress"})
+  add_status_row(detector, "bte_warp_drive_research_status", {"bte-warp-drive.research-status"}, width)
+  add_status_row(detector, "bte_warp_drive_research_branch", {"bte-warp-drive.research-branch"}, width)
+  add_status_row(detector, "bte_warp_drive_working_labs", {"bte-warp-drive.working-labs"}, width)
+  add_status_row(detector, "bte_warp_drive_research_bonus", {"bte-warp-drive.research-bonus"}, width)
+  add_status_row(detector, "bte_warp_drive_research_progress", {"bte-warp-drive.research-progress"}, width)
 
-  -- Right column: active mode's circuit conditions, followed by Read Signals.
-  local right_frame = body.add({type = "frame", name = "bte_warp_drive_right_frame",
-    direction = "vertical", style = "inside_shallow_frame"})
-  right_frame.style.width = CIRCUIT_PANEL_WIDTH
-  right_frame.style.vertically_stretchable = true
-  local right_scroll = right_frame.add({type = "scroll-pane", name = "bte_warp_drive_right_scroll",
-    direction = "vertical", style = "naked_scroll_pane"})
-  right_scroll.style.horizontally_stretchable = true
-  right_scroll.style.vertically_stretchable = true
-  right_scroll.horizontal_scroll_policy = "never"
-  local right = right_scroll.add({type = "flow", name = "bte_warp_drive_right", direction = "vertical"})
-  right.style.top_padding = 8
-  right.style.bottom_padding = 8
-  right.style.left_padding = 12
-  right.style.right_padding = 12
-  right.style.vertical_spacing = 2
-  local circuit_heading = add_heading(right, "bte_warp_drive_circuit_heading", {"bte-warp-drive.circuit-control"})
-  circuit_heading.style.top_margin = 0
-  circuit_heading.style.bottom_margin = 0
-  local warp_circuit = right.add({type = "flow", name = "bte_warp_drive_warp_circuit_panel", direction = "vertical"})
-  warp_circuit.style.vertical_spacing = 2
-  add_condition_editor(warp_circuit, "activate", record.activate)
-  add_condition_editor(warp_circuit, "deactivate", record.deactivate)
-  local warp_circuit_locked = warp_circuit.add({type = "label", name = "bte_warp_drive_warp_circuit_locked",
+  -- Right column: the active mode's circuit conditions, followed by the published readings.
+  CircuitGui.heading(right, CIRCUIT)
+  local input = CircuitGui.section(right, CIRCUIT, "input")
+  add_conditions(input, "bte_warp_drive_warp_circuit_panel", WARP_CONDITIONS)
+  local warp_circuit_locked = input.add({type = "label", name = "bte_warp_drive_warp_circuit_locked",
     caption = {"bte-warp-drive.circuit-control-locked"}})
   warp_circuit_locked.style.single_line = false
-  warp_circuit_locked.style.width = CIRCUIT_PANEL_INNER_WIDTH
-  local detector_circuit = right.add({type = "flow", name = "bte_warp_drive_detector_circuit_panel", direction = "vertical"})
-  detector_circuit.style.vertical_spacing = 2
-  add_condition_editor(detector_circuit, "detector_start", record.detector_start)
-  add_condition_editor(detector_circuit, "detector_stop", record.detector_stop)
-
-  local outputs_sep = right.add({type = "line"})
-  outputs_sep.style.top_margin = 4
-  outputs_sep.style.bottom_margin = 2
-  local outputs_heading = add_heading(right, "bte_warp_drive_outputs_heading", {"bte-warp-drive.circuit-outputs"})
-  outputs_heading.style.top_margin = 0
-  outputs_heading.style.bottom_margin = 0
-  for _, output in ipairs(OUTPUTS) do
-    add_circuit_output(right, output, record)
+  warp_circuit_locked.style.width = CircuitGui.WIDTH
+  add_conditions(input, "bte_warp_drive_detector_circuit_panel", DETECTOR_CONDITIONS)
+  local output = CircuitGui.section(right, CIRCUIT, "output")
+  CircuitGui.switch(output, GUI_READ, {caption = {"bte-warp-drive.read-use"}, tooltip = {"bte-warp-drive.read-tooltip"}})
+  for _, key in ipairs(Drive.OUTPUT_KEYS) do
+    CircuitGui.signal_row(output, CIRCUIT, key, {caption = {"bte-warp-drive.output-" .. key},
+      tooltip = {"bte-warp-drive.output-" .. key .. "-tooltip"}})
   end
 
   player.opened = frame
   update_gui_height(player)
   update_gui(player, record)
+  if frame.valid then
+    CircuitGui.place(player, frame, CIRCUIT, place, PAGE_HEIGHT_RESERVED)
+  end
 end
 
 -- GUI trees survive save/load and mod updates. Index the window by element name and reject stale
@@ -684,8 +556,10 @@ local REQUIRED_ELEMENTS = {
   "bte_warp_drive_reserve_detail_label", "bte_warp_drive_charge_eta",
   "bte_warp_drive_warp_circuit_panel", "bte_warp_drive_detector_circuit_panel",
   "bte_warp_drive_warp_circuit_locked",
+  GUI_READ,
   "bte_warp_drive_detector_heading", "bte_warp_drive_signal_multiplier",
   "bte_warp_drive_density_graph", "bte_warp_drive_density_graph_position",
+  "bte_warp_drive_density_graph_middle", "bte_warp_drive_density_graph_end",
   "bte_warp_drive_density_graph_bars", "bte_warp_drive_signal_section",
   "bte_warp_drive_detector_speed", "bte_warp_drive_detector_power_multiplier",
   "bte_warp_drive_tachyon_rate", "bte_warp_drive_research_heading", "bte_warp_drive_research_status",
@@ -699,46 +573,21 @@ for _, name in ipairs({"travel", "clearance", "cooldown", "speed", "power", "acc
     REQUIRED_ELEMENTS[#REQUIRED_ELEMENTS + 1] = requirement .. suffix
   end
 end
+for _, name in ipairs(CircuitGui.network_elements(CIRCUIT)) do
+  REQUIRED_ELEMENTS[#REQUIRED_ELEMENTS + 1] = name
+end
 for _, key in ipairs(CONDITION_KEYS) do
-  for _, part in ipairs({"_header", "_enabled", "_state", "_editor", "_first_signal", "_comparator",
-      "_second_signal", "_constant"}) do
-    REQUIRED_ELEMENTS[#REQUIRED_ELEMENTS + 1] = "bte_warp_drive_" .. key .. part
+  for _, name in ipairs(CircuitGui.condition_elements(CIRCUIT, key)) do
+    REQUIRED_ELEMENTS[#REQUIRED_ELEMENTS + 1] = name
   end
 end
-for _, output in ipairs(OUTPUTS) do
-  REQUIRED_ELEMENTS[#REQUIRED_ELEMENTS + 1] = output[1] .. "_row"
-  REQUIRED_ELEMENTS[#REQUIRED_ELEMENTS + 1] = output[1]
-  REQUIRED_ELEMENTS[#REQUIRED_ELEMENTS + 1] = output[2]
+for _, key in ipairs(Drive.OUTPUT_KEYS) do
+  for _, name in ipairs({"signal_" .. key, "count_" .. key, "signal_" .. key .. "_row"}) do
+    REQUIRED_ELEMENTS[#REQUIRED_ELEMENTS + 1] = "bte_warp_drive_" .. name
+  end
 end
 for index = 1, DENSITY_GRAPH_COLUMNS do
   REQUIRED_ELEMENTS[#REQUIRED_ELEMENTS + 1] = "bte_warp_drive_density_bar_" .. index
-end
-
----@param element LuaGuiElement
----@param view WarpView
-local function index_elements(element, view)
-  if element.name ~= "" then
-    view[element.name] = element
-  end
-  for _, child in pairs(element.children) do
-    index_elements(child, view)
-  end
-end
-
----@param frame LuaGuiElement
----@return WarpView?
-local function view_from_frame(frame)
-  if not frame or frame.tags.layout_version ~= LAYOUT_VERSION then
-    return nil
-  end
-  local view = {}
-  index_elements(frame, view)
-  for _, name in ipairs(REQUIRED_ELEMENTS) do
-    if not view[name] then
-      return nil
-    end
-  end
-  return view
 end
 
 -- Rendering.
@@ -770,9 +619,10 @@ local function requirement(view, name, state, caption)
   label.style.width = STATUS_LABEL_WIDTH - 22
   label.style.single_line = false
   local value = view[name]
+  local width = value.style.minimal_width
   value.caption = caption
   value.style = selected[3]
-  value.style.width = STATUS_VALUE_WIDTH
+  value.style.width = width
   value.style.single_line = false
 end
 
@@ -940,7 +790,7 @@ local function render_header(view, record, snapshot, research_snapshot, mode)
   end
   render_travel(view.bte_warp_drive_travel, record, snapshot)
   local mode_switch = view[GUI_MODE_SWITCH]
-  mode_switch.switch_state = mode == "warp" and "right" or "left"
+  mode_switch.switch_state = mode == "warp" and "left" or "right"
   mode_switch.enabled = snapshot.mode_switch_blocker == nil
   mode_switch.tooltip = snapshot.mode_switch_blocker
     and {"bte-warp-drive.mode-switch-" .. snapshot.mode_switch_blocker} or ""
@@ -1053,16 +903,22 @@ local function detector_help(snapshot, research_snapshot)
 end
 
 ---@param view WarpView
----@param record WarpRecord
 ---@param snapshot WarpSnapshot
----@param research_snapshot WarpResearchSnapshot
-local function render_detector(view, record, snapshot, research_snapshot)
+local function render_detector_buttons(view, snapshot)
   local practical = snapshot.practical
   view.bte_warp_drive_boost_controls.visible = true
   render_button(view[GUI_BOOST_START], practical and "boost-start" or "start-detector",
     snapshot.detector_start_blocker)
   render_button(view[GUI_BOOST_STOP], practical and "boost-stop" or "stop-detector",
     snapshot.detector_stop_blocker)
+end
+
+---@param view WarpView
+---@param record WarpRecord
+---@param snapshot WarpSnapshot
+---@param research_snapshot WarpResearchSnapshot
+local function render_detector(view, record, snapshot, research_snapshot)
+  local practical = snapshot.practical
   local help = detector_help(snapshot, research_snapshot)
   view.bte_warp_drive_detector_heading.caption = {"", {"bte-warp-drive.detector-section"}, " [img=info]"}
   view.bte_warp_drive_detector_heading.tooltip = help
@@ -1078,16 +934,19 @@ local function render_detector(view, record, snapshot, research_snapshot)
     local t = u ^ (1 / DENSITY_GRAPH_X_EXPONENT)
     active_col = math.max(1, math.min(DENSITY_GRAPH_COLUMNS,
       math.floor(t * DENSITY_GRAPH_COLUMNS) + 1))
-    view.bte_warp_drive_density_graph_position.caption = {"bte-warp-drive.density-graph-position-final",
-      format_km(final_distance), format_km(final_length)}
+    view.bte_warp_drive_density_graph_position.caption = {"bte-warp-drive.density-graph-position-value",
+      format_km(final_distance)}
   else
-    view.bte_warp_drive_density_graph_position.caption = {"bte-warp-drive.density-graph-position-inner",
-      format_km(research_snapshot.progress_km or 0)}
+    view.bte_warp_drive_density_graph_position.caption = {"bte-warp-drive.density-graph-not-reached"}
   end
+  local length = final_length > 0 and final_length or 4000000
+  view.bte_warp_drive_density_graph_middle.caption = {"bte-warp-drive.density-graph-distance",
+    format_km(math.floor(0.5 ^ DENSITY_GRAPH_X_EXPONENT * length + 0.5))}
+  view.bte_warp_drive_density_graph_end.caption = {"bte-warp-drive.density-graph-distance", format_km(length)}
   for index = 1, DENSITY_GRAPH_COLUMNS do
     local bar = view["bte_warp_drive_density_bar_" .. index]
     local fraction = ((index - 0.5) / DENSITY_GRAPH_COLUMNS) ^ DENSITY_GRAPH_X_EXPONENT
-    local sample_km = math.floor(fraction * (final_length > 0 and final_length or 4000000) + 0.5)
+    local sample_km = math.floor(fraction * length + 0.5)
     local sample_density = Research.final_stretch_density(fraction)
     if active_col and index == active_col then
       bar.style.color = GRAPH_COLOR_ACTIVE
@@ -1144,78 +1003,45 @@ local function render_detector(view, record, snapshot, research_snapshot)
 end
 
 ---@param view WarpView
----@param key string
----@param condition WarpCondition
----@param active boolean
----@param practical boolean?
-local function render_condition(view, key, condition, active, practical)
-  local prefix = "bte_warp_drive_" .. key
-  local visible = practical or not WARP_CONDITIONS[key]
-  local locale = condition_locale(key, practical)
-  view[prefix .. "_header"].visible = visible
-  view[prefix .. "_editor"].visible = visible
-  local checkbox = view[prefix .. "_enabled"]
-  checkbox.state = condition.enabled
-  checkbox.caption = {locale}
-  checkbox.tooltip = {locale .. "-tooltip"}
-  local state = view[prefix .. "_state"]
-  local lit = condition.enabled and active
-  state.sprite = lit and STATUS_ICONS.good or STATUS_ICONS.off
-  state.tooltip = {"bte-warp-drive.condition-" .. (not condition.enabled and "disabled"
-    or (lit and "true" or "false"))}
-  local first = view[prefix .. "_first_signal"]
-  local comparator = view[prefix .. "_comparator"]
-  local second = view[prefix .. "_second_signal"]
-  local constant = view[prefix .. "_constant"]
-  if not signals_equal(first.elem_value, condition.first_signal) then
-    first.elem_value = condition.first_signal
-  end
-  local wanted_comparator = CIRCUIT_COMPARATOR_INDEX[condition.comparator] or 1
-  if comparator.selected_index ~= wanted_comparator then
-    comparator.selected_index = wanted_comparator
-  end
-  if not signals_equal(second.elem_value, condition.second_signal) then
-    second.elem_value = condition.second_signal
-  end
-  local wanted_constant = condition.constant or 0
-  local shown_constant = clamp_constant(constant.text)
-  if shown_constant ~= nil and shown_constant ~= wanted_constant then
-    constant.text = tostring(wanted_constant)
-  end
-  constant.visible = condition.second_signal == nil
-  for _, element in pairs({first, comparator, second, constant}) do
-    element.enabled = condition.enabled
-  end
-end
-
----@param view WarpView
 ---@param record WarpRecord
 ---@param snapshot WarpSnapshot
 ---@param mode WarpMode
 local function render_circuit(view, record, snapshot, mode)
   local practical = snapshot.practical
-  view.bte_warp_drive_warp_circuit_panel.visible = mode == "warp"
+  CircuitGui.show_wires(view, CIRCUIT, record.entity, record.publisher)
+  CircuitGui.show_networks(view, CIRCUIT, "input", record.input_networks)
+  CircuitGui.show_networks(view, CIRCUIT, "output", record.output_networks)
+  view.bte_warp_drive_warp_circuit_panel.visible = mode == "warp" and practical
+  view.bte_warp_drive_warp_circuit_locked.visible = mode == "warp" and not practical
   view.bte_warp_drive_detector_circuit_panel.visible = mode == "detector"
-  render_condition(view, "activate", record.activate, snapshot.activate_active, practical)
-  render_condition(view, "deactivate", record.deactivate, snapshot.deactivate_active, practical)
-  render_condition(view, "detector_start", record.detector_start, snapshot.detector_start_active, practical)
-  render_condition(view, "detector_stop", record.detector_stop, snapshot.detector_stop_active, practical)
-  view.bte_warp_drive_warp_circuit_locked.visible = not practical
-  for _, output in ipairs(OUTPUTS) do
-    local enabled_name, signal_name, output_mode = output[1], output[2], output[4]
-    local field = OUTPUT_SIGNAL_FIELDS[signal_name]
-    local enabled = record[OUTPUT_TOGGLE_FIELDS[enabled_name]] == true
-    local wanted_signal = record[field[1]] or field[2]
-    view[enabled_name .. "_row"].visible = output_mode == "both" or practical
-    view[enabled_name].state = enabled
-    if not signals_equal(view[signal_name].elem_value, wanted_signal) then
-      view[signal_name].elem_value = wanted_signal
+  ---@param signal SignalID
+  ---@return integer?
+  local function read(signal)
+    return Drive.input(record, signal)
+  end
+  for _, key in ipairs(CONDITION_KEYS) do
+    local prefix = "bte_warp_drive_" .. key
+    local condition = record[key]
+    CircuitGui.show_condition(view, CIRCUIT, key, condition, read, condition.enabled, true)
+    -- The detector's conditions are named after the science boost once Practical research is done.
+    local locale = condition_locale(key, practical)
+    local checkbox = view[prefix .. "_use"]
+    checkbox.caption = {locale}
+    for _, part in ipairs({"_use", "_signal"}) do
+      view[prefix .. part].tooltip = {locale .. "-tooltip"}
     end
-    view[signal_name].enabled = enabled
+  end
+  local reads = Drive.reads(record)
+  CircuitGui.show_switch(view, GUI_READ, reads)
+  -- The values last sent, so the window always matches the wires.
+  local values = record.publisher and record.publisher.values or {}
+  for _, key in ipairs(Drive.OUTPUT_KEYS) do
+    view["bte_warp_drive_signal_" .. key .. "_row"].visible = practical or key == "T"
+    CircuitGui.show_signal(view, CIRCUIT, key, Drive.output_signal(record, key), reads and values[key] or nil, reads)
   end
 end
 
--- `fast` refreshes run every 10-tick drive update while charging or in warp. They skip the
+-- `fast` refreshes run every 10-tick drive update, so signals and lights follow the wires. They skip the
 -- detector figures, which scan every laboratory the force owns; the regular once-a-second
 -- refresh keeps detector mode current.
 ---@param player LuaPlayer
@@ -1224,25 +1050,23 @@ end
 update_gui = function(player, record, fast)
   local frame = player.gui.screen[GUI_NAME]
   if not frame or not record.entity or not record.entity.valid then
-    if frame then
-      frame.destroy()
-    end
+    close_window(player)
     return
   end
   local platform = record.entity.surface.platform
   if not platform then
-    frame.destroy()
+    close_window(player)
     return
   end
-  local view = view_from_frame(frame)
-  if not view then
+  local view = CircuitGui.view(frame, LAYOUT_VERSION, REQUIRED_ELEMENTS)
+  if not view or frame.tags.wired ~= Drive.wired(record) then
     draw_gui(player, record)
     return
   end
   local snapshot = snapshot_callback and snapshot_callback(record)
   local research_snapshot = not fast and Research.snapshot(record)
   if not snapshot or not (fast or research_snapshot) then
-    frame.destroy()
+    close_window(player)
     return
   end
   local mode = snapshot.mode
@@ -1250,6 +1074,7 @@ update_gui = function(player, record, fast)
   view.bte_warp_drive_detector_panel.visible = mode == "detector"
   render_header(view, record, snapshot, research_snapshot, mode)
   render_warp(view, record, snapshot)
+  render_detector_buttons(view, snapshot)
   if not fast then
     ---@cast research_snapshot -false, -nil
     render_detector(view, record, snapshot, research_snapshot)
@@ -1257,8 +1082,8 @@ update_gui = function(player, record, fast)
   render_circuit(view, record, snapshot, mode)
 end
 
---- Refreshes every open drive window. With `fast`, only windows of drives that are charging or
--- in warp are refreshed, without their research figures; see update_gui.
+--- Refreshes every open drive window. With `fast`, their research figures are skipped; see
+-- update_gui.
 ---@param fast boolean?
 function Gui.refresh_open_windows(fast)
   for _, player in pairs(game.connected_players) do
@@ -1266,8 +1091,8 @@ function Gui.refresh_open_windows(fast)
     if frame then
       local record = Drive.get(frame.tags.platform_index)
       if not record then
-        frame.destroy()
-      elseif not fast or record.state == "charging" or record.state == "warp" then
+        close_window(player)
+      else
         update_gui(player, record, fast)
       end
     end
@@ -1311,8 +1136,24 @@ local function condition_field(record, element, part)
   end
 end
 
----@alias WarpGuiEvent {player_index:integer, element:LuaGuiElement}
+---@alias WarpGuiEvent {name:defines.events, player_index:integer, element:LuaGuiElement, button:defines.mouse_button_type?}
 local handlers = {}
+
+-- Passes an event to the signal or constant dialog, and applies the player's choice.
+---@param event CircuitPickerEvent
+---@return boolean
+local function picker_event(event)
+  local handled, choice = CircuitPicker.handle(event, CIRCUIT)
+  local frame = choice and game.players[event.player_index].gui.screen[GUI_NAME]
+  local record = frame and Drive.get(frame.tags.platform_index)
+  if choice and record then
+    local condition = record[choice.context.key]
+    condition.second_signal = choice.signal
+    condition.constant = choice.constant or condition.constant
+    refresh(event.player_index, record)
+  end
+  return handled
+end
 
 ---@param event EventData.on_gui_opened
 function handlers.on_gui_opened(event)
@@ -1357,7 +1198,7 @@ end
 ---@param event WarpGuiEvent
 function handlers.on_gui_click(event)
   local element = event.element
-  if not element or not element.valid then
+  if not element or not element.valid or picker_event(event) then
     return
   end
   local button = button_callbacks and button_callbacks[element.name]
@@ -1369,15 +1210,25 @@ function handlers.on_gui_click(event)
     end
     return
   end
+  local field = CONDITION_ELEMENTS[element.name]
+  local record = field and field.part == "second_signal" and gui_record(element)
+  if record then
+    local condition = record[field.key]
+    if event.button == defines.mouse_button_type.right then
+      condition.second_signal, condition.constant = nil, 0
+      refresh(event.player_index, record)
+    else
+      local player = game.players[event.player_index]
+      CircuitPicker.open(player, CIRCUIT, player.gui.screen[GUI_NAME], {key = field.key}, condition)
+    end
+    return
+  end
   if element.name ~= GUI_CLOSE then
     return
   end
   local player = game.players[event.player_index]
   player.opened = nil
-  local frame = player.gui.screen[GUI_NAME]
-  if frame then
-    frame.destroy()
-  end
+  close_window(player)
 end
 
 ---@param event EventData.on_gui_switch_state_changed
@@ -1390,7 +1241,7 @@ function handlers.on_gui_switch_state_changed(event)
   if not record or not set_mode_callback then
     return
   end
-  set_mode_callback(record, element.switch_state == "right" and "warp" or "detector")
+  set_mode_callback(record, element.switch_state == "left" and "warp" or "detector")
   refresh(event.player_index, record)
 end
 
@@ -1404,10 +1255,13 @@ function handlers.on_gui_checked_state_changed(event)
   if not record then
     return
   end
-  local output_field = OUTPUT_TOGGLE_FIELDS[element.name]
   local condition = condition_field(record, element, "enabled")
-  if output_field then
-    record[output_field] = element.state
+  local tags = element.tags
+  if element.name == GUI_READ then
+    record.read_on = element.state
+  elseif tags.networks then
+    ---@cast tags {networks:"input"|"output",color:"red"|"green"}
+    Drive.set_network(record, tags.networks, tags.color, element.state)
   elseif condition then
     condition.enabled = element.state
   else
@@ -1426,12 +1280,13 @@ function handlers.on_gui_elem_changed(event)
   if not record then
     return
   end
-  local output = OUTPUT_SIGNAL_FIELDS[element.name]
+  local output = OUTPUT_ELEMENTS[element.name]
   local condition, part = condition_field(record, element)
   if output then
-    record[output[1]] = element.elem_value or output[2]
-    element.elem_value = record[output[1]]
-  elseif condition and (part == "first_signal" or part == "second_signal") then
+    local signal = element.elem_value
+    ---@cast signal SignalID?
+    Drive.set_output_signal(record, output, signal)
+  elseif condition and part == "first_signal" then
     condition[part] = element.elem_value
   else
     return
@@ -1448,42 +1303,21 @@ function handlers.on_gui_selection_state_changed(event)
   local record = gui_record(element)
   local condition = record and condition_field(record, element, "comparator")
   if condition then
-    condition.comparator = CIRCUIT_COMPARATORS[element.selected_index] or ">"
+    condition.comparator = CircuitSignals.COMPARATORS[element.selected_index] or ">"
     ---@cast record -nil
     refresh(event.player_index, record)
   end
 end
 
+-- The text fields and the slider are all in the signal or constant dialog.
 ---@param event WarpGuiEvent
-function handlers.on_gui_text_changed(event)
-  local element = event.element
-  if not element or not element.valid then
-    return
-  end
-  local record = gui_record(element)
-  local condition = record and condition_field(record, element, "constant")
-  local value = clamp_constant(element.text)
-  if condition and value then
-    condition.constant = value
-  end
+function handlers.on_picker_event(event)
+  picker_event(event)
 end
 
----@param event WarpGuiEvent
-function handlers.on_gui_confirmed(event)
-  local element = event.element
-  if not element or not element.valid then
-    return
-  end
-  local record = gui_record(element)
-  local condition = record and condition_field(record, element, "constant")
-  if not condition then
-    return
-  end
-  local value = clamp_constant(element.text)
-  condition.constant = value or (condition.constant or 0)
-  element.text = tostring(condition.constant)
-  ---@cast record -nil
-  refresh(event.player_index, record)
+---@param event EventData.on_string_translated
+function handlers.on_string_translated(event)
+  CircuitPicker.on_translated(event, CIRCUIT)
 end
 
 ---@param event {player_index:integer}
@@ -1495,12 +1329,16 @@ function handlers.on_display_changed(event)
   end
 end
 
----@param event {player_index:integer,element:LuaGuiElement?}
+---@param event CircuitPickerEvent
 function handlers.on_gui_closed(event)
+  if picker_event(event) then
+    return
+  end
   local player = game.players[event.player_index]
   local frame = player.gui.screen[GUI_NAME]
-  if frame and event.element == frame then
-    frame.destroy()
+  -- The signal or constant dialog took over player.opened; the window stays below it.
+  if frame and event.element == frame and not CircuitPicker.is_open(player, CIRCUIT) then
+    close_window(player)
   end
 end
 
@@ -1516,7 +1354,7 @@ function handlers.on_player_changed_surface(event)
   local record = Drive.get(frame.tags.platform_index)
   if not record or not record.entity or not record.entity.valid
       or player.surface_index ~= record.entity.surface_index then
-    frame.destroy()
+    close_window(player)
   end
 end
 
@@ -1526,10 +1364,7 @@ end
 function handlers.on_player_controller_changed(event)
   local player = game.players[event.player_index]
   if player and player.controller_type == defines.controllers.cutscene then
-    local frame = player.gui.screen[GUI_NAME]
-    if frame then
-      frame.destroy()
-    end
+    close_window(player)
   end
 end
 
@@ -1540,6 +1375,9 @@ Gui.TITLE_SPRITE = TITLE_SPRITE
 -- Integration test mods require this module to call its helpers directly. Only the owning mod
 -- may register the event handlers, because Factorio permits one handler per event per mod.
 if script.mod_name == "bte-warp-drive" then
+  script.on_event(defines.events.on_player_removed, function(event)
+    CircuitGui.forget(event.player_index)
+  end)
   script.on_event(defines.events.on_gui_opened, handlers.on_gui_opened)
   script.on_event("bte-warp-drive-open", handlers.on_custom_open)
   script.on_event(defines.events.on_gui_click, handlers.on_gui_click)
@@ -1550,8 +1388,10 @@ if script.mod_name == "bte-warp-drive" then
   script.on_event(defines.events.on_gui_elem_changed, handlers.on_gui_elem_changed)
   script.on_event(defines.events.on_gui_selection_state_changed,
     handlers.on_gui_selection_state_changed)
-  script.on_event(defines.events.on_gui_text_changed, handlers.on_gui_text_changed)
-  script.on_event(defines.events.on_gui_confirmed, handlers.on_gui_confirmed)
+  script.on_event(defines.events.on_gui_text_changed, handlers.on_picker_event)
+  script.on_event(defines.events.on_gui_confirmed, handlers.on_picker_event)
+  script.on_event(defines.events.on_gui_value_changed, handlers.on_picker_event)
+  script.on_event(defines.events.on_string_translated, handlers.on_string_translated)
   script.on_event(defines.events.on_player_display_resolution_changed,
     handlers.on_display_changed)
   script.on_event(defines.events.on_player_display_scale_changed,

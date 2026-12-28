@@ -453,7 +453,29 @@ window.renderSprite = async function (name, options = {}) {
     if (model.grade && !blender?.collecting) {
       pose(0);
       const floor = surfaceOf("floor", () => false);
-      for (const name of model.grade.layers) for (const part of layers[name] ?? []) if (part) grade(part, floor, W, model.grade);
+      // A patch is graded with the hull around it (its first frame, not yet graded), or its edge would show.
+      const PAD = 12, hull = patches && layers.main[0];
+      for (const { name } of patches?.regions ?? []) {
+        if (!model.grade.layers.includes(name)) continue;
+        for (const patch of layers[name]) {
+          const { width, height } = patch.image, w = width + 2 * PAD, h = height + 2 * PAD;
+          const around = { x0: patch.x0 - PAD, y0: patch.y0 - PAD, image: new ImageData(w, h) };
+          for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+            const inside = x >= PAD && y >= PAD && x < PAD + width && y < PAD + height;
+            const from = inside ? patch : hull, sx = around.x0 + x - from.x0, sy = around.y0 + y - from.y0;
+            if (sx < 0 || sy < 0 || sx >= from.image.width || sy >= from.image.height) continue;
+            const i = 4 * (sy * from.image.width + sx);
+            around.image.data.set(from.image.data.subarray(i, i + 4), 4 * (y * w + x));
+          }
+          grade(around, floor, W, model.grade);
+          for (let y = 0; y < height; y++) {
+            const i = 4 * ((y + PAD) * w + PAD);
+            patch.image.data.set(around.image.data.subarray(i, i + 4 * width), 4 * y * width);
+          }
+        }
+      }
+      const isPatch = (name) => patches?.regions.some((region) => region.name === name);
+      for (const name of model.grade.layers) if (!isPatch(name)) for (const part of layers[name] ?? []) if (part) grade(part, floor, W, model.grade);
     }
     const sheets = {};
     for (const [layer, crops] of Object.entries(layers)) {

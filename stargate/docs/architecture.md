@@ -9,7 +9,7 @@ What players see, kept out of the manual because the game shows it. The sections
 - **Building:** A recessed concrete basin. A steel and tungsten ring stands two tiles south of the center, between two support towers. Capacitor racks line the east and west walls.
 - **Assembly:** Six visible stages over 60 s. The ring, support towers, machinery housings, and side capacitor banks rise inside hazard tape.
 - **Finished ring:** Nine amber chevrons. Four ribbed brown hoses run from the side pylons to sockets between the chevrons. The capacitor banks and control panel show cyan or red power lights.
-- **Charging:** The gate hums as harmless electric arcs jump between chevrons. Each bolt makes a short crack at its source chevron.
+- **Charging:** The gate hums as electric arcs jump between chevrons. They hurt nearby creatures only with [**Deadly opening burst**](#the-veil) on. Each bolt makes a short crack at its source chevron.
 - **Activation (8 GJ over 1 s):** Single strikes continue at their full-charge rate, about eight a second.
 - **Veil forming:** All arcs stop and the kawoosh starts.
 - **Night:** Each bolt casts a soft blue glow around its midpoint. The forming veil casts cyan light. It brightens as the ring fills, then dims slightly to the steady glow of an open gate.
@@ -17,7 +17,7 @@ What players see, kept out of the manual because the game shows it. The sections
 - **Jump on foot:** An oval [cyan halo](portal-transit.md#crossing-halo) fades where the character entered. After about 2 s the camera moves to the destination. The exit spot glows for 1 s before the character appears. The halo then fades as the character walks out.
 - **Frozen gate:** Ice covers the platform and the status lights go dark.
 - **Unpowered gate:** A closed gate that no power reaches shows gray lamps and unlit chevrons.
-- **Status lamps:** Cyan when ready or open, red while charging or short of power, and yellow from the start of activation until the veil settles.
+- **Status lamps:** Cyan when ready or open, red while charging or short of power, and yellow from the start of activation until the veil settles. They turn from one color to the next over 1 s.
 
 ## Rail-grid alignment and `(1, 1)` center offset
 
@@ -36,7 +36,7 @@ The cross-section is `4` tiles side apron, `2`-tile rail, `2`-tile center median
 
 Each stage replaces the previous entity at the same position. Force, quality, and health fraction carry over (`scripts/construction.lua`, `prototypes/construction.lua`, `data-final-fixes.lua`).
 
-Overhaul mods can replace `data.raw["mod-data"]["bte-stargate-construction-bill"].data.requirements` in the data or data updates stage. Each entry has `name` and `amount`. The final fixes round amounts up to whole stacks. The kit recipe and technologies retain their published names. Space Age discovery needs the `scripted` trigger on `bte-stargate-experimental-gates`.
+Overhaul mods can replace `data.raw["mod-data"]["bte-stargate-construction-bill"].data.requirements` in the data or data updates stage. Each entry has `name` and `amount`. The final fixes round amounts up to whole stacks. The kit recipe and technologies retain their published names. Discovery needs the `scripted` trigger on `bte-stargate-ancient-artifacts`.
 
 1. **Construction Site (`bte-stargate-construction-site`):** A `container`. `data-final-fixes.lua` computes its slot count and item filters from resolved stack sizes and publishes them in the `bte-stargate-construction` `mod-data` prototype.
    - `11` slots: `5` Tungsten Plate, `3` Holmium Plate, `1` Superconductor, and `2` Supercapacitor.
@@ -53,7 +53,7 @@ Overhaul mods can replace `data.raw["mod-data"]["bte-stargate-construction-bill"
 
 ## Progression and connections
 
-`scripts/progression.lua` checks the force's Fulgora scrap production total at initialization, on configuration changes, on force merges, and once per second. The Space Age technology uses a `scripted` trigger. At `10,000` recorded scrap, `script_trigger_research` grants the existing kit recipe. Without Space Age the same technology uses lab research.
+`scripts/progression.lua` checks the force's production total at initialization, on configuration changes, on force merges, and once per second. It counts scrap on Fulgora, or stone on all surfaces without Space Age (`DISCOVERY`). At `10,000`, `script_trigger_research` completes `bte-stargate-ancient-artifacts`, which has a `scripted` trigger. This makes `bte-stargate-experimental-gates` (shown as **Stargate artifact decryption**) available for lab research, and that technology unlocks the kit recipe. The engine does not allow a trigger and a science cost on one technology. A force that already has the decryption, such as one from a 0.1 save, gets the artifacts with it.
 
 Placement checks count live sites, builds, and gates across all forces on the target surface. Construction replacements inherit the original reservation. Adoption never evicts existing gates. `storage.next_address` allocates IDs independently of `unit_number`. The latter remains the internal key for transfers and pairings.
 
@@ -67,11 +67,23 @@ Circuit conditions apply only while `record.activate_on` or `record.deactivate_o
 
 Shutdown removes the link, closes entry signals, and sets each sender's `cool_until` to the current tick plus `min(3600, ceil(elapsed / 10))`. The traveler counts and railway transfers keep the pair locked independently of the clock. Only a supply failure interrupts a train already admitted to an intact pair.
 
-`scripts/circuits.lua` reads the external red and green wires before processing requests at either end. `G` resolves through `storage.addresses`. The selected destination never implies activation. Deactivation wins over activation. A hidden constant combinator publishes the seven optional signals (`E`, `A`, `T`, `R`, `I`, `L`, and `D`) over script wires. The gate window reads the same values. A legacy enable condition becomes a start condition and its inverse becomes a stop condition.
+`scripts/circuits.lua` owns the gate's conditions and readings. It uses `scripts/circuit_signals.lua` for wires, publishing, and comparing, and the window uses `scripts/circuit_gui.lua` for its circuit section. `scripts/circuit_picker.lua` is the dialog that sets the right side of a condition. Warp Drive has verbatim copies of these modules, so none of them may depend on the gate.
+
+`CircuitGui.panels` lays out both windows below the header: the building's own controls on the left, the circuit network on the right, each in its own scroll pane. `CircuitGui.section` builds the **Input** and **Output** frames with their color checkboxes, like the game's own circuit connection panel. The window sets the exact height of `<prefix>body` for the player's screen.
+
+The Stargate window has only the parts whose research is done and allowed (`Progression.has`). Without circuit control or a wire it has no right panel, because none of its settings has an effect then. It is `CircuitGui.COMPACT_WIDTH` wide, the left panel fills it, and `update_body_height` fits the height to the parts shown. Without duplex mode it has no direction switch, and without rail transit no train station section. A gate that still has the feature, such as a two-way gate waiting for its downgrade, keeps its control. `features` tags the window, so it is rebuilt when research or a map setting changes these parts. The header shows the state, one countdown (`countdown`), a sentence, and up to three facts (`fact`).
+
+The dialog rebuilds the game's **Select a signal** with **Or set a constant**, because mods can open only the plain signal picker. The right slot is a locked `choose-elem-button`: it draws the signal, and a click on it opens the dialog. While the dialog is open, it is `player.opened`, and the window ignores its own `on_gui_closed`. The window passes its GUI events to `CircuitPicker.handle` and applies the choice that returns. The search asks for the names of all signals with `request_translations` and keeps them in `storage.circuit_picker[player_index]` until the dialog closes. It lists the prototypes that are loaded, so content of other mods appears without extra code. Mods can add any number of item groups, so the dialog fits itself to the screen: the slots shrink first, and then the tabs scroll.
+
+`scripts/circuits.lua` reads the external red and green wires before processing requests at either end. `G` resolves through `storage.addresses`. While a wired gate has **Set destination by signal** on, a value of 0, no signal, an unknown ID, or the gate's own ID clears the destination. The window disables the **Destination** list, because the next poll would override a choice by hand. The selected destination never implies activation. Deactivation wins over activation. A hidden constant combinator publishes the six optional signals (`E`, `A`, `D`, `I`, `L`, and `C`) over script wires. `A` is the number of seconds since opening, rounded up and at least 1, so it also shows that the connection is open. `D` is the ID of the other end of the link, from activation until the link closes. It is 0 on an unconnected gate, even with a destination selected, and on a one-way receiver. `C` is the gate's own cooldown in seconds, rounded up, so it reaches 0 only when the gate is ready. The gate window reads the same values. A legacy enable condition becomes a start condition and its inverse becomes a stop condition.
+
+`record.input_networks` and `record.output_networks` are `CircuitNetworkSelection` tables, as in `LuaControlBehavior`. `nil` means both colors. `CircuitSignals.set_outputs` connects or disconnects the script wires of the hidden combinator. `CircuitSignals.inputs` gives the colors to read: the selected ones with a player's wire. `CircuitSignals.read` adds them up. Own readings on both count twice, as in the game's own buildings. If the selected input colors have no wire, the gate has no destination signal and no conditions, as if it were unwired.
 
 The circuit module owns `record.circuit_signals` and `record.publisher`. The railway owns `record.rail_signals`. Rebuild splits the old mixed `signals` table before pruning gates. Numeric keys hold rail entities. Named keys hold signal choices, including explicit `false` for a cleared picker. Before the first poll, rebuild checks saved signal names and qualities against current prototypes. Pre-address saves start with address selection and publishing off. Research granted during migration remains completed even when map settings temporarily suspend it.
 
-Each publisher groups readings by signal and quality when the mapping changes. Each poll sums the readings in each group and writes only changed slots. Disabling readouts removes the private combinator. Gates with no inputs and no values to publish can skip wire discovery. The window checks the actual connectors when displaying wire status.
+Each publisher groups readings by signal and quality when the mapping changes. Each poll sums the readings in each group and writes only changed slots. Disabling readouts removes the private combinator. A gate with all inputs off also removes it when the link, arrivals, cooldown, and whole MJ are all gone. The next nonzero reading resumes wire discovery. The window checks the actual connectors when displaying wire status.
+
+`storage.gate_order` holds the gates sorted by name and unit number. Adding, removing, renaming, or rebuilding gates invalidates it. The window checks force, validity, and availability on each refresh. `CircuitGui.view` keeps the named controls for one frame per player and validates them on refresh.
 
 ### Measured polling and routing cost
 
@@ -88,26 +100,31 @@ A Factorio 2.1.25 headless probe compared the initial 0.2.0 circuit implementati
 
 ## Ground artwork and elevated arch
 
+`scripts/gate_visuals.lua` manages pictures, lights, sounds, fades, and map markers. `Gate.refresh` advances the connection and checks hazards before `Visuals.update` draws the result. The receiving barrier moves occupants after the opening burst has caught them.
+
 The six-tile passage between the side barriers keeps ground travelers in the middle of the ring. The deck, machinery, inner walls, and ramp form one ground picture, and travelers always draw over it. Only the upper arch and the front veil draw above travelers. The devices in the north corners rise above the platform's edge, so they are drawn once more in the layer where entities sort by position: a character, vehicle, or building north of the gate is drawn behind them. Every layout keeps this order during opening and shutdown.
 
 | Companion or layer | Render layer | Anchor position | Visual role |
 | --- | --- | --- | --- |
 | `bte-stargate` (`shadow.png`) | Ground shadow | Gate origin | External cast shadow only. The base already contains self-shadow. |
-| `bte-stargate-body` | `floor-mechanics` | Ring plane (`CENTER + (0, 2)`) | One base per layout (plain, single, double). Double layouts share a base and add direction arrows. Three variations each: cyan, red, or frozen. Variations 13 to 16 are the unlit base of each layout, with no light layers. Variations 17 to 20 are yellow lamps while starting up. |
-| `bte-stargate-console` | `lower-object` | Ring plane (`CENTER + (0, 2)`) | The control panel's two screens and status strip, white, with `apply_runtime_tint`. Placed only while the gate is linked (or a receiving veil outlasts its link). `entity.color` comes from `CONSOLE_TINTS` in `scripts/gate.lua`: green sending, red receiving, amber two-way. It covers the lamp color of the same screens below it. |
+| `bte-stargate-body` | `floor-mechanics` | Ring plane (`CENTER + (0, 2)`) | One base per layout (plain, single, double). Double layouts share a base and add direction arrows. Three variations each: lit, frozen, and unlit. The lamps are white with `apply_runtime_tint`, and `entity.color` holds their color. |
+| `bte-stargate-console` | `lower-object` | Ring plane (`CENTER + (0, 2)`) | The control panel's two screens and status strip, white, with `apply_runtime_tint`. Placed only while the gate is linked (or a receiving veil outlasts its link). `entity.color` comes from `CONSOLE_TINTS` in `scripts/gate_visuals.lua`: green sending, red receiving, cyan two-way. It covers the lamp color of the same screens below it. |
+| `bte-stargate-console-incoming` | `lower-object` | Ring plane (`CENTER + (0, 2)`) | The small screen and the status strip of the same sheet in orange, 30 ticks on and 30 off. Placed over the console while `record.inbound > 0`. The large screen keeps the color of the gate's role. |
 | `bte-stargate-top` | `elevated-object` | Ring plane (`CENTER + (0, 2)`) | Upper arc and high lamps (`glow-lights-high`), drawn above `under-elevated` Spidertron bodies, as Space Age elevated rails are. |
-| `bte-stargate-devices` | `object` | `CENTER + (0, -6.5)`, inside the side barriers, so nothing can stand level with it | The transformer and the arc chamber with their cabinets and wires, in the same five variations as `top`. Same pixels as in the base, cut out by `tools/sprites/stargate-devices-bake.mjs`. Their lamps are only in this layer (`glow-lights-devices`). |
+| `bte-stargate-devices` | `object` | `CENTER + (0, -6.5)`, inside the side barriers, so nothing can stand level with it | The transformer and the arc chamber with their cabinets and wires, in the same three variations as `top`. Same pixels as in the base, cut out by `tools/sprites/stargate-devices-bake.mjs`. Their lamps are only in this layer (`glow-lights-devices`). |
 | `bte-stargate-veil` and `-veil-top` | `lower-object-above-shadow` and `elevated-higher-object` | Ring plane (`CENTER + (0, 2)`) | Back part of the veil under every entity, front part over all of them, each whole. Each holds its cover and its `48`-frame (`192`-tick) light, plus a steady `rendering.draw_light` while open. The kawoosh opens the veil, and closing fades the same veil out (see [The veil](#the-veil)). |
 | `render_mode = "chart"` sprite | Map chart | `CENTER` | Shows `bte-stargate-map` (closed) or `bte-stargate-map-open` (active) in map view, where hidden companions are not drawn. |
 
 - The base sheets show dark, matte lenses.
-- Neutral status masks take the cyan or red power tint.
+- Neutral status masks take the color in `LAMP_TINTS` (`scripts/gate_visuals.lua`) through `entity.color` on the body, the top, and the devices.
+- `set_lamps` starts a fade when lit lamps change color, and `Gate.fade_lamps` paints it every `Gate.LAMP_TICKS` (5) for `LAMP_FADE_TICKS` (60). One pass over 100 fading gates took 0.17 ms in a 2.1.28 graphics probe. A change during a fade starts from the color shown. Dark and frozen lamps have no color to start from, so they light up in the new one.
 - The nine amber chevrons have separate `glow-locks` sheets and keep their color during an alarm.
 - Each lower mask stays clear of its layout's ramp.
 - Clipping planes stop lights from appearing in both `body` and `top`.
 - Frozen gates omit both sets of lights.
-- Starting gates (variations 17 to 20, and `top` variation 5) tint the same lamp sheets yellow from the first discharge tick until the veil settles (`Gate.starting`).
-- Unlit gates (variations 13 to 16, and `top` variation 4) reuse the base sheets without any light layer, so no extra sprites are rendered. `scripts/gate.lua` shows them while a closed, unstarted gate's capacitor is on no electric network, or while a charging gate received nothing on its last bank tick (`received == 0`; `nil` before its first tick is not judged).
+- Starting gates tint the lamps yellow from the first discharge tick until the veil settles (`Gate.starting`).
+- Unlit gates reuse the base sheets without any light layer, so no extra sprites are rendered. `scripts/gate_visuals.lua` shows them while a closed, unstarted gate's capacitor is on no electric network, or while a charging gate has received nothing for `STARVED_TICKS` (6). An idle bank has `received == 0` on the tick it starts to charge. Without the delay, the lamps went dark for a moment and then lit up in red instead of fading from cyan.
+- Raise `GATE_LOOK` after renumbering variations or changing the readings. `storage.gate_look` then refreshes the pictures and circuit outputs of existing gates once, because installing a build with the same version does not raise `on_configuration_changed`.
 
 ## Collision barriers and portal trigger zone
 
@@ -124,7 +141,7 @@ Characters walk freely across the concrete basin but cannot pass through the sid
 - Vehicles trigger when their center reaches `0.5` tiles south of the ring. Cars and tanks can trigger earlier if they would cross the zone between scans.
 - A receiving veil adds `bte-stargate-receive-block` on the same layer. It covers the full `6 × 2.5` tile trigger until the fade ends. Placement moves occupants to nearby free ground once. Trains ignore the barrier and use the [station interlock](railway.md#track-geometry-recessed-stop-and-signaling).
 - Spidertrons and pentapods can step over that barrier. The portal scan returns their bodies to the nearer edge as soon as their collision boxes overlap the trigger. It also moves back any other traveler whose center gets past the barrier. Only a gate open for departures calls `Transfer.start`.
-- Arrivals at an open gate appear `0.5` tiles south of the ring. A receiving barrier moves that line to its south edge plus the traveler's collision extent and `0.05` tiles of clearance. Both use `dx = 0` on plain and double-track gates, and `dx = -2.5` beside the center rail on single-track gates.
+- Arrivals at an open gate appear `0.5` tiles south of the ring. A receiving barrier moves that line to its south edge plus the traveler's collision extent and `0.05` tiles of clearance. Sideways, travelers come out at the mirrored offset from the center at which they entered the sending gate (`-GateTransit.dx`). They enter facing north and leave facing south, so they stay on the same hand. A traveler sent back out of the sending gate, because the partner is gone, keeps its offset. `Gate.arrival` limits the offset to the portal zone, less the traveler's collision extent. The tracks of a station gate change nothing: travelers can come out on the rails, because trains are meant to be dangerous. Only a driver whose carriage is wrecked in the gate is set down beside a single track, at `dx = -2.5`.
 
 ## Power bank and Aquilo frost
 
@@ -170,9 +187,9 @@ The port must keep these fixes. Each one was found as an artifact in the sheets:
 **Surface wear.** The gate is new, high-tech machinery in daily use, so it shows handling and light grime but almost no rust. Each material in `lib/stargate-parts.js` names a `WEAR` preset, and `weather()` in `blender.py` applies it:
 
 - Edges come from a bevel normal, which also softens hard edges in the shading. Crevices come from ambient occlusion, and the rest from world-space noise. The geometry and the sprite outlines do not change.
-- Materials without `userData.wear` render as before, so the other mods' models are not affected. WebGL drafts show the colors without wear.
+- Materials without `userData.wear` render as before, so older models are not affected. WebGL drafts show the colors without wear.
 - Rivets must be at least 3 px wide at 64 px per tile to show in game. The `studs` option of `lib/textures.js` draws them at that size.
-- `lib/stargate-machines.js` holds the finer machinery: the west transformer and field coil, the east arc chamber, tank, and solenoid, windings, cable trays, leads, and the desk's keys. The transformer and the arc chamber stand on the cabinets in the north corners and rise about a tile above the platform's north edge. `machinery()` adds each part in the construction stage that builds its bank, tower, or front rack, and `wreckage()` leaves a burnt coil and tank in the ruin. Its parts merge into one mesh per material, split at the arch's cut so the `top` layer can leave out the lower ones.
+- `lib/machines.js` holds the parts, palette, and wear presets that all buildings share. `lib/stargate-machines.js` places the gate's finer machinery: the west transformer and field coil, the east arc chamber, tank, and solenoid, windings, cable trays, leads, and the desk's keys. The transformer and the arc chamber stand on the cabinets in the north corners and rise about a tile above the platform's north edge. `machinery()` adds each part in the construction stage that builds its bank, tower, or front rack, and `wreckage()` leaves a burnt coil and tank in the ruin. Its parts merge into one mesh per material, split at the arch's cut so the `top` layer can leave out the lower ones.
 - The lamps, veil, track, and shadow sheets do not depend on wear. To refresh only the lit pictures, use `--only=main,top,frost,top-frozen,chevrons-left,chevrons-right` for the gate, `--only=main,frozen` for the site and stages, and `--only=main` for the ruin.
 
 **Finish.** After Blender, `render.js` sharpens the lit sheets and deepens their shadows (`grade` in `models/stargate.js`):
@@ -213,7 +230,16 @@ The camera makes this work without sorting:
 - Every term repeats a whole number of times per loop.
 - The glints face the core, so they form loose rings around it, brightest and densest in the middle. No extra glow is added.
 
-The [kawoosh](kawoosh.md) opens the gate over 192 ticks (48 frames, plus one held slot). A white crest draws the mist in from the rim. It surges out as a column, pulls back behind the ring, rebounds once, and settles into the veil. With the `bte-stargate-deadly-kawoosh` map setting on, `scripts/hazards.lua` makes the burst deadly: it holds characters in the zone at ignition and destroys what stands there when the column reaches full length, 64 ticks in. A connection closed before then cancels the strike.
+The [kawoosh](kawoosh.md) opens the gate over 192 ticks (48 frames, plus one held slot). A white crest draws the mist in from the rim. The surface stretches outward, the sides draw in, and the outer spray follows the center back through the ring. One rebound settles into the veil. The renderer calculates the motion of the spray offline. Both gates play the same sheets.
+
+**Deadly opening burst** is on by default. `Review.configuration_changed` turns it off in a save that has never reviewed the setting, which means that the save comes from 0.1. The settings review that opens after the update then shows it off. The mod can only see the save, so this does not apply to new games of players who had 0.1 installed.
+
+With the setting on, `scripts/hazards.lua` holds characters in the zone at ignition. It checks the zone again at tick 64, the first frame at full extension (frame 16). Closing the connection releases held characters immediately. Each burst retains its own link so that a new connection at the same gate cannot trigger the old strike. Relative to the building center, the zone spans `−7 ≤ x < 7` and `−5 ≤ y < 7` on the gate. South of it, `PLUME` gives the half-width of each successive row: 3, 3, 3, and 2 tiles. An automatic train that waits at the entry signal stops with its first carriage centered at `y = 12`, one tile south of the zone. The holding, damage, and ghost removal checks all use entity centers and the same [sprite measurements](kawoosh.md#factorio-integration).
+
+The same setting makes two other parts of the opening dangerous:
+
+- **Forming veil:** From ignition until the gate opens (192 ticks), `burn` checks the [portal zone](#collision-barriers-and-portal-trigger-zone) every tick. It kills every character, vehicle, and unit whose center is inside, so nothing can walk through the ring before the strike. A receiving gate's barrier already keeps most travelers out.
+- **Arcs:** Each strike during charging and discharge calls `Hazards.shock`. It deals 4 electric damage to characters on foot and units within 2 tiles of the ring (a line 5 tiles to each side of its center). A full charge is about 45 strikes, or 180 damage before resistances. Vehicles protect their riders. Units take the damage without an attacker, so they do not turn on the gate.
 
 `bte-stargate-kawoosh-back` draws the back veil. `bte-stargate-kawoosh` draws the mist and the front veil above the arch. `tools/sprites/kawoosh-bake.mjs` prepares the end of the veil loop with the same covers and additive lights as the open gate. The companions take over on loop frame 0. Closing dissolves the open veil. `start_fade` draws `bte-stargate-veil-fade-back` and `-front` (the companions' own sheets, on their layers) at the loop frame each companion shows, then removes the companions. `Gate.fade_veils` eases the tint of both, and the veil light's intensity, from full to zero over `FADE_TICKS` (60 ticks), then destroys them. It runs from `on_tick` only while `storage.veil_fades` holds a fade, because a switched-off gate is no longer polled. A gate that closes while still forming fades its kawoosh the same way. Closing adds no sheets of its own.
 
@@ -226,13 +252,13 @@ The [kawoosh](kawoosh.md) opens the gate over 192 ticks (48 frames, plus one hel
 
 ### Receiving veil
 
-`Gate.enter` counts one hold per traveler or train, starting with the first parked carriage. Separately, `inbound` counts individual objects still in limbo for `I`. `record.open` permits departures. `record.receiving` controls the temporary veil and barrier independently.
+`Gate.hold` adds one hold per traveler or train and `Gate.end_receive` removes it. A traveler holds the veil while in limbo. A train holds it from the moment the gate accepts it (`start()` in `railway.lua`) until its tail has cleared the ring. Separately, `Gate.enter` counts individual objects in limbo (`inbound`) for `I`. `record.open` permits departures. `record.receiving` controls the temporary veil and barrier independently.
 
 1. **Forming:** `engage_receiver` runs from `advance_link` on the tick the sender's discharge ends and its veil starts forming. It sets `ignite_at` to that tick, so `advance_receiver` starts the receiver's kawoosh in the same `apply`, ending on the sender's `veil_from`. At ignition `scripts/hazards.lua` tests entity centers against the lethal rows before placing the barrier. A link already open on load (an older save) settles the receiver at once.
 2. **Steady:** Both veils settle together. While the link exists, `Gate.end_receive` sets no idle timer, so the veil stays between arrivals. The receiver cannot close the link: `Gate.set_enabled` refuses a passive gate, and its circuit stop is ignored.
-3. **Closing:** `stop_end` sets `receive_until` to the shutdown tick when nothing is inbound, so the receiver fades with its sender. With trips still inbound, the last `Gate.end_receive` starts the `180`-tick idle timer instead. The normal `60`-tick fade plays, and the barrier stays in place through it.
+3. **Closing:** `stop_end` sets `receive_until` to the shutdown tick when nothing holds the veil, so the receiver fades with its sender. Otherwise the last `Gate.end_receive` starts the `180`-tick idle timer. If an accepted train never sent a carriage, as after a power loss, the fade starts at once. The normal `60`-tick fade plays, and the barrier stays in place through it.
 
-A trip into a closed gate without a link, such as a train still arriving after its pair was cut, keeps the on-demand path: ignition `60` ticks after entry, a single burst for a shared veil, and the idle timer after the last arrival.
+Only a live connection accepts a traveler or a train, and each holds the veil from then on. The receiver is therefore always open for an arrival, and nothing opens it again after a shutdown.
 
 The gate record stores the counts, phase, and deadlines. Rebuild adopts old transfers and preserves their existing deadlines.
 
@@ -258,16 +284,17 @@ The Stargate emulator (`tools/html-emulator/stargate/`, `?out=blender` for the B
 | `hum` | 0.80 | 4 s loop | From charging through discharge, veil formation, and operation. |
 | `open` | 0.80 | 4.1 s | Once at ignition. The echo continues for 0.9 s after travel becomes possible. |
 | `close` | 0.64 | 2 s | Once when the veil starts to fade. The rush lasts 1 s and the echo lasts another 1 s. |
-| `wagon-1` to `wagon-6` | 0.56 | 0.67 s each | One random whoosh on entry and another on exit for each traveler or carriage. |
+| `wagon-1` to `wagon-6` | 0.56 | 0.67 s each | One random whoosh on entry and another on exit for each carriage. |
+| `traveller-1` to `traveller-6` | 0.39 | 0.67 s each | The same for each traveler: a softer whoosh, 30% quieter than a carriage's. |
 | `person-1` to `person-6` | 0.80 | 1.2 s each | A random splash alongside each character's whoosh. |
 | `vehicle` | 0.80 | 2.5 s | The splash for vehicles and units. |
 | `train-body` | 0.80 | 1.4 s | Bubbling starts with the first carriage at each gate. |
 | `train-body-loop` | 0.80 | 2 s | Repeats every second while carriages are passing. |
 
-The `apply` function in [`scripts/gate.lua`](../scripts/gate.lua) runs the hidden recipe while an engaged gate receives more power than the bank leaks. A precharged gate starts the loop at discharge. A disengaged gate stays silent while topping up. During startup and operation, the machine stays in `working` status so its `working_sound` continues at the same gain. Only `record.open` permits travel and starts the upkeep draw.
+The `Visuals.update` function in [`scripts/gate_visuals.lua`](../scripts/gate_visuals.lua) runs the hidden recipe while an engaged gate receives more power than the bank leaks. A precharged gate starts the loop at discharge. A disengaged gate stays silent while topping up. During startup and operation, the machine stays in `working` status so its `working_sound` continues at the same gain. Only `record.open` permits travel and starts the upkeep draw.
 
 Each charging strike plays `bte-stargate-charge-zap` at its source chevron. This uses the base game's accumulator closing sound at gain 1.00. Strikes stop at ignition.
 
 The [opening and closing cues](kawoosh.md#opening-sound) follow veil visibility. Cancelling during discharge stops the hum and arcs without playing a closing cue. Cancelling during formation starts the closing cue because the veil is already visible. Factorio lets the opening sound finish once triggered.
 
-The [traveler splash](portal-transit.md#crossing-sounds) and [train bubbling](railway.md#crossing-sounds) keep their own gains. The shared whoosh plays 30% below 0.80, a 3.1 dB reduction. Only train carriages apply a further reduction above 30 tiles/s. See [audio generation](../../docs/dev/generated-assets.md#stargate-crossing-sound-references) and [listening checks](testing.md#checking-the-sound-mix).
+The [traveler splash](portal-transit.md#crossing-sounds) and [train bubbling](railway.md#crossing-sounds) keep their own gains. The carriage whoosh plays 30% below 0.80, and the traveler whoosh another 30% below that (3.1 dB each). Carriages pass at speed, so only they get the sharp whoosh. Only train carriages apply a further reduction above 30 tiles/s. See [audio generation](../../docs/dev/generated-assets.md#stargate-crossing-sound-references) and [listening checks](testing.md#checking-the-sound-mix).

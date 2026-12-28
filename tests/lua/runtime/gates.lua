@@ -17,3 +17,4 @@
 ---@field railway 'single'|'left'|'right'|nil
 ---@field receiving 'forming'|'steady'|'closing'|nil
 ---@field console Color?
+---@field console_incoming boolean

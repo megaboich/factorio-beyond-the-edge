@@ -28,6 +28,12 @@ test("contents freeze without ingredients or power, and fadeout layers fade over
   assert.ok(sheetLayers(state).some((l) => l.sheet.endsWith("fan-left")), "fans are always drawn");
 });
 
+test("the fluid plays at 7.5 frames a second, with the engine's crafting speed scaling", () => {
+  const state = createModel();
+  update(state, 2);
+  assert.equal(sheetLayers(state).find((l) => l.sheet.endsWith("fluid"))?.frame, 15);
+});
+
 test("only the recipe's own channel is drawn", () => {
   const state = createModel();
   state.recipe = "bte-yumako-cultivation";

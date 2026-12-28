@@ -23,7 +23,8 @@ add_technology({
     "bte-metallic-asteroid-crushing-stone-focused",
     "bte-carbonic-asteroid-crushing-stone-focused",
     "bte-oxide-asteroid-crushing-stone-focused",
-    "bte-ammonia-extraction"
+    "bte-ammonia-extraction",
+    "bte-coal-ammonia-extraction"
   }),
   unit = {
     count = 1200,
