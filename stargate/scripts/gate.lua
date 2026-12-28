@@ -146,8 +146,8 @@ local Notices = require("scripts.notices")
 ---@field energy_needed number? Joules the waiting train costs, while the store holds less.
 ---@field energy_barrier boolean? A train driven by hand waits before the ring for that energy.
 ---@field entry_signal LuaEntity?
----@field refused {train:LuaTrain,cost:number,turned:boolean?}? The train the entry signal is closed for until there is enough energy.
----@field cleared boolean? The train that has reserved the entry signal can be paid for.
+---@field refused {train:LuaTrain,cost:number,sure:boolean,turned:boolean?}? The train the entry signal is closed for until there is enough energy.
+---@field cleared number? Joules set aside for the train that has reserved the entry signal.
 ---@field depart_filter EntitySearchFilters?
 ---@field depart_edge_y number?
 ---@field barriers table<string,LuaEntity?>?
@@ -736,11 +736,13 @@ function Gate.affords(record, joules)
 end
 
 -- Takes a travel cost from the sending gate's store, or as much of it as the store can spare.
+-- Travelers leave alone what is set aside for a train.
 ---@param record StargateRecord
 ---@param joules number
-function Gate.spend(record, joules)
+---@param aside number?
+function Gate.spend(record, joules, aside)
   local store = bank(record)
-  local spent = math.min(joules, (store.charge or 0) - Gate.travel_reserve())
+  local spent = math.min(joules, (store.charge or 0) - Gate.travel_reserve() - (aside or 0))
   if spent <= 0 then return end
   if store.direct then
     -- A full store fed by the engine is no longer full. The first ticks back on the adaptive request

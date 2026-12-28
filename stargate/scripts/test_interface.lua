@@ -485,7 +485,7 @@ return function(rebuild)
     ---@param id integer
     ---@param joules number
     spend = function(id, joules)
-      Gate.spend(fixture(id), joules)
+      Gate.spend(fixture(id), joules, fixture(id).cleared)
     end,
     ---@param id integer
     ---@return GateBank

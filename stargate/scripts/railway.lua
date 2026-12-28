@@ -669,48 +669,73 @@ local function bound(station)
   return trains
 end
 
--- The distance `train` needs to stop, in tiles.
+local TURNS = {defines.rail_connection_direction.straight, defines.rail_connection_direction.left,
+  defines.rail_connection_direction.right}
+
+local BEHIND = {[defines.rail_direction.front] = defines.rail_direction.back,
+  [defines.rail_direction.back] = defines.rail_direction.front}
+
+-- Whether `train` has reserved the way up to and including `entry`: every signal on its own path to there
+-- is reserved. A train beside it, in another lane, has a closed signal ahead. A signal can only be
+-- reserved by a train that has no other one before it, so this cannot be mistaken.
 ---@param train LuaTrain
----@return number
-local function braking_distance(train)
-  local braking, friction = 0, 0
-  for _, car in pairs(train.carriages) do
-    local prototype = car.prototype
-    braking, friction = braking + (prototype.braking_force or 0), friction + (prototype.friction_force or 0)
+---@param entry LuaEntity
+---@return boolean
+local function has_reserved(train, entry)
+  local path = train.path
+  if not path then return false end
+  local rails, size, i = path.rails, path.size, path.current
+  local at = (path.is_front and train.front_end or train.back_end).make_copy()
+  while i <= size and rails[i] ~= at.rail do i = i + 1 end
+  -- A signal belongs to the rail before it or to the one after it, depending on which of the two places
+  -- beside the joint it stands at. The one at the start of this segment is behind the train.
+  local passed = at.rail.get_rail_segment_signal(BEHIND[at.direction], true)
+  while i <= size do
+    for _, signal in pairs({at.rail.get_rail_segment_signal(BEHIND[at.direction], true) or passed,
+      at.rail.get_rail_segment_signal(at.direction, false) or passed}) do
+      if signal == entry then return true end
+      if signal ~= passed and signal.signal_state ~= defines.signal_state.reserved then return false end
+    end
+    i = i + 1
+    local ahead = i <= size and rails[i]
+    local moved = false
+    for _, turn in ipairs(TURNS) do
+      local try = at.make_copy()
+      if ahead and try.move_forward(turn) and try.rail == ahead then
+        at, moved = try, true
+        break
+      end
+    end
+    if not moved then return false end
   end
-  braking = braking * (1 + train.carriages[1].force.train_braking_force_bonus) + friction
-  return braking > 0 and train.speed ^ 2 * train.weight / (2 * braking) or 0
+  return false
 end
 
--- Tiles by which two trains can differ and still both be the one that has reserved the signal: their
--- lanes of a stacker differ in length.
-local RESERVE_MARGIN = 30
-
--- The most expensive train that may have reserved the entry signal, and its cost. The game does not tell
--- which one has. A train reserves a signal once it needs all the way there to stop, so it is the one
--- with the least track to spare, or one close to that.
+-- The train that has reserved the entry signal, and its cost. The game does not tell which one has.
 ---@param record StargateRecord
 ---@param target StargateRecord
 ---@param station LuaEntity
----@return LuaTrain?,number
-local function reserving(record, target, station)
-  local spare, least = {}, math.huge
-  local trains = bound(station)
-  for i, train in pairs(trains) do
-    local state, path = train.state, train.path
-    if path and (state == defines.train_state.on_the_path or state == defines.train_state.arrive_station) then
-      spare[i] = path.total_distance - path.travelled_distance - braking_distance(train)
-      least = math.min(least, spare[i])
+---@param entry LuaEntity
+---@return LuaTrain?,number,boolean
+local function reserving(record, target, station, entry)
+  local moving = {}
+  for _, train in pairs(bound(station)) do
+    if train.state == defines.train_state.on_the_path or train.state == defines.train_state.arrive_station then
+      moving[#moving + 1] = train
     end
   end
+  -- Most of the time, only one train is on the move.
+  if #moving == 1 then return moving[1], fare(record, target, moving[1]), true end
+  for _, train in ipairs(moving) do
+    if has_reserved(train, entry) then return train, fare(record, target, train), true end
+  end
+  -- Not known to happen. The most expensive one is the safe choice.
   local found, cost = nil, 0
-  for i, tiles in pairs(spare) do
-    if tiles <= least + RESERVE_MARGIN then
-      local own = fare(record, target, trains[i])
-      if not found or own > cost then found, cost = trains[i], own end
-    end
+  for _, train in ipairs(moving) do
+    local own = fare(record, target, train)
+    if not found or own > cost then found, cost = train, own end
   end
-  return found, cost
+  return found, cost, false
 end
 
 -- Makes a train drop its reservation of the entry signal, which has to be closed by now. It then
@@ -769,15 +794,16 @@ local function funded(record, target)
   -- A train that waits past the signal notes its needs again in admit().
   record.energy_needed = nil
   if not reserved then
-    record.cleared = nil
+    -- Kept until the train that enters the block has paid (start()).
+    if record.edge_rail.valid and record.edge_rail.trains_in_block == 0 then record.cleared = nil end
   elseif not record.cleared then
     -- Checked once, as soon as it reserves the signal, while it still has room to brake.
-    local train, cost = reserving(record, target, station)
+    local train, cost, sure = reserving(record, target, station, entry)
     if train and not covers(record, cost) then
-      record.refused = {train = train, cost = cost}
+      record.refused = {train = train, cost = cost, sure = sure}
       return false
     end
-    record.cleared = true
+    record.cleared = cost
   end
   return true
 end
@@ -807,6 +833,7 @@ local function start(record, target, train, car, chain, cost)
   record.slots_needed = nil
   -- The whole train pays before its first carriage crosses, so it is never cut for lack of energy.
   Gate.spend(record, cost)
+  record.cleared = nil
   local schedule = train.get_schedule()
   -- A held train came in automatic; one handed on from another transfer (`chain`) is driven by the
   -- script, and came in as that transfer's train did.
@@ -975,10 +1002,14 @@ local function admit(record, target, car, train, departing, arriving)
     end
     if target then
       cost = fare(record, target, train)
-      -- The signal has already let an automatic train through (funded()). Travelers may have spent some
-      -- of the energy since: it then pays what is left, as stopping it here would be abrupt.
-      if train.manual_mode and not covers(record, cost) then
+      -- Automatic trains stop at the signal (funded()). One still gets here without enough energy if the
+      -- store has lost some since, or if it was already past the signal when the setting was turned on.
+      if not covers(record, cost) then
         train.speed = 0
+        if not train.manual_mode then
+          hold(train, record)
+          return true
+        end
         if not held then
           record.energy_barrier = true
           Station.sync_train_block(record, false, record.edge_rail)

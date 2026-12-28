@@ -514,8 +514,9 @@ local steps = {
     end
     return needed(d) and age() > 600
   end, check = function(d)
-    -- They arrive almost together, so the gate reckons with the more expensive one.
-    near("the gate waits for the heavier one", needed(d), 1.6e9, 1)
+    -- They arrive almost together, the light one first.
+    near("the gate waits for the first one", needed(d), 0.6e9, 1)
+    expect("which it knows", call("field", d.a.unit_number, "refused").sure, true)
     expect("nothing has crossed", count(d.t, STOCK), 0)
     for _, loco in pairs({d.loco, d.heavy}) do
       expect("waits at its chain signal", loco.train.state, defines.train_state.wait_signal)
@@ -561,6 +562,67 @@ local steps = {
     expect("the queued train still waits at its signal", d.queued.train.state, defines.train_state.wait_signal)
     clear(d)
     for _, signal in pairs(d.chains) do signal.destroy() end
+    d.chains = {}
+  end},
+
+  -- The chain signal of the heavy train's lane is far back, so it reserves the way first, although the
+  -- light train is much closer.
+  {name = "a heavy train behind a light one in a longer lane", hold = 1.9e9, held = first, act = function(d)
+    for _, at in ipairs({{1, CHAIN_Y}, {d.lane, 171.5}}) do
+      d.chains[#d.chains + 1] = assert(d.s.create_entity({name = "rail-chain-signal", position = {at[1] + 1.5, at[2]},
+        direction = defines.direction.south, force = "player"}))
+    end
+    d.loco = train(d.s, 1, {"cost A", "cost far"}, false, 125)
+    d.heavy = train(d.s, 3, {"cost A", "cost far"}, false, 190, d.lane)
+  end, ready = function() return age() > 700 end, check = function(d)
+    expect("the heavy train does not cross for the price of the light one", d.heavy.valid and d.heavy.surface == d.s, true)
+    near("the gate waits for the heavy one", needed(d), 1.6e9, 1)
+    expect("which it knows", call("field", d.a.unit_number, "refused").sure, true)
+    clear(d)
+    for _, signal in pairs(d.chains) do signal.destroy() end
+  end},
+
+  -- The other way round: the heavy train is closer, but the light one has reserved the way.
+  {name = "a light train behind a heavy one in a longer lane", hold = 1.9e9, held = first, act = function(d)
+    d.chains = {}
+    for _, at in ipairs({{1, CHAIN_Y}, {d.lane, 171.5}}) do
+      d.chains[#d.chains + 1] = assert(d.s.create_entity({name = "rail-chain-signal", position = {at[1] + 1.5, at[2]},
+        direction = defines.direction.south, force = "player"}))
+    end
+    d.loco = train(d.s, 1, {"cost A", "cost far"}, false, 190, d.lane)
+    d.heavy = train(d.s, 3, {"cost A", "cost far"}, false, 125)
+  end, ready = function(d) return age() > 900 and count(d.t, STOCK) == 2 and call("rail_transfers") == 0 end, check = function(d)
+    expect("the heavy one waits", d.heavy.valid and #d.heavy.train.carriages, 4)
+    clear(d)
+    for _, signal in pairs(d.chains) do signal.destroy() end
+  end},
+
+  {name = "energy is set aside for a train on its way", act = function(d)
+    call("set_charge", d.a.unit_number, 2.62e9)
+    d.loco = train(d.s, 3, {"cost A", "cost far"}, false, 101)
+  end, ready = function(d)
+    if age() < 60 then call("set_charge", d.a.unit_number, 2.62e9) end
+    return call("field", d.a.unit_number, "cleared") ~= nil
+  end, check = function(d)
+    near("its cost", call("field", d.a.unit_number, "cleared"), 1.6e9, 1)
+    call("set_charge", d.a.unit_number, 2.62e9)
+    call("spend", d.a.unit_number, 1e9)
+    near("travelers leave it alone", call("charge", d.a.unit_number) * FULL, 2.6e9, 1 * MJ)
+  end},
+  -- Something else empties the store after the train was let through.
+  {name = "a train without enough energy stops at the ring", hold = 1.2e9, held = first, act = function() end, ready = function(d)
+    return needed(d) and age() > 500
+  end, check = function(d)
+    expect("nothing has crossed", count(d.t, STOCK), 0)
+    expect("it stands whole", d.loco.valid and #d.loco.train.carriages == 4 and d.loco.train.speed == 0, true)
+    expect("before the ring", d.loco.position.y > 5, true)
+  end},
+  {name = "and goes with its schedule", hold = 2.7e9, held = first, act = function() end, ready = arrived(4), check = function(d)
+    local whole = d.t.find_entities_filtered({name = STOCK})[1].train
+    ---@cast whole -nil
+    expect("automatic again", whole.manual_mode, false)
+    expect("with both stops", #whole.schedule.records, 2)
+    clear(d)
   end},
 
   {name = "a train waits again", hold = 1.2e9, held = first, act = function(d)
@@ -615,7 +677,7 @@ script.on_init(function()
   ---@cast d CostTest
   d.a, d.b = gate(s, 0, "cost A", true), gate(t, 0, "cost B", true)
   straight(s, 1, 9, 221)
-  d.lane = siding(s, 41, 151)
+  d.lane = siding(s, 41, 221)
   straight(t, 1, 9, 191)
   assert(t.create_entity({name = "train-stop", position = {-1, 121}, direction = defines.direction.south, force = "player"})).backer_name = "cost far"
   -- The chain: m (A2) to a loop on its own surface (B, then B2), then n (C).

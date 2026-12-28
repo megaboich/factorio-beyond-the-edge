@@ -24,8 +24,8 @@ cost = weight × energy per tonne × distance factor
 
 The entry signal is green as usual. `funded` checks each train once, when it reserves the signal and still has room to brake:
 
-1. `Railway.check` sees the signal turn `reserved`, at most 3 ticks late. The game does not tell which train reserved it. A train does so when its braking distance reaches the signal, so `reserving` takes the moving train with the least track to spare. Lanes of a stacker differ in length, so among trains within 30 tiles of that it takes the most expensive one.
-2. If the bank holds the train's cost and the reserve, nothing happens, and the train loses no time.
+1. `Railway.check` sees the signal turn `reserved`, at most 3 ticks late. The game does not tell which train reserved it. If several trains are moving toward the gate, `has_reserved` follows the path of each: only the right one has nothing but reserved signals up to the entry signal. The lengths of the lanes do not matter.
+2. If the bank holds the train's cost and the reserve, the train loses no time. `record.cleared` sets its cost aside, so travelers that cross before it cannot spend it.
 3. If not, the entry signal's circuit closes. A train ignores that once it has reserved the signal, so at the next check `turn_away` replaces a hidden rail behind the ring. The train drops its reservation and brakes at its normal rate. It stops at the entry signal, or at a chain signal before it, so a stacker's junction stays free.
 4. `record.refused` keeps the train and its cost, also for the window. The cost is worked out again once a second, because the cargo or the distance can change. The signal opens when the bank holds enough, or when the train is gone or heads elsewhere. If another train goes first, it is checked in the same way.
 
@@ -37,7 +37,7 @@ Some trains reach the edge without passing the signal in this way. `admit` check
 - **Held at the edge** (automatic, but the gate could not take it when it arrived): it stays held.
 - **Still coming out of another gate:** it cannot be refused. It waits like a train at a closed gate (`waiting_at`). Its cost includes the carriages still in transit and those that have not entered the first gate.
 
-An automatic train that has passed the signal is always accepted. If travelers have spent some of the energy since, it pays what the bank can spare.
+An automatic train can also get there without enough energy, such as after a power cut, or if the setting was turned on when it was already past the signal. `admit` then holds it before the ring, and gives it its schedule back when it crosses. No train crosses without paying its full cost, up to the cap.
 
 ## Changing weights
 

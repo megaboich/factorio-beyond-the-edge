@@ -491,7 +491,7 @@ function Transfer.start(entity, record)
   local partner = Gate.partner(record)
   if not partner or not allowed(entity, partner.entity.surface) then return end
   -- Travelers never wait: a gate low on energy takes what it can spare.
-  Gate.spend(record, TravelCost.quote(record, partner, {entity}))
+  Gate.spend(record, TravelCost.quote(record, partner, {entity}), record.cleared)
   -- End any arrival run-out still driving this traveller, handing riders back to their characters
   -- before `watching` starts the next gate's departure cutscene.
   stop_exits_for(entity)
