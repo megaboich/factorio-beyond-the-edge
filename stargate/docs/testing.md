@@ -164,13 +164,17 @@ The graphics run (`BTE_RIDER_TEST=1`) checks the status and Activate button on a
 
 - **Costs:** characters, vehicles, creatures, locomotives, wagons, cargo, and fluids, distance between planets, and signal `M`. Costs are 0 while the setting is off.
 - **Interface:** quotes, and a distance source with valid and invalid answers, including one that asks for a quote itself.
-- **Travelers:** characters and biters pay once. A character or a Spidertron with a driver that cannot pay dies, nobody arrives, and the connection closes with the reason `travel-energy`. The character also dies with the deadly opening burst off.
+- **Travelers:** characters and biters pay once. A character, or a Spidertron with a driver and a passenger, that cannot pay dies, nobody arrives, and the connection closes with the reason `travel-energy`. The character also dies with the deadly opening burst off.
 - **Entry signal:** green while no train is turned away. A train that approaches a gate with just enough energy arrives within 3 ticks of one at a full gate.
 - **Stacker:** two lanes with chain signals and another one after their junction. With just enough energy, a train loses no time. Without it, two trains stop at their chain signals, and the second one is not slowed down when the first is turned away. The heavier one stays while there is only enough for the lighter one, and both cross in the end. A train is also turned away while another stands in the queue.
 - **Uneven lanes:** a heavy train far back in a long lane reserves the way before a light one close to the gate, and the other way round. The gate has to know which one it is.
 - **Alerts:** no train may be in the `no_path` state a tick after it entered it, as players would get an alert.
 - **Waiting:** an automatic train waits at the signal under its own schedule. It leaves when there is enough energy, when the distance shrinks, or when the setting is turned off. A train that costs more than a full store never leaves.
-- **Cut trains:** when the energy is used up after a train was let through, one wagon is lost, the locomotive arrives, and the rest stays coupled at the gate. A locomotive driven by hand into a gate without energy is lost with its driver. A train still coming out of another gate enters the next one without waiting, and is cut in the same way.
+- **Cut trains:** when the energy is used up after a train was let through, one wagon is lost, the locomotive arrives, and the rest stays coupled at the gate in manual mode. A locomotive driven by hand into a gate without energy is lost with its driver. A train still coming out of another gate enters the next one without waiting, and is cut in the same way.
+- **Sabotage:** ten Spidertrons jump in with a train of 9 carriages that had just enough energy. All ten cross, and the train loses one carriage. The same train also loses one when the gate's power supply is cut during the crossing.
+- **Too heavy:** a train that no gate can pay for keeps a light one waiting in the other lane of the stacker. The light one goes once the heavy one is removed.
+- **Sent elsewhere:** a waiting train gets another destination. It leaves whole, and the entry signal opens.
+- **Hidden locomotive:** the cost of a train during its crossing does not include the locomotive that the gate adds.
 - **Opening:** a locomotive stands at the red signal when the gate opens with too little energy. It must not get past the signal.
 - **Packs:** six biters arrive in one scan with energy for two. One dies, and the rest stay outside the closed gate.
 - **Shutdown:** a started train crosses after the gate is switched off, or is cut if the store runs out.

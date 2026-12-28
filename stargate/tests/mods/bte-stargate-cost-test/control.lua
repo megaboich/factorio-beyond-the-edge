@@ -207,6 +207,7 @@ local CHAIN_Y = 74.5
 ---@field t LuaSurface
 ---@field walker LuaEntity
 ---@field car LuaEntity
+---@field passenger LuaEntity
 ---@field loco LuaEntity
 ---@field quote number
 ---@field a2 LuaEntity
@@ -405,12 +406,17 @@ local steps = {
   end},
   {name = "it opens again after a death", act = function() end, ready = idle, check = function(d) connect(d.a, d.b) end},
   {name = "for a vehicle", act = function() end, ready = open},
-  {name = "a vehicle that cannot pay dies with its driver", act = function(d)
+  {name = "a vehicle that cannot pay dies with everyone in it", act = function(d)
     call("set_charge", d.a.unit_number, 40 * MJ)
     d.car = assert(d.s.create_entity({name = "spidertron", position = {1, 2.5}, force = "player"}))
     d.walker = assert(d.s.create_entity({name = "character", position = {12, 12}, force = "player"}))
     d.car.set_driver(d.walker)
-  end, ready = function(d) return not open(d) and not d.walker.valid and not d.car.valid end, check = function(d)
+    d.passenger = assert(d.s.create_entity({name = "character", position = {14, 12}, force = "player"}))
+    d.car.set_passenger(d.passenger)
+    expect("the passenger is in", d.passenger.vehicle, d.car)
+  end, ready = function(d)
+    return not open(d) and not d.walker.valid and not d.passenger.valid and not d.car.valid
+  end, check = function(d)
     expect("nothing arrives", count(d.t, {"character", "spidertron"}), 0)
   end},
   {name = "it opens again", act = function() end, ready = idle, check = function(d) connect(d.a, d.b) end},
@@ -484,6 +490,7 @@ local steps = {
     local left = d.s.find_entities_filtered({name = STOCK})
     expect("one wagon is lost and two stay behind", #left, 2)
     expect("coupled", #left[1].train.carriages, 2)
+    expect("in manual mode", left[1].train.manual_mode, true)
     expect("the last connection says why", call("state", d.a.unit_number).last_shutdown.reason, "travel-energy")
     clear(d)
   end},
@@ -747,6 +754,98 @@ local steps = {
   end},
   {name = "for the long train again", act = function() end, ready = open},
 
+  -- Spidertrons jump in with a train that had just enough.
+  {name = "a long train is let through", act = function(d)
+    call("set_charge", d.a.unit_number, 4.2e9)
+    d.loco = train(d.s, 8, {"cost A", "cost far"}, false, 101)
+  end, ready = function(d)
+    if call("rail_transfers") == 0 then call("set_charge", d.a.unit_number, 4.2e9) end
+    return call("rail_transfers") == 1
+  end, check = function(d)
+    for i = 0, 9 do
+      assert(d.s.create_entity({name = "spidertron", position = {-0.5 + i * 0.3, 2.5}, force = "player"}))
+    end
+  end},
+  {name = "and Spidertrons cost it a wagon", act = function() end, ready = function(d)
+    return not open(d) and call("rail_transfers") == 0 and age() > 300
+  end, check = function(d)
+    local left, over = count(d.s, STOCK), count(d.t, STOCK)
+    log("cost run: Spidertrons: " .. left .. " carriages left, " .. over .. " crossed, " .. count(d.t, "spidertron") .. " Spidertrons crossed")
+    expect("one carriage is lost", left + over, 8)
+    expect("the Spidertrons have crossed", count(d.t, "spidertron"), 10)
+    expect("because of the energy", call("state", d.a.unit_number).last_shutdown.reason, "travel-energy")
+    for _, car in pairs(d.t.find_entities_filtered({name = "spidertron"})) do car.destroy() end
+    clear(d)
+  end},
+  {name = "it opens again after the Spidertrons", act = function() end, ready = idle, check = function(d) connect(d.a, d.b) end},
+  {name = "for the power cut", act = function() end, ready = open},
+  {name = "another long train is let through", act = function(d)
+    d.loco = train(d.s, 8, {"cost A", "cost far"}, false, 101)
+  end, ready = function(d)
+    if call("rail_transfers") == 0 then call("set_charge", d.a.unit_number, 4.2e9) end
+    return call("rail_transfers") == 1
+  end, check = function(d)
+    local source = d.s.find_entities_filtered({name = "bte-stargate-test-power"})[1]
+    source.power_production, source.energy = 0, 0
+  end},
+  {name = "and a power cut costs it a wagon", act = function() end, ready = function(d)
+    return not open(d) and call("rail_transfers") == 0 and age() > 300
+  end, check = function(d)
+    local left, over = count(d.s, STOCK), count(d.t, STOCK)
+    log("cost run: power cut: " .. left .. " carriages left, " .. over .. " crossed, " .. call("state", d.a.unit_number).last_shutdown.reason)
+    expect("some stay behind", left > 0, true)
+    expect("one carriage is lost", left + over, 8)
+    local source = d.s.find_entities_filtered({name = "bte-stargate-test-power"})[1]
+    source.power_production, source.energy = 1e9, 1e10
+    clear(d)
+  end},
+  {name = "it opens again with power", act = function() end, ready = idle, check = function(d) connect(d.a, d.b) end},
+  {name = "for the stacker again", act = function() end, ready = open},
+
+  -- A train too heavy for any gate holds up the other lane, even with a full store.
+  {name = "a train too heavy blocks a light one", act = function(d)
+    d.chains = {}
+    for _, at in ipairs({{1, CHAIN_Y}, {d.lane, CHAIN_Y + 1}}) do
+      d.chains[#d.chains + 1] = assert(d.s.create_entity({name = "rail-chain-signal", position = {at[1] + 1.5, at[2]},
+        direction = defines.direction.south, force = "player"}))
+    end
+    distance(135000)
+    call("set_charge", d.a.unit_number, FULL)
+    d.heavy = train(d.s, 3, {"cost A", "cost far"}, false, 101, d.lane)
+  end, ready = function(d)
+    if needed(d) and not storage.light then
+      storage.light = true
+      d.loco = train(d.s, 0, {"cost A", "cost far"}, false, 101)
+    end
+    return storage.light and age() > 900
+  end, check = function(d)
+    near("the gate waits for the heavy one", needed(d), 14.4e9, 1)
+    expect("the light one waits too", d.loco.train.state, defines.train_state.wait_signal)
+    expect("although it could be paid for", train_cost(d.a, d.loco) < call("charge", d.a.unit_number) * FULL, true)
+    expect("nothing has crossed", count(d.t, STOCK), 0)
+    for _, car in pairs(d.heavy.train.carriages) do car.destroy() end
+  end},
+  {name = "and the light one goes once it is gone", act = function() end, ready = arrived(1), check = function(d)
+    clear(d)
+    remote.call("bte-stargate", "remove_travel_distance_source", "bte-stargate-cost-test", "away")
+  end},
+
+  {name = "a train waits to be sent elsewhere", hold = 0.3e9, held = first, act = function(d)
+    d.loco = train(d.s, 3, {"cost A", "cost far", "cost side"}, false, 101)
+  end, ready = function(d) return needed(d) and age() > 400 end, check = function(d)
+    expect("the signal is closed", green(d), false)
+    d.loco.train.get_schedule().go_to_station(3)
+  end},
+  {name = "and frees the signal", hold = 0.3e9, held = first, act = function() end, ready = function(d)
+    return d.loco.train.state == defines.train_state.wait_station
+  end, check = function(d)
+    expect("nothing is needed", needed(d), nil)
+    expect("the signal is open", green(d), true)
+    expect("the train is whole", #d.loco.train.carriages, 4)
+    clear(d)
+    for _, signal in pairs(d.chains) do signal.destroy() end
+  end},
+
   -- How much a gate takes in while a long train crosses.
   {name = "nine carriages cross", act = function(d)
     call("set_charge", d.a.unit_number, 5e9)
@@ -755,8 +854,14 @@ local steps = {
     if call("rail_transfers") == 1 and not storage.from then
       storage.from, storage.before = game.tick, call("charge", d.a.unit_number) * FULL
     end
+    local tug = d.s.find_entities_filtered({name = "bte-stargate-tug"})[1]
+    if tug and #tug.train.carriages > 1 then
+      storage.tugged = true
+      near("the hidden locomotive is free", train_cost(d.a, tug), 500 * MJ * (#tug.train.carriages - 1), 1)
+    end
     return count(d.s, STOCK) == 0
   end, check = function(d)
+    expect("a hidden locomotive has pushed", storage.tugged, true)
     local gained = call("charge", d.a.unit_number) * FULL - storage.before + 4.1e9
     log("cost run: nine carriages crossed in " .. game.tick - storage.from .. " ticks, the gate took in " .. gained / 1e9 .. " GJ")
   end},
@@ -820,6 +925,7 @@ script.on_init(function()
   d.lane = siding(s, 41, 221)
   straight(t, 1, 9, 191)
   assert(t.create_entity({name = "train-stop", position = {-1, 121}, direction = defines.direction.south, force = "player"})).backer_name = "cost far"
+  assert(s.create_entity({name = "train-stop", position = {3, 31}, direction = defines.direction.north, force = "player"})).backer_name = "cost side"
   -- The chain: m (A2) to a loop on its own surface (B, then B2), then n (C).
   local mid = lab("cost-mid")
   d.a2 = gate(m, 0, "cost A2", true)
