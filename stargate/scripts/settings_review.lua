@@ -13,7 +13,8 @@ local Review = {}
 
 local WINDOW = "bte_stargate_review_window"
 local PREFIX = "bte_stargate_review_"
-local SETTINGS = {"deadly-kawoosh", "allow-two-way", "allow-double-track", "allow-multiple-gates", "allow-unlimited", "easy-research"}
+local SETTINGS = {"deadly-kawoosh", "allow-two-way", "allow-double-track", "allow-multiple-gates", "allow-unlimited", "easy-research",
+  "travel-cost"}
 
 ---@param key string
 ---@param ... LocalisedString

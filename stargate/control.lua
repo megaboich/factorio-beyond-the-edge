@@ -304,14 +304,7 @@ script.on_event(defines.events.on_gui_elem_changed, Gui.on_elem_changed)
 script.on_event(defines.events.on_gui_checked_state_changed, function(event_data)
   if not Review.on_checked(event_data) then Gui.on_checked(event_data) end
 end)
-script.on_event(defines.events.on_runtime_mod_setting_changed, function(event_data)
-  if event_data.setting:find("^bte%-stargate%-travel%-cost") then
-    TravelCost.reset()
-    Gui.update()
-  else
-    Review.setting_changed(event_data)
-  end
-end)
+script.on_event(defines.events.on_runtime_mod_setting_changed, Review.setting_changed)
 script.on_event(defines.events.on_gui_switch_state_changed, Gui.on_switch)
 script.on_event(defines.events.on_player_changed_surface, Gui.on_surface_changed)
 script.on_event(defines.events.on_player_controller_changed, function(event_data)

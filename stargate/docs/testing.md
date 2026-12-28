@@ -160,12 +160,14 @@ The graphics run (`BTE_RIDER_TEST=1`) checks the status and Activate button on a
 
 ## Travel energy cost
 
-`bte-stargate-cost-test` has its own mod because its map settings apply to every gate. It uses the real 10 GJ capacitors and covers:
+`bte-stargate-cost-test` has its own mod because the map setting applies to every gate. It uses the real 10 GJ capacitors and covers:
 
-- **Costs:** weights of characters, vehicles, creatures, wagons, cargo, and fluids, distance between planets, and the circuit signals. Costs are 0 while the setting is off.
-- **Interface:** quotes, an item weight changed by another mod, and modifiers, including one that answers nonsense and one that asks for a quote itself. A distance source with valid and invalid answers, and a train that waits until the distance shrinks.
-- **Default rules:** a traveler and a train pay once. A gate without enough energy closes, leaves the traveler, and loses exactly one carriage of the train.
-- **Waiting:** a traveler, an automatic train, a manual train, and a train still coming out of another gate wait, then cross whole. A train too heavy for any gate keeps waiting.
+- **Costs:** characters, vehicles, creatures, locomotives, wagons, cargo, and fluids, distance between planets, and signal `M`. Costs are 0 while the setting is off.
+- **Interface:** quotes, and a distance source with valid and invalid answers, including one that asks for a quote itself.
+- **Travelers:** each pays once. With too little energy, a character still crosses, the connection stays open, and the gate keeps its reserve.
+- **Entry signal:** green on a full store without a train, and red on any other. A train that approaches a gate with just enough energy never stops and arrives at most 6 ticks later than at a full gate.
+- **Waiting:** an automatic train waits at the signal under its own schedule. A train driven by hand waits before the ring. A train still coming out of another gate waits at the next one. Each then crosses whole and pays once.
+- **Leaving:** a train that costs more than the cap leaves with a full store. Others leave when the distance shrinks or the setting is turned off.
 
 The pass marker is `STARGATE_COST_TEST_PASS`.
 

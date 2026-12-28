@@ -320,7 +320,7 @@ return function(rebuild)
     ---@param value Any?
     set_setting = function(key, value)
       local states = {}
-      for _, k in ipairs({"deadly-kawoosh", "allow-two-way", "allow-double-track", "allow-multiple-gates", "allow-unlimited", "easy-research"}) do
+      for _, k in ipairs({"deadly-kawoosh", "allow-two-way", "allow-double-track", "allow-multiple-gates", "allow-unlimited", "easy-research", "travel-cost"}) do
         states[k] = settings.global["bte-stargate-" .. k].value
       end
       states[key] = value
@@ -373,7 +373,7 @@ return function(rebuild)
     ---@param player_index integer
     show_review = function(player_index)
       local states = {}
-      for _, key in ipairs({"deadly-kawoosh", "allow-two-way", "allow-double-track", "allow-multiple-gates", "allow-unlimited", "easy-research"}) do
+      for _, key in ipairs({"deadly-kawoosh", "allow-two-way", "allow-double-track", "allow-multiple-gates", "allow-unlimited", "easy-research", "travel-cost"}) do
         states[key] = settings.global["bte-stargate-" .. key].value
       end
       Review.show(game.players[player_index], states)
@@ -481,18 +481,11 @@ return function(rebuild)
       store.charge = joules
       store.decay_from = nil
     end,
-    -- Spends a travel cost from the store, and says whether the gate would still let `joules` through.
+    -- Spends a travel cost from the store, as a traveler does.
     ---@param id integer
     ---@param joules number
-    ---@return boolean
     spend = function(id, joules)
-      return Gate.spend(fixture(id), joules)
-    end,
-    ---@param id integer
-    ---@param joules number
-    ---@return boolean
-    affords = function(id, joules)
-      return Gate.affords(fixture(id), joules)
+      Gate.spend(fixture(id), joules)
     end,
     ---@param id integer
     ---@return GateBank

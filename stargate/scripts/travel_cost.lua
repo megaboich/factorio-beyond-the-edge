@@ -1,36 +1,29 @@
--- Travel energy cost: what a traveler or carriage costs the gate that sends it, in joules.
+-- Travel energy cost: what a traveler or train costs the gate that sends it, in joules.
 --
---   cost = weight x rate x distance factor x other mods' modifiers
+--   cost = weight x energy per tonne x distance factor
 --
--- The rate is a map setting in MJ per tonne; 0 switches the whole feature off. Weights come from the
--- game's item and vehicle prototypes, with the exceptions in the bte-stargate-travel-cost mod-data
--- (prototypes/travel_cost.lua), which other mods can change in the data stage. Modifiers are remote
--- functions registered at runtime (scripts/remote_interface.lua). This module only computes costs:
--- scripts/gate.lua spends them, and scripts/transfer.lua and scripts/railway.lua decide when.
+-- A map setting switches it on. The weights and the rate are in the bte-stargate-travel-cost mod-data
+-- (prototypes/travel_cost.lua). Only wagons count their cargo. This module only computes costs:
+-- Gate.spend takes them, scripts/transfer.lua and scripts/railway.lua decide when.
 -- Rules and the interface for other mods: docs/travel-cost.md.
 local TravelCost = {}
 
-local RATE = "bte-stargate-travel-cost"
-local WAIT = "bte-stargate-travel-cost-wait"
-local DISTANCE = "bte-stargate-travel-cost-distance"
--- The game's item weight unit is a gram: a rocket lifts 1,000,000 of them, one tonne.
 local GRAMS_PER_KG = 1000
--- MJ per tonne to joules per kilogram.
-local JOULES_PER_KG = 1e6 / 1000
--- How long a gate keeps its factor before asking again, so circuit readings and waiting trains do
--- not call other mods on every poll.
+local KG_PER_TONNE = 1000
+-- How long a gate keeps its distance factor, so circuit readings and waiting trains do not call another
+-- mod's distance source on every poll.
 local FACTOR_TICKS = 60
 
 ---@class TravelCostData
----@field entity_weights table<string,number> Kilograms by prototype name.
----@field type_weights table<string,number> Kilograms by prototype type.
----@field default_weight number Kilograms of anything without a weight of its own.
----@field item_weights table<string,number> Kilograms by item name, replacing the item's own weight.
----@field fluid_weight number Kilograms per unit of fluid.
----@field reference_distance number The route length, in kilometers, that costs the plain rate.
+---@field energy_per_tonne number Joules.
+---@field reference_distance number Kilometers.
+---@field character number Kilograms, as are the other weights.
+---@field vehicle number
+---@field carriage number
+---@field fluid number
 
--- A remote function another mod registered: a cost modifier or the distance source.
----@class TravelCostModifier
+-- A remote function of another mod that supplies distances.
+---@class TravelDistanceSource
 ---@field interface string
 ---@field method string
 
@@ -47,55 +40,27 @@ local function data()
   return cost_data
 end
 
--- The map setting, in MJ per tonne.
----@return number
-local function setting_rate()
-  local rate = settings.global[RATE].value
-  ---@cast rate number
-  return rate
-end
-
 ---@return boolean
 function TravelCost.enabled()
-  return setting_rate() > 0
+  return settings.global["bte-stargate-travel-cost"].value == true
 end
 
--- Whether travelers and trains wait for enough energy instead of risking the connection.
----@return boolean
-function TravelCost.waits()
-  return settings.global[WAIT].value == true
-end
-
----@param prototype LuaEntityPrototype
----@return number
-local function empty_weight(prototype)
-  local spec = data()
-  return spec.entity_weights[prototype.name] or spec.type_weights[prototype.type]
-    or prototype.weight or spec.default_weight
-end
-
--- What `entity` weighs with everything in it, in kilograms. The crew of a vehicle or train is free.
+-- What `entity` counts as, in kilograms. Creatures are free, so they cannot drain a gate.
 ---@param entity LuaEntity
 ---@return number
-function TravelCost.weight(entity)
-  local spec = data()
-  local exceptions = next(spec.item_weights) ~= nil and spec.item_weights
+local function weight(entity)
+  local spec, kind = data(), entity.type
+  if kind == "character" then return spec.character end
+  if kind == "car" or kind == "spider-vehicle" then return spec.vehicle end
+  if kind == "unit" or kind == "spider-unit" then return 0 end
+  -- A locomotive's inventory holds only its fuel.
+  if kind == "locomotive" then return spec.carriage end
   local grams = 0
   for index = 1, entity.get_max_inventory_index() do
     local inventory = entity.get_inventory(index --[[@as defines.inventory]])
-    if inventory and not inventory.is_empty() then
-      grams = grams + inventory.weight
-      if exceptions then
-        for _, item in pairs(inventory.get_contents()) do
-          local kilograms = exceptions[item.name]
-          if kilograms then
-            grams = grams + (kilograms * GRAMS_PER_KG - prototypes.item[item.name].weight) * item.count
-          end
-        end
-      end
-    end
+    if inventory then grams = grams + inventory.weight end
   end
-  return math.max(0, empty_weight(entity.prototype) + grams / GRAMS_PER_KG + entity.get_fluid_count() * spec.fluid_weight)
+  return spec.carriage + grams / GRAMS_PER_KG + entity.get_fluid_count() * spec.fluid
 end
 
 -- The shortest route between two space locations along the space connections, in kilometers, or nil
@@ -142,141 +107,73 @@ local function route_length(from, to)
   return result
 end
 
--- True while another mod's function runs, so one that asks for a quote gets it without modifiers and
--- the distance source instead of calling itself for ever. Never true between events.
-local asking = false
-
----@param call TravelCostModifier
+---@param source TravelDistanceSource
 ---@return boolean
-local function registered(call)
-  local interface = remote.interfaces[call.interface]
-  return interface ~= nil and interface[call.method] == true
+local function registered(source)
+  local interface = remote.interfaces[source.interface]
+  return interface ~= nil and interface[source.method] == true
 end
 
--- What another mod's function answers for a crossing, or nil unless it is a finite number of at
--- least 0, or the mod is gone.
----@param call TravelCostModifier
+-- True while the distance source runs, so one that asks for a cost gets it with the gate's own distance
+-- instead of calling itself for ever. Never true between events.
+local asking = false
+
+-- The distance from the other mod, or nil unless it is a finite number of at least 0.
 ---@param from StargateRecord
 ---@param to StargateRecord
----@param distance number?
+---@param own number?
 ---@return number?
-local function ask(call, from, to, distance)
-  if not registered(call) then return nil end
+local function supplied_distance(from, to, own)
+  local source = storage.travel_distance_source
+  if not source or asking or not registered(source) then return nil end
   asking = true
-  local answer = remote.call(call.interface, call.method,
-    {gate = from.entity, destination = to.entity, distance = distance})
+  local answer = remote.call(source.interface, source.method,
+    {gate = from.entity, destination = to.entity, distance = own})
   asking = false
   if type(answer) == "number" and answer >= 0 and answer < math.huge then return answer end
 end
 
--- The distance between two gates in kilometers: 0 on one surface, nil when a surface is not a planet
--- or no route joins them. Also whether another mod's distance source supplied it.
+-- What multiplies the rate between two gates: 1 on one surface, and without a known route. The gate's own
+-- distance never lowers it below 1. One from another mod may, so planets that come closer cost less.
 ---@param from StargateRecord
 ---@param to StargateRecord
----@return number?,boolean
-local function distance_between(from, to)
+---@return number
+local function factor(from, to)
   local a, b = from.entity.surface, to.entity.surface
-  if a == b then return 0, false end
-  local own = a.planet and b.planet and route_length(a.planet.name, b.planet.name) or nil
-  local source = storage.travel_distance_source
-  local supplied = source and not asking and ask(source, from, to, own) or nil
-  return supplied or own, supplied ~= nil
-end
-
--- What multiplies the rate between two gates. The gate's own distance never lowers the plain rate. One
--- from another mod may, so planets that come closer make crossings cheaper.
----@param from StargateRecord
----@param to StargateRecord
----@return number
-function TravelCost.factor(from, to)
+  if a == b then return 1 end
   local kept = from.travel_factor
-  if kept and kept.to == to.unit_number and game.tick - kept.tick < FACTOR_TICKS then return kept.factor end
-  local distance, supplied = distance_between(from, to)
-  local factor = 1
-  if distance and settings.global[DISTANCE].value then
-    factor = distance / data().reference_distance
-    if not supplied then factor = math.max(1, factor) end
-  end
-  if asking then return factor end
-  for _, modifier in ipairs(storage.travel_cost_modifiers or {}) do
-    factor = factor * (ask(modifier, from, to, distance) or 1)
-  end
-  from.travel_factor = {to = to.unit_number, tick = game.tick, factor = factor}
-  return factor
+  if not asking and kept and kept.to == to.unit_number and game.tick - kept.tick < FACTOR_TICKS then return kept.factor end
+  local own = a.planet and b.planet and route_length(a.planet.name, b.planet.name) or nil
+  local supplied, reference = supplied_distance(from, to, own), data().reference_distance
+  local result = supplied and supplied / reference or math.max(1, (own or 0) / reference)
+  if not asking then from.travel_factor = {to = to.unit_number, tick = game.tick, factor = result} end
+  return result
 end
 
--- Joules for one kilogram from one gate to the other.
+-- Joules for one tonne from one gate to the other, or 0 while the map setting is off.
 ---@param from StargateRecord
 ---@param to StargateRecord
 ---@return number
-local function per_kilogram(from, to)
-  local rate = setting_rate()
-  return rate > 0 and rate * JOULES_PER_KG * TravelCost.factor(from, to) or 0
+function TravelCost.per_tonne(from, to)
+  return TravelCost.enabled() and data().energy_per_tonne * factor(from, to) or 0
 end
 
--- Joules for one traveler or carriage.
+-- Joules for several travelers or carriages.
 ---@param from StargateRecord
 ---@param to StargateRecord
----@param entity LuaEntity
+---@param entities LuaEntity[]
 ---@return number
-function TravelCost.quote(from, to, entity)
-  local rate = per_kilogram(from, to)
-  return rate > 0 and rate * TravelCost.weight(entity) or 0
-end
-
--- Joules for several carriages.
----@param from StargateRecord
----@param to StargateRecord
----@param cars LuaEntity[]
----@return number
-function TravelCost.quote_all(from, to, cars)
-  local rate = per_kilogram(from, to)
+function TravelCost.quote(from, to, entities)
+  local rate = TravelCost.per_tonne(from, to)
   if rate <= 0 then return 0 end
-  local weight = 0
-  for _, car in pairs(cars) do weight = weight + TravelCost.weight(car) end
-  return rate * weight
+  local kilograms = 0
+  for _, entity in pairs(entities) do kilograms = kilograms + weight(entity) end
+  return rate * kilograms / KG_PER_TONNE
 end
 
----@class TravelRates
----@field person number
----@field wagon number
----@field tonne number
-
--- Joules for a character carrying nothing, an empty cargo wagon, and a tonne of cargo.
----@param from StargateRecord
----@param to StargateRecord
----@return TravelRates
-function TravelCost.rates(from, to)
-  local rate = per_kilogram(from, to)
-  return {
-    person = rate * empty_weight(prototypes.entity["character"]),
-    wagon = rate * empty_weight(prototypes.entity["cargo-wagon"]),
-    tonne = rate * 1000
-  }
-end
-
--- Forgets every gate's factor, after a change of settings or modifiers.
-function TravelCost.reset()
+-- Forgets every gate's distance factor.
+local function reset()
   for _, record in pairs(storage.gates or {}) do record.travel_factor = nil end
-end
-
----@param interface string
----@param method string
-function TravelCost.remove_modifier(interface, method)
-  local modifiers = storage.travel_cost_modifiers or {}
-  for i = #modifiers, 1, -1 do
-    if modifiers[i].interface == interface and modifiers[i].method == method then table.remove(modifiers, i) end
-  end
-  TravelCost.reset()
-end
-
--- Adding a modifier again keeps one copy.
----@param interface string
----@param method string
-function TravelCost.add_modifier(interface, method)
-  TravelCost.remove_modifier(interface, method)
-  storage.travel_cost_modifiers = storage.travel_cost_modifiers or {}
-  table.insert(storage.travel_cost_modifiers, {interface = interface, method = method})
 end
 
 -- One mod supplies the distances. A later one replaces it.
@@ -284,7 +181,7 @@ end
 ---@param method string
 function TravelCost.set_distance_source(interface, method)
   storage.travel_distance_source = {interface = interface, method = method}
-  TravelCost.reset()
+  reset()
 end
 
 ---@param interface string
@@ -293,21 +190,15 @@ function TravelCost.remove_distance_source(interface, method)
   local source = storage.travel_distance_source
   if source and source.interface == interface and source.method == method then
     storage.travel_distance_source = nil
-    TravelCost.reset()
+    reset()
   end
 end
 
--- Drops the functions of mods that are gone, and factors computed with older prototypes.
+-- Drops the function of a mod that is gone, and factors computed with older prototypes.
 function TravelCost.rebuild()
-  local source, kept = storage.travel_distance_source, {}
+  local source = storage.travel_distance_source
   if source and not registered(source) then storage.travel_distance_source = nil end
-  for _, modifier in ipairs(storage.travel_cost_modifiers or {}) do
-    if registered(modifier) then
-      kept[#kept + 1] = modifier
-    end
-  end
-  storage.travel_cost_modifiers = kept
-  TravelCost.reset()
+  reset()
 end
 
 return TravelCost

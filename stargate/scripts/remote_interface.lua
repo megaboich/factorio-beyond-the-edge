@@ -16,39 +16,28 @@ remote.add_interface("bte-stargate", {
   -- Raised when a function changes in a way that breaks callers.
   ---@return integer
   version = function() return 1 end,
-  -- The cost of sending one character, vehicle, creature, or carriage with its cargo.
+  -- The cost of one tonne to the gate's destination, as signal M.
+  ---@param gate LuaEntity
+  ---@return number?
+  travel_cost_per_tonne = function(gate)
+    local from, to = ends(gate)
+    return from and to and TravelCost.per_tonne(from, to) or nil
+  end,
+  -- The cost of sending one character, vehicle, or carriage with its cargo.
   ---@param gate LuaEntity
   ---@param traveler LuaEntity
   ---@return number?
   travel_cost = function(gate, traveler)
     local from, to = ends(gate)
-    return from and to and TravelCost.quote(from, to, traveler) or nil
+    return from and to and TravelCost.quote(from, to, {traveler}) or nil
   end,
-  -- The cost of sending a whole train.
+  -- The cost of sending a whole train, at most what a full gate can spend.
   ---@param gate LuaEntity
   ---@param train LuaTrain
   ---@return number?
   train_travel_cost = function(gate, train)
     local from, to = ends(gate)
-    return from and to and TravelCost.quote_all(from, to, train.carriages) or nil
-  end,
-  -- The cost of a character carrying nothing, an empty cargo wagon, and a tonne of cargo.
-  ---@param gate LuaEntity
-  ---@return TravelRates?
-  travel_rates = function(gate)
-    local from, to = ends(gate)
-    return from and to and TravelCost.rates(from, to) or nil
-  end,
-  -- Registers a remote function that multiplies the cost. It is saved with the game.
-  ---@param interface string
-  ---@param method string
-  add_travel_cost_modifier = function(interface, method)
-    TravelCost.add_modifier(interface, method)
-  end,
-  ---@param interface string
-  ---@param method string
-  remove_travel_cost_modifier = function(interface, method)
-    TravelCost.remove_modifier(interface, method)
+    return from and to and math.min(TravelCost.quote(from, to, train.carriages), Gate.travel_limit()) or nil
   end,
   -- Registers the remote function that supplies the distance between two surfaces, in kilometers. It
   -- is saved with the game.

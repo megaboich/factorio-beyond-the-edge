@@ -17,12 +17,13 @@ local Circuits = require("scripts.circuits")
 local CircuitSignals = require("scripts.circuit_signals")
 local CircuitGui = require("scripts.circuit_gui")
 local CircuitPicker = require("scripts.circuit_picker")
+local TravelCost = require("scripts.travel_cost")
 
 local Gui = {}
 
 local GATE = "bte-stargate"
 local WINDOW = "bte_stargate_window"
-local LAYOUT_VERSION = 23
+local LAYOUT_VERSION = 24
 local STATION = "bte-stargate-station"
 -- The station-mode choices, in the drop-down's order; nil is off.
 local MODES = {false, "single", "right", "left"}
@@ -37,7 +38,7 @@ local BUTTON_GAP = 8
 -- The panels' height. The reserved part is the title, the header, and a margin.
 local PAGE_HEIGHT_MIN, PAGE_HEIGHT_MAX, PAGE_HEIGHT_RESERVED = 240, 680, 270
 -- Without the circuit panel the left one sets the height: its fixed controls, then what else is shown.
-local CONTROLS_HEIGHT, HAZARD_HEIGHT, STATION_HEIGHT, TRACKS_HEIGHT = 310, 90, 80, 170
+local CONTROLS_HEIGHT, HAZARD_HEIGHT, STATION_HEIGHT, TRACKS_HEIGHT, TRAVEL_HEIGHT = 310, 90, 80, 170, 28
 local CIRCUIT_WIDTH = CircuitGui.WIDTH
 ---@type CircuitGuiConfig
 local CIRCUIT = {prefix = "bte_stargate_"}
@@ -54,7 +55,8 @@ local REQUIRED_ELEMENTS = {
   "bte_stargate_name", "bte_stargate_partner_label", "bte_stargate_partner", "bte_stargate_partner_id",
   "bte_stargate_name_id", "bte_stargate_address_use", "bte_stargate_read_use", "bte_stargate_signal_G", "bte_stargate_count_G",
   "bte_stargate_station_section", "bte_stargate_station_label", "bte_stargate_station",
-  "bte_stargate_hazard_box", "bte_stargate_hazard"
+  "bte_stargate_hazard_box", "bte_stargate_hazard",
+  "bte_stargate_travel_row", "bte_stargate_travel_cost", "bte_stargate_signal_M_row"
 }
 for _, side in ipairs({"local", "link"}) do
   for _, part in ipairs({"row", "charge", "energy"}) do
@@ -171,6 +173,15 @@ local function watts(value)
   return {"bte-stargate-gui.watts", string.format("%." .. digits .. "f", value), PREFIXES[index]}
 end
 
+-- `joules` as the game writes energy.
+---@param joules number
+---@return LocalisedString
+local function energy(joules)
+  local amount = watts(joules)
+  ---@cast amount LocalisedString[]
+  return {"bte-stargate-gui.joules", amount[2], amount[3]}
+end
+
 ---@param record StargateRecord
 ---@param partner StargateRecord?
 ---@param reason string?
@@ -226,6 +237,9 @@ local function status(record, partner, reason)
   end
   if record.railway and not partner.railway then
     return "waiting", "status-open", text("status-open-no-trains")
+  end
+  if record.energy_needed then
+    return "waiting", "status-open", text("train-waits", energy(record.energy_needed), energy(Gate.travel_reserve()))
   end
   if duplex then return "good", "status-open", text("duplex-detail") end
   return "good", "status-open", text("sending-detail")
@@ -372,6 +386,18 @@ local function endpoint(view, side, record)
   bar.tooltip, energy.tooltip = tip, tip
 end
 
+-- What sending costs from here to the current destination, while the map setting is on.
+---@param view GateView
+---@param record StargateRecord
+---@param partner StargateRecord?
+local function travel_cost(view, record, partner)
+  local shown = TravelCost.enabled()
+  view.bte_stargate_travel_row.visible, view.bte_stargate_signal_M_row.visible = shown, shown
+  if not shown then return end
+  view.bte_stargate_travel_cost.caption = partner and text("travel-rate", energy(TravelCost.per_tonne(record, partner)))
+    or text("no-partner")
+end
+
 -- The panels stretch to the body, so the body needs an exact height: with only a maximum, they collapse.
 -- Each panel scrolls by itself when its content is taller.
 ---@param player LuaPlayer
@@ -384,6 +410,7 @@ local function update_body_height(player, body, record)
   if not has_circuits(record) then
     wanted = CONTROLS_HEIGHT + (settings.global["bte-stargate-deadly-kawoosh"].value and HAZARD_HEIGHT or 0)
       + ((Railway.can_enable(force) or record.railway) and STATION_HEIGHT or 0) + (record.railway and TRACKS_HEIGHT or 0)
+      + (TravelCost.enabled() and TRAVEL_HEIGHT or 0)
   end
   body.style.height = math.max(PAGE_HEIGHT_MIN, math.min(PAGE_HEIGHT_MAX, wanted, available))
 end
@@ -428,6 +455,7 @@ local function refresh(player, record)
   -- The other gate's bank matters only when it sends too.
   local sends_back = record.link and record.link.duplex or not record.link and record.duplex
   endpoint(view, "link", sends_back and partner or nil)
+  travel_cost(view, record, partner)
   if view.bte_stargate_keep_charged.state ~= (record.keep_charged == true) then
     view.bte_stargate_keep_charged.state = record.keep_charged == true
   end
@@ -598,6 +626,10 @@ local function energy_panel(parent, width)
     labels.add({type = "label", name = prefix .. "energy", style = "bold_label"})
     row.add({type = "progressbar", name = prefix .. "charge", style = "production_progressbar"}).style.width = width
   end
+  local travel = parent.add({type = "flow", name = "bte_stargate_travel_row", direction = "horizontal"})
+  travel.add({type = "label", caption = text("travel-cost"), tooltip = text("travel-tooltip")})
+  travel.add({type = "empty-widget"}).style.horizontally_stretchable = true
+  travel.add({type = "label", name = "bte_stargate_travel_cost", style = "bold_label", tooltip = text("travel-tooltip")})
 end
 
 -- Selector and, in station mode, the chosen layout drawn from above with which way trains

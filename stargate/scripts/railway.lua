@@ -11,12 +11,16 @@
 -- smashes carriages that cannot come out, and gives the complete train its schedule back. If the
 -- partner has no tracks, the signal stays red, but a train that enters anyway is taken and every
 -- carriage is wrecked there (derail()).
+--
+-- With the travel energy cost on, the entry signal is also red while the store is not full, until the
+-- gate has the energy for the train that brakes for it (funded()).
 local Gate = require("scripts.gate")
 local Progression = require("scripts.progression")
 local Station = require("scripts.rail_station")
 local Transfer = require("scripts.transfer")
 local Parking = require("scripts.rail_parking")
 local Riders = require("scripts.rail_riders")
+local TravelCost = require("scripts.travel_cost")
 local Notices = require("scripts.notices")
 
 ---@class GateCar
@@ -597,6 +601,89 @@ local function carriages(train, chain)
   return count
 end
 
+-- Every carriage that will go into the gate with `train`: its own, those of the transfers behind it
+-- still in transit, and those still waiting to enter the gates before that.
+---@param train LuaTrain
+---@param chain GateTrain?
+---@return LuaEntity[]
+local function all_carriages(train, chain)
+  if not chain then return train.carriages end
+  local cars, seen = {}, {}
+  ---@param car LuaEntity
+  local function add(car)
+    if car.valid and car.name ~= TUG and not seen[car.unit_number] then
+      seen[car.unit_number] = true
+      cars[#cars + 1] = car
+    end
+  end
+  for _, car in pairs(train.carriages) do add(car) end
+  while chain do
+    for i = chain.next_out, chain.sent do
+      if chain.queue[i] then add(chain.queue[i].car) end
+    end
+    if chain.car and chain.car.valid and chain.car.train then
+      for _, car in pairs(chain.car.train.carriages) do add(car) end
+    end
+    local behind
+    for _, transfer in pairs(storage.rail_transfers) do
+      if transfer.forward == chain then behind = transfer end
+    end
+    chain = behind
+  end
+  return cars
+end
+
+-- The travel energy cost of a whole train. The cap lets every train go once the store is full.
+---@param record StargateRecord
+---@param target StargateRecord
+---@param train LuaTrain
+---@param chain GateTrain?
+---@return number
+local function fare(record, target, train, chain)
+  if not TravelCost.enabled() then return 0 end
+  return math.min(TravelCost.quote(record, target, all_carriages(train, chain)), Gate.travel_limit())
+end
+
+-- Notes in record.energy_needed what a train waits for, or clears it when the store holds enough.
+---@param record StargateRecord
+---@param cost number
+---@return boolean
+local function covers(record, cost)
+  local enough = cost <= 0 or Gate.affords(record, cost)
+  record.energy_needed = not enough and cost or nil
+  return enough
+end
+
+-- How often the cost of a train that waits at the signal is worked out again, as its cargo or the
+-- distance can change.
+local RECOUNT_TICKS = 60
+
+-- Whether the entry signal may turn green, as far as the travel energy cost goes. A full store pays for
+-- any train. Otherwise the signal stays red until a train brakes for it, which tells the gate what it
+-- has to pay for. If there is enough, the signal opens at once: measured, a train loses 1.5 % of its
+-- speed. The other way round does not work: once the signal is yellow, a train no longer stops for it.
+---@param record StargateRecord
+---@param target StargateRecord
+---@return boolean
+local function funded(record, target)
+  if not TravelCost.enabled() or Gate.affords(record, Gate.travel_limit()) then
+    record.energy_needed = nil
+    return true
+  end
+  local station, signal = record.station, record.entry_signal
+  if not (station and station.valid and signal and signal.valid) then return true end
+  for _, train in pairs(station.get_train_stop_trains()) do
+    if train.signal == signal then
+      local needed = record.energy_needed
+      if needed and not Gate.affords(record, needed) and game.tick % RECOUNT_TICKS >= Gate.TRANSFER_TICKS then return false end
+      return covers(record, fare(record, target, train))
+    end
+  end
+  -- A train that waits past the signal notes its needs again in admit().
+  record.energy_needed = nil
+  return false
+end
+
 -- Takes `train` into `record`'s gate. Returns false, leaving it be, if limbo has not a parking slot
 -- for each of its carriages; the gate then waits for that many (record.slots_needed).
 ---@param record StargateRecord
@@ -604,8 +691,9 @@ end
 ---@param train LuaTrain
 ---@param car LuaEntity
 ---@param chain GateTrain?
+---@param cost number Its travel energy cost in joules.
 ---@return boolean
-local function start(record, target, train, car, chain)
+local function start(record, target, train, car, chain, cost)
   local transfer = {
     from = record.entity.unit_number, to = target.entity.unit_number, car = car,
     delay = LIMBO_TICKS, queue = {}, next_out = 1, sent = 0,
@@ -619,6 +707,8 @@ local function start(record, target, train, car, chain)
     return false
   end
   record.slots_needed = nil
+  -- The whole train pays before its first carriage crosses, so it is never cut for lack of energy.
+  Gate.spend(record, cost)
   local schedule = train.get_schedule()
   -- A held train came in automatic; one handed on from another transfer (`chain`) is driven by the
   -- script, and came in as that transfer's train did.
@@ -750,6 +840,7 @@ local function admit(record, target, car, train, departing, arriving)
   local id = train.id
   if departing[id] or car.bounding_box.left_top.y > record.depart_edge_y then return false end
   local chain = arriving and arriving[id]
+  local cost = 0
   if chain and arriving then
     -- The same single track carries arrivals and departures. Only another gate may take
     -- this train before its tail has cleared the ring.
@@ -759,6 +850,15 @@ local function admit(record, target, car, train, departing, arriving)
     if over == "jam" then
       chain.jammed = true
       return false
+    end
+    if target then
+      cost = fare(record, target, train, chain)
+      if not covers(record, cost) then
+        -- It cannot be refused while it is still coming out, so it stands until there is enough energy.
+        chain.waiting_at = record.unit_number
+        train.manual_mode, train.speed = true, 0
+        return true
+      end
     end
     -- Removing the tug can replace the train, even if parking then fails.
     drop_tug(chain)
@@ -775,8 +875,21 @@ local function admit(record, target, car, train, departing, arriving)
       -- Automatic trains can turn back immediately. Only manual ones need the time guard.
       return false
     end
+    if target then
+      cost = fare(record, target, train)
+      -- The signal has already let an automatic train through (funded()). Travelers may have spent some
+      -- of the energy since: it then pays what is left, as stopping it here would be abrupt.
+      if train.manual_mode and not covers(record, cost) then
+        train.speed = 0
+        if not held then
+          record.energy_barrier = true
+          Station.sync_train_block(record, false, record.edge_rail)
+        end
+        return true
+      end
+    end
   end
-  if target and start(record, target, train, car, chain) then
+  if target and start(record, target, train, car, chain, cost) then
     departing[train.id] = true
     return true
   end
@@ -818,16 +931,20 @@ function Railway.check()
       -- quarters of this sync's cost (measured), and a free exit with no transfer running nearly always
       -- means room. Closed gates skip the partner lookup entirely unless a train is in the block.
       local incoming = record.railway == "single" and receiving(record)
-      local ready, tracks = false, false
+      local ready, green = false, false
+      if record.energy_barrier and (not record.energy_needed or Gate.affords(record, record.energy_needed)
+          or not TravelCost.enabled() or not rail.valid or rail.trains_in_block == 0) then
+        record.energy_barrier = nil
+      end
       if record.open and not incoming then
         local target = Gate.partner(record)
         if target and target.entity.valid and not receiving(target) then
-          tracks = layout(target) ~= nil
           -- Also closed while limbo has no parking slot for the train it last had to turn away.
           ready = Station.exit_clear(target) and Parking.free() >= (record.slots_needed or 1)
+          green = ready and layout(target) ~= nil and funded(record, target)
         end
       end
-      Station.interlock(record, ready and tracks, ready or (occupied and occupied[id]) == true)
+      Station.interlock(record, green, ready and not record.energy_barrier or (occupied and occupied[id]) == true)
       if rail.valid and rail.trains_in_block > 0 and record.entity.valid then
         local target = Gate.partner(record)
         -- A receiving veil blocks even reserved automatic trains and handovers from another gate.

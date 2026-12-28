@@ -38,7 +38,8 @@ A locomotive stopped at the barrier can couple to a clone even when the spawn bo
 - the gate is open and its departure track is free of inbound reservations;
 - its partner is in station mode with no active incoming transfer;
 - the partner's `exit_signal` state is `open`;
-- enough places are free for the last rejected train, or at least one place if none has been rejected.
+- enough places are free for the last rejected train, or at least one place if none has been rejected;
+- with the travel energy cost on, the store is full or holds enough for the train that brakes for the signal ([admission by energy](travel-cost.md#trains)).
 
 Waiting trains stay targeted at the departure gate's own `train-stop` behind the red entry signal. Accepted trains are captured at `EDGE` before they reach that stop. Factorio therefore never pathfinds across surfaces early and never raises false "No path" alerts.
 
@@ -175,7 +176,7 @@ The flag is set at admission. The partner is receiving from then on, so its stat
 
 ### Collisions and gate destruction
 
-`Gate.cut_train` handles loss of power at either required end, and a sending gate that cannot pay for a carriage ([travel energy cost](travel-cost.md)). An unpaid carriage is wrecked even if its rear has cleared the plane. Compare the leading carriage's bounding box to `RING_PLANE`. Park a carriage whose rear just cleared the plane. Wreck one spanning it, and leave a gap intact. `end_departure` releases the remaining reservations and removes the rear tug. The rear stops in manual mode. The queue and the exit continue normally. A planned shutdown skips this cut entirely.
+`Gate.cut_train` handles loss of power at either required end. Compare the leading carriage's bounding box to `RING_PLANE`. Park a carriage whose rear just cleared the plane. Wreck one spanning it, and leave a gap intact. `end_departure` releases the remaining reservations and removes the rear tug. The rear stops in manual mode. The queue and the exit continue normally. A planned shutdown skips this cut entirely.
 
 Once accepted at `EDGE`, a train cannot back out.
 

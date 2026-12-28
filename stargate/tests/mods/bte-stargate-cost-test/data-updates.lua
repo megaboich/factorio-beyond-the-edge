@@ -1,5 +1,3 @@
--- As another mod would: an item that weighs more for a gate than for a rocket.
-data.raw["mod-data"]["bte-stargate-travel-cost"].data.item_weights["copper-plate"] = 3
 ---@type ElectricEnergyInterfacePrototype
 local source = table.deepcopy(data.raw["electric-energy-interface"]["electric-energy-interface"])
 source.name = "bte-stargate-test-power"

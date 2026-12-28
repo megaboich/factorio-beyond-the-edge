@@ -1,6 +1,6 @@
--- Travel energy cost: what a crossing costs, who pays, and what happens without enough energy, with
--- the wait setting off (the connection closes and cuts the train) and on (everyone waits). Steps run
--- in order, since the settings are shared by every gate. Each step acts, then waits for its `ready`.
+-- Travel energy cost: what a crossing costs, who pays, and how trains wait at the entry signal without
+-- enough energy. Steps run in order, since the setting is shared by every gate. Each step acts, then
+-- waits for its `ready`.
 local GATE = "bte-stargate"
 local TIMEOUT = 1500
 -- Cost tests hold a gate at a charge its power supply would otherwise raise; charges here in joules.
@@ -37,10 +37,9 @@ local function call(method, ...)
   return remote.call("bte-stargate-test", method, ...)
 end
 
----@param key string
----@param value number|boolean
-local function set(key, value)
-  call("change_setting", "travel-cost" .. key, value)
+---@param on boolean
+local function set(on)
+  call("change_setting", "travel-cost", on)
 end
 
 ---@param name string
@@ -48,7 +47,7 @@ end
 local function lab(name)
   local s = game.create_surface(name)
   s.generate_with_lab_tiles = true
-  s.request_to_generate_chunks({0, 64}, 6)
+  s.request_to_generate_chunks({0, 64}, 8)
   s.force_generate_chunk_requests()
   return s
 end
@@ -123,18 +122,20 @@ local function loop(s)
   return lane - 1
 end
 
--- A locomotive and `wagons` wagons of iron (5 t each) heading north for the gate at x 0, with the
--- given stops.
+-- A locomotive (1 t) and `wagons` wagons of iron (5 t each) heading north for the gate at x 0, with the
+-- given stops. Its front starts about `y` tiles from the gate.
 ---@param s LuaSurface
 ---@param wagons integer
 ---@param stops string[]
 ---@param manual boolean?
+---@param y number?
 ---@return LuaEntity
-local function train(s, wagons, stops, manual)
-  local loco = assert(s.create_entity({name = "locomotive", position = {1, 31}, direction = defines.direction.north, force = "player"}))
+local function train(s, wagons, stops, manual, y)
+  y = y or 31
+  local loco = assert(s.create_entity({name = "locomotive", position = {1, y}, direction = defines.direction.north, force = "player"}))
   loco.get_fuel_inventory().insert({name = "nuclear-fuel", count = 3})
   for i = 1, wagons do
-    local wagon = assert(s.create_entity({name = "cargo-wagon", position = {1, 31 + 7 * i}, direction = defines.direction.north, force = "player"}))
+    local wagon = assert(s.create_entity({name = "cargo-wagon", position = {1, y + 7 * i}, direction = defines.direction.north, force = "player"}))
     wagon.insert({name = "iron-plate", count = 4000})
   end
   expect("the train is coupled", #loco.train.carriages, wagons + 1)
@@ -179,6 +180,7 @@ local STOCK = {"locomotive", "cargo-wagon"}
 ---@field n LuaSurface
 ---@field c LuaEntity
 ---@field entry LuaEntity
+---@field free_run integer
 
 ---@class CostStep
 ---@field name string
@@ -215,29 +217,53 @@ local function age() return game.tick - storage.since end
 ---@return number
 local function spent() return storage.spent end
 
+---@param d CostTest
+local function clear(d)
+  for _, surface in pairs({d.s, d.t}) do
+    for _, car in pairs(surface.find_entities_filtered({name = STOCK})) do car.destroy() end
+  end
+end
+
+---@param d CostTest
+---@return boolean
+local function green(d) return call("field", d.a.unit_number, "entry_open") end
+---@param d CostTest
+---@return number?
+local function needed(d) return call("field", d.a.unit_number, "energy_needed") end
+
+---@param cars integer
+---@return fun(d:CostTest):boolean
+local function arrived(cars)
+  return function(d) return count(d.t, STOCK) == cars and call("rail_transfers") == 0 end
+end
+
+---@param km number?
+local function distance(km)
+  storage.km = km
+  -- Set again, as a gate keeps its factor for a second.
+  remote.call("bte-stargate", "set_travel_distance_source", "bte-stargate-cost-test", "away")
+end
+
 ---@type CostStep[]
 local steps = {
   {name = "costs", act = function(d)
     local a = d.a
-    expect("the cost is off by default", settings.global["bte-stargate-travel-cost"].value, 0)
-    expect("waiting is off by default", settings.global["bte-stargate-travel-cost-wait"].value, false)
+    expect("the cost is off by default", settings.global["bte-stargate-travel-cost"].value, false)
     local walker = assert(d.s.create_entity({name = "character", position = {20, 20}, force = "player"}))
     d.walker = walker
     ---@param entity LuaEntity
     ---@return number?
     local function quote(entity) return remote.call("bte-stargate", "travel_cost", a, entity) end
+    ---@return number
+    local function signal() return call("state", a.unit_number).signals.M end
     expect("no quote without a destination", quote(walker), nil)
     expect("pairing", call("pair", a.unit_number, d.b.unit_number), true)
     expect("free while off", quote(walker), 0)
-    local signals = call("state", a.unit_number).signals
-    expect("no cost signals while off", signals.P + signals.W + signals.M, 0)
-    set("", 100)
-    near("a person", quote(walker), 10 * MJ, 1)
+    expect("no cost signal while off", signal(), 0)
+    set(true)
+    near("a person", quote(walker), 50 * MJ, 1)
     walker.insert({name = "iron-plate", count = 1000})
-    near("a person with a tonne of iron", quote(walker), 110 * MJ, 1)
-    walker.clear_items_inside()
-    walker.insert({name = "copper-plate", count = 100})
-    near("another mod's item weight", quote(walker), 40 * MJ, 1)
+    near("a person's inventory is free", quote(walker), 50 * MJ, 1)
     walker.clear_items_inside()
     local wagon = assert(d.s.create_entity({name = "cargo-wagon", position = {1, 41}, direction = defines.direction.north, force = "player"}))
     near("an empty wagon", quote(wagon), 100 * MJ, 1)
@@ -249,62 +275,47 @@ local steps = {
     tanker.insert_fluid({name = "water", amount = 50000})
     near("a full fluid wagon", quote(tanker), 600 * MJ, 1)
     tanker.destroy()
-    for name, weight in pairs({car = 0.7, tank = 4, spidertron = 3, ["small-biter"] = 0.1}) do
+    local loco = assert(d.s.create_entity({name = "locomotive", position = {1, 41}, direction = defines.direction.north, force = "player"}))
+    loco.insert({name = "coal", count = 150})
+    near("a locomotive's fuel is free", quote(loco), 100 * MJ, 1)
+    loco.destroy()
+    for name, tonnes in pairs({car = 1, tank = 1, spidertron = 1, ["small-biter"] = 0}) do
       local entity = assert(d.s.create_entity({name = name, position = {30, 30}, force = "player"}))
-      near("an empty " .. name, quote(entity), weight * 100 * MJ, 1)
+      if tonnes > 0 then entity.insert({name = "iron-plate", count = 1000}) end
+      near("a loaded " .. name, quote(entity), tonnes * 100 * MJ, 1)
       entity.destroy()
     end
-    signals = call("state", a.unit_number).signals
-    expect("the signals", signals.P .. " " .. signals.W .. " " .. signals.M, "10 100 100")
-    local rates = assert(remote.call("bte-stargate", "travel_rates", a))
-    near("the rates", rates.person + rates.wagon + rates.tonne, 210 * MJ, 1)
+    expect("the signal, before activation", signal(), 100)
+    near("the cost of a tonne", remote.call("bte-stargate", "travel_cost_per_tonne", a), 100 * MJ, 1)
     expect("no quote for another entity", remote.call("bte-stargate", "travel_cost", walker, walker), nil)
     expect("the interface version", remote.call("bte-stargate", "version"), 1)
 
-    -- Modifiers multiply, are kept once, and are ignored when they answer nonsense.
-    remote.call("bte-stargate", "add_travel_cost_modifier", "bte-stargate-cost-test", "triple")
-    remote.call("bte-stargate", "add_travel_cost_modifier", "bte-stargate-cost-test", "triple")
-    near("a modifier", quote(walker), 30 * MJ, 1)
-    expect("the modifier's quote inside it", storage.inner, 10 * MJ)
-    remote.call("bte-stargate", "add_travel_cost_modifier", "bte-stargate-cost-test", "nonsense")
-    remote.call("bte-stargate", "add_travel_cost_modifier", "bte-stargate-cost-test", "missing")
-    near("a modifier without a usable answer", quote(walker), 30 * MJ, 1)
-    for _, method in pairs({"triple", "nonsense", "missing"}) do
-      remote.call("bte-stargate", "remove_travel_cost_modifier", "bte-stargate-cost-test", method)
-    end
-    near("without modifiers", quote(walker), 10 * MJ, 1)
-
-    -- A distance from another mod replaces the gate's own and is not rounded up to the plain rate.
+    -- Gates on one surface ignore a distance source; these two are not on planets, so it decides.
     storage.km = 7500
     remote.call("bte-stargate", "set_travel_distance_source", "bte-stargate-cost-test", "away")
-    near("half the distance", quote(walker), 5 * MJ, 1)
-    near("the source's quote inside it", storage.inner, 10 * MJ, 1)
+    near("half the distance", quote(walker), 25 * MJ, 1)
+    near("the source's quote inside it", storage.inner, 50 * MJ, 1)
     ---@param km number?
     ---@param expected number
     local function at(km, expected)
-      storage.km = km
-      -- Set again, as a gate keeps its factor for a second.
-      remote.call("bte-stargate", "set_travel_distance_source", "bte-stargate-cost-test", "away")
+      distance(km)
       near("a distance of " .. tostring(km), quote(walker), expected, 1)
     end
-    at(45000, 30 * MJ)
+    at(45000, 150 * MJ)
     at(0, 0)
-    at(nil, 10 * MJ)
-    at(-1, 10 * MJ)
-    at(math.huge, 10 * MJ)
-    storage.km = 45000
-    set("-distance", false)
-    near("a distance source with distance switched off", quote(walker), 10 * MJ, 1)
-    set("-distance", true)
+    at(nil, 50 * MJ)
+    at(-1, 50 * MJ)
+    at(math.huge, 50 * MJ)
+    at(45000, 150 * MJ)
     remote.call("bte-stargate", "remove_travel_distance_source", "another-mod", "away")
-    near("only its own mod removes a source", quote(walker), 30 * MJ, 1)
+    near("only its own mod removes a source", quote(walker), 150 * MJ, 1)
     remote.call("bte-stargate", "remove_travel_distance_source", "bte-stargate-cost-test", "away")
-    near("without a source", quote(walker), 10 * MJ, 1)
+    near("without a source", quote(walker), 50 * MJ, 1)
 
     if script.active_mods["space-age"] then
       ---@param from string
       ---@param to string
-      ---@return number
+      ---@return number?
       local function between(from, to)
         local x = game.planets[from].create_surface()
         local y = game.planets[to].create_surface()
@@ -315,10 +326,7 @@ local steps = {
         local one = assert(x.create_entity({name = GATE, position = {0, 0}, force = "player", raise_built = true}))
         local two = assert(y.create_entity({name = GATE, position = {0, 0}, force = "player", raise_built = true}))
         call("pair", one.unit_number, two.unit_number)
-        local cost = remote.call("bte-stargate", "travel_rates", one).tonne
-        set("-distance", false)
-        near("distance switched off", remote.call("bte-stargate", "travel_rates", one).tonne, 100 * MJ, 1)
-        set("-distance", true)
+        local cost = remote.call("bte-stargate", "travel_cost_per_tonne", one)
         one.destroy({raise_destroy = true})
         two.destroy({raise_destroy = true})
         return cost
@@ -331,104 +339,73 @@ local steps = {
 
   {name = "a traveler pays", act = function(d)
     call("set_charge", d.a.unit_number, 5e9)
-    d.walker.insert({name = "iron-plate", count = 2000})
-    d.quote = assert(remote.call("bte-stargate", "travel_cost", d.a, d.walker))
     d.walker.teleport({1, 2.5})
   end, ready = function(d) return count(d.t, "character") == 1 end, check = function(d)
-    near("taken once from the sender", spent(), d.quote, 25 * MJ)
+    near("taken once from the sender", spent(), 50 * MJ, 25 * MJ)
+    d.t.find_entities_filtered({name = "character"})[1].destroy()
+  end},
+  {name = "a traveler never waits", hold = 1.01e9, held = first, act = function(d)
+    d.walker = assert(d.s.create_entity({name = "character", position = {1, 2.5}, force = "player"}))
+  end, ready = function(d) return count(d.t, "character") == 1 end, check = function(d)
     expect("the connection stays open", open(d), true)
     d.t.find_entities_filtered({name = "character"})[1].destroy()
+    call("spend", d.a.unit_number, 1e9)
+    near("the gate keeps its reserve", call("charge", d.a.unit_number) * FULL, 1e9, 20 * MJ)
   end},
 
   {name = "a full store drops into adaptive power", act = function(d)
     call("set_charge", d.a.unit_number, FULL)
-  end, ready = function(d) return call("bank", d.a.unit_number).direct ~= nil end, check = function(d)
-    expect("spending from it", call("spend", d.a.unit_number, 1e9), true)
+  end, ready = function(d) return green(d) and call("bank", d.a.unit_number).direct ~= nil end, check = function(d)
+    call("spend", d.a.unit_number, 1e9)
     near("leaves the rest", call("charge", d.a.unit_number) * FULL, 9e9, 20 * MJ)
     expect("and it refills from the network", call("bank", d.a.unit_number).direct, nil)
   end},
+  {name = "the entry signal closes meanwhile", act = function() end, ready = function(d) return not green(d) end},
   {name = "the store refills", act = function() end, ready = function(d)
-    return call("bank", d.a.unit_number).direct ~= nil
-  end, check = function(d) expect("still open", open(d), true) end},
+    return green(d) and call("bank", d.a.unit_number).direct ~= nil
+  end},
 
-  {name = "a train pays carriage by carriage", act = function(d)
-    d.loco = train(d.s, 3, {"cost A", "cost far"})
+  {name = "a train enters a full gate", act = function(d)
+    d.loco = train(d.s, 3, {"cost A", "cost far"}, false, 181)
     d.quote = train_cost(d.a, d.loco)
-    call("set_charge", d.a.unit_number, 8e9)
-  end, ready = function(d) return count(d.t, STOCK) == 4 and call("rail_transfers") == 0 end, check = function(d)
-    near("the whole train was paid for once", spent(), d.quote, 60 * MJ)
-    local cars = d.t.find_entities_filtered({name = STOCK})
-    expect("it arrives coupled", #cars[1].train.carriages, 4)
-    for _, car in pairs(cars) do car.destroy() end
+  end, ready = function() return call("rail_transfers") == 1 end, check = function(d) d.free_run = age() end},
+  {name = "and pays once", act = function() end, ready = arrived(4), check = function(d)
+    expect("it arrives coupled", #d.t.find_entities_filtered({name = STOCK})[1].train.carriages, 4)
+    clear(d)
   end},
-
-  -- The locomotive and first wagon cost about 0.7 GJ. The second wagon needs 0.5 GJ more.
-  {name = "running out cuts the train", act = function(d)
-    d.loco = train(d.s, 4, {"cost A", "cost far"})
+  -- 1.6 GJ for the train, and 1 GJ kept back.
+  {name = "a train enters a gate with just enough", hold = 2.7e9, held = first, act = function(d)
+    d.loco = train(d.s, 3, {"cost A", "cost far"}, false, 181)
+    near("the train's cost", train_cost(d.a, d.loco), 1.6e9, 1)
   end, ready = function(d)
-    if not storage.low and call("rail_transfers") == 1 then
-      storage.low = true
-      call("set_charge", d.a.unit_number, 0.85e9)
-    end
-    return storage.low and not call("state", d.a.unit_number).open and call("rail_transfers") == 0
+    if age() == 60 then expect("the entry signal is red before the train brakes", green(d), false) end
+    expect("the train never stops", d.loco.valid and age() > 10 and d.loco.train.speed == 0, false)
+    return call("rail_transfers") == 1
   end, check = function(d)
-    expect("the reason", call("state", d.a.unit_number).last_shutdown.reason, "travel-energy")
-    expect("the paid part arrives", count(d.t, STOCK), 2)
-    expect("the unpaid wagon is lost, the rest stays", count(d.s, STOCK), 2)
-    local rest = d.s.find_entities_filtered({name = STOCK})[1]
-    expect("still coupled", #rest.train.carriages, 2)
-    expect("and standing", rest.train.speed, 0)
-    for _, s in pairs({d.s, d.t}) do
-      for _, car in pairs(s.find_entities_filtered({name = STOCK})) do car.destroy() end
-    end
+    log("cost run: full " .. d.free_run .. " ticks, checked at the signal " .. age())
+    near("it loses almost no time", age(), d.free_run, 6)
   end},
+  {name = "and arrives", act = function() end, ready = arrived(4), check = clear},
 
-  {name = "reopening", act = function() end, ready = idle, check = function(d) connect(d.a, d.b) end},
-  {name = "open again", act = function() end, ready = open},
-  {name = "an unaffordable traveler closes the gate", act = function(d)
-    d.walker = assert(d.s.create_entity({name = "character", position = {1, 9}, force = "player"}))
-    d.walker.insert({name = "iron-plate", count = 2000})
-    call("set_charge", d.a.unit_number, 0.1e9)
-    d.walker.teleport({1, 2.5})
-  end, ready = function(d) return not open(d) end, check = function(d)
-    expect("the reason", call("state", d.a.unit_number).last_shutdown.reason, "travel-energy")
-    expect("the traveler stays", d.walker.valid and d.walker.surface == d.s, true)
-    expect("nobody arrives", count(d.t, "character"), 0)
-    d.walker.teleport({20, 20})
-    set("-wait", true)
-  end},
-
-  {name = "cooling down", act = function() end, ready = idle, check = function(d) connect(d.a, d.b) end},
-  {name = "open to wait", act = function() end, ready = open},
-  {name = "a traveler waits", hold = 1.1e9, held = first, act = function(d)
-    d.walker.teleport({1, 2.5})
-  end, ready = function() return age() > 120 end, check = function(d)
-    expect("the gate stays open", open(d), true)
-    expect("the traveler has not left", d.walker.valid and d.walker.surface == d.s, true)
-  end},
-  {name = "and crosses with enough energy", hold = 1.3e9, held = first,
-    act = function() end, ready = function(d) return count(d.t, "character") == 1 end, check = function(d)
-      d.t.find_entities_filtered({name = "character"})[1].destroy()
-    end},
-
-  -- 0.2 GJ for the locomotive and 1.5 GJ for the wagons, and 1 GJ kept back.
-  {name = "an automatic train waits", hold = 2.5e9, held = first, act = function(d)
-    d.loco = train(d.s, 3, {"cost A", "cost far"})
-  end, ready = function(d) return call("field", d.a.unit_number, "energy_needed") and age() > 500 end, check = function(d)
+  {name = "an automatic train waits at the signal", hold = 2.5e9, held = first, act = function(d)
+    d.loco = train(d.s, 3, {"cost A", "cost far"}, false, 101)
+  end, ready = function(d) return needed(d) and age() > 700 end, check = function(d)
     expect("the gate stays open", open(d), true)
     expect("nothing has crossed", count(d.t, STOCK), 0)
     expect("the train stands whole", d.loco.valid and #d.loco.train.carriages, 4)
-    expect("the entry signal is closed", call("field", d.a.unit_number, "entry_open"), false)
-    d.quote = train_cost(d.a, d.loco)
+    expect("still automatic", d.loco.train.manual_mode, false)
+    expect("at a signal", d.loco.train.state, defines.train_state.wait_signal)
+    expect("the entry signal is closed", green(d), false)
+    near("the gate knows the cost", needed(d), 1.6e9, 1)
   end},
   {name = "and goes once there is enough", act = function(d)
     call("set_charge", d.a.unit_number, 2.9e9)
     storage.charge = 2.9e9
-  end, ready = function(d) return count(d.t, STOCK) == 4 and call("rail_transfers") == 0 end, check = function(d)
-    near("paid once, in advance", spent(), d.quote, 60 * MJ)
-    expect("nothing waits any more", call("field", d.a.unit_number, "energy_needed"), nil)
+  end, ready = arrived(4), check = function(d)
+    near("paid once, in advance", spent(), 1.6e9, 60 * MJ)
+    expect("nothing waits any more", needed(d), nil)
     expect("the gate stays open", open(d), true)
-    for _, car in pairs(d.t.find_entities_filtered({name = STOCK})) do car.destroy() end
+    clear(d)
   end},
 
   {name = "a train driven by hand waits", hold = 1.2e9, held = first, act = function(d)
@@ -436,39 +413,44 @@ local steps = {
   end, ready = function() return age() > 300 end, check = function(d)
     expect("the gate stays open", open(d), true)
     expect("it stands before the ring", d.loco.valid and d.loco.surface == d.s and #d.loco.train.carriages == 2, true)
-    for _, car in pairs(d.s.find_entities_filtered({name = STOCK})) do car.destroy() end
+    near("the gate knows its cost", needed(d), 0.6e9, 1)
+  end},
+  {name = "and goes once there is enough energy", act = function(d) call("set_charge", d.a.unit_number, 2e9) end,
+    ready = arrived(2), check = clear},
+
+  -- 9 times 1.6 GJ is more than any gate stores.
+  {name = "a train too heavy for the store waits", hold = 9.5e9, held = first, act = function(d)
+    distance(135000)
+    d.loco = train(d.s, 3, {"cost A", "cost far"})
+  end, ready = function(d) return needed(d) and age() > 500 end, check = function(d)
+    expect("the train waits", d.loco.valid and #d.loco.train.carriages, 4)
+    near("the cost is capped", needed(d), 9e9, 20 * MJ)
+  end},
+  {name = "and goes with a full store", act = function() end, ready = arrived(4), check = function(d)
+    clear(d)
+    expect("the gate stays open", open(d), true)
   end},
 
-  {name = "a train too heavy for any gate", act = function(d)
-    set("", 10000)
+  -- Planets that move: a train goes once they are close enough.
+  {name = "a train waits for a shorter distance", hold = 4e9, held = first, act = function(d)
+    distance(45000)
     d.loco = train(d.s, 3, {"cost A", "cost far"})
-  end, ready = function(d) return call("field", d.a.unit_number, "energy_needed") and age() > 500 end, check = function(d)
-    expect("the gate stays open", open(d), true)
-    expect("the train waits", d.loco.valid and #d.loco.train.carriages, 4)
-    set("", 0)
-  end},
-  {name = "goes when the cost is switched off", act = function() end, ready = function(d)
-    return count(d.t, STOCK) == 4 and call("rail_transfers") == 0
-  end, check = function(d)
-    set("", 100)
-    for _, car in pairs(d.t.find_entities_filtered({name = STOCK})) do car.destroy() end
-  end},
-
-  -- Planets that move: a train too heavy for the distance goes once the planets are close enough.
-  {name = "a train waits for a shorter distance", act = function(d)
-    storage.km = 1500000
-    remote.call("bte-stargate", "set_travel_distance_source", "bte-stargate-cost-test", "away")
-    call("set_charge", d.a.unit_number, FULL)
-    d.loco = train(d.s, 3, {"cost A", "cost far"})
-  end, ready = function(d) return call("field", d.a.unit_number, "energy_needed") and age() > 500 end, check = function(d)
-    expect("the gate stays open", open(d), true)
-    expect("the train waits", d.loco.valid and #d.loco.train.carriages, 4)
+  end, ready = function(d) return needed(d) and age() > 500 end, check = function(d)
+    near("three times the cost", needed(d), 4.8e9, 1)
     storage.km = 15000
   end},
-  {name = "and goes when the planets are close", act = function() end, ready = function(d)
-    return count(d.t, STOCK) == 4 and call("rail_transfers") == 0
-  end, check = function(d)
+  {name = "and goes when the planets are close", hold = 4e9, held = first, act = function() end, ready = arrived(4), check = function(d)
+    clear(d)
     remote.call("bte-stargate", "remove_travel_distance_source", "bte-stargate-cost-test", "away")
+  end},
+
+  {name = "a train waits again", hold = 1.2e9, held = first, act = function(d)
+    d.loco = train(d.s, 3, {"cost A", "cost far"})
+  end, ready = function(d) return needed(d) and age() > 400 end, check = function() set(false) end},
+  {name = "and goes when the cost is switched off", hold = 1.2e9, held = first, act = function() end, ready = arrived(4), check = function(d)
+    clear(d)
+    expect("nothing is needed", needed(d), nil)
+    set(true)
     connect(d.a2, d.entry)
   end},
 
@@ -487,8 +469,7 @@ local steps = {
     expect("some of it is still in transit", call("rail_transfers"), 1)
     expect("the second gate stays open", call("is_open", d.b2.unit_number), true)
     expect("nothing has reached the end", count(d.n, STOCK), 0)
-    -- 200 MJ for the locomotive, 500 for each of 13 wagons, and the fuel.
-    near("the whole train is counted", call("field", d.b2.unit_number, "energy_needed"), 6.7e9, 0.1e9)
+    near("the whole train is counted", call("field", d.b2.unit_number, "energy_needed"), 6.6e9, 1)
   end},
   {name = "and arrives whole", act = function(d) call("set_charge", d.b2.unit_number, 9e9) end, ready = function(d)
     return count(d.n, STOCK) == 14 and call("rail_transfers") == 0
@@ -499,21 +480,12 @@ local steps = {
 
 remote.add_interface("bte-stargate-cost-test", {
   ---@param crossing {gate:LuaEntity, destination:LuaEntity, distance:number?}
-  ---@return number
-  triple = function(crossing)
-    expect("a modifier gets both gates", crossing.gate.name .. crossing.destination.name, GATE .. GATE)
-    storage.inner = remote.call("bte-stargate", "travel_cost", crossing.gate, storage.data.walker)
-    return 3
-  end,
-  ---@param crossing {gate:LuaEntity, destination:LuaEntity, distance:number?}
   ---@return number?
   away = function(crossing)
     local walker = storage.data.walker
     if walker.valid then storage.inner = remote.call("bte-stargate", "travel_cost", crossing.gate, walker) end
     return storage.km
-  end,
-  ---@return number
-  nonsense = function() return -1 end
+  end
 })
 
 script.on_init(function()
@@ -523,7 +495,7 @@ script.on_init(function()
   -- The steps fill in the travelers and trains.
   ---@cast d CostTest
   d.a, d.b = gate(s, 0, "cost A", true), gate(t, 0, "cost B", true)
-  straight(s, 1, 9, 101)
+  straight(s, 1, 9, 221)
   straight(t, 1, 9, 191)
   assert(t.create_entity({name = "train-stop", position = {-1, 121}, direction = defines.direction.south, force = "player"})).backer_name = "cost far"
   -- The chain: m (A2) to a loop on its own surface (B, then B2), then n (C).
@@ -547,7 +519,7 @@ script.on_event(defines.events.on_tick, function()
     local step = steps[storage.step]
     if not step then
       storage.done = true
-      log("STARGATE_COST_TEST_PASS: costs, modifiers, distance sources, travelers, cut trains, waiting, and chains")
+      log("STARGATE_COST_TEST_PASS: costs, distance sources, travelers, trains at the entry signal, and chains")
       return
     end
     storage.acting, storage.since, storage.spent, storage.charge = true, game.tick, 0, nil

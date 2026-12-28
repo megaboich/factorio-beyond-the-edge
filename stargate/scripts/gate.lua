@@ -143,7 +143,9 @@ local Notices = require("scripts.notices")
 ---@field lights_state integer?
 ---@field arrive_direction defines.rail_direction?
 ---@field travel_factor TravelCostFactor? Kept for a second by scripts/travel_cost.lua.
----@field energy_needed number? Joules a train waits for, while the map setting makes trains wait.
+---@field energy_needed number? Joules the waiting train costs, while the store holds less.
+---@field energy_barrier boolean? A train driven by hand waits before the ring for that energy.
+---@field entry_signal LuaEntity?
 ---@field depart_filter EntitySearchFilters?
 ---@field depart_edge_y number?
 ---@field barriers table<string,LuaEntity?>?
@@ -711,35 +713,33 @@ function Gate.take_charge(record)
   return store.received or 0
 end
 
--- Joules a gate keeps for its upkeep when travelers wait for enough energy: one second's worth, so
--- the payment itself never closes the connection.
+-- Joules a gate keeps when it sends something: one second of upkeep, so a travel cost never closes
+-- the connection.
 ---@return number
-local function travel_reserve()
+function Gate.travel_reserve()
   return power().upkeep
 end
 
--- The most a traveler or train can cost and still be sent while the map setting makes them wait.
+-- The most a gate can spend on one crossing, from a full store. Heavier trains cost no more than this.
 ---@return number
 function Gate.travel_limit()
-  return capacity() * FULL - travel_reserve()
+  return capacity() * FULL - Gate.travel_reserve()
 end
 
 ---@param record StargateRecord
 ---@param joules number
 ---@return boolean
 function Gate.affords(record, joules)
-  return (bank(record).charge or 0) >= joules + travel_reserve()
+  return (bank(record).charge or 0) >= joules + Gate.travel_reserve()
 end
 
--- Takes a travel cost from the sending gate's store. Returns false, with the store emptied, when it
--- held less. The network may still cover the upkeep then, so failure_reason() would keep the
--- connection open: the caller closes it with Gate.overdraw.
+-- Takes a travel cost from the sending gate's store, or as much of it as the store can spare.
 ---@param record StargateRecord
 ---@param joules number
----@return boolean
 function Gate.spend(record, joules)
-  if joules <= 0 then return true end
   local store = bank(record)
+  local spent = math.min(joules, (store.charge or 0) - Gate.travel_reserve())
+  if spent <= 0 then return end
   if store.direct then
     -- A full store fed by the engine is no longer full. The first ticks back on the adaptive request
     -- draw on the store, as after opening, and are not a power shortage.
@@ -747,10 +747,8 @@ function Gate.spend(record, joules)
     record.upkeep_ramping = record.open or nil
   end
   record.capacitor_idle = nil
-  local charge = store.charge or 0
-  store.charge = math.max(0, charge - joules)
+  store.charge = store.charge - spent
   wake(record)
-  return charge >= joules
 end
 
 -- Whether an open gate's store is draining: the network gave less than the upkeep last tick.
@@ -836,7 +834,7 @@ function Gate.signals(record)
 end
 
 -- Raise after renumbering the variations or changing the readings (Gate.update).
-local GATE_LOOK = 4
+local GATE_LOOK = 5
 
 -- Keep a burst already underway, and keep the gate locked through the entire fade.
 ---@param record StargateRecord
@@ -1266,17 +1264,6 @@ local function shutdown(link, reason, failure)
   if failure and Gate.cut_train then
     if source then Gate.cut_train(source) end
     if target and link.duplex then Gate.cut_train(target) end
-  end
-end
-
--- A crossing cost more than the store held: closes the connection and cuts the train going in. After
--- a normal shutdown a started train still goes in, and pays from what the store has left.
----@param record StargateRecord
-function Gate.overdraw(record)
-  if record.link then
-    shutdown(record.link, "travel-energy", true)
-  elseif Gate.cut_train then
-    Gate.cut_train(record)
   end
 end
 

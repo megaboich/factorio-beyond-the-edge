@@ -147,13 +147,14 @@ function Station.remove(record)
     end
   end
   record.rails, record.edge_rail, record.arrive_rail, record.arrive_direction, record.station = nil, nil, nil, nil, nil
-  record.rail_signals, record.exit_signal, record.entry_control, record.entry_open, record.train_block = nil, nil, nil, nil, nil
+  record.rail_signals, record.exit_signal, record.entry_signal = nil, nil, nil
+  record.entry_control, record.entry_open, record.train_block = nil, nil, nil
   record.depart_filter, record.depart_edge_y = nil, nil
   Routes.invalidate()
 end
 
 -- The layout's version: gates built with an earlier one get the missing pieces and a moved station.
-local LAYOUT = 8
+local LAYOUT = 9
 
 -- Keeps an invisible rolling-stock-only barrier across the departure lane while the gate cannot
 -- accept a train, so manual and remotely driven trains stop before the veil instead of rolling
@@ -293,7 +294,7 @@ local function build(record)
   end
   record.exit_signal = signal(EXIT_SIGNAL, spec.arrive - SIGNAL_DX, NORTH)
   local entry = signal(ENTRY_SIGNAL, spec.depart + SIGNAL_DX, defines.direction.south)
-  record.rail_signals = signals
+  record.entry_signal, record.rail_signals = entry, signals
   -- The entry signal's switch, closed until Railway.check finds the gate ready.
   if entry and not (record.entry_control and record.entry_control.valid) then
     local control = surface.create_entity({name = ENTRY_CONTROL, position = entry.position, force = gate.force,
