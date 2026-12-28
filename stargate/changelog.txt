@@ -23,7 +23,7 @@ Date: 2026-12-16
     - New map setting, Allow multiple gates per planet (on by default): players can build more than one gate per planet after research. Turning it off destroys every gate except the oldest on each planet.
     - New map setting, Allow unlimited operation (on by default): connections can stay open with no time limit after research.
     - New map setting, Cheat: easy research for gate features (off by default): upgrades cost fewer science packs, and only those of the first tier.
-    - New map setting, Travel energy cost (off by default): the sending gate spends stored energy on everything it sends, by weight and distance. Trains wait at the entry signal until the gate has enough. If the energy runs out during a crossing, what is in the ring is destroyed and the connection closes. A new circuit signal shows the cost per tonne. Other mods can supply the distances. Contributed by Kamil Szydłowski (351n).
+    - New map setting, Hardcore: travel energy cost (off by default): the sending gate spends stored energy on everything it sends, by weight and distance. Trains wait at the entry signal until the gate has enough. If the energy runs out during a crossing, what is in the ring is destroyed and the connection closes. A new circuit signal shows the cost per tonne. Other mods can supply the distances. Contributed by Kamil Szydłowski (351n).
   Changes:
     - The Experimental Gates technology is now Stargate artifact decryption and requires Ancient Stargate artifacts. With Space Age, it no longer costs agricultural and cryogenic science packs.
     - With Space Age, the construction kit no longer needs research from Aquilo or Gleba.

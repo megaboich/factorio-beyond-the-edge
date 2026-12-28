@@ -18,9 +18,14 @@ local FACTOR_TICKS = 60
 ---@field energy_per_tonne number Joules.
 ---@field reference_distance number Kilometers.
 ---@field character number Kilograms, as are the other weights.
----@field vehicle number
+---@field car number
+---@field spidertron number
+---@field locomotive number
+---@field wagon number
 ---@field creature number
----@field carriage number
+---@field small_creature number
+---@field small_creature_health number The most health a small creature has.
+---@field names table<string,number> Single entities that differ from their kind.
 ---@field fluid number
 
 -- A remote function of another mod that supplies distances.
@@ -53,17 +58,21 @@ local function weight(entity)
   local spec, kind = data(), entity.type
   -- The hidden locomotive that pulls or pushes a train while it crosses (scripts/railway.lua).
   if entity.name == "bte-stargate-tug" then return 0 end
-  if kind == "character" then return spec.character end
-  if kind == "car" or kind == "spider-vehicle" then return spec.vehicle end
-  if kind == "unit" or kind == "spider-unit" then return spec.creature end
+  local own = spec.names[entity.name]
+  if kind == "character" then return own or spec.character end
+  if kind == "car" then return own or spec.car end
+  if kind == "spider-vehicle" then return own or spec.spidertron end
+  if kind == "unit" or kind == "spider-unit" then
+    return own or entity.max_health <= spec.small_creature_health and spec.small_creature or spec.creature
+  end
   -- A locomotive's inventory holds only its fuel.
-  if kind == "locomotive" then return spec.carriage end
+  if kind == "locomotive" then return own or spec.locomotive end
   local grams = 0
   for index = 1, entity.get_max_inventory_index() do
     local inventory = entity.get_inventory(index --[[@as defines.inventory]])
     if inventory then grams = grams + inventory.weight end
   end
-  return spec.carriage + grams / GRAMS_PER_KG + entity.get_fluid_count() * spec.fluid
+  return (own or spec.wagon) + grams / GRAMS_PER_KG + entity.get_fluid_count() * spec.fluid
 end
 
 -- The shortest route between two space locations along the space connections, in kilometers, or nil

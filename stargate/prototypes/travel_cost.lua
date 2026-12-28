@@ -10,13 +10,19 @@ local cost = {{
     -- The longest route, in kilometers, at that rate: the shortest routes in Space Age. Longer ones cost
     -- more in proportion.
     reference_distance = 15000,
-    -- A character, and a car, tank, or Spidertron, whatever they carry.
+    -- Whatever they carry.
     character = 500,
-    vehicle = 1000,
-    -- A biter or any other unit, whatever its size.
+    car = 1000,
+    spidertron = 2000,
+    locomotive = 2000,
+    -- Empty.
+    wagon = 1000,
+    -- A biter or any other unit, and one with no more than this much health. Units have no weight.
     creature = 1000,
-    -- A locomotive or an empty wagon.
-    carriage = 1000,
+    small_creature = 500,
+    small_creature_health = 100,
+    -- Single entities that differ from their kind.
+    names = {tank = 2000},
     -- One unit of fluid in a wagon. 10 units of molten iron make a plate of 1 kg.
     fluid = 0.1
   }

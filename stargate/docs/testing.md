@@ -172,7 +172,7 @@ The graphics run (`BTE_RIDER_TEST=1`) checks the status and Activate button on a
 - **Alerts:** no train may be in the `no_path` state a tick after it entered it, as players would get an alert.
 - **Waiting:** an automatic train waits at the signal under its own schedule. It leaves when there is enough energy, when the distance shrinks, or when the setting is turned off. A train that costs more than a full store never leaves.
 - **Cut trains:** when the energy is used up after a train was let through, one wagon is lost, the locomotive arrives, and the rest stays coupled at the gate in manual mode. A locomotive driven by hand into a gate without energy is lost with its driver. A train still coming out of another gate enters the next one without waiting, and is cut in the same way.
-- **Sabotage:** ten Spidertrons jump in with a train of 9 carriages that had just enough energy. All ten cross, and the train loses one carriage. The same train also loses one when the gate's power supply is cut during the crossing.
+- **Sabotage:** five Spidertrons jump in with a train of 9 carriages that had just enough energy. All five cross, and the train loses one carriage. The same train also loses one when the gate's power supply is cut during the crossing.
 - **Too heavy:** a train that no gate can pay for keeps a light one waiting in the other lane of the stacker. The light one goes once the heavy one is removed.
 - **Sent elsewhere:** a waiting train gets another destination. It leaves whole, and the entry signal opens.
 - **Hidden locomotive:** the cost of a train during its crossing does not include the locomotive that the gate adds.

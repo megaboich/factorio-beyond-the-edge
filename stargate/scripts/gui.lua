@@ -23,7 +23,7 @@ local Gui = {}
 
 local GATE = "bte-stargate"
 local WINDOW = "bte_stargate_window"
-local LAYOUT_VERSION = 24
+local LAYOUT_VERSION = 25
 local STATION = "bte-stargate-station"
 -- The station-mode choices, in the drop-down's order; nil is off.
 local MODES = {false, "single", "right", "left"}
@@ -631,7 +631,7 @@ local function energy_panel(parent, width)
     row.add({type = "progressbar", name = prefix .. "charge", style = "production_progressbar"}).style.width = width
   end
   local travel = parent.add({type = "flow", name = "bte_stargate_travel_row", direction = "horizontal"})
-  travel.add({type = "label", caption = text("travel-cost"), tooltip = text("travel-tooltip")})
+  travel.add({type = "label", caption = {"", text("travel-cost"), " [img=info]"}, tooltip = text("travel-tooltip")})
   travel.add({type = "empty-widget"}).style.horizontally_stretchable = true
   travel.add({type = "label", name = "bte_stargate_travel_cost", style = "bold_label", tooltip = text("travel-tooltip")})
 end

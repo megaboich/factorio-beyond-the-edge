@@ -250,8 +250,14 @@ def check_buildings(t):
             power and [power.get("data", {}).get(k) for k in ("capacity", "upkeep", "charge_rate", "refill")], [10e9, 1e9, 1e9, 200e6])
     cost = t.prototype("mod-data", "bte-stargate-travel-cost")
     t.check("travel cost of 100 MJ per tonne up to 15,000 km, and the weights the README lists in kg",
-            cost and [cost["data"].get(k) for k in ("energy_per_tonne", "reference_distance", "character", "vehicle", "creature", "carriage", "fluid")],
-            [100e6, 15000, 500, 1000, 1000, 1000, 0.1])
+            cost and [cost["data"].get(k) for k in ("energy_per_tonne", "reference_distance", "character", "car", "spidertron", "locomotive", "wagon", "creature", "fluid")],
+            [100e6, 15000, 500, 1000, 2000, 2000, 1000, 1000, 0.1])
+    t.check("tanks weigh 2 t", cost and cost["data"].get("names"), {"tank": 2000})
+    t.check("small creatures weigh 0.5 t", cost and [cost["data"].get(k) for k in ("small_creature", "small_creature_health")], [500, 100])
+    light = {name for kind in ("unit", "spider-unit") for name, unit in t.raw.get(kind, {}).items()
+             if unit.get("max_health", 10) <= 100 and not unit.get("hidden")}
+    t.check("small creatures are those the README lists", light - {"small-wriggler-pentapod", "small-wriggler-pentapod-premature"},
+            {"small-biter", "medium-biter", "small-spitter", "medium-spitter"})
     # Opening and shutdown never swap walls. Every power/frost state keeps the selected base,
     # below the back veil, with only the upper arch above travellers. The north corners' devices sort
     # with other entities, so what stands behind them is drawn behind them.

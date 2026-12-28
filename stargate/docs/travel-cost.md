@@ -63,10 +63,17 @@ Change the `bte-stargate-travel-cost` `mod-data` prototype in `data-updates.lua`
 | `energy_per_tonne` | 100,000,000 | Joules for one tonne up to the reference distance. |
 | `reference_distance` | 15,000 | Longest route, in km, that costs the plain rate. |
 | `character` | 500 | A character. |
-| `vehicle` | 1,000 | A car, tank, or Spidertron. |
+| `car` | 1,000 | A car, or any other vehicle of the type `car`. |
+| `spidertron` | 2,000 | A Spidertron. |
+| `locomotive` | 2,000 | A locomotive. |
+| `wagon` | 1,000 | An empty wagon. |
 | `creature` | 1,000 | A biter or any other unit. |
-| `carriage` | 1,000 | A locomotive or an empty wagon. |
+| `small_creature` | 500 | A unit with little health. |
+| `small_creature_health` | 100 | The most health a small creature has. |
+| `names` | Tank 2,000 | Weights of single entities by name, instead of the value of their kind. |
 | `fluid` | 0.1 | One unit of fluid in a wagon. 10 units of molten iron make an iron plate of 1 kg. |
+
+The game gives units no weight, so their maximum health decides. Higher quality raises it. Creatures from other mods need no change. Tanks have the same type as cars, so add those of another mod to `names`.
 
 ## Remote interface
 

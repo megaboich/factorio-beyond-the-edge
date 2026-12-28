@@ -180,18 +180,22 @@ Formulas, decay curves, and sharing charts: [Power bank mechanics](../docs/power
 
 ### Travel energy cost
 
-With the **Travel energy cost** [map setting](#map-settings) on, the sending gate spends stored energy on everything it sends: **100 MJ per tonne**.
+With the **Hardcore: travel energy cost** [map setting](#map-settings) on, the sending gate spends stored energy on everything it sends: **100 MJ per tonne**.
 
 | Traveler or carriage | Counts as | Cost |
 | --- | --- | --- |
 | Character, with any inventory | 0.5 t | 50 MJ |
-| Car, tank, or Spidertron, with any cargo and passengers | 1 t | 100 MJ |
-| Biter or any other creature | 1 t | 100 MJ |
-| Locomotive or empty wagon | 1 t | 100 MJ |
+| Car, with any cargo and passengers | 1 t | 100 MJ |
+| Tank or Spidertron, with any cargo and passengers | 2 t | 200 MJ |
+| Biter or other creature with up to 100 health | 0.5 t | 50 MJ |
+| Any other creature | 1 t | 100 MJ |
+| Locomotive | 2 t | 200 MJ |
+| Empty wagon | 1 t | 100 MJ |
 | Cargo wagon with 4,000 iron plates | 5 t | 500 MJ |
 | Full fluid wagon | 6 t | 600 MJ |
 
 - **Cargo:** Only cargo in wagons adds weight. Items weigh the same as in a rocket. 10,000 units of fluid weigh 1 t.
+- **Creatures:** Those with up to 100 health are small and medium biters and spitters, and small wrigglers.
 - **Distance:** The cost follows the shortest space route. It is the same up to 15,000 km, such as from Nauvis to Vulcanus. Longer routes cost more in proportion: Nauvis to Aquilo is 45,000 km and costs three times as much.
 - **Who pays:** Each gate pays for what it sends. Arrivals are free. In a two-way connection, both gates pay for their own side.
 - **Trains:** The gate checks an automatic train once, when it approaches the [entry signal](#signaling-and-transit-rules). Without enough energy for the whole train, the train waits at the signal.
@@ -205,7 +209,7 @@ With the **Travel energy cost** [map setting](#map-settings) on, the sending gat
 - The green signal is no guarantee. A Spidertron or a pack of biters that goes in with a train can use up the energy the train needs, and so can a power shortage.
 - A train that has started to cross when the gate is switched off goes on with the energy that is left, and is cut if that runs out.
 
-For example, a locomotive with four wagons of iron plates costs 2.1 GJ to a nearby planet. A gate has about 2 GJ left after opening and refills at 200 MW, so the train waits a moment.
+For example, a locomotive with four wagons of iron plates costs 2.2 GJ to a nearby planet. A gate has about 2 GJ left after opening and refills at 200 MW, so the train waits a moment.
 
 ### Freezing on Aquilo
 
@@ -324,7 +328,7 @@ The <img src="docs/active-stargate-signal.png" width="24" height="24" alt=""> **
 | **Allow multiple gates per planet** | On | Players can build more than one gate per planet. Turning it off destroys every gate except the oldest on each planet. |
 | **Allow unlimited operation** | On | Connections can stay open with no time limit. Otherwise, they close after 38 minutes at most. |
 | **Cheat: easy research for gate features** | Off | Every upgrade costs only tier 1 science packs: 1,000 × 60 s, or 2,000 × 60 s in tier 3. Turning it on or off keeps all research and progress. |
-| **Travel energy cost** | Off | The sending gate spends stored energy on everything it sends, by weight and distance. If it runs out, what is in the ring is destroyed and the connection closes. See [Travel energy cost](#travel-energy-cost). |
+| **Hardcore: travel energy cost** | Off | The sending gate spends stored energy on everything it sends, by weight and distance. If it runs out, what is in the ring is destroyed and the connection closes. See [Travel energy cost](#travel-energy-cost). |
 
 Turning off an "Allow" setting hides its research and takes the feature away from existing gates. Completed research works again when the setting is turned back on.
 
