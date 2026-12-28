@@ -24,12 +24,12 @@ cost = weight × energy per tonne × distance factor
 
 The entry signal is green as usual. `funded` checks each train once, when it reserves the signal and still has room to brake:
 
-1. `Railway.check` sees the signal turn `reserved`, at most 3 ticks late. The game does not tell which train reserved it, so `reserving` takes the nearest moving train bound for the gate's station.
+1. `Railway.check` sees the signal turn `reserved`, at most 3 ticks late. The game does not tell which train reserved it. A train does so when its braking distance reaches the signal, so `reserving` takes the moving train with the least track to spare. Lanes of a stacker differ in length, so among trains within 30 tiles of that it takes the most expensive one.
 2. If the bank holds the train's cost and the reserve, nothing happens, and the train loses no time.
 3. If not, the entry signal's circuit closes. A train ignores that once it has reserved the signal, so at the next check `turn_away` replaces a hidden rail behind the ring. The train drops its reservation and brakes at its normal rate. It stops at the entry signal, or at a chain signal before it, so a stacker's junction stays free.
 4. `record.refused` keeps the train and its cost, also for the window. The cost is worked out again once a second, because the cargo or the distance can change. The signal opens when the bank holds enough, or when the train is gone or heads elsewhere. If another train goes first, it is checked in the same way.
 
-Replacing the rail stops every train bound for the gate, wherever it is. `turn_away` gives each its path and speed back in the same tick, so only the one at the signal notices. Switching just that train to manual and back frees the signal too, but Cybersyn 2 then fails its delivery. The [measurements](../../docs/dev/factorio-runtime.md) are in the runtime guide.
+Replacing the rail stops every train bound for the gate, wherever it is. `turn_away` gives each its path and speed back in the same tick, so only the one at the signal notices. This includes trains that stand at a signal: without it, players get a "no path" alert. Switching just that train to manual and back frees the signal too, but Cybersyn 2 then fails its delivery. The [measurements](../../docs/dev/factorio-runtime.md) are in the runtime guide.
 
 Some trains reach the edge without passing the signal in this way. `admit` checks them there:
 

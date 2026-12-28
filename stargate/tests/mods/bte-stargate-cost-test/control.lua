@@ -219,6 +219,7 @@ local CHAIN_Y = 74.5
 ---@field chains LuaEntity[]
 ---@field heavy LuaEntity
 ---@field left integer
+---@field queued LuaEntity
 
 ---@class CostStep
 ---@field name string
@@ -513,19 +514,17 @@ local steps = {
     end
     return needed(d) and age() > 600
   end, check = function(d)
-    near("the gate waits for the train it turned away", needed(d), 0.6e9, 1)
+    -- They arrive almost together, so the gate reckons with the more expensive one.
+    near("the gate waits for the heavier one", needed(d), 1.6e9, 1)
     expect("nothing has crossed", count(d.t, STOCK), 0)
     for _, loco in pairs({d.loco, d.heavy}) do
       expect("waits at its chain signal", loco.train.state, defines.train_state.wait_signal)
       expect("behind it", loco.position.y > CHAIN_Y, true)
     end
   end},
-  -- Which of them goes first is up to the game. The heavier one is turned away if it tries.
   {name = "enough for the lighter one only", hold = 2e9, held = first, act = function() end,
     ready = function() return age() > 200 end, check = function(d)
     expect("the heavier one still waits whole", d.heavy.valid and #d.heavy.train.carriages, 4)
-    d.left = count(d.s, STOCK)
-    log("cost run: stacker, left with energy for the lighter train: " .. d.left)
   end},
   {name = "and one goes", hold = 2.7e9, held = first, act = function() end, ready = function(d)
     return count(d.t, STOCK) > 0 and call("rail_transfers") == 0
@@ -539,7 +538,29 @@ local steps = {
     return arrived(d.left)(d)
   end, check = function(d)
     clear(d)
-    for _, chain in pairs(d.chains) do chain.destroy() end
+    d.chains[#d.chains + 1] = assert(d.s.create_entity({name = "rail-signal", position = {d.lane + 1.5, CHAIN_Y + 41},
+      direction = defines.direction.south, force = "player"}))
+  end},
+  {name = "a light train waits in a stacker", hold = 1.2e9, held = first, act = function(d)
+    d.loco = train(d.s, 1, {"cost A", "cost far"}, false, 101)
+  end, ready = function(d) return needed(d) and d.loco.train.speed == 0 end, check = function(d)
+    near("the gate waits for it", needed(d), 0.6e9, 1)
+  end},
+  {name = "two more queue in the other lane", hold = 1.2e9, held = first, act = function(d)
+    d.heavy = train(d.s, 3, {"cost A", "cost far"}, false, 90, d.lane)
+    d.queued = train(d.s, 1, {"cost A", "cost far"}, false, 131, d.lane)
+  end, ready = function(d) return age() > 300 and d.heavy.train.speed == 0 and d.queued.train.speed == 0 end, check = function(d)
+    expect("the queued train waits at its signal", d.queued.train.state, defines.train_state.wait_signal)
+    near("the gate still waits for the light one", needed(d), 0.6e9, 1)
+    -- With it gone, the next one tries and is turned away in turn.
+    for _, car in pairs(d.loco.train.carriages) do car.destroy() end
+  end},
+  {name = "the next one is turned away while another stands behind it", hold = 1.2e9, held = first, act = function() end,
+    ready = function() return age() > 200 end, check = function(d)
+    near("the gate waits for it", needed(d), 1.6e9, 1)
+    expect("the queued train still waits at its signal", d.queued.train.state, defines.train_state.wait_signal)
+    clear(d)
+    for _, signal in pairs(d.chains) do signal.destroy() end
   end},
 
   {name = "a train waits again", hold = 1.2e9, held = first, act = function(d)
@@ -607,6 +628,13 @@ script.on_init(function()
   straight(n, 1, 9, 191)
   assert(n.create_entity({name = "train-stop", position = {-1, 151}, direction = defines.direction.south, force = "player"})).backer_name = "cost end"
   storage.data, storage.step = d, 0
+end)
+
+-- The game shows a "no path" alert one tick after a train loses its path (graphics probe).
+script.on_event(defines.events.on_train_changed_state, function(event)
+  if not storage.done and event.train.state == defines.train_state.no_path then
+    fail("a train of " .. #event.train.carriages .. " carriages lost its path in step " .. steps[storage.step].name)
+  end
 end)
 
 script.on_event(defines.events.on_tick, function()

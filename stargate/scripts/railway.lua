@@ -669,19 +669,48 @@ local function bound(station)
   return trains
 end
 
--- The train that has reserved the entry signal: the nearest one on the move. The game does not tell.
+-- The distance `train` needs to stop, in tiles.
+---@param train LuaTrain
+---@return number
+local function braking_distance(train)
+  local braking, friction = 0, 0
+  for _, car in pairs(train.carriages) do
+    local prototype = car.prototype
+    braking, friction = braking + (prototype.braking_force or 0), friction + (prototype.friction_force or 0)
+  end
+  braking = braking * (1 + train.carriages[1].force.train_braking_force_bonus) + friction
+  return braking > 0 and train.speed ^ 2 * train.weight / (2 * braking) or 0
+end
+
+-- Tiles by which two trains can differ and still both be the one that has reserved the signal: their
+-- lanes of a stacker differ in length.
+local RESERVE_MARGIN = 30
+
+-- The most expensive train that may have reserved the entry signal, and its cost. The game does not tell
+-- which one has. A train reserves a signal once it needs all the way there to stop, so it is the one
+-- with the least track to spare, or one close to that.
+---@param record StargateRecord
+---@param target StargateRecord
 ---@param station LuaEntity
----@return LuaTrain?
-local function reserving(station)
-  local nearest, distance
-  for _, train in pairs(bound(station)) do
+---@return LuaTrain?,number
+local function reserving(record, target, station)
+  local spare, least = {}, math.huge
+  local trains = bound(station)
+  for i, train in pairs(trains) do
     local state, path = train.state, train.path
     if path and (state == defines.train_state.on_the_path or state == defines.train_state.arrive_station) then
-      local left = path.total_distance - path.travelled_distance
-      if not distance or left < distance then nearest, distance = train, left end
+      spare[i] = path.total_distance - path.travelled_distance - braking_distance(train)
+      least = math.min(least, spare[i])
     end
   end
-  return nearest
+  local found, cost = nil, 0
+  for i, tiles in pairs(spare) do
+    if tiles <= least + RESERVE_MARGIN then
+      local own = fare(record, target, trains[i])
+      if not found or own > cost then found, cost = trains[i], own end
+    end
+  end
+  return found, cost
 end
 
 -- Makes a train drop its reservation of the entry signal, which has to be closed by now. It then
@@ -696,7 +725,8 @@ local function turn_away(record, station)
   for i, train in pairs(trains) do speeds[i] = train.speed end
   if not Station.replace_rail(record) then return end
   for i, train in pairs(trains) do
-    if train.valid and speeds[i] ~= 0 then
+    if train.valid then
+      -- Also those that stand at a signal, or players get a "no path" alert one tick later.
       train.recalculate_path(true)
       train.speed = speeds[i]
     end
@@ -742,8 +772,7 @@ local function funded(record, target)
     record.cleared = nil
   elseif not record.cleared then
     -- Checked once, as soon as it reserves the signal, while it still has room to brake.
-    local train = reserving(station)
-    local cost = train and fare(record, target, train) or 0
+    local train, cost = reserving(record, target, station)
     if train and not covers(record, cost) then
       record.refused = {train = train, cost = cost}
       return false
