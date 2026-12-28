@@ -605,19 +605,6 @@ local function carriages(train, chain)
   return count
 end
 
--- The travel energy cost of the carriages in `train`.
----@param record StargateRecord
----@param target StargateRecord
----@param train LuaTrain
----@return number
-local function fare(record, target, train)
-  local cars = {}
-  for _, car in pairs(train.carriages) do
-    if car.name ~= TUG then cars[#cars + 1] = car end
-  end
-  return TravelCost.quote(record, target, cars)
-end
-
 -- How often the cost of a train that was turned away is worked out again, as its cargo or the distance
 -- can change.
 local RECOUNT_TICKS = 60
@@ -675,31 +662,22 @@ local function has_reserved(train, entry)
   return false
 end
 
--- The train that has reserved the entry signal, and its cost. The game does not tell which one has.
----@param record StargateRecord
----@param target StargateRecord
+-- The train that has reserved the entry signal. The game does not tell which one has.
 ---@param station LuaEntity
 ---@param entry LuaEntity
----@return LuaTrain?,number,boolean
-local function reserving(record, target, station, entry)
+---@return LuaTrain?
+local function reserving(station, entry)
   local moving = {}
   for _, train in pairs(bound(station)) do
     if train.state == defines.train_state.on_the_path or train.state == defines.train_state.arrive_station then
       moving[#moving + 1] = train
     end
   end
+  for i = 2, #moving do
+    if has_reserved(moving[i], entry) then return moving[i] end
+  end
   -- Most of the time, only one train is on the move.
-  if #moving == 1 then return moving[1], fare(record, target, moving[1]), true end
-  for _, train in ipairs(moving) do
-    if has_reserved(train, entry) then return train, fare(record, target, train), true end
-  end
-  -- Not known to happen. The most expensive one is the safe choice.
-  local found, cost = nil, 0
-  for _, train in ipairs(moving) do
-    local own = fare(record, target, train)
-    if not found or own > cost then found, cost = train, own end
-  end
-  return found, cost, false
+  return moving[1]
 end
 
 -- Makes a train drop its reservation of the entry signal, which has to be closed by now. It then
@@ -749,7 +727,7 @@ local function funded(record, target)
         record.refused = nil
         return true
       end
-      refused.cost = fare(record, target, train)
+      refused.cost = TravelCost.quote(record, target, train.carriages)
     end
     if not Gate.affords(record, refused.cost) then return false end
     record.refused = nil
@@ -759,9 +737,10 @@ local function funded(record, target)
     record.cleared = nil
   elseif not record.cleared then
     -- Checked once, as soon as it reserves the signal, while it still has room to brake.
-    local train, cost, sure = reserving(record, target, station, entry)
+    local train = reserving(station, entry)
+    local cost = train and TravelCost.quote(record, target, train.carriages) or 0
     if train and not Gate.affords(record, cost) then
-      record.refused = {train = train, cost = cost, sure = sure}
+      record.refused = {train = train, cost = cost}
       return false
     end
     record.cleared = cost
@@ -2169,7 +2148,7 @@ function Railway.travel_need(record)
   for _, transfer in pairs(storage.rail_transfers) do
     local target = Gate.get(transfer.to)
     if transfer.from == record.unit_number and target and transfer.car and transfer.car.valid and transfer.car.train then
-      return "crosses", fare(record, target, transfer.car.train)
+      return "crosses", TravelCost.quote(record, target, transfer.car.train.carriages)
     end
   end
   if record.refused then return "waits", record.refused.cost end

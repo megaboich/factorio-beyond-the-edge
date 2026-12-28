@@ -144,7 +144,7 @@ local Notices = require("scripts.notices")
 ---@field arrive_direction defines.rail_direction?
 ---@field travel_factor TravelCostFactor? Kept for a second by scripts/travel_cost.lua.
 ---@field entry_signal LuaEntity?
----@field refused {train:LuaTrain,cost:number,sure:boolean,turned:boolean?}? The train the entry signal is closed for until there is enough energy.
+---@field refused {train:LuaTrain,cost:number,turned:boolean?}? The train the entry signal is closed for until there is enough energy.
 ---@field cleared number? The cost of the train that has reserved the entry signal, once checked.
 ---@field depart_filter EntitySearchFilters?
 ---@field depart_edge_y number?

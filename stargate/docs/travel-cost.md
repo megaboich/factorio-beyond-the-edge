@@ -20,7 +20,9 @@ The rule: past the entry signal nothing waits. It crosses, or it is destroyed.
 - `Gate.spend` takes the energy from the sending gate's bank and leaves direct-draw mode. A receiving gate never pays.
 - **Travelers** and creatures pay in `Transfer.start`.
 - **Carriages** pay one by one in `step_in` (`scripts/railway.lua`), when they have passed the ring and would leave the surface.
-- **Too little energy:** the bank is emptied, and what tried to cross dies with its riders (`Hazards.destroy`). `Gate.overdraw` then closes the connection like a power failure, with the reason `travel-energy`. `Gate.cut_train` destroys the carriage in the ring and leaves those behind it uncoupled from the transfer, in manual mode.
+- **Too little energy:** the bank is emptied, and what tried to cross dies with its riders (`Hazards.destroy`). `Gate.overdraw` then closes the connection like a power failure, with the reason `travel-energy`. `Gate.cut_train` destroys the carriage in the ring and leaves those behind it cut off, in manual mode.
+- **Two-way:** both gates pay for what they send. If either runs out, the connection closes and a train going in at the other end is cut too.
+- **After a normal shutdown:** a started train goes on paying from what the store has left. `Gate.overdraw` then only cuts the train, as there is no connection to close.
 
 The bank refills at 200 MW while the gate is open. In a headless test, a locomotive and 8 wagons crossed in 136 ticks, during which the gate took in 0.5 GJ.
 
@@ -38,6 +40,19 @@ Replacing the rail stops every train bound for the gate, wherever it is. `turn_a
 A train that costs more than a full bank holds stays at the signal until it is unloaded or removed, and the signal stays red for others. The gate window says so.
 
 Trains driven by hand and trains still coming out of another gate do not get this check. They go in and pay carriage by carriage.
+
+## Script time
+
+Measured in 2.1.28, headless, with `LuaProfiler`, on 21 open station gates:
+
+| Work | How often | Time |
+| --- | --- | --- |
+| `Railway.check` with the setting off | Every 3 ticks | 0.071 ms |
+| `Railway.check` with the setting on | Every 3 ticks | 0.080 ms |
+| Finding the train that reserved the signal, 30 trains bound for the gate | Once per approach | 0.05 to 0.2 ms |
+| Turning a train away, 30 trains bound for the gate | Once per train turned away | 0.4 to 1.0 ms |
+
+Turning a train away finds a new path for every train bound for the gate, so it grows with their number. The test track was a single straight line. A larger network takes longer.
 
 ## Changing weights
 

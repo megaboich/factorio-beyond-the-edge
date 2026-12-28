@@ -394,11 +394,14 @@ local steps = {
     d.t.find_entities_filtered({name = "small-biter"})[1].destroy()
   end},
   {name = "someone who cannot pay dies and the gate closes", act = function(d)
+    -- Also when the opening burst is harmless.
+    call("change_setting", "deadly-kawoosh", false)
     call("set_charge", d.a.unit_number, 20 * MJ)
     d.walker = assert(d.s.create_entity({name = "character", position = {1, 2.5}, force = "player"}))
   end, ready = function(d) return not open(d) and not d.walker.valid end, check = function(d)
     expect("nobody arrives", count(d.t, "character"), 0)
     expect("the gate says why", call("state", d.a.unit_number).last_shutdown.reason, "travel-energy")
+    call("change_setting", "deadly-kawoosh", true)
   end},
   {name = "it opens again after a death", act = function() end, ready = idle, check = function(d) connect(d.a, d.b) end},
   {name = "for a vehicle", act = function() end, ready = open},
@@ -558,7 +561,6 @@ local steps = {
   end, check = function(d)
     -- They arrive almost together, the light one first.
     near("the gate waits for the first one", needed(d), 0.6e9, 1)
-    expect("which it knows", call("field", d.a.unit_number, "refused").sure, true)
     expect("nothing has crossed", count(d.t, STOCK), 0)
     for _, loco in pairs({d.loco, d.heavy}) do
       expect("waits at its chain signal", loco.train.state, defines.train_state.wait_signal)
@@ -619,7 +621,6 @@ local steps = {
   end, ready = function() return age() > 700 end, check = function(d)
     expect("the heavy train does not cross for the price of the light one", d.heavy.valid and d.heavy.surface == d.s, true)
     near("the gate waits for the heavy one", needed(d), 1.6e9, 1)
-    expect("which it knows", call("field", d.a.unit_number, "refused").sure, true)
     clear(d)
     for _, signal in pairs(d.chains) do signal.destroy() end
   end},
@@ -638,6 +639,113 @@ local steps = {
     clear(d)
     for _, signal in pairs(d.chains) do signal.destroy() end
   end},
+
+  -- A train that already stands at the red signal starts to move as soon as the gate opens.
+  {name = "the gate closes", act = function(d) call("set_enabled", d.a.unit_number, false) end, ready = idle},
+  {name = "a locomotive waits for the gate to open", act = function(d)
+    d.loco = train(d.s, 0, {"cost A", "cost far"})
+  end, ready = function(d) return age() > 300 and d.loco.train.speed == 0 end, check = function(d)
+    expect("at the signal", d.loco.train.state, defines.train_state.wait_signal)
+    storage.stood = d.loco.position.y
+    connect(d.a, d.b)
+  end},
+  {name = "the gate opens with too little for it", act = function() end, ready = function(d)
+    if open(d) then
+      call("set_charge", d.a.unit_number, 90 * MJ)
+      storage.opened = storage.opened or game.tick
+    end
+    return storage.opened and game.tick - storage.opened > 300
+  end, check = function(d)
+    expect("the gate stays open", open(d), true)
+    expect("nothing has crossed", d.loco.valid and count(d.t, STOCK), 0)
+    log("cost run: a standing locomotive rolled " .. storage.stood - d.loco.position.y .. " tiles before it was turned away")
+    near("the gate knows the cost", needed(d), 100 * MJ, 1)
+    clear(d)
+  end},
+
+  -- A pack arrives in one scan. Each pays, the first that cannot dies, and the rest stay outside.
+  {name = "a pack of biters closes the gate", act = function(d)
+    call("set_charge", d.a.unit_number, 250 * MJ)
+    for i = 0, 5 do
+      d.s.create_entity({name = "small-biter", position = {-0.5 + i * 0.6, 2.5}, force = "enemy"})
+    end
+  end, ready = function(d) return not open(d) and age() > 400 end, check = function(d)
+    local over, left = count(d.t, "small-biter"), count(d.s, "small-biter")
+    log("cost run: of six biters " .. over .. " crossed and " .. left .. " stayed")
+    expect("one died", over + left, 5)
+    expect("some crossed", over >= 2, true)
+    expect("nothing is left in transit", call("state", d.a.unit_number).outgoing or 0, 0)
+    for _, surface in pairs({d.s, d.t}) do
+      for _, biter in pairs(surface.find_entities_filtered({name = "small-biter"})) do biter.destroy() end
+    end
+  end},
+  {name = "it opens again after the pack", act = function() end, ready = idle, check = function(d) connect(d.a, d.b) end},
+  {name = "for the long train", act = function() end, ready = open},
+
+  -- After a normal shutdown, a started train goes on, on what the store has left.
+  {name = "the gate is switched off under a train", act = function(d)
+    call("set_charge", d.a.unit_number, FULL)
+    d.loco = train(d.s, 3, {"cost A", "cost far"}, false, 101)
+  end, ready = function() return call("rail_transfers") == 1 end, check = function(d)
+    call("set_enabled", d.a.unit_number, false)
+  end},
+  {name = "and it crosses on the rest", act = function() end, ready = arrived(4), check = function(d)
+    near("it has paid", spent(), 1.6e9, 100 * MJ)
+    clear(d)
+  end},
+  {name = "it opens again after the shutdown", act = function() end, ready = idle, check = function(d) connect(d.a, d.b) end},
+  {name = "for the next shutdown", act = function() end, ready = open},
+  {name = "the gate is switched off under a train again", act = function(d)
+    call("set_charge", d.a.unit_number, FULL)
+    d.loco = train(d.s, 3, {"cost A", "cost far"}, false, 101)
+  end, ready = function() return call("rail_transfers") == 1 end, check = function(d)
+    call("set_enabled", d.a.unit_number, false)
+  end},
+  {name = "and it is cut without energy", hold = 0.3e9, held = first, act = function() end, ready = function(d)
+    return count(d.t, STOCK) == 1 and call("rail_transfers") == 0
+  end, check = function(d)
+    expect("one wagon is lost and two stay behind", count(d.s, STOCK), 2)
+    clear(d)
+  end},
+
+  -- Two-way: each gate pays for what it sends, and either one can close the connection.
+  {name = "a two-way connection opens", act = function() end, ready = idle, check = function(d)
+    call("set_duplex", d.a.unit_number, true)
+    call("set_charge", d.b.unit_number, FULL)
+    connect(d.a, d.b)
+  end},
+  {name = "for travelers both ways", act = function() end, ready = function(d) return open(d) and call("is_open", d.b.unit_number) end},
+  {name = "the other gate pays for its own traveler", act = function(d)
+    call("set_charge", d.a.unit_number, 5e9)
+    call("set_charge", d.b.unit_number, 5e9)
+    d.t.create_entity({name = "small-biter", position = {1, 2.5}, force = "enemy"})
+  end, ready = function(d) return count(d.s, "small-biter") == 1 end, check = function(d)
+    near("nothing from this one", spent(), 0, 25 * MJ)
+    d.s.find_entities_filtered({name = "small-biter"})[1].destroy()
+  end},
+  {name = "a train goes in on one side", act = function(d)
+    call("set_charge", d.a.unit_number, FULL)
+    d.loco = train(d.s, 8, {"cost A", "cost far"}, false, 101)
+  end, ready = function(d) return count(d.s, STOCK) <= 6 end, check = function(d)
+    call("set_charge", d.b.unit_number, 20 * MJ)
+    d.t.create_entity({name = "small-biter", position = {1, 2.5}, force = "enemy"})
+  end},
+  {name = "and is cut when the other side runs out", act = function() end, ready = function(d)
+    return not open(d) and call("rail_transfers") == 0
+  end, check = function(d)
+    local left, over = count(d.s, STOCK), count(d.t, STOCK)
+    log("cost run: two-way cut, " .. left .. " left, " .. over .. " crossed")
+    expect("some stay behind", left > 0, true)
+    expect("those already through arrive", over >= 2, true)
+    expect("at most one is lost", left + over >= 8, true)
+    expect("the biter is dead or was run over", count(d.t, "small-biter") + count(d.s, "small-biter"), 0)
+    clear(d)
+  end},
+  {name = "one way again", act = function() end, ready = idle, check = function(d)
+    call("set_duplex", d.a.unit_number, false)
+    connect(d.a, d.b)
+  end},
+  {name = "for the long train again", act = function() end, ready = open},
 
   -- How much a gate takes in while a long train crosses.
   {name = "nine carriages cross", act = function(d)

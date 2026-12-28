@@ -51,6 +51,8 @@ end
 ---@return number
 local function weight(entity)
   local spec, kind = data(), entity.type
+  -- The hidden locomotive that pulls or pushes a train while it crosses (scripts/railway.lua).
+  if entity.name == "bte-stargate-tug" then return 0 end
   if kind == "character" then return spec.character end
   if kind == "car" or kind == "spider-vehicle" then return spec.vehicle end
   if kind == "unit" or kind == "spider-unit" then return spec.creature end

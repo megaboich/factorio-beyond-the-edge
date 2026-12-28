@@ -117,7 +117,7 @@ Travelers and trains always come out on the south side of a gate. Nothing can en
 
 ### Closing and cooldown
 
-A connection closes when a player or a circuit condition deactivates it, when it reaches the operating time, or when a gate that needs power runs out of it. The operating time starts once the wormhole has formed. Unused charge stays in the capacitors.
+A connection closes when a player or a circuit condition deactivates it, when it reaches the operating time, or when a gate that needs energy runs out of it. The operating time starts once the wormhole has formed. Unused charge stays in the capacitors.
 
 If something is still in transit in a one-way connection, the receiving gate closes 3 s after the last arrival.
 
@@ -181,7 +181,7 @@ With the **Travel energy cost** [map setting](#map-settings) on, the sending gat
 | Traveler or carriage | Counts as | Cost |
 | --- | --- | --- |
 | Character, with any inventory | 0.5 t | 50 MJ |
-| Car, tank, or Spidertron, with any cargo | 1 t | 100 MJ |
+| Car, tank, or Spidertron, with any cargo and passengers | 1 t | 100 MJ |
 | Biter or any other creature | 1 t | 100 MJ |
 | Locomotive or empty wagon | 1 t | 100 MJ |
 | Cargo wagon with 4,000 iron plates | 5 t | 500 MJ |
@@ -189,10 +189,17 @@ With the **Travel energy cost** [map setting](#map-settings) on, the sending gat
 
 - **Cargo:** Only cargo in wagons adds weight. Items weigh the same as in a rocket. 10,000 units of fluid weigh 1 t.
 - **Distance:** The cost follows the shortest space route. It is the same up to 15,000 km, such as from Nauvis to Vulcanus. Longer routes cost more in proportion: Nauvis to Aquilo is 45,000 km and costs three times as much.
-- **Trains** stop at the [entry signal](#signaling-and-transit-rules) until the gate has enough energy for the whole train. Each carriage pays as it goes through the ring. A train that costs more than the 10 GJ a gate can store never gets a green signal and blocks the track until it is unloaded or removed.
-- **Everything else** goes straight in, including trains driven by hand and trains still coming out of another gate.
+- **Who pays:** Each gate pays for what it sends. Arrivals are free. In a two-way connection, both gates pay for their own side.
+- **Trains:** The gate checks an automatic train once, when it approaches the [entry signal](#signaling-and-transit-rules). Without enough energy for the whole train, the train waits at the signal.
+- **Too heavy trains:** A train that costs more than the 10 GJ a gate can store never gets a green signal. It blocks the trains behind it and in other lanes until it is unloaded or removed.
+- **No check:** Characters, vehicles, creatures, trains driven by hand, and trains still coming out of another gate go straight in.
+- **Payment:** Every traveler and carriage pays when it goes through the ring.
 
-⚠️ **Out of energy:** Whatever is in the ring when the energy runs out is destroyed: the wagon, the vehicle with everyone in it, or the character. The connection then closes. Carriages behind it stay at the gate, cut off, and those already through still arrive. A Spidertron or a pack of biters that jumps in with a train can use up the energy the train needs.
+⚠️ **Out of energy:** Whatever is in the ring and cannot be paid for is destroyed: the carriage with its driver, the vehicle with everyone in it, the character, or the creature. The connection then closes, in both directions.
+
+- Carriages that are already through still arrive. Those behind the ring stay at the gate, cut off and in manual mode.
+- The green signal is no guarantee. A Spidertron or a pack of biters that goes in with a train can use up the energy the train needs, and so can a power shortage.
+- A train that has started to cross when the gate is switched off goes on with the energy that is left, and is cut if that runs out.
 
 For example, a locomotive with four wagons of iron plates costs 2.1 GJ to a nearby planet. A gate has about 2 GJ left after opening and refills at 200 MW, so the train waits a moment.
 
