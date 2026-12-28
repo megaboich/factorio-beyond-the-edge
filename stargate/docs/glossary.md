@@ -56,7 +56,7 @@ This also rules out show terms the mod does not use (see the table below), quote
 | Time limit | **operating time** | duration, uptime | Matches the technology names. |
 | Rest after shutdown | **cooldown** | recharge time | |
 | Rail feature | **train station mode**, **station gate**, **single track**, **double track** | rail gate, train gate | |
-| The panel in the bottom left corner of the gate | **control panel** | console, west tower | It shows the gate's role. Circuit wires connect next to it. |
+| The panel in the bottom left corner of the gate | **control panel** | console, west tower | It has a **large screen** (the gate's role), a **small screen** (arrivals), and a **bar** (the charge). Circuit wires connect next to it. |
 | Building process | **Stargate construction kit** (item), **Stargate construction site**, **Assembling Stargate** | blueprint, ghost | The manual capitalizes these names in bold prose. The locale uses Factorio's sentence case. |
 
 ## Describing what the mod does

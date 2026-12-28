@@ -2731,11 +2731,20 @@ local steps = {
     if not f then
       return
     end
+    expect("a frozen gate does not charge", call("charge", f.gate.unit_number), 0)
+    call("set_charge", f.gate.unit_number, 5e9)
+  end},
+
+  {6, function()
+    local f = storage.frost
+    if not f then
+      return
+    end
+    expect("a frozen gate hides its charge", call("state", f.gate.unit_number).console_charge, nil)
     ---@param name string
     ---@return integer
     local count = function(name) return #f.fs.find_entities_filtered({name = name}) end
     expect("an unheated gate on Aquilo is frozen", f.gate.frozen, true)
-    expect("a frozen gate does not charge", remote.call("bte-stargate-test", "charge", f.gate.unit_number), 0)
     expect("a frozen gate stays closed", f.gate.disabled_by_script, true)
     local body = f.fs.find_entities_filtered({name = "bte-stargate-body"})[1]
     local top = f.fs.find_entities_filtered({name = "bte-stargate-top"})[1]
@@ -2767,6 +2776,7 @@ local steps = {
     ---@return integer
     local count = function(name) return #f.fs.find_entities_filtered({name = name}) end
     expect("a heated gate thaws", f.gate.frozen, false)
+    expect("a thawed gate shows its charge", call("state", f.gate.unit_number).console_charge ~= nil, true)
     expect("a thawed gate charges", remote.call("bte-stargate-test", "charge", f.gate.unit_number) > 0, true)
     local body = f.fs.find_entities_filtered({name = "bte-stargate-body"})[1]
     expect("a thawed gate shows its lit building", body and body.graphics_variation, 1)

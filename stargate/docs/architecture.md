@@ -8,7 +8,7 @@ What players see, kept out of the manual because the game shows it. The sections
 
 - **Building:** A recessed concrete basin. A steel and tungsten ring stands two tiles south of the center, between two support towers. Capacitor racks line the east and west walls.
 - **Assembly:** Six visible stages over 60 s. The ring, support towers, machinery housings, and side capacitor banks rise inside hazard tape.
-- **Finished ring:** Nine amber chevrons. Four ribbed brown hoses run from the side pylons to sockets between the chevrons. The capacitor banks and control panel show cyan or red power lights.
+- **Finished ring:** Nine amber chevrons. Four ribbed brown hoses run from the side pylons to sockets between the chevrons. The capacitor banks show cyan or red power lights. The control panel shows the gate's role, arrivals, and the charge.
 - **Charging:** The gate hums as electric arcs jump between chevrons. They hurt nearby creatures only with [**Deadly opening burst**](#the-veil) on. Each bolt makes a short crack at its source chevron.
 - **Activation (8 GJ over 1 s):** Single strikes continue at their full-charge rate, about eight a second.
 - **Veil forming:** All arcs stop and the kawoosh starts.
@@ -108,8 +108,9 @@ The six-tile passage between the side barriers keeps ground travelers in the mid
 | --- | --- | --- | --- |
 | `bte-stargate` (`shadow.png`) | Ground shadow | Gate origin | External cast shadow only. The base already contains self-shadow. |
 | `bte-stargate-body` | `floor-mechanics` | Ring plane (`CENTER + (0, 2)`) | One base per layout (plain, single, double). Double layouts share a base and add direction arrows. Three variations each: lit, frozen, and unlit. The lamps are white with `apply_runtime_tint`, and `entity.color` holds their color. |
-| `bte-stargate-console` | `lower-object` | Ring plane (`CENTER + (0, 2)`) | The control panel's two screens and status strip, white, with `apply_runtime_tint`. Placed only while the gate is linked (or a receiving veil outlasts its link). `entity.color` comes from `CONSOLE_TINTS` in `scripts/gate_visuals.lua`: green sending, red receiving, cyan two-way. It covers the lamp color of the same screens below it. |
-| `bte-stargate-console-incoming` | `lower-object` | Ring plane (`CENTER + (0, 2)`) | The small screen and the status strip of the same sheet in orange, 30 ticks on and 30 off. Placed over the console while `record.inbound > 0`. The large screen keeps the color of the gate's role. |
+| `bte-stargate-console` | `lower-object` | Ring plane (`CENTER + (0, 2)`) | The control panel's large screen, white, with `apply_runtime_tint`. Placed only while the gate is linked (or a receiving veil outlasts its link). `entity.color` comes from `CONSOLE_TINTS` in `scripts/gate_visuals.lua`: green sending, red receiving, cyan two-way. |
+| `bte-stargate-console-incoming` | `lower-object` | Ring plane (`CENTER + (0, 2)`) | The small screen in orange, 30 ticks on and 30 off. Placed only while the gate is linked (or a receiving veil outlasts its link) and `record.inbound > 0`. |
+| `bte-stargate-console-charge` | `lower-object` | Ring plane (`CENTER + (0, 2)`) | The status strip, one variation for each of its 20 lengths (`CHARGE_STEPS`). `entity.color` goes from red over yellow to green (`CHARGE_TINTS`). Placed while the bank holds any charge, with or without power or a connection. |
 | `bte-stargate-top` | `elevated-object` | Ring plane (`CENTER + (0, 2)`) | Upper arc and high lamps (`glow-lights-high`), drawn above `under-elevated` Spidertron bodies, as Space Age elevated rails are. |
 | `bte-stargate-devices` | `object` | `CENTER + (0, -6.5)`, inside the side barriers, so nothing can stand level with it | The transformer and the arc chamber with their cabinets and wires, in the same three variations as `top`. Same pixels as in the base, cut out by `tools/sprites/stargate-devices-bake.mjs`. Their lamps are only in this layer (`glow-lights-devices`). |
 | `bte-stargate-veil` and `-veil-top` | `lower-object-above-shadow` and `elevated-higher-object` | Ring plane (`CENTER + (0, 2)`) | Back part of the veil under every entity, front part over all of them, each whole. Each holds its cover and its `48`-frame (`192`-tick) light, plus a steady `rendering.draw_light` while open. The kawoosh opens the veil, and closing fades the same veil out (see [The veil](#the-veil)). |
@@ -117,6 +118,8 @@ The six-tile passage between the side barriers keeps ground travelers in the mid
 
 - The base sheets show dark, matte lenses.
 - Neutral status masks take the color in `LAMP_TINTS` (`scripts/gate_visuals.lua`) through `entity.color` on the body, the top, and the devices.
+- The three console lights are cut from one white sheet (`CONSOLE_LIGHTS` in `prototypes/entities.lua`). The lamp sheets leave these lenses out, so a light is dark whenever its companion is not placed. A frozen gate has none of the three.
+- `Gate.show_charges` updates the charge strip of every gate every `Gate.LAMP_TICKS` (5), because a switched-off gate leaks without being polled. It calls the engine only when the step changes: one pass over 103 mostly idle gates took 0.022 ms in a headless 2.1 probe. The last step lights only at 99.9%, the charge that lets the gate open.
 - `set_lamps` starts a fade when lit lamps change color, and `Gate.fade_lamps` paints it every `Gate.LAMP_TICKS` (5) for `LAMP_FADE_TICKS` (60). One pass over 100 fading gates took 0.17 ms in a 2.1.28 graphics probe. A change during a fade starts from the color shown. Dark and frozen lamps have no color to start from, so they light up in the new one.
 - The nine amber chevrons have separate `glow-locks` sheets and keep their color during an alarm.
 - Each lower mask stays clear of its layout's ramp.

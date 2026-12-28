@@ -238,24 +238,85 @@ function Audit.steps(strict)
       for _, s in pairs({a.sd, a.se, a.sf}) do game.delete_surface(s) end
     end},
 
-    -- 1.5: cloning a linked gate leaves no console behind.
+    -- 1.5: cloning a linked gate leaves none of its control panel lights behind, and a gate right beside
+    -- the clone keeps its pictures. The companions' boxes are as wide as the gate, so they touch the clone's.
     {5, function()
       a.sg, a.sh = lab("bte-audit-clone-a"), lab("bte-audit-clone-b")
       a.gg, a.gh = gate(a.sg), gate(a.sh)
+      a.gn = assert(a.sg.create_entity({name = GATE, position = {14, 50}, force = "player", raise_built = true}))
       feed(a.gg)
       call("pair", a.gg.unit_number, a.gh.unit_number)
       call("set_enabled", a.gg.unit_number, true)
+      call("set_field", a.gg.unit_number, "inbound", 1)
+      call("set_charge", a.gn.unit_number, capacity / 2)
     end},
     {10, function()
-      expect("audit: a linked gate has a console", a.sg.count_entities_filtered({name = "bte-stargate-console"}), 1)
-      a.sg.clone_area({source_area = {{-8, -8}, {10, 10}}, destination_area = {{-8, 42}, {10, 60}}})
+      for _, light in ipairs({"", "-incoming", "-charge"}) do
+        expect("audit: the gate to clone has its console" .. light,
+          a.sg.count_entities_filtered({name = "bte-stargate-console" .. light, position = {1, 3}, radius = 1}), 1)
+      end
+      a.sg.clone_area({source_area = {{-6, -6}, {8, 8}}, destination_area = {{-6, 44}, {8, 58}}, clear_destination_entities = false})
+      for _, key in ipairs({"body", "top", "devices", "console_charge"}) do
+        local picture = call("field", a.gn.unit_number, key)
+        expect("a gate beside a clone keeps its " .. key, picture ~= nil and picture.valid, true)
+      end
     end},
     {5, function()
-      local consoles = a.sg.count_entities_filtered({name = "bte-stargate-console", area = {{-8, 40}, {10, 62}}})
-      local gates = a.sg.count_entities_filtered({name = GATE, area = {{-8, 40}, {10, 62}}})
-      expect("1.5: a cloned unlinked gate has no stray console", consoles, 0)
-      expect("audit: the clone is a gate", gates, 1)
+      for _, light in ipairs({"", "-incoming", "-charge"}) do
+        expect("1.5: a cloned unlinked gate has no stray console" .. light,
+          a.sg.count_entities_filtered({name = "bte-stargate-console" .. light, position = {1, 53}, radius = 1}), 0)
+      end
+      expect("audit: the clone is a gate", a.sg.count_entities_filtered({name = GATE, position = {0, 50}, radius = 1}), 1)
+      expect("audit: the clone has one body", a.sg.count_entities_filtered({name = "bte-stargate-body", position = {1, 53}, radius = 1}), 1)
       for _, s in pairs({a.sg, a.sh}) do game.delete_surface(s) end
+    end},
+
+    -- The charge strip on the control panel: no power, no connection, and not switched on.
+    {5, function()
+      a.sp = lab("bte-audit-charge")
+      a.gp = gate(a.sp)
+    end},
+    {12, function()
+      local state = call("state", a.gp.unit_number)
+      expect("an empty gate shows no charge", state.console_charge, nil)
+      expect("an unlinked gate shows no role", state.console, nil)
+      expect("nothing on its way, no arrival light", state.console_incoming, false)
+      call("set_charge", a.gp.unit_number, capacity * 0.06)
+    end},
+    {6, function()
+      local strip = call("state", a.gp.unit_number).console_charge
+      expect("a nearly empty bank lights one red step", strip and strip.step == 1 and strip.color.r > 0.9 and strip.color.g < 0.3, true)
+      call("set_charge", a.gp.unit_number, capacity * 0.54)
+    end},
+    {6, function()
+      local strip = call("state", a.gp.unit_number).console_charge
+      expect("half a bank lights half the strip in yellow", strip and strip.step == 10 and strip.color.r > 0.9 and strip.color.g > 0.6, true)
+      call("field", a.gp.unit_number, "console_charge").destroy()
+      call("rebuild")
+    end},
+    {6, function()
+      local strip = call("state", a.gp.unit_number).console_charge
+      expect("rebuild restores a lost strip", strip and strip.step, 10)
+      call("set_charge", a.gp.unit_number, capacity * 0.99)
+    end},
+    {6, function()
+      expect("only a full bank fills the strip", call("state", a.gp.unit_number).console_charge.step, 19)
+      call("set_charge", a.gp.unit_number, capacity)
+    end},
+    {6, function()
+      local strip = call("state", a.gp.unit_number).console_charge
+      expect("a full bank fills the strip in green", strip and strip.step == 20 and strip.color.g > 0.9 and strip.color.r < 0.5, true)
+      call("set_keep_charged", a.gp.unit_number, false)
+    end},
+    {900, function()
+      -- 15 s of leakage leaves about 93 %. The gate sleeps, so only the strip's own pass sees it.
+      expect("the strip follows the leak of a sleeping gate", call("state", a.gp.unit_number).console_charge.step, 18)
+      call("set_charge", a.gp.unit_number, 0)
+    end},
+    {6, function()
+      expect("an emptied bank turns the strip off", call("state", a.gp.unit_number).console_charge, nil)
+      expect("the strip leaves nothing behind", a.sp.count_entities_filtered({name = "bte-stargate-console-charge"}), 0)
+      game.delete_surface(a.sp)
     end},
 
     -- 2.2: a station gate that selected nothing routes back through the station gate that selected it.

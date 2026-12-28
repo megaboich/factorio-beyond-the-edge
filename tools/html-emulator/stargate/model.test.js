@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { seeded } from "../common/math.js";
-import { ARRIVE_AT, CHARGE_SECONDS, CLOSING_SECONDS, DISCHARGE_SECONDS, LAMP, LAMP_FADE_SECONDS, PROTOTYPES, RING_Z, SCRIPTS, TRIP_SECONDS, activate, buildView, closingAlpha, consoleState, createModel, gateLook, setGate,
+import { ARRIVE_AT, CHARGE_SECONDS, CLOSING_SECONDS, DISCHARGE_SECONDS, LAMP, LAMP_FADE_SECONDS, PROTOTYPES, RING_Z, SCRIPTS, TRIP_SECONDS, activate, buildView, chargeLight, closingAlpha, consoleState, createModel, gateLook, setGate,
   isHumming, lampColor, showsIncoming, setDirection, setPhase, startBuild, startTrain, startTransfer, trainView, transferPose, update, veilLight, veilTime } from "./model.js";
 
 const model = () => Object.assign(createModel(), { random: seeded(3) });
@@ -117,6 +117,25 @@ test("the console blinks at the gate that something is on its way to", () => {
     assert.equal(showsIncoming(state), false, "it has arrived");
     assert.deepEqual([...seen].sort(), [false, true], direction);
   }
+});
+
+test("the console's strip follows the charge of the bank", () => {
+  const state = model(), steps = SCRIPTS.entities.CHARGE_STEPS;
+  assert.equal(chargeLight(state), null, "empty");
+  activate(state);
+  run(state, CHARGE_SECONDS / 2 + 0.05);
+  assert.equal(chargeLight(state)?.step, steps / 2);
+  run(state, CHARGE_SECONDS - 0.01);
+  const full = chargeLight(state);
+  assert.ok(full && full.step >= steps - 1 && full.tint[1] > 0.9 && full.tint[0] < 0.5, "green when full");
+  while (state.gate !== "active") update(state, state.time + 1 / 60);
+  run(state, state.time + 1);
+  assert.equal(chargeLight(state)?.step, steps / 5, "opening spends 80 %");
+  setGate(state, "frozen");
+  assert.equal(chargeLight(state), null, "frozen");
+  setDirection(state, "receiving");
+  setGate(state, "active");
+  assert.equal(chargeLight(state), null, "a receiving gate never charged");
 });
 
 test("a receiving gate opens without charging or strikes", () => {

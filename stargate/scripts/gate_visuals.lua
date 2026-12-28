@@ -12,14 +12,20 @@ local LAMP_TINTS = {cyan = {47, 210, 255}, red = {255, 42, 26}, yellow = {255, 1
 local LAMP_FADE_TICKS = 60
 -- How often a fade is painted (control.lua).
 Visuals.LAMP_TICKS = 5
--- The console's screens, tinted while the gate is linked (prototypes/entities.lua): green on the
+-- The console's large screen, lit while the gate is linked (prototypes/entities.lua): green on the
 -- sending gate, red on the receiving gate, and cyan on both ends of a two-way link. Any colour
 -- works; entity.color tints the white sheet at runtime.
 local CONSOLE = "bte-stargate-console"
 local CONSOLE_TINTS = {sending = {0.25, 1, 0.3}, receiving = {1, 0.16, 0.1}, duplex = {0.18, 0.82, 1}}
 local CONSOLE_CODES = {sending = 1, receiving = 2, duplex = 3}
--- Blinks orange over part of the console while something is on its way here.
+-- The small screen, blinking orange while something is on its way here.
 local CONSOLE_INCOMING = "bte-stargate-console-incoming"
+-- The strip: the bank's charge, longer and from red over yellow to green as it fills. One variation
+-- per step (prototypes/entities.lua). Only a full bank, which can open the gate, lights the last step.
+local CONSOLE_CHARGE = "bte-stargate-console-charge"
+local CHARGE_STEPS = 20
+local CHARGE_FULL = 0.999
+local CHARGE_TINTS = {{1, 0.16, 0.1}, {1, 0.77, 0.12}, {0.25, 1, 0.3}}
 local TOP = "bte-stargate-top"
 -- The devices in the north corners, sorted with other entities by position (prototypes/entities.lua).
 local DEVICES, DEVICES_Y = "bte-stargate-devices", -6.5
@@ -67,7 +73,7 @@ function Visuals.remove(record)
   end_fade(record.unit_number or (record.entity.valid and record.entity.unit_number))
   if storage.lamp_fades and record.unit_number then storage.lamp_fades[record.unit_number] = nil end
   -- Render objects of earlier versions (lights_high) go too.
-  for _, key in pairs({"body", "top", "devices", "console", "console_incoming", "veil", "veil_top", "veil_light", "lights",
+  for _, key in pairs({"body", "top", "devices", "console", "console_incoming", "console_charge", "veil", "veil_top", "veil_light", "lights",
       "lights_high", "map"}) do
     if record[key] and record[key].valid then
       record[key].destroy()
@@ -75,7 +81,7 @@ function Visuals.remove(record)
   end
   record.body, record.lights, record.lights_high, record.lights_state, record.top, record.devices = nil, nil, nil, nil, nil, nil
   record.veil, record.veil_top, record.veil_light, record.map, record.console = nil, nil, nil, nil, nil
-  record.console_incoming, record.lamps = nil, nil
+  record.console_incoming, record.console_charge, record.charge_step, record.lamps = nil, nil, nil, nil
 end
 
 -- Colors the lamps on all three pictures. Colors here are 0 to 255.
@@ -181,11 +187,11 @@ local function signals_arrival(record, state)
 end
 
 ---@param record StargateRecord
----@param key 'console'|'console_incoming'
+---@param key 'console'|'console_incoming'|'console_charge'
 ---@param name string
 ---@param visible boolean
 ---@return LuaEntity?
-local function show_screens(record, key, name, visible)
+local function show_light(record, key, name, visible)
   local entity = record[key]
   if not visible then
     if entity and entity.valid then entity.destroy() end
@@ -206,9 +212,35 @@ end
 ---@param record StargateRecord
 ---@param state string?
 local function show_console(record, state)
-  local console = show_screens(record, "console", CONSOLE, state ~= nil)
+  local console = show_light(record, "console", CONSOLE, state ~= nil)
   if console then console.color = CONSOLE_TINTS[state] end
-  show_screens(record, "console_incoming", CONSOLE_INCOMING, signals_arrival(record, state))
+  show_light(record, "console_incoming", CONSOLE_INCOMING, signals_arrival(record, state))
+  -- A lost strip is placed again by the next Visuals.show_charge.
+  if not (record.console_charge and record.console_charge.valid) then record.charge_step = nil end
+end
+
+---@param step integer
+---@return number[]
+local function charge_tint(step)
+  local t = 2 * (step - 1) / (CHARGE_STEPS - 1)
+  local from, to = CHARGE_TINTS[t < 1 and 1 or 2], CHARGE_TINTS[t < 1 and 2 or 3]
+  local a = t < 1 and t or t - 1
+  return {from[1] + (to[1] - from[1]) * a, from[2] + (to[2] - from[2]) * a, from[3] + (to[3] - from[3]) * a}
+end
+
+-- The charge stays in view without a connection or power. A frozen gate shows its frost instead.
+-- Runs for every gate every LAMP_TICKS, so it calls the engine only when the step changes.
+---@param record StargateRecord
+---@param share number How full the bank is, 0 to 1.
+function Visuals.show_charge(record, share)
+  local step = 0
+  if share > 0 and not record.frozen then
+    step = share >= CHARGE_FULL and CHARGE_STEPS or math.max(1, math.floor(share * CHARGE_STEPS))
+  end
+  if step == (record.charge_step or 0) or not record.entity.valid then return end
+  record.charge_step = step
+  local strip = show_light(record, "console_charge", CONSOLE_CHARGE, step > 0)
+  if strip then strip.graphics_variation, strip.color = step, charge_tint(step) end
 end
 
 -- Plays the portal opening once (prototypes/entities.lua: the kawoosh's 48 frames, the last held

@@ -842,8 +842,9 @@ function banksAndConsole(root, m, spec) {
   part(root, batteredBox(1.48, 0.98, 1.34, 0.82, 0.92), m.panel, [cx, GROUND + 0.68, cz - 0.06]);
   part(root, new THREE.BoxGeometry(1.38, 0.10, 0.86), m.castDark, [cx, GROUND + 1.16, cz - 0.04], [0.30, 0, 0]);
   // Screens follow the slope of the desk.
-  // The screens and the front status strip also make the console layer (models/stargate.js),
-  // which the game tints by the gate's direction over their lamp colour.
+  // The screens and the front status strip make the console layer (models/stargate.js) instead of
+  // lighting with the lamps: the large screen shows the gate's role, the small one blinks for
+  // arrivals, and the strip shows the charge.
   const screens = [
     part(root, new THREE.BoxGeometry(0.52, 0.04, 0.42), m.glow, [cx - 0.22, GROUND + 1.22, cz - 0.04], [0.30, 0, 0]),
     part(root, new THREE.BoxGeometry(0.24, 0.04, 0.28), m.glow, [cx + 0.22, GROUND + 1.22, cz - 0.08], [0.30, 0, 0])];
