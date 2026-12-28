@@ -22,12 +22,14 @@ cost = weight × energy per tonne × distance factor
 
 ## Trains
 
-A signal cannot be closed again once it is yellow ([probe](../../docs/dev/factorio-runtime.md)). The gate therefore decides before the train reserves the block (`funded`):
+The entry signal is green as usual. `funded` checks each train once, when it reserves the signal and still has room to brake:
 
-1. A full store pays for any train, so the entry signal is green as usual.
-2. Otherwise the signal is red. A train that comes within braking distance changes to `arrive_signal`, and `LuaTrain.signal` names the entry signal. `Railway.check` looks for it every 3 ticks among the trains of the gate's station.
-3. If the bank holds the train's cost and the reserve, the signal opens. The train loses about 1.5% of its speed.
-4. If not, the train waits at the signal under its own schedule. `record.energy_needed` holds its cost for the window. The gate checks it against the bank every 3 ticks and works it out again once a second, because the cargo or the distance can change.
+1. `Railway.check` sees the signal turn `reserved`, at most 3 ticks late. The game does not tell which train reserved it, so `reserving` takes the nearest moving train bound for the gate's station.
+2. If the bank holds the train's cost and the reserve, nothing happens, and the train loses no time.
+3. If not, the entry signal's circuit closes. A train ignores that once it has reserved the signal, so at the next check `turn_away` replaces a hidden rail behind the ring. The train drops its reservation and brakes at its normal rate. It stops at the entry signal, or at a chain signal before it, so a stacker's junction stays free.
+4. `record.refused` keeps the train and its cost, also for the window. The cost is worked out again once a second, because the cargo or the distance can change. The signal opens when the bank holds enough, or when the train is gone or heads elsewhere. If another train goes first, it is checked in the same way.
+
+Replacing the rail stops every train bound for the gate, wherever it is. `turn_away` gives each its path and speed back in the same tick, so only the one at the signal notices. Switching just that train to manual and back frees the signal too, but Cybersyn 2 then fails its delivery. The [measurements](../../docs/dev/factorio-runtime.md) are in the runtime guide.
 
 Some trains reach the edge without passing the signal in this way. `admit` checks them there:
 

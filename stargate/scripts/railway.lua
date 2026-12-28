@@ -12,8 +12,8 @@
 -- partner has no tracks, the signal stays red, but a train that enters anyway is taken and every
 -- carriage is wrecked there (derail()).
 --
--- With the travel energy cost on, the entry signal is also red while the store is not full, until the
--- gate has the energy for the train that brakes for it (funded()).
+-- With the travel energy cost on, a train that reserves the entry signal is turned away while the gate
+-- has not enough energy for it, and waits at the red signal (funded()).
 local Gate = require("scripts.gate")
 local Progression = require("scripts.progression")
 local Station = require("scripts.rail_station")
@@ -654,34 +654,103 @@ local function covers(record, cost)
   return enough
 end
 
--- How often the cost of a train that waits at the signal is worked out again, as its cargo or the
--- distance can change.
+-- How often the cost of a train that was turned away is worked out again, as its cargo or the distance
+-- can change.
 local RECOUNT_TICKS = 60
 
--- Whether the entry signal may turn green, as far as the travel energy cost goes. A full store pays for
--- any train. Otherwise the signal stays red until a train brakes for it, which tells the gate what it
--- has to pay for. If there is enough, the signal opens at once: measured, a train loses 1.5 % of its
--- speed. The other way round does not work: once the signal is yellow, a train no longer stops for it.
+-- The trains heading for the gate's station.
+---@param station LuaEntity
+---@return LuaTrain[]
+local function bound(station)
+  local trains = {}
+  for _, train in pairs(station.get_train_stop_trains()) do
+    if not train.manual_mode and train.has_path and train.path_end_stop == station then trains[#trains + 1] = train end
+  end
+  return trains
+end
+
+-- The train that has reserved the entry signal: the nearest one on the move. The game does not tell.
+---@param station LuaEntity
+---@return LuaTrain?
+local function reserving(station)
+  local nearest, distance
+  for _, train in pairs(bound(station)) do
+    local state, path = train.state, train.path
+    if path and (state == defines.train_state.on_the_path or state == defines.train_state.arrive_station) then
+      local left = path.total_distance - path.travelled_distance
+      if not distance or left < distance then nearest, distance = train, left end
+    end
+  end
+  return nearest
+end
+
+-- Makes a train drop its reservation of the entry signal, which has to be closed by now. It then
+-- brakes for the red signal, or for a chain signal before it, and stops there as usual.
+-- Closing a signal does not stop a train that has reserved it, but replacing a rail behind it does.
+-- This stops every train heading for the gate, wherever it is, so each gets its path and speed back.
+-- Switching the train to manual and back would do too, but Cybersyn 2 then gives up its delivery.
+---@param record StargateRecord
+---@param station LuaEntity
+local function turn_away(record, station)
+  local trains, speeds = bound(station), {}
+  for i, train in pairs(trains) do speeds[i] = train.speed end
+  if not Station.replace_rail(record) then return end
+  for i, train in pairs(trains) do
+    if train.valid and speeds[i] ~= 0 then
+      train.recalculate_path(true)
+      train.speed = speeds[i]
+    end
+  end
+end
+
+-- Whether the entry signal may be green, as far as the travel energy cost goes. It stays green until a
+-- train that the gate cannot pay for reserves it. The signal then closes, and at the next check, once
+-- the circuit network has closed it, the train is turned away. It opens again when there is enough
+-- energy for that train. If another one goes first, it is checked in the same way.
 ---@param record StargateRecord
 ---@param target StargateRecord
 ---@return boolean
 local function funded(record, target)
-  if not TravelCost.enabled() or Gate.affords(record, Gate.travel_limit()) then
-    record.energy_needed = nil
+  local station, entry = record.station, record.entry_signal
+  if not TravelCost.enabled() or not (station and station.valid and entry and entry.valid) then
+    record.refused, record.energy_needed = nil, nil
     return true
   end
-  local station, signal = record.station, record.entry_signal
-  if not (station and station.valid and signal and signal.valid) then return true end
-  for _, train in pairs(station.get_train_stop_trains()) do
-    if train.signal == signal then
-      local needed = record.energy_needed
-      if needed and not Gate.affords(record, needed) and game.tick % RECOUNT_TICKS >= Gate.TRANSFER_TICKS then return false end
-      return covers(record, fare(record, target, train))
+  local reserved = entry.signal_state == defines.signal_state.reserved
+  local refused = record.refused
+  if refused then
+    local train = refused.train
+    if not refused.turned then
+      refused.turned = true
+      if reserved then turn_away(record, station) end
+      return false
     end
+    if game.tick % RECOUNT_TICKS < Gate.TRANSFER_TICKS then
+      if not train.valid or train.manual_mode or train.path_end_stop ~= station then
+        record.refused, record.energy_needed = nil, nil
+        return true
+      end
+      refused.cost = fare(record, target, train)
+    end
+    if not covers(record, refused.cost) then return false end
+    record.refused = nil
+    return true
   end
   -- A train that waits past the signal notes its needs again in admit().
   record.energy_needed = nil
-  return false
+  if not reserved then
+    record.cleared = nil
+  elseif not record.cleared then
+    -- Checked once, as soon as it reserves the signal, while it still has room to brake.
+    local train = reserving(station)
+    local cost = train and fare(record, target, train) or 0
+    if train and not covers(record, cost) then
+      record.refused = {train = train, cost = cost}
+      return false
+    end
+    record.cleared = true
+  end
+  return true
 end
 
 -- Takes `train` into `record`'s gate. Returns false, leaving it be, if limbo has not a parking slot

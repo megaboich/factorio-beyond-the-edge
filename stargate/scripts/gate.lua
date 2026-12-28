@@ -146,6 +146,8 @@ local Notices = require("scripts.notices")
 ---@field energy_needed number? Joules the waiting train costs, while the store holds less.
 ---@field energy_barrier boolean? A train driven by hand waits before the ring for that energy.
 ---@field entry_signal LuaEntity?
+---@field refused {train:LuaTrain,cost:number,turned:boolean?}? The train the entry signal is closed for until there is enough energy.
+---@field cleared boolean? The train that has reserved the entry signal can be paid for.
 ---@field depart_filter EntitySearchFilters?
 ---@field depart_edge_y number?
 ---@field barriers table<string,LuaEntity?>?

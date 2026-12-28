@@ -39,7 +39,7 @@ A locomotive stopped at the barrier can couple to a clone even when the spawn bo
 - its partner is in station mode with no active incoming transfer;
 - the partner's `exit_signal` state is `open`;
 - enough places are free for the last rejected train, or at least one place if none has been rejected;
-- with the travel energy cost on, the store is full or holds enough for the train that brakes for the signal ([admission by energy](travel-cost.md#trains)).
+- with the travel energy cost on, no train is waiting for more energy ([admission by energy](travel-cost.md#trains)).
 
 Waiting trains stay targeted at the departure gate's own `train-stop` behind the red entry signal. Accepted trains are captured at `EDGE` before they reach that stop. Factorio therefore never pathfinds across surfaces early and never raises false "No path" alerts.
 

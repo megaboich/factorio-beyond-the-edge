@@ -122,6 +122,37 @@ local function loop(s)
   return lane - 1
 end
 
+-- A second lane for a stacker: it leaves the track at x 1 to one side and runs south next to it.
+-- Returns the lane's x.
+---@param s LuaSurface
+---@param from integer
+---@param to integer
+---@return number
+local function siding(s, from, to)
+  ---@type LuaRailEnd
+  local tail
+  for _, way in pairs({defines.rail_direction.front, defines.rail_direction.back}) do
+    local e = assert(s.find_entity("straight-rail", {1, from})).get_rail_end(way)
+    if e.location.direction == defines.direction.south then tail = e end
+  end
+  -- Two curves away from the track, and two back.
+  for _, turn in ipairs({1, 1, -1, -1}) do
+    local best
+    for _, extension in pairs(tail.get_rail_extensions("rail")) do
+      if extension.goal.rail_layer == 0 and extension.goal.direction == (tail.location.direction + turn) % 16 then best = extension end
+    end
+    assert(best, "no curve for the siding")
+    local built = assert(s.create_entity({name = best.name, position = best.position, direction = best.direction, force = "player"}))
+    for _, way in pairs({defines.rail_direction.front, defines.rail_direction.back}) do
+      local e = built.get_rail_end(way)
+      if e.location.direction == best.goal.direction then tail = e end
+    end
+  end
+  local lane = tail.location.position.x
+  straight(s, lane, tail.location.position.y + 1, to)
+  return lane
+end
+
 -- A locomotive (1 t) and `wagons` wagons of iron (5 t each) heading north for the gate at x 0, with the
 -- given stops. Its front starts about `y` tiles from the gate.
 ---@param s LuaSurface
@@ -129,13 +160,14 @@ end
 ---@param stops string[]
 ---@param manual boolean?
 ---@param y number?
+---@param x number?
 ---@return LuaEntity
-local function train(s, wagons, stops, manual, y)
-  y = y or 31
-  local loco = assert(s.create_entity({name = "locomotive", position = {1, y}, direction = defines.direction.north, force = "player"}))
+local function train(s, wagons, stops, manual, y, x)
+  x, y = x or 1, y or 31
+  local loco = assert(s.create_entity({name = "locomotive", position = {x, y}, direction = defines.direction.north, force = "player"}))
   loco.get_fuel_inventory().insert({name = "nuclear-fuel", count = 3})
   for i = 1, wagons do
-    local wagon = assert(s.create_entity({name = "cargo-wagon", position = {1, y + 7 * i}, direction = defines.direction.north, force = "player"}))
+    local wagon = assert(s.create_entity({name = "cargo-wagon", position = {x, y + 7 * i}, direction = defines.direction.north, force = "player"}))
     wagon.insert({name = "iron-plate", count = 4000})
   end
   expect("the train is coupled", #loco.train.carriages, wagons + 1)
@@ -165,6 +197,8 @@ local function count(s, name)
   return s.count_entities_filtered({name = name})
 end
 local STOCK = {"locomotive", "cargo-wagon"}
+-- The chain signals of the stacker.
+local CHAIN_Y = 74.5
 
 ---@class CostTest
 ---@field a LuaEntity
@@ -181,6 +215,10 @@ local STOCK = {"locomotive", "cargo-wagon"}
 ---@field c LuaEntity
 ---@field entry LuaEntity
 ---@field free_run integer
+---@field lane number The second lane of the stacker.
+---@field chains LuaEntity[]
+---@field heavy LuaEntity
+---@field left integer
 
 ---@class CostStep
 ---@field name string
@@ -360,7 +398,6 @@ local steps = {
     near("leaves the rest", call("charge", d.a.unit_number) * FULL, 9e9, 20 * MJ)
     expect("and it refills from the network", call("bank", d.a.unit_number).direct, nil)
   end},
-  {name = "the entry signal closes meanwhile", act = function() end, ready = function(d) return not green(d) end},
   {name = "the store refills", act = function() end, ready = function(d)
     return green(d) and call("bank", d.a.unit_number).direct ~= nil
   end},
@@ -378,12 +415,12 @@ local steps = {
     d.loco = train(d.s, 3, {"cost A", "cost far"}, false, 181)
     near("the train's cost", train_cost(d.a, d.loco), 1.6e9, 1)
   end, ready = function(d)
-    if age() == 60 then expect("the entry signal is red before the train brakes", green(d), false) end
+    expect("the entry signal stays green", green(d), true)
     expect("the train never stops", d.loco.valid and age() > 10 and d.loco.train.speed == 0, false)
     return call("rail_transfers") == 1
   end, check = function(d)
-    log("cost run: full " .. d.free_run .. " ticks, checked at the signal " .. age())
-    near("it loses almost no time", age(), d.free_run, 6)
+    log("cost run: full " .. d.free_run .. " ticks, just enough " .. age())
+    near("it loses no time", age(), d.free_run, 3)
   end},
   {name = "and arrives", act = function() end, ready = arrived(4), check = clear},
 
@@ -444,6 +481,67 @@ local steps = {
     remote.call("bte-stargate", "remove_travel_distance_source", "bte-stargate-cost-test", "away")
   end},
 
+  -- Two lanes with chain signals join before the gate. A train that is turned away stops at those, not
+  -- at the entry signal, so it does not block the junction.
+  {name = "a train leaves a stacker with a full store", act = function(d)
+    d.chains = {}
+    -- A second chain signal after the junction, and one signal on each side of a joint.
+    for _, at in ipairs({{1, CHAIN_Y}, {d.lane, CHAIN_Y + 1}, {1, 25.5}}) do
+      d.chains[#d.chains + 1] = assert(d.s.create_entity({name = "rail-chain-signal", position = {at[1] + 1.5, at[2]},
+        direction = defines.direction.south, force = "player"}))
+    end
+    call("set_charge", d.a.unit_number, FULL)
+    d.loco = train(d.s, 3, {"cost A", "cost far"}, false, 181)
+  end, ready = function() return call("rail_transfers") == 1 end, check = function(d) d.free_run = age() end},
+  {name = "and arrives from the stacker", act = function() end, ready = arrived(4), check = clear},
+  {name = "a train leaves a stacker with just enough", hold = 2.7e9, held = first, act = function(d)
+    d.loco = train(d.s, 3, {"cost A", "cost far"}, false, 181)
+  end, ready = function(d)
+    expect("the train never stops", d.loco.valid and age() > 10 and d.loco.train.speed == 0, false)
+    return call("rail_transfers") == 1
+  end, check = function(d)
+    log("cost run: stacker, full " .. d.free_run .. " ticks, just enough " .. age())
+    near("it loses no time", age(), d.free_run, 3)
+  end},
+  {name = "and arrives from the stacker too", act = function() end, ready = arrived(4), check = clear},
+  {name = "two trains wait in a stacker", hold = 1.2e9, held = first, act = function(d)
+    d.loco = train(d.s, 1, {"cost A", "cost far"}, false, 101)
+    d.heavy = train(d.s, 3, {"cost A", "cost far"}, false, 101, d.lane)
+  end, ready = function(d)
+    if age() > 10 and d.heavy.position.y > CHAIN_Y + 12 then
+      expect("the other train drives on while the first is turned away", d.heavy.train.speed > 0, true)
+    end
+    return needed(d) and age() > 600
+  end, check = function(d)
+    near("the gate waits for the train it turned away", needed(d), 0.6e9, 1)
+    expect("nothing has crossed", count(d.t, STOCK), 0)
+    for _, loco in pairs({d.loco, d.heavy}) do
+      expect("waits at its chain signal", loco.train.state, defines.train_state.wait_signal)
+      expect("behind it", loco.position.y > CHAIN_Y, true)
+    end
+  end},
+  -- Which of them goes first is up to the game. The heavier one is turned away if it tries.
+  {name = "enough for the lighter one only", hold = 2e9, held = first, act = function() end,
+    ready = function() return age() > 200 end, check = function(d)
+    expect("the heavier one still waits whole", d.heavy.valid and #d.heavy.train.carriages, 4)
+    d.left = count(d.s, STOCK)
+    log("cost run: stacker, left with energy for the lighter train: " .. d.left)
+  end},
+  {name = "and one goes", hold = 2.7e9, held = first, act = function() end, ready = function(d)
+    return count(d.t, STOCK) > 0 and call("rail_transfers") == 0
+  end, check = function(d)
+    -- The far station has one block, so the first train has to make room for the other.
+    d.left = count(d.s, STOCK)
+    expect("the other still waits whole", d.left == 2 or d.left == 4, true)
+    for _, car in pairs(d.t.find_entities_filtered({name = STOCK})) do car.destroy() end
+  end},
+  {name = "then the other", hold = 2.7e9, held = first, act = function() end, ready = function(d)
+    return arrived(d.left)(d)
+  end, check = function(d)
+    clear(d)
+    for _, chain in pairs(d.chains) do chain.destroy() end
+  end},
+
   {name = "a train waits again", hold = 1.2e9, held = first, act = function(d)
     d.loco = train(d.s, 3, {"cost A", "cost far"})
   end, ready = function(d) return needed(d) and age() > 400 end, check = function() set(false) end},
@@ -496,6 +594,7 @@ script.on_init(function()
   ---@cast d CostTest
   d.a, d.b = gate(s, 0, "cost A", true), gate(t, 0, "cost B", true)
   straight(s, 1, 9, 221)
+  d.lane = siding(s, 41, 151)
   straight(t, 1, 9, 191)
   assert(t.create_entity({name = "train-stop", position = {-1, 121}, direction = defines.direction.south, force = "player"})).backer_name = "cost far"
   -- The chain: m (A2) to a loop on its own surface (B, then B2), then n (C).

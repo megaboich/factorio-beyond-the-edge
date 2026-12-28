@@ -323,6 +323,31 @@ local function build(record)
   Routes.invalidate()
 end
 
+-- Replaces a hidden rail behind the ring, so that every path through it is computed again.
+---@param record StargateRecord
+---@return boolean
+function Station.replace_rail(record)
+  local spec = layout(record)
+  if not spec then return false end
+  local c = center(record)
+  local surface = record.entity.surface
+  -- Neither the station's rail nor one the signals are connected to.
+  local position = {c.x + spec.depart, c.y + HIDDEN_Y[3]}
+  local old = surface.find_entity(HIDDEN, position)
+  if not old then return false end
+  local at
+  for i, rail in pairs(record.rails) do
+    if rail == old then at = i end
+  end
+  if not old.destroy() then return false end
+  local rail = surface.create_entity({name = HIDDEN, position = position, direction = NORTH,
+    force = record.entity.force, create_build_effect_smoke = false})
+  if not rail then return false end
+  rail.destructible = false
+  record.rails[at or #record.rails + 1] = rail
+  return true
+end
+
 -- Whether the block out of `target`'s arrival lane is free and not reserved, as its exit signal
 -- shows. A gate without the signal (it could not be placed) is not held back.
 ---@param target StargateRecord
