@@ -93,6 +93,16 @@ Factorio's local runtime API reference limits `PlaySoundSpecification.volume_mod
 - **`is_connected_to_electric_network()` on a dead grid (2.1.25):** For a `secondary-input` `electric-energy-interface` (`bte-stargate-capacitor`), `is_connected_to_electric_network()` returned `false` even when in range of a substation (`electric_network_id = 1`) as long as the network had no power source; placing a solar panel flipped it to `true`. With no pole in range, `electric_network_id` was `nil`. Check `electric_network_id == nil` to distinguish truly off-grid entities from connected grids with zero generation (headless Stargate probe).
 - **Units of weight:** `LuaInventory.weight` and `LuaItemPrototype.weight` count grams (an iron plate is 1,000, a rocket lifts 1,000,000), while a vehicle's `LuaEntityPrototype.weight` is in kilograms by comparison (a locomotive is 2,000). Vehicle weights are tuned for driving: a tank is 20,000 and a Spidertron 1. Characters and units have none. Fluids have no weight at all. Checked in the headless Stargate travel cost suite and the 2.1.28 prototypes.
 
+### Entities replaced by other mods
+
+Found while making Stargate gates survive Winter is Coming 1.10.1, with `bte-stargate-swap-test` and `run-winter-tests.sh` (2.1.28, headless):
+
+- **`create_entity` can return `nil` for a success:** with `raise_built = true`, a handler of `script_raised_built` in another mod can replace the new entity at once. `create_entity` then returns `nil`, although a building stands there. Look for it at the position before treating the call as failed.
+- **Order of a scripted replacement:** Winter is Coming calls `script.raise_script_destroy` while the old entity is still valid, then `create_entity` with `fast_replace = true`, then `script.raise_script_built`. If the replacement fails, it announces the old entity as built again. Do not treat `script_raised_destroy` as proof that the entity goes.
+- **Wires:** `fast_replace = true` carries the player's circuit wires over to the new entity, also between different prototypes with the same `fast_replaceable_group`. Without fast replace, `create_entity` places the new building over the old one, and the wires stay with the old one.
+- **Recognizing a copy:** `LuaEntityPrototype.fixed_recipe` is readable at runtime and stays the same in a `table.deepcopy` of the prototype. It identifies a building whatever its name is.
+- **Removed prototypes:** if a mod that made a copy is removed, the game deletes the copies on load. Hidden companions that belong to another mod stay, so clean them up in `on_configuration_changed`.
+
 ## Mod Lifecycle, Isolation, and Math
 
 - **Repeated nil writes:** A 2.1.28 headless probe on 100 idle Stargates measured `Gate.update` with three circuit fields already absent. Guarding the assignment of `nil` to those fields reduced the median time from 0.221 to 0.104 ms per call. Profile the actual record layout before applying this elsewhere.

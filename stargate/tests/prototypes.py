@@ -250,6 +250,13 @@ def check_buildings(t):
             power and [power.get("data", {}).get(k) for k in ("capacity", "upkeep", "charge_rate", "refill")], [10e9, 1e9, 1e9, 200e6])
     for event in ("changed", "connection-changed", "traveler-crossed", "train-crossed"):
         t.prototype("custom-event", f"bte-on-stargate-{event}")
+    # Copies that other mods make of the gate are recognized by its recipe (scripts/buildings.lua).
+    t.check("only the gate has the gate's recipe",
+            [name for name, machine in t.raw.get("assembling-machine", {}).items() if machine.get("fixed_recipe") == "bte-stargate-portal"],
+            ["bte-stargate"])
+    cold = t.prototype("mod-data", "bte-stargate-cold-planets")
+    t.check("planets that are cold by nature", dict(cold["data"]) if cold and cold["data"] else {},
+            {name: True for name, planet in t.raw.get("planet", {}).items() if planet.get("entities_require_heating")})
     cost = t.prototype("mod-data", "bte-stargate-travel-cost")
     t.check("travel cost of 100 MJ per tonne up to 15,000 km, and the weights the README lists in kg",
             cost and [cost["data"].get(k) for k in ("energy_per_tonne", "reference_distance", "character", "car", "spidertron", "locomotive", "wagon", "creature", "fluid")],

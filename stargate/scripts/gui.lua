@@ -18,10 +18,10 @@ local CircuitSignals = require("scripts.circuit_signals")
 local CircuitGui = require("scripts.circuit_gui")
 local CircuitPicker = require("scripts.circuit_picker")
 local TravelCost = require("scripts.travel_cost")
+local Buildings = require("scripts.buildings")
 
 local Gui = {}
 
-local GATE = "bte-stargate"
 local WINDOW = "bte_stargate_window"
 local LAYOUT_VERSION = 25
 local STATION = "bte-stargate-station"
@@ -702,7 +702,7 @@ end
 ---@param record StargateRecord
 open = function(player, record)
   local entity = record.entity
-  local place = storage.open_gui[player.index] == entity.unit_number and CircuitGui.placed(window_of(player), CIRCUIT) or nil
+  local place = storage.open_gui[player.index] == record.unit_number and CircuitGui.placed(window_of(player), CIRCUIT) or nil
   close(player)
   -- Without Circuit control or a wire, the gate reads and writes nothing, and the window has no circuit panel.
   local circuits = has_circuits(record)
@@ -803,7 +803,7 @@ open = function(player, record)
   cell.add({type = "label", name = "bte_stargate_partner_id", style = "bold_label"})
   station_panel(inner, record, content)
 
-  storage.open_gui[player.index] = entity.unit_number
+  storage.open_gui[player.index] = record.unit_number
   player.opened = window
   refresh(player, record)
   if window.valid then CircuitGui.place(player, window, CIRCUIT, place, PAGE_HEIGHT_RESERVED) end
@@ -861,7 +861,7 @@ end
 ---@param event {entity:LuaEntity?,player_index:integer}
 function Gui.on_opened(event)
   local entity = event.entity
-  if not (entity and entity.valid and (entity.name == GATE or entity.name == STATION)) then
+  if not (entity and entity.valid and (Buildings.is_gate[entity.name] or entity.name == STATION)) then
     return
   end
   local player = game.players[event.player_index]

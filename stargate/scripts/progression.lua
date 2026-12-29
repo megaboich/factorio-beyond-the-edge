@@ -1,3 +1,4 @@
+local Buildings = require("scripts.buildings")
 local Progression = {}
 local SPACE_AGE = script.active_mods["space-age"] ~= nil
 local ARTIFACTS = "bte-stargate-ancient-artifacts"
@@ -165,14 +166,15 @@ function Progression.limit(force)
   return 18000
 end
 
+local BUILDINGS = {"bte-stargate-construction-site", "bte-stargate-assembling", table.unpack(Buildings.names)}
+
 -- Only checked at placement, never during adoption. Count the new entity separately from
 -- existing reservations, including sites belonging to other forces or placed this tick.
 ---@param entity LuaEntity
 ---@return boolean
 function Progression.may_build(entity)
   if Progression.has(entity.force, "multiple-gates") then return true end
-  for _, other in pairs(entity.surface.find_entities_filtered({name = {
-      "bte-stargate-construction-site", "bte-stargate-assembling", "bte-stargate"}, limit = 2})) do
+  for _, other in pairs(entity.surface.find_entities_filtered({name = BUILDINGS, limit = 2})) do
     if other ~= entity then return false end
   end
   return true

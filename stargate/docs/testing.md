@@ -10,7 +10,8 @@ The runner:
 2. Smoke-tests a fresh save with the package alone.
 3. Runs `stargate/tests/mods/bte-stargate-runtime-test` in a headless save.
 4. Runs `stargate/tests/mods/bte-stargate-cost-test`, the [travel energy cost](#travel-energy-cost) suite.
-5. Repeats steps 2 to 4 in the base game alone, without Space Age, Quality, and Elevated Rails (`BTE_VANILLA=1`).
+5. Runs `stargate/tests/mods/bte-stargate-swap-test`, the [building replacement](#replaced-buildings) suite.
+6. Repeats steps 2 to 5 in the base game alone, without Space Age, Quality, and Elevated Rails (`BTE_VANILLA=1`).
 
 In the base game the suite uses the base game bill, and the Space Age-only checks do nothing but keep their steps, so the timing stays the same: Aquilo frost, the pentapod strafer, zero gravity, spoilage, and rare quality (`SPACE_AGE`, `STRAFER`, and `RARE` in the helper's `control.lua`).
 
@@ -30,6 +31,38 @@ Each step is `{ticks, function}`: it runs that many ticks after the previous one
 - Clean up a case over the whole gate, ring included, so a leftover carriage cannot hold the next train.
 
 To check, insert an empty step (`{N, function() end},`) at the start of `steps` and run the suite for several `N` (such as 1, 7, 29, and 59). Every run must pass.
+
+## Replaced buildings
+
+`bte-stargate-swap-test` replaces gate buildings with a copy of the prototype and back, in the way Winter is Coming does. It needs no other mod. The pass marker is `STARGATE_SWAP_TEST_PASS`. It covers:
+
+- A gate that is replaced while it is created, by script and at the end of a construction site.
+- The name, ID, destination, tracks, charge, circuit conditions, wires, and readings, with and without events, and with the new building announced before the old one.
+- A replacement that fails, and a real removal by script, by death, and after an earlier replacement.
+- New gates in the place of an old one: one of another force, with and without the event, and one cloned over another.
+- Replacements while two gates open, while they are connected, while a car and a train cross, and while the opening burst holds a character.
+- The placement limit, a rebuild after a change of mods, and a broken gate that an older version left behind.
+- With Space Age: a gate on Aquilo that freezes in the same moment as it is replaced, thaws, and opens again. A site shows frost on Aquilo, but not on a Nauvis that another mod made cold.
+- With a player, in the [rider test](#train-rider-controller-test) run: the open gate window stays open.
+
+The LTN and Cybersyn 2 tests also replace every gate every 330 ticks while their deliveries run.
+
+### Winter is Coming
+
+```sh
+WINTER_MOD=~/Downloads/winter-is-coming_1.10.1.zip ./stargate/tests/run-winter-tests.sh
+```
+
+The Mod Portal needs an account for downloads, so the runner takes the ZIP from `WINTER_MOD`. `tests/run-all-tests.sh` runs it only if `WINTER_MOD` is set. Last passed with version 1.10.1. Each case is a run of its own:
+
+| Case | Checks |
+| --- | --- |
+| `seasons` | With the default settings, a connection between Nauvis and Vulcanus stays open through every season, and cars cross. The gate never freezes, and a site shows no frost. |
+| `freezing` | With winter speed and consumption at 0, winter freezes a gate and closes its connection. A heated gate opens. Summer thaws the frozen one. |
+| `added` | The mod is added to a save. The gates keep their names and destinations. |
+| `broken` | A save in which Stargate 0.1.2 lost its gates to the mod. The gates work again as new ones. |
+| `uninstalled` | `/wic-uninstall`, then a load without the mod. The gates keep their names and destinations. |
+| `removed` | A load without the mod and without `/wic-uninstall`. The game deletes the copies, and nothing of the gates stays behind. |
 
 ## Static checks for gate state
 

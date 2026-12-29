@@ -249,14 +249,16 @@ local KAWOOSH = {frames = 49, ticks = 196}
 ---@param record StargateRecord
 local function play_kawoosh(record)
   stop_transition(record)
-  end_fade(record.entity.unit_number)
+  end_fade(record.unit_number)
   local speed = KAWOOSH.frames / KAWOOSH.ticks
+  -- Not the building itself: the animation would end with it if another mod replaced it.
+  local position = record.entity.position
   ---@param part string
   ---@param layer string
   ---@return LuaRenderObject
   local function draw(part, layer)
     return rendering.draw_animation({
-      animation = "bte-stargate-" .. part, target = record.entity, surface = record.entity.surface,
+      animation = "bte-stargate-" .. part, target = position, surface = record.entity.surface,
       render_layer = layer, animation_speed = speed,
       -- Starts on the first frame whatever the tick.
       animation_offset = (KAWOOSH.frames - (game.tick * speed) % KAWOOSH.frames) % KAWOOSH.frames,
@@ -272,7 +274,7 @@ end
 -- same loop frame, and the veil's light. A gate that closes while still forming fades its kawoosh.
 ---@param record StargateRecord
 local function start_fade(record)
-  local id = record.entity.unit_number
+  local id = record.unit_number
   end_fade(id)
   local objects = {}
   for _, fx in pairs(record.veil_fx or {}) do

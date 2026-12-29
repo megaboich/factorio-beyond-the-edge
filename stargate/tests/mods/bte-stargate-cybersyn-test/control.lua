@@ -7,7 +7,8 @@
 --   leaves its depot through a gate (D to E) before it loads, and comes back to deliver.
 -- Checks the gate networks given to Cybersyn 2, the schedule each leg through gates gets, that each
 -- delivery is unloaded and its train is back at its depot, then that removing a gate splits the
--- network that ran through it.
+-- network that ran through it. All the while, the buildings of the gates are replaced with copies and
+-- back.
 local GATE = "bte-stargate"
 local COMBINATOR = "cybersyn2-combinator"
 local GROUP = "[virtual-signal=cybersyn2] "
@@ -546,10 +547,46 @@ local function networks()
   return remote.call("bte-stargate-test", "cybersyn_networks")
 end
 
+-- Replaces every gate's building with a copy and back, as a mod with seasons does, every second time
+-- without events. Trains, routes, and deliveries must not notice. Returns the new buildings by the unit
+-- numbers of the old ones.
+local COPY, SWAP_FROM, SWAP_EVERY = "bte-stargate-test-copy", 400, 330
+---@return table<integer,LuaEntity>
+local function swap_gates()
+  local silent = (game.tick - SWAP_FROM) % (2 * SWAP_EVERY) == 0
+  local replaced = {}
+  for _, surface in pairs(game.surfaces) do
+    for _, old in pairs(surface.find_entities_filtered({name = {GATE, COPY}})) do
+      local number = old.unit_number
+      ---@cast number -nil
+      if not silent then script.raise_script_destroy({entity = old}) end
+      local new = assert(surface.create_entity({name = old.name == GATE and COPY or GATE, position = old.position,
+        force = old.force, direction = old.direction, quality = old.quality, fast_replace = true, spill = false,
+        snap_to_grid = false, create_build_effect_smoke = false}))
+      if not silent then script.raise_script_built({entity = new}) end
+      replaced[number] = new
+    end
+  end
+  return replaced
+end
+
 script.on_event(defines.events.on_tick, function(event)
   local cases = storage.cases
   if not cases or storage.done then
     return
+  end
+  if event.tick >= SWAP_FROM and not storage.removed and (event.tick - SWAP_FROM) % SWAP_EVERY == 0 then
+    local numbers = {}
+    for i, case in pairs(cases) do
+      numbers[i] = {}
+      for _, key in ipairs({"b2", "i1"}) do
+        if case[key] and case[key].valid then numbers[i][key] = case[key].unit_number end
+      end
+    end
+    local replaced = swap_gates()
+    for i, keys in pairs(numbers) do
+      for key, number in pairs(keys) do cases[i][key] = replaced[number] end
+    end
   end
   if event.tick == 60 then
     local seen = networks()

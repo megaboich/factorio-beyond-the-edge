@@ -355,6 +355,7 @@ The burst is dangerous at both gates. Keep both gates and the area in front of t
 
 - **Dependencies:** `base >= 2.1.0`. Optional: `space-age >= 2.1.0`, `LogisticTrainNetwork >= 2.7.1`, and `cybersyn2 >= 0.6.1`.
 - **Other mods:** Overhaul mods can replace the construction materials, kit recipe, and research costs. Site deliveries are rounded up to whole stacks. Mods can also change the weights and distances of the travel energy cost, and follow gates, connections, and crossings with events ([interface for other mods](docs/mod-interface.md)).
+- **Winter is Coming:** Gates work with [Winter is Coming](https://mods.factorio.com/mod/winter-is-coming) in every season. With its default settings, gates on Nauvis need no heat, not even in winter. If its settings make winter freeze all buildings, gates freeze too and need [heat](#freezing-on-aquilo). If a gate on Nauvis stopped working with an earlier version of Stargate, it works again after the update, but it needs a new destination and its tracks have to be set again.
 - **Multiplayer:** Experimental. The mod is tested with one player and with characters of several forces, but not with several connected players.
 - **Saves from 0.1:** Gate pairings, station tracks, and circuit conditions are kept, together with the research the gates already use.
 - **Technical references:**

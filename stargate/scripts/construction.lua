@@ -25,6 +25,7 @@
 -- spilled beside the assembling gate rather than lost.
 local Construction = {}
 local Progression = require("scripts.progression")
+local Buildings = require("scripts.buildings")
 
 local SITE = "bte-stargate-construction-site"
 local ASSEMBLING = "bte-stargate-assembling"
@@ -98,11 +99,17 @@ local function cold_key(entity)
   return entity.surface_index .. ":" .. entity.position.x .. ":" .. entity.position.y
 end
 
+-- Whether a gate finished here would freeze without heat. A mod with seasons makes its planet require
+-- heating all year and replaces gates with copies that need no heat, while the thermometer stays as it
+-- is. Only planets that are cold by nature then count (data-updates.lua).
+local cold_planets
 ---@param surface LuaSurface
----@return boolean?
+---@return boolean
 local function needs_heating(surface)
   local planet = surface.planet
-  return planet ~= nil and planet.prototype.entities_require_heating
+  if not (planet and planet.prototype.entities_require_heating) then return false end
+  cold_planets = cold_planets or prototypes.mod_data["bte-stargate-cold-planets"].data
+  return not Buildings.heatless or cold_planets[planet.name] == true
 end
 
 -- Whether `entity` (a site or a gate under construction) is frozen, placing its thermometer first.
@@ -210,6 +217,15 @@ end
 -- own records in storage.
 function Construction.rebuild()
   Construction.init_storage()
+  -- Another mod may have changed which planets are cold.
+  for key, cold in pairs(storage.cold) do
+    local surface = game.get_surface(tonumber(key:match("^%d+")) --[[@as integer]])
+    if not (surface and needs_heating(surface)) then
+      remove_site_frost(cold)
+      if cold.thermometer and cold.thermometer.valid then cold.thermometer.destroy() end
+      storage.cold[key] = nil
+    end
+  end
   for _, surface in pairs(game.surfaces) do
     for _, site in pairs(surface.find_entities_filtered({name = SITE})) do
       Construction.register(site)
@@ -279,6 +295,10 @@ local function replace(old, name)
   local new = surface.create_entity({
     name = name, position = position, force = force, quality = quality, raise_built = true
   })
+  if name == GATE and not (new and new.valid) then
+    -- Another mod can replace the gate as soon as it hears of it. The game then returns nothing.
+    new = Buildings.at(surface, position)
+  end
   if not new then
     log("bte-stargate: could not place " .. name .. " at " .. serpent.line(position) .. "; restoring " .. old_name)
     local restored = surface.create_entity({

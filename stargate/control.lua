@@ -13,6 +13,7 @@ local Hazards = require("scripts.hazards")
 local Review = require("scripts.settings_review")
 local TravelCost = require("scripts.travel_cost")
 local Events = require("scripts.events")
+local Buildings = require("scripts.buildings")
 require("scripts.remote_interface")
 
 -- Enrolled logistic-train dispatcher integrations. Adding a new train manager is a matter of adding
@@ -52,7 +53,8 @@ if #ACTIVE_DISPATCHERS > 0 then
   end
 end
 
--- A gate going: active dispatchers hear of it while its entity is still valid, then its rails are cleared.
+-- A gate going: active dispatchers hear of it, then its rails are cleared. If a script removed the gate,
+-- its entity is no longer valid.
 ---@param id integer
 ---@param record StargateRecord
 ---@param deleting_surface integer?
@@ -68,7 +70,6 @@ end
 local UPDATE_TICKS = 30
 local SITE = "bte-stargate-construction-site"
 local ASSEMBLING = "bte-stargate-assembling"
-local GATE = "bte-stargate"
 local COMPANIONS = {
   "bte-stargate-side-block", "bte-stargate-cabinet-block", "bte-stargate-rack-block", "bte-stargate-receive-block",
   "bte-stargate-body", "bte-stargate-top", "bte-stargate-devices", "bte-stargate-veil", "bte-stargate-veil-top",
@@ -80,8 +81,7 @@ local COMPANIONS = {
 }
 local CLONED = {
   {filter = "name", name = SITE},
-  {filter = "name", name = ASSEMBLING},
-  {filter = "name", name = GATE}
+  {filter = "name", name = ASSEMBLING}
 }
 for i = 1, #COMPANIONS do
   CLONED[#CLONED + 1] = {filter = "name", name = COMPANIONS[i]}
@@ -89,15 +89,16 @@ end
 local BUILT = {
   {filter = "name", name = SITE},
   {filter = "name", name = ASSEMBLING},
-  {filter = "name", name = GATE},
   -- A site's ghost is checked when placed, before a kit is shipped to an occupied planet.
   {filter = "ghost_name", name = SITE}
 }
 local REMOVED = {
   {filter = "name", name = SITE},
-  {filter = "name", name = ASSEMBLING},
-  {filter = "name", name = GATE}
+  {filter = "name", name = ASSEMBLING}
 }
+for _, name in pairs(Buildings.names) do
+  for _, filters in pairs({CLONED, BUILT, REMOVED}) do filters[#filters + 1] = {filter = "name", name = name} end
+end
 if #ACTIVE_DISPATCHERS > 0 then
   BUILT[#BUILT + 1] = {filter = "type", type = "train-stop"}
   REMOVED[#REMOVED + 1] = {filter = "type", type = "train-stop"}
@@ -146,13 +147,19 @@ script.on_load(register_dispatchers)
 
 ---@param entity LuaEntity
 ---@param event GateBuildEvent?
-local function built(entity, event)
+---@param cloned boolean?
+local function built(entity, event, cloned)
   if entity.type == "entity-ghost" then
     Construction.admit(entity, event)
     return
   end
+  if Buildings.is_gate[entity.name] then
+    -- Another mod replaced the building of a gate. That is no new gate, so no limit applies.
+    if not cloned and Gate.adopt(entity) then return end
+    Gate.evict(entity, gate_removed)
+  end
   if entity.type ~= "train-stop" and not Construction.admit(entity, event) then return end
-  if entity.name == GATE then
+  if Buildings.is_gate[entity.name] then
     Gate.register(entity)
   elseif entity.name == ASSEMBLING then
     Construction.register_assembling(entity)
@@ -165,9 +172,10 @@ end
 
 ---@param entity LuaEntity
 ---@param died boolean?
-local function removed(entity, died)
-  if entity.name == GATE then
-    Gate.removed(entity, gate_removed, died)
+---@param by_script boolean?
+local function removed(entity, died, by_script)
+  if Buildings.is_gate[entity.name] then
+    if by_script then Gate.detach(entity) else Gate.removed(entity, gate_removed, died) end
   elseif entity.name == SITE or entity.name == ASSEMBLING then
     Construction.removed(entity)
   else
@@ -197,7 +205,8 @@ for _, event in pairs({
 }) do
   script.on_event(event, function(event_data)
     ---@cast event_data {name:defines.events,entity:LuaEntity}
-    removed(event_data.entity, event_data.name == defines.events.on_entity_died)
+    removed(event_data.entity, event_data.name == defines.events.on_entity_died,
+      event_data.name == defines.events.script_raised_destroy)
   end, REMOVED)
 end
 
@@ -207,7 +216,7 @@ script.on_event(defines.events.on_entity_cloned, function(event_data)
     return
   end
   local name = entity.name
-  if name == GATE or name == SITE or name == ASSEMBLING then
+  if Buildings.is_gate[name] or name == SITE or name == ASSEMBLING then
     -- Clear any companions cloned in the same batch before registering fresh ones. The search goes by
     -- their boxes, which touch the footprint of a gate right beside them, so check where each one stands.
     local p = entity.position
@@ -218,7 +227,7 @@ script.on_event(defines.events.on_entity_cloned, function(event_data)
         if math.abs(at.x - p.x - 1) < 7 and math.abs(at.y - p.y - 1) < 7 then stray.destroy() end
       end
     end
-    built(entity)
+    built(entity, nil, true)
   else
     entity.destroy()
   end
@@ -258,6 +267,8 @@ end)
 -- Gates charge every tick. Ripples, arrivals, and the run out of the ring are timed per tick,
 -- only while someone travels. So is the fade of a closing veil, only while one runs.
 script.on_event(defines.events.on_tick, function()
+  -- First, as nothing else may meet a gate whose building is gone.
+  Gate.settle(gate_removed)
   Gate.collect()
   Gate.tick()
   if (storage.transfers and next(storage.transfers)) or (storage.exits and next(storage.exits)) then
@@ -369,6 +380,8 @@ end)
 -- Lets the headless runtime tests drive what the window does; registered only alongside their helper mods
 -- (and the demo video director in media-posts/, which pairs a gate on camera).
 if script.active_mods["bte-stargate-runtime-test"] or script.active_mods["bte-stargate-ltn-test"]
-  or script.active_mods["bte-stargate-cybersyn-test"] or script.active_mods["bte-stargate-cost-test"] or script.active_mods["bte-video-director"] then
+  or script.active_mods["bte-stargate-cybersyn-test"] or script.active_mods["bte-stargate-cost-test"]
+  or script.active_mods["bte-stargate-swap-test"] or script.active_mods["bte-stargate-winter-test"]
+  or script.active_mods["bte-video-director"] then
   require("scripts.test_interface")(rebuild)
 end

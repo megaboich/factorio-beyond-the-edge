@@ -68,7 +68,7 @@ This also rules out show terms the mod does not use (see the table below), quote
 - One-way travel is the default and two-way travel is a research upgrade. Say so whenever both modes appear in a summary.
 - For a return trip, say that the connection must close first (by deactivation at the sending gate or at the time limit), and that the other gate then activates.
 - A setup step that activates a gate also gives its power needs: a full 10 GJ charge from spare power at up to 1 GW, then 1 GW while open.
-- Mention heat only in the Aquilo section. The status messages of a frozen gate are the only exception.
+- Mention heat only in the Aquilo section. The only exceptions are the status messages of a frozen gate and the note on Winter is Coming under **Compatibility and technical details**.
 - The opening burst is dangerous only with **Deadly opening burst** on. Name the setting when describing the danger.
 - The in-game hazard warning (`hazard-tip`) is vague on purpose, so that players find out for themselves. Do not add details to it.
 - Give each map setting one short sentence about what it allows. Say once, not per setting, that an "Allow" setting hides its research when off. Mod settings and the settings review use the same description text.

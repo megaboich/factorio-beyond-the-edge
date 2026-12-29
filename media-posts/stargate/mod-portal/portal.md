@@ -56,6 +56,7 @@ https://github.com/megaboich/factorio-beyond-the-edge/tree/main/stargate
 
 - Works with or without Space Age.
 - Optional [LTN](https://mods.factorio.com/mod/LogisticTrainNetwork) and [Cybersyn 2](https://mods.factorio.com/mod/cybersyn2) support.
+- Works with [Winter is Coming](https://mods.factorio.com/mod/winter-is-coming).
 - Safe to add to existing saves.
 - Multiplayer is experimental: it has not been tested with several connected players.
 - Other **Beyond the Edge** mods: [Space Lab](https://mods.factorio.com/mod/bte-spacelab) and [Warp Drive](https://mods.factorio.com/mod/bte-warp-drive).

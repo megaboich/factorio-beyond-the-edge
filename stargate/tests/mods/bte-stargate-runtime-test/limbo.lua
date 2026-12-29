@@ -609,7 +609,8 @@ function Limbo.player_tick(player, layout, expect)
     call("show_review", player.index)
     call("review_gui", player.index, "bte_stargate_review_allow-multiple-gates", false)
     old.destroy{raise_destroy = true}
-    local replacement = assert(build(48))
+    -- In another place: one built here in the same tick would count as the same gate.
+    local replacement = assert(build(72))
     call("review_gui", player.index, "bte_stargate_review_apply")
     expect("a changed removal set requires review even with the same count", replacement.valid and
       player.gui.screen.bte_stargate_review_window ~= nil, true)

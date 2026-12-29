@@ -414,7 +414,7 @@ return function(rebuild)
     ---@param id integer
     ---@return boolean
     can_enter = function(entity, id)
-      return Transfer.can_enter(entity, {entity = {unit_number = id}})
+      return Transfer.can_enter(entity, {unit_number = id})
     end,
     ---@param entity LuaEntity
     ---@param id integer

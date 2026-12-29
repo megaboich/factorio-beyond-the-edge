@@ -48,6 +48,7 @@ Date: 2026-12-16
     - New sounds for opening, closing, and crossing, and a hum while the gate is in use.
   Bugfixes:
     - Fixed a gate losing its graphics when another mod copied a gate or a construction site right next to it.
+    - Fixed gates on Nauvis that stopped working with the mod Winter is Coming, and construction sites that looked frozen in summer. Gates that already stopped work again, but need a new destination and their tracks set again. The fix also covers other mods that replace buildings with their own versions.
 ---------------------------------------------------------------------------------------------------
 Version: 0.1.2
 Date: 2026-12-12
