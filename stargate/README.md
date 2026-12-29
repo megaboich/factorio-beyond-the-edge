@@ -250,7 +250,7 @@ A train goes wherever the gate is connected when it enters. If **Nauvis Gate** i
 
 ### Signaling and transit rules
 
-- **Entry signal:** Each station gate has a built-in rail signal. It turns green when the gate is open and the arrival track at the partner gate is clear. It stays red if the partner gate has no tracks. Automatic trains wait at a red signal. No other signals are needed near the gate. With the [travel energy cost](#travel-energy-cost) on, the signal turns red when a train approaches that the gate has not enough energy for. The train then stops at the signal, or at a chain signal before it, such as in a stacker. The signal turns green again once there is enough energy.
+- **Entry signal:** Each station gate has a built-in rail signal. It turns green when the gate is open and the arrival track at the partner gate is clear. It stays red if the partner gate has no tracks. Automatic trains wait at a red signal. With **Deadly opening burst** on, add a [chain signal](#deadly-opening-burst) so that they wait further back. With the [travel energy cost](#travel-energy-cost) on, the signal turns red when a train approaches that the gate has not enough energy for. The train then stops at the signal, or at a chain signal before it, such as in a stacker. The signal turns green again once there is enough energy.
 - **Manual trains:** Manually driven trains ignore the signal, but a closed gate stops them before the ring. On a single track, the gate also stops them while another train is arriving. The arriving train can still hit a train that waits in its path.
 - **Crossing:** Trains enter at full speed, one carriage at a time. They keep their cargo, fuel, equipment, drivers, train group, and schedule. An automatic train heads for its next stop as soon as its first carriage is out.
 - **Long trains:** A train can be longer than the track between two gates and pass through several gates at once. An automatic train that is still coming out of one gate does not wait at the next one if that gate's partner has no tracks. It enters and is destroyed.
@@ -340,13 +340,15 @@ With this setting on, activating a gate is dangerous:
 
 - **Charging:** Electric arcs hurt characters and creatures within 2 tiles of the ring.
 - **Opening:** From the start of the burst until the gate is open, everything that enters the ring is killed or destroyed.
-- **Opening burst:** The burst destroys what is on the gate or in front of it.
+- **Opening burst:** The burst destroys everything it touches on the gate or in front of it. A vehicle is destroyed even if only its front is in the way.
 
 The burst is dangerous at both gates. Keep both gates and the area in front of them clear while the wormhole forms. The burst covers the gate except for its two back (north) rows. It extends 4 tiles in front of the gate (south). The first three rows are 6 tiles wide and the last row is 4 tiles wide, all centered on the gate.
 
 - **Killed:** characters, biters, and other creatures.
 - **Destroyed:** vehicles, trains, buildings, construction ghosts, and trees.
-- **Spared:** flooring, rails, rail signals, and low objects such as belts, pipes, lamps, and combinators. Automatic trains that wait at the [entry signal](#signaling-and-transit-rules) are out of its reach.
+- **Spared:** flooring, rails, rail signals, and low objects such as belts, pipes, lamps, and combinators.
+
+**Waiting trains:** The front of an automatic train that waits at the [entry signal](#signaling-and-transit-rules) is in reach of the burst, so its locomotive is destroyed. To protect it, place a rail chain signal on the track to the gate, at least 4 tiles in front of the building. Trains then wait there until the gate is open. If arriving trains use the same track, place the chain signal on the branch for departing trains, before the tracks join.
 
 ## Compatibility and technical details
 

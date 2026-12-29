@@ -104,6 +104,7 @@ end
 ---@return GateTestStep[]
 function Review.steps(expect)
   local a, b, c, x, y, z, victim, stop, green_input
+  local spared, wagon, grazed, clear, beside, parts
   return {
     {1, function()
       for _, key in ipairs({"experimental-gates", "multiple-gates", "circuit-control", "duplex", "rail-transit", "double-track"}) do
@@ -338,27 +339,64 @@ function Review.steps(expect)
       game.delete_surface(x)
       game.delete_surface(y)
     end},
-    -- An automatic train stops at the entry signal just clear of the burst.
+    -- The burst destroys whatever it touches. The gate is centered on (1, 1), so it ends at y = 8 and the burst
+    -- at y = 12. At x the nose of a waiting train reaches into it. At y a chain signal on the fourth tile holds
+    -- the train further back.
     {1, function()
       x, y = lab("queue"), lab("queue-exit")
       a, b = station(x), station(y)
       call("harmless_kawoosh", {x.name, y.name})
       call("pair", a, b)
-      victim = assert(x.create_entity{name = "locomotive", position = {1, 23}, direction = defines.direction.north, force = "player"})
-      victim.insert{name = "coal", count = 10}
-      victim.train.get_schedule().add_record{station = call("station", a).backer_name, wait_conditions = {{type = "time", ticks = 6000}}}
-      victim.train.manual_mode = false
+      y.create_entity{name = "rail-chain-signal", position = {2.5, 11.5}, direction = defines.direction.south, force = "player"}
+      ---@param s LuaSurface
+      ---@param id integer
+      ---@return LuaEntity
+      local function waiting(s, id)
+        s.create_entity{name = "cargo-wagon", position = {1, 30}, direction = defines.direction.north, force = "player"}
+        local loco = assert(s.create_entity{name = "locomotive", position = {1, 23}, direction = defines.direction.north, force = "player"})
+        loco.insert{name = "coal", count = 10}
+        loco.train.get_schedule().add_record{station = call("station", id).backer_name, wait_conditions = {{type = "time", ticks = 6000}}}
+        loco.train.manual_mode = false
+        return loco
+      end
+      victim, spared = waiting(x, a), waiting(y, b)
+      wagon = victim.train.carriages[2]
+      -- Turned vehicles beside the corner of the burst: one touches it, and only the upright box around the other does.
+      ---@param dx number
+      ---@param dy number
+      ---@param orientation number
+      ---@return LuaEntity
+      local function tank(dx, dy, orientation)
+        local vehicle = assert(x.create_entity{name = "tank", position = {dx, dy}, force = "player"})
+        vehicle.orientation = orientation
+        return vehicle
+      end
+      grazed, clear = tank(-2.35, 11.35, 0.875), tank(5.1, 12.1, 0.125)
+      -- A gate right beside it shares its edge.
+      beside = assert(x.create_entity{name = "bte-stargate", position = {-14, 0}, force = "player", raise_built = true})
+      parts = x.count_entities_filtered{area = {{-19.9, -5.9}, {-6.1, 7.9}}}
     end},
     {400, function()
-      expect("the train waits at the entry signal", victim.valid and victim.train.state, defines.train_state.wait_signal)
+      expect("a train waits at the entry signal", victim.valid and victim.train.state, defines.train_state.wait_signal)
+      expect("only its nose is in the burst", victim.position.y >= 12 and victim.bounding_box.left_top.y < 12, true)
+      expect("a train waits at a chain signal", spared.valid and spared.train.state, defines.train_state.wait_signal)
       assert(call("set_enabled", a, true))
     end},
+    {1, function()
+      expect("nothing is destroyed before the burst strikes", victim.valid and grazed.valid, true)
+    end, ready = function() return call("field", a, "veil_from") ~= nil end},
     {70, function()
-      expect("the burst spares it", victim.valid and victim.health, victim.max_health)
+      expect("the burst destroys a locomotive that it touches", victim.valid, false)
+      expect("and spares the wagon behind it", wagon.valid and wagon.health == wagon.max_health, true)
+      expect("a chain signal keeps a train clear of the burst", spared.valid and spared.health == spared.max_health, true)
+      expect("the burst destroys a turned vehicle that it touches", grazed.valid, false)
+      expect("and spares a turned vehicle beside it", clear.valid, true)
+      expect("the burst spares the gate next door", beside.valid and beside.health == beside.max_health, true)
+      expect("and all of its parts", x.count_entities_filtered{area = {{-19.9, -5.9}, {-6.1, 7.9}}}, parts)
       call("harmless_kawoosh", true)
       game.delete_surface(x)
       game.delete_surface(y)
-    end, ready = function() return call("field", a, "veil_from") ~= nil end},
+    end},
     -- In a save from before the setting existed, every opening has been harmless so far.
     {1, function()
       expect("the update turns the burst off in an older save", call("update_settings", nil)["deadly-kawoosh"], false)

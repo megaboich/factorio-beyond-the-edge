@@ -21,24 +21,25 @@ local SHOCK_DAMAGE, SHOCK_REACH = 4, 2
 local RING_Z, RING_HALF_WIDTH = 2, 5
 local CREATURES = {"character", "unit", "spider-unit"}
 
--- Half-width in tiles of each row south of the gate, following the foam on frame 16.
-local PLUME = {3, 3, 3, 2}
+-- The rectangles that the burst covers, relative to the gate: the gate without its two northern rows, then
+-- four rows south of it that follow the foam on frame 16.
+local ZONE = {{-7, -5, 7, 7}, {-3, 7, 3, 10}, {-2, 10, 2, 11}}
+-- An area search also returns boxes that only share an edge with it, such as those of a gate right beside this one.
+local INSET = 0.01
 
+-- Everything whose collision box reaches into the zone, turned boxes included. Can list an entity twice.
 ---@param burst GateBurst
----@return BoundingBox
-local function bounds(burst)
-  return {{burst.cx - 7, burst.cy - 5}, {burst.cx + 7, burst.cy + 7 + #PLUME}}
-end
-
--- Test entity centers, including ghosts. The two northern rows of the gate stay clear.
----@param p MapPosition.struct
----@param burst GateBurst
----@return boolean
-local function inside(p, burst)
-  local x, y = p.x - burst.cx, p.y - burst.cy
-  if y < -5 or y >= 7 + #PLUME then return false end
-  local half = y < 7 and 7 or PLUME[math.floor(y - 7) + 1]
-  return x >= -half and x < half
+---@param kind string? Only entities of this type.
+---@return LuaEntity[]
+local function touched(burst, kind)
+  local found = {}
+  for _, r in ipairs(ZONE) do
+    for _, entity in pairs(burst.surface.find_entities_filtered({type = kind, area = {
+        {burst.cx + r[1] + INSET, burst.cy + r[2] + INSET}, {burst.cx + r[3] - INSET, burst.cy + r[4] - INSET}}})) do
+      found[#found + 1] = entity
+    end
+  end
+  return found
 end
 
 -- A caught character is held in place and dies with the gate as the cause when the column
@@ -78,16 +79,13 @@ local function riders(entity)
   return list
 end
 
--- Test centres, not bounding boxes: a character standing in the rear two rows is safe even
--- when its collision box crosses the boundary.
 ---@param burst GateBurst
 ---@return LuaEntity[]
 local function caught(burst)
   local found = {}
-  for _, entity in pairs(burst.surface.find_entities_filtered({area = bounds(burst)})) do
+  for _, entity in ipairs(touched(burst)) do
     if entity.valid and entity.destructible and entity ~= burst.gate and not protected[entity.type]
-        and not entity.type:match("^elevated%-.*rail") and entity.name ~= "bte-stargate-tug"
-        and inside(entity.position, burst) then
+        and not entity.type:match("^elevated%-.*rail") and entity.name ~= "bte-stargate-tug" then
       found[#found + 1] = entity
     end
   end
@@ -215,8 +213,8 @@ local function strike(burst)
   end
   -- die() leaves a ghost of each building it kills, and robots would rebuild it in the burst's
   -- path, so the column also clears every ghost in its zone (old ones and those just left).
-  for _, ghost in pairs(burst.surface.find_entities_filtered({area = bounds(burst), type = "entity-ghost"})) do
-    if ghost.valid and inside(ghost.position, burst) then ghost.destroy() end
+  for _, ghost in ipairs(touched(burst, "entity-ghost")) do
+    if ghost.valid then ghost.destroy() end
   end
 end
 
