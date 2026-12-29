@@ -17,7 +17,7 @@ Date: 2026-12-16
     - New signal, Active Stargate: an icon of an open gate for circuits, map markers, station names, and chat.
     - New gate window with the state of the connection, a timer, charging progress, and the reason why the last connection closed.
     - Once a wire is connected, the gate window shows the circuit network settings. It has checkboxes to use the red wire, the green wire, or both, separately for input and output.
-    - New map setting, Deadly opening burst (on by default, but off in saves from 0.1): the opening burst kills characters and other creatures, and destroys vehicles, trains, and most buildings on the gate and up to 4 tiles in front of it. Nothing survives in the ring while the gate opens, and electric arcs hurt creatures next to the ring of a charging gate.
+    - New map setting, Deadly opening burst (on by default, but off in saves from 0.1): the opening burst kills characters and other creatures, and destroys vehicles, trains, and most buildings that it touches on the gate and up to 4 tiles in front of it. Trains can wait safely at a chain signal at least 4 tiles in front of the gate. Nothing survives in the ring while the gate opens, and electric arcs hurt creatures next to the ring of a charging gate.
     - New map setting, Allow two-way travel (on by default): paired gates can send in both directions after research.
     - New map setting, Allow double tracks (on by default): two-way station gates can use separate arrival and departure tracks after research.
     - New map setting, Allow multiple gates per planet (on by default): players can build more than one gate per planet after research. Turning it off destroys every gate except the oldest on each planet.
