@@ -19,3 +19,15 @@
 ---@field console Color?
 ---@field console_incoming boolean
 ---@field console_charge {step:integer, color:Color}?
+
+-- Returned by Stargate's `get_gates` (stargate/scripts/remote_interface.lua).
+---@class StargateConnection
+---@field gate LuaEntity The gate at the other end.
+---@field direction 'sending'|'receiving'|'two-way'
+---@field open boolean False while the gates charge and open.
+
+---@class StargateInfo
+---@field gate LuaEntity
+---@field name string
+---@field destination LuaEntity? The selected destination, also while another gate is connected.
+---@field connection StargateConnection?

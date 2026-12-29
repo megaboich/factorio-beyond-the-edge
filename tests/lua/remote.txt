@@ -9,6 +9,7 @@
 ---@overload fun(interface:'cybersyn2', method:'route_plugin_handoff', delivery:integer, train:LuaTrain?)
 ---@overload fun(interface:'cybersyn2', method:'fail_delivery', delivery:integer, reason:string)
 ---@overload fun(interface:'bte-stargate', method:'version'):integer
+---@overload fun(interface:'bte-stargate', method:'get_gates', force_index:integer?):StargateInfo[]
 ---@overload fun(interface:'bte-stargate', method:'travel_cost_per_tonne', gate:LuaEntity):number?
 ---@overload fun(interface:'bte-stargate', method:'travel_cost', gate:LuaEntity, traveler:LuaEntity):number?
 ---@overload fun(interface:'bte-stargate', method:'train_travel_cost', gate:LuaEntity, train:LuaTrain):number?

@@ -14,7 +14,8 @@
 --
 -- With the travel energy cost on, a train that reserves the entry signal is turned away while the gate
 -- has not enough energy for it, and waits at the red signal (funded()). Past the signal nothing waits:
--- each carriage pays as it goes in, and the first that cannot closes the connection (step_in()).
+-- each carriage pays as it goes in, and the first that cannot closes the connection (step_in()). The
+-- rate is fixed when the train starts to cross (crossing_rate()).
 local Gate = require("scripts.gate")
 local Progression = require("scripts.progression")
 local Station = require("scripts.rail_station")
@@ -64,6 +65,7 @@ local Notices = require("scripts.notices")
 ---@field stop integer?
 ---@field stuck integer?
 ---@field waiting_at integer?
+---@field rate number? Joules per tonne for every carriage, fixed at the start; nil in older saves.
 ---@field paid integer? The carriage whose travel cost was taken last, by unit number.
 ---@field unpaid boolean? The store ran out on the carriage in the ring.
 ---@field body_in integer?
@@ -710,7 +712,7 @@ end
 local function funded(record, target)
   local station, entry = record.station, record.entry_signal
   if not TravelCost.enabled() or not (station and station.valid and entry and entry.valid) then
-    record.refused, record.cleared = nil, nil
+    record.refused, record.cleared, record.approved = nil, nil, nil
     return true
   end
   local reserved = entry.signal_state == defines.signal_state.reserved
@@ -727,7 +729,7 @@ local function funded(record, target)
         record.refused = nil
         return true
       end
-      refused.cost = TravelCost.quote(record, target, train.carriages)
+      refused.cost = TravelCost.at_rate(TravelCost.current_rate(record, target), train.carriages)
     end
     if not Gate.affords(record, refused.cost) then return false end
     record.refused = nil
@@ -738,14 +740,44 @@ local function funded(record, target)
   elseif not record.cleared then
     -- Checked once, as soon as it reserves the signal, while it still has room to brake.
     local train = reserving(station, entry)
-    local cost = train and TravelCost.quote(record, target, train.carriages) or 0
+    local rate = TravelCost.current_rate(record, target)
+    local cost = train and TravelCost.at_rate(rate, train.carriages) or 0
     if train and not Gate.affords(record, cost) then
       record.refused = {train = train, cost = cost}
       return false
     end
     record.cleared = cost
+    record.approved = train and {train = train.id, to = target.unit_number, rate = rate} or nil
   end
   return true
+end
+
+-- The rate for a train that starts to cross, fixed for all of its carriages. With mods that move planets
+-- the distance can change at any time, and a rise must not cost the train a wagon. There are two moments:
+--   1. The train reserves the entry signal: funded() checks that the store covers the whole train. This is
+--      the last point where it can be turned away. Trains reserve a signal about when they reach their
+--      braking distance, so soon after it they cannot stop before the gate.
+--   2. Its front crosses the gate's edge, a second or more later: the crossing starts, at the rate of this
+--      moment.
+-- If the rate has risen in between and the store cannot cover the new one, the train pays the rate of the
+-- first moment, which the store did cover. This is rare: planets hardly move in that time, and the gate goes
+-- on charging. It takes a distance that jumps, or a weak power grid (reported with a jump of 20%).
+-- Only the rate is protected. Energy lost to a power cut or another traveler can still cut the train.
+-- `cleared` is gone by the second moment, as the train has passed the signal, hence `approved`.
+---@param record StargateRecord
+---@param target StargateRecord
+---@param train LuaTrain
+---@param manual boolean?
+---@return number
+local function crossing_rate(record, target, train, manual)
+  local rate, approved = TravelCost.current_rate(record, target), record.approved
+  if not approved or approved.train ~= train.id then return rate end
+  record.approved = nil
+  if not manual and approved.to == target.unit_number and approved.rate < rate
+    and not Gate.affords(record, TravelCost.at_rate(rate, train.carriages)) then
+    return approved.rate
+  end
+  return rate
 end
 
 -- Takes `train` into `record`'s gate. Returns false, leaving it be, if limbo has not a parking slot
@@ -776,6 +808,7 @@ local function start(record, target, train, car, chain)
   local held = held_trains()
   local saved = {manual = chain and chain.saved.manual or not chain and train.manual_mode and not held[train.id]}
   held[train.id] = nil
+  transfer.rate = crossing_rate(record, target, train, saved.manual)
   if schedule then
     saved.records = schedule.get_records()
     saved.interrupts = schedule.get_interrupts()
@@ -1922,7 +1955,7 @@ local function step_in(transfer, record, target, train, speed, handed)
     -- Each carriage pays as it goes in, once even if parking it has to be tried again.
     if fits and transfer.paid ~= front.unit_number then
       transfer.paid = front.unit_number
-      if not Gate.spend(record, TravelCost.quote(record, target, {front})) then
+      if not Gate.spend(record, TravelCost.at_rate(transfer.rate or TravelCost.per_tonne(record, target), {front})) then
         transfer.unpaid = true
         Gate.overdraw(record) -- cuts this train
         return
@@ -2148,7 +2181,7 @@ function Railway.travel_need(record)
   for _, transfer in pairs(storage.rail_transfers) do
     local target = Gate.get(transfer.to)
     if transfer.from == record.unit_number and target and transfer.car and transfer.car.valid and transfer.car.train then
-      return "crosses", TravelCost.quote(record, target, transfer.car.train.carriages)
+      return "crosses", TravelCost.at_rate(transfer.rate or TravelCost.per_tonne(record, target), transfer.car.train.carriages)
     end
   end
   if record.refused then return "waits", record.refused.cost end

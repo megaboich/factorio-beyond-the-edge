@@ -170,17 +170,33 @@ function TravelCost.per_tonne(from, to)
   return TravelCost.enabled() and data().energy_per_tonne * factor(from, to) or 0
 end
 
+-- The rate at this moment: asks for the distance again, even if the gate still keeps its factor.
+---@param from StargateRecord
+---@param to StargateRecord
+---@return number
+function TravelCost.current_rate(from, to)
+  from.travel_factor = nil
+  return TravelCost.per_tonne(from, to)
+end
+
+-- Joules for several travelers or carriages at a rate worked out before, or 0 while the map setting is off.
+---@param rate number
+---@param entities LuaEntity[]
+---@return number
+function TravelCost.at_rate(rate, entities)
+  if rate <= 0 or not TravelCost.enabled() then return 0 end
+  local kilograms = 0
+  for _, entity in pairs(entities) do kilograms = kilograms + weight(entity) end
+  return rate * kilograms / KG_PER_TONNE
+end
+
 -- Joules for several travelers or carriages.
 ---@param from StargateRecord
 ---@param to StargateRecord
 ---@param entities LuaEntity[]
 ---@return number
 function TravelCost.quote(from, to, entities)
-  local rate = TravelCost.per_tonne(from, to)
-  if rate <= 0 then return 0 end
-  local kilograms = 0
-  for _, entity in pairs(entities) do kilograms = kilograms + weight(entity) end
-  return rate * kilograms / KG_PER_TONNE
+  return TravelCost.at_rate(TravelCost.per_tonne(from, to), entities)
 end
 
 -- Forgets every gate's distance factor.

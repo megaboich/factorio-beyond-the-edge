@@ -199,6 +199,7 @@ With the **Hardcore: travel energy cost** [map setting](#map-settings) on, the s
 - **Distance:** The cost follows the shortest space route. It is the same up to 15,000 km, such as from Nauvis to Vulcanus. Longer routes cost more in proportion: Nauvis to Aquilo is 45,000 km and costs three times as much.
 - **Who pays:** Each gate pays for what it sends. Arrivals are free. In a two-way connection, both gates pay for their own side.
 - **Trains:** The gate checks an automatic train once, when it approaches the [entry signal](#signaling-and-transit-rules). Without enough energy for the whole train, the train waits at the signal.
+- **Moving planets:** With mods that move planets, the cost changes with the distance. While a train waits, the gate works out its cost again every second. All carriages pay the rate from the moment the train starts to cross.
 - **Too heavy trains:** A train that costs more than the 10 GJ a gate can store never gets a green signal. It blocks the trains behind it and in other lanes until it is unloaded or removed.
 - **No check:** Characters, vehicles, creatures, trains driven by hand, and trains still coming out of another gate go straight in.
 - **Payment:** Every traveler and carriage pays when it goes through the ring.
@@ -353,7 +354,7 @@ The burst is dangerous at both gates. Keep both gates and the area in front of t
 ## Compatibility and technical details
 
 - **Dependencies:** `base >= 2.1.0`. Optional: `space-age >= 2.1.0`, `LogisticTrainNetwork >= 2.7.1`, and `cybersyn2 >= 0.6.1`.
-- **Other mods:** Overhaul mods can replace the construction materials, kit recipe, and research costs. Site deliveries are rounded up to whole stacks. Mods can also change the weights and distances of the [travel energy cost](docs/travel-cost.md).
+- **Other mods:** Overhaul mods can replace the construction materials, kit recipe, and research costs. Site deliveries are rounded up to whole stacks. Mods can also change the weights and distances of the travel energy cost, and read which gates are connected ([interface for other mods](docs/travel-cost.md#remote-interface)).
 - **Multiplayer:** Experimental. The mod is tested with one player and with characters of several forces, but not with several connected players.
 - **Saves from 0.1:** Gate pairings, station tracks, and circuit conditions are kept, together with the research the gates already use.
 - **Technical references:**

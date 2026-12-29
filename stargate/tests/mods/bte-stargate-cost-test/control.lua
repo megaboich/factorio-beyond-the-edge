@@ -288,6 +288,49 @@ local function distance(km)
   remote.call("bte-stargate", "set_travel_distance_source", "bte-stargate-cost-test", "away")
 end
 
+-- Sends a train of 1.7 GJ at the reference distance to a gate that holds `charge`.
+---@param charge number
+---@return fun(d:CostTest)
+local function approach(charge)
+  return function(d)
+    distance(15000)
+    call("set_charge", d.a.unit_number, charge)
+    d.loco = train(d.s, 3, {"cost A", "cost far"}, false, 181)
+  end
+end
+
+-- Whether the gate has checked the train that reserved its entry signal.
+---@param d CostTest
+---@return boolean
+local function let_through(d) return call("field", d.a.unit_number, "cleared") ~= nil end
+
+-- What the interface reports about gate `g`.
+---@param g LuaEntity
+---@param force integer?
+---@return StargateInfo
+local function listed(g, force)
+  for _, info in pairs(remote.call("bte-stargate", "get_gates", force)) do
+    if info.gate == g then return info end
+  end
+  error("STARGATE_COST_TEST_FAIL: the gate is not listed")
+end
+
+-- Checks both ends of the connection between the gates A and B.
+---@param d CostTest
+---@param open boolean
+---@param from 'sending'|'two-way'
+---@param to 'receiving'|'two-way'
+local function connected(d, open, from, to)
+  for _, side in pairs({{d.a, d.b, from}, {d.b, d.a, to}}) do
+    local connection = listed(side[1]).connection
+    expect("a connection is listed", connection ~= nil, true)
+    ---@cast connection -nil
+    expect("the connected gate", connection.gate, side[2])
+    expect("the direction", connection.direction, side[3])
+    expect("whether it is open", connection.open, open)
+  end
+end
+
 ---@type CostStep[]
 local steps = {
   {name = "costs", act = function(d)
@@ -301,6 +344,7 @@ local steps = {
     ---@return number
     local function signal() return call("state", a.unit_number).signals.M end
     expect("no quote without a destination", quote(walker), nil)
+    expect("no destination", listed(a).destination, nil)
     expect("pairing", call("pair", a.unit_number, d.b.unit_number), true)
     expect("free while off", quote(walker), 0)
     expect("no cost signal while off", signal(), 0)
@@ -383,8 +427,19 @@ local steps = {
       near("neighboring planets", between("vulcanus", "gleba"), 100 * MJ, 1)
       near("the long way to Aquilo", between("vulcanus", "aquilo"), 300 * MJ, 1)
     end
+    local player, enemy = game.forces["player"].index, game.forces["enemy"].index
+    expect("every gate is listed", #remote.call("bte-stargate", "get_gates"), d.s.count_entities_filtered({name = GATE})
+      + d.t.count_entities_filtered({name = GATE}) + 4)
+    expect("those of one force", #remote.call("bte-stargate", "get_gates", player), #remote.call("bte-stargate", "get_gates"))
+    expect("none of another", #remote.call("bte-stargate", "get_gates", enemy), 0)
+    local info = listed(a, player)
+    expect("the name", info.name, "cost A")
+    expect("the destination", info.destination, d.b)
+    expect("no connection yet", info.connection, nil)
+    expect("the other gate has no destination of its own", listed(d.b).destination, nil)
     connect(d.a, d.b)
-  end, ready = open},
+    connected(d, false, "sending", "receiving")
+  end, ready = open, check = function(d) connected(d, true, "sending", "receiving") end},
 
   {name = "a traveler pays", act = function(d)
     call("set_charge", d.a.unit_number, 5e9)
@@ -532,9 +587,46 @@ local steps = {
     d.loco = train(d.s, 3, {"cost A", "cost far"})
   end, ready = function(d) return needed(d) and age() > 500 end, check = function(d)
     near("three times the cost", needed(d), 5.1e9, 1)
+    storage.km = 60000
+  end},
+  {name = "the cost is worked out again every second", hold = 4e9, held = first, act = function() end,
+    ready = function() return age() > 62 end, check = function(d)
+    near("four times the cost", needed(d), 6.8e9, 1)
     storage.km = 15000
   end},
-  {name = "and goes when the planets are close", hold = 4e9, held = first, act = function() end, ready = arrived(4), check = function(d)
+  {name = "and goes when the planets are close", hold = 4e9, held = first, act = function() end, ready = arrived(4), check = clear},
+
+  -- The distance changes after the signal has let a train through. It pays the rate at the moment it starts
+  -- to cross, for every carriage.
+  {name = "a train is let through before the planets come closer", act = approach(5e9),
+    ready = let_through, check = function() storage.km = 7500 end},
+  {name = "and pays the lower cost", act = function() end, ready = arrived(4), check = function(d)
+    near("half the cost", spent(), 0.85e9, 80 * MJ)
+    clear(d)
+  end},
+  {name = "a train is let through before the planets move apart", act = approach(5e9),
+    ready = let_through, check = function() storage.km = 30000 end},
+  {name = "and pays the higher cost", act = function() end, ready = arrived(4), check = function(d)
+    near("twice the cost", spent(), 3.4e9, 80 * MJ)
+    clear(d)
+  end},
+  -- It cannot stop any more, so it pays the rate it was let through with.
+  {name = "a train with just enough is let through before the planets move apart", act = approach(1.75e9),
+    ready = let_through, check = function() distance(30000) end},
+  {name = "and loses no wagon before the ring", act = function() end, ready = arrived(4), check = function(d)
+    near("the cost at the signal", spent(), 1.7e9, 80 * MJ)
+    expect("the gate stays open", open(d), true)
+    clear(d)
+  end},
+  {name = "a train with just enough starts to cross", act = approach(1.75e9),
+    ready = function() return call("rail_transfers") == 1 end, check = function(d)
+    call("set_charge", d.a.unit_number, 1.72e9)
+    storage.charge = 1.72e9
+    distance(30000)
+  end},
+  {name = "and loses no wagon while the planets move apart", act = function() end, ready = arrived(4), check = function(d)
+    near("the cost at the start", spent(), 1.7e9, 80 * MJ)
+    expect("the gate stays open", open(d), true)
     clear(d)
     remote.call("bte-stargate", "remove_travel_distance_source", "bte-stargate-cost-test", "away")
   end},
@@ -659,6 +751,8 @@ local steps = {
   end, ready = function(d) return age() > 300 and d.loco.train.speed == 0 end, check = function(d)
     expect("at the signal", d.loco.train.state, defines.train_state.wait_signal)
     storage.stood = d.loco.position.y
+    -- The front of a train at the entry signal is in reach of the burst.
+    call("change_setting", "deadly-kawoosh", false)
     connect(d.a, d.b)
   end},
   {name = "the gate opens with too little for it", act = function() end, ready = function(d)
@@ -672,6 +766,7 @@ local steps = {
     expect("nothing has crossed", d.loco.valid and count(d.t, STOCK), 0)
     log("cost run: a standing locomotive rolled " .. storage.stood - d.loco.position.y .. " tiles before it was turned away")
     near("the gate knows the cost", needed(d), 200 * MJ, 1)
+    call("change_setting", "deadly-kawoosh", true)
     clear(d)
   end},
 
@@ -726,7 +821,9 @@ local steps = {
     call("set_charge", d.b.unit_number, FULL)
     connect(d.a, d.b)
   end},
-  {name = "for travelers both ways", act = function() end, ready = function(d) return open(d) and call("is_open", d.b.unit_number) end},
+  {name = "for travelers both ways", act = function() end, ready = function(d)
+    return open(d) and call("is_open", d.b.unit_number)
+  end, check = function(d) connected(d, true, "two-way", "two-way") end},
   {name = "the other gate pays for its own traveler", act = function(d)
     call("set_charge", d.a.unit_number, 5e9)
     call("set_charge", d.b.unit_number, 5e9)

@@ -150,7 +150,7 @@ function Station.remove(record)
   record.rail_signals, record.exit_signal, record.entry_signal = nil, nil, nil
   record.entry_control, record.entry_open, record.train_block = nil, nil, nil
   record.depart_filter, record.depart_edge_y = nil, nil
-  record.refused, record.cleared = nil, nil
+  record.refused, record.cleared, record.approved = nil, nil, nil
   Routes.invalidate()
 end
 

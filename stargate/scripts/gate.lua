@@ -148,6 +148,7 @@ local Notices = require("scripts.notices")
 ---@field entry_signal LuaEntity?
 ---@field refused {train:LuaTrain,cost:number,turned:boolean?}? The train the entry signal is closed for until there is enough energy.
 ---@field cleared number? The cost of the train that has reserved the entry signal, once checked.
+---@field approved {train:integer,to:integer,rate:number}? The last train that was let through, its exit, and its rate, until it starts to cross.
 ---@field depart_filter EntitySearchFilters?
 ---@field depart_edge_y number?
 ---@field barriers table<string,LuaEntity?>?

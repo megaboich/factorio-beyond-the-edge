@@ -12,10 +12,33 @@ local function ends(gate)
   return record, Gate.partner(record)
 end
 
+---@param record StargateRecord
+---@return StargateConnection?
+local function connection(record)
+  local link, other = record.link, Gate.partner(record)
+  if not (link and other) then return nil end
+  return {gate = other.entity, open = link.opened ~= nil,
+    direction = link.duplex and "two-way" or link.from == record.unit_number and "sending" or "receiving"}
+end
+
 remote.add_interface("bte-stargate", {
   -- Raised when a function changes in a way that breaks callers.
   ---@return integer
   version = function() return 1 end,
+  -- Every finished gate, or those of one force. The tables are copies: changing them changes no gate.
+  ---@param force_index integer?
+  ---@return StargateInfo[]
+  get_gates = function(force_index)
+    local list = {}
+    for _, record in pairs(storage.gates or {}) do
+      if record.entity.valid and (not force_index or record.entity.force_index == force_index) then
+        local destination = Gate.selected(record)
+        list[#list + 1] = {gate = record.entity, name = record.name, destination = destination and destination.entity,
+          connection = connection(record)}
+      end
+    end
+    return list
+  end,
   -- The cost of one tonne to the gate's destination, as signal M.
   ---@param gate LuaEntity
   ---@return number?
