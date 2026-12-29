@@ -46,6 +46,7 @@ local Destinations = require("scripts.destinations")
 local Gate = require("scripts.gate")
 local TravelCost = require("scripts.travel_cost")
 local Hazards = require("scripts.hazards")
+local Events = require("scripts.events")
 
 local Transfer = {}
 
@@ -824,6 +825,8 @@ local function finish(id, transfer)
     return
   end
   Transfer.mark_arrived(entity, gate)
+  -- Not for one sent back to where it came from.
+  if target and gate == target.entity then Events.traveler(entity, source, target) end
   local exit = run_out(entity)
   if #watchers > 0 then
     -- Back to the characters, now at the far gate, then straight into cutscenes that follow the traveller.

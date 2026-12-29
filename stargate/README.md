@@ -354,7 +354,7 @@ The burst is dangerous at both gates. Keep both gates and the area in front of t
 ## Compatibility and technical details
 
 - **Dependencies:** `base >= 2.1.0`. Optional: `space-age >= 2.1.0`, `LogisticTrainNetwork >= 2.7.1`, and `cybersyn2 >= 0.6.1`.
-- **Other mods:** Overhaul mods can replace the construction materials, kit recipe, and research costs. Site deliveries are rounded up to whole stacks. Mods can also change the weights and distances of the travel energy cost, and read which gates are connected ([interface for other mods](docs/travel-cost.md#remote-interface)).
+- **Other mods:** Overhaul mods can replace the construction materials, kit recipe, and research costs. Site deliveries are rounded up to whole stacks. Mods can also change the weights and distances of the travel energy cost, and follow gates, connections, and crossings with events ([interface for other mods](docs/mod-interface.md)).
 - **Multiplayer:** Experimental. The mod is tested with one player and with characters of several forces, but not with several connected players.
 - **Saves from 0.1:** Gate pairings, station tracks, and circuit conditions are kept, together with the research the gates already use.
 - **Technical references:**
@@ -363,7 +363,8 @@ The burst is dangerous at both gates. Keep both gates and the area in front of t
   - [Portal transit](docs/portal-transit.md): how travelers cross, and emergency landings.
   - [Railway mechanics](docs/railway.md): how trains cross, and a comparison with RiftRail and the Space Exploration space elevator.
   - [Logistic train integration](docs/logistic-trains.md): routing, LTN, and Cybersyn 2.
-  - [Travel energy cost](docs/travel-cost.md): how costs are paid, and the interface for other mods.
+  - [Travel energy cost](docs/travel-cost.md): how costs are paid.
+  - [Interface for other mods](docs/mod-interface.md): remote functions and events.
   - [Power bank mechanics](../docs/power.md): the shared capacitor model.
   - [Remaining plan](PLAN.md): proposals that are not implemented yet.
 - **Asset attribution:** Scripts in this repository generate the construction stages, ring and track sprites, remnants, map markers, GUI track diagrams, icons, and gate sounds. The crossing sounds use two CC0 recordings from Freesound: [Underwater Movement](https://freesound.org/people/Tim_Verberne/sounds/484187/) by Tim_Verberne and [Underwater Submerge Transition](https://freesound.org/people/KolbyRFX/sounds/852167/) by KolbyRFX. The electric arcs use the Tesla turret beam graphics from Space Age, or the Destroyer's electric beam from the base game without it. Each bolt plays the base game's accumulator window closing sound.

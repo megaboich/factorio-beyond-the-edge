@@ -74,6 +74,7 @@ local function gate(s, x, name, station)
   s.create_entity({name = "substation", position = {x - 10, -6}, force = "player"})
   local source = assert(s.create_entity({name = "bte-stargate-test-power", position = {x - 12, -6}, force = "player"}))
   source.power_production, source.electric_buffer_size, source.energy = 1e9, 1e10, 1e10
+  storage.ids[s.name .. g.position.x] = g.unit_number
   return g
 end
 
@@ -222,6 +223,8 @@ local CHAIN_Y = 74.5
 ---@field heavy LuaEntity
 ---@field left integer
 ---@field queued LuaEntity
+---@field p LuaEntity
+---@field q LuaEntity
 
 ---@class CostStep
 ---@field name string
@@ -315,6 +318,79 @@ local function listed(g, force)
   error("STARGATE_COST_TEST_FAIL: the gate is not listed")
 end
 
+-- The events since the last call, without those of other gates if `about` is given.
+---@param event 'changed'|'connection-changed'|'traveler-crossed'|'train-crossed'
+---@param about LuaEntity?
+---@return StargateEvent[]
+local function heard(event, about)
+  local found, rest = {}, {}
+  for _, entry in ipairs(storage.heard) do
+    local of = entry.data.unit_number or entry.data.from_unit_number
+    if entry.event == event and (not about or of == storage.ids[about.surface.name .. about.position.x]) then
+      found[#found + 1] = entry.data
+    else
+      rest[#rest + 1] = entry
+    end
+  end
+  storage.heard = rest
+  return found
+end
+
+-- What happened, in order, such as "opening open".
+---@param events StargateEvent[]
+---@return string
+local function changes(events)
+  local list = {}
+  for i, event in ipairs(events) do list[i] = event.change .. (event.reason and ":" .. event.reason or "") end
+  return table.concat(list, " ")
+end
+
+-- The example in docs/mod-interface.md: a list of gates that only events keep up to date.
+local function read_all()
+  storage.known = {}
+  for _, info in pairs(remote.call("bte-stargate", "get_gates")) do storage.known[info.gate.unit_number] = info end
+end
+---@param g LuaEntity?
+---@param unit_number integer
+local function read_one(g, unit_number)
+  storage.known[unit_number] = g and remote.call("bte-stargate", "get_gate", g)
+end
+
+-- Compares that list with the gates themselves. A difference means that an event is missing.
+local function compare_known()
+  local gates, known = remote.call("bte-stargate", "get_gates"), storage.known
+  expect("the number of known gates", table_size(known), #gates)
+  for _, info in pairs(gates) do
+    local mine = known[info.gate.unit_number]
+    expect("a known gate", mine ~= nil, true)
+    expect("its known name", mine.name, info.name)
+    expect("its known destination", mine.destination, info.destination)
+    local a, b = mine.connection or {}, info.connection or {}
+    for _, key in pairs({"gate", "direction", "open", "closes_at"}) do expect("its known connection: " .. key, a[key], b[key]) end
+  end
+end
+
+-- Whether a gate can be activated again.
+---@param g LuaEntity
+---@return boolean
+local function rested(g)
+  local state = call("state", g.unit_number)
+  return state.cooldown == 0 and not state.locked
+end
+
+-- The one traveler or train that has crossed since the last call.
+---@param event 'traveler-crossed'|'train-crossed'
+---@param from LuaEntity
+---@param to LuaEntity
+---@return StargateEvent
+local function crossed(event, from, to)
+  local events = heard(event)
+  expect("crossings", #events, 1)
+  expect("from", events[1].from, from)
+  expect("to", events[1].to, to)
+  return events[1]
+end
+
 -- Checks both ends of the connection between the gates A and B.
 ---@param d CostTest
 ---@param open boolean
@@ -335,6 +411,10 @@ end
 local steps = {
   {name = "costs", act = function(d)
     local a = d.a
+    local built = heard("changed", a)
+    expect("a gate is built and named", changes(built), "built renamed")
+    expect("the new gate", built[1].gate, a)
+    expect("the new name", built[2].gate_name, "cost A")
     expect("the cost is off by default", settings.global["bte-stargate-travel-cost"].value, false)
     local walker = assert(d.s.create_entity({name = "character", position = {20, 20}, force = "player"}))
     d.walker = walker
@@ -439,19 +519,45 @@ local steps = {
     expect("the other gate has no destination of its own", listed(d.b).destination, nil)
     connect(d.a, d.b)
     connected(d, false, "sending", "receiving")
-  end, ready = open, check = function(d) connected(d, true, "sending", "receiving") end},
+    expect("one gate alone", remote.call("bte-stargate", "get_gate", a).destination, d.b)
+    expect("not for another entity", remote.call("bte-stargate", "get_gate", walker), nil)
+    -- A handler that removes a gate as soon as it hears of it.
+    storage.trap = true
+    storage.trapped = assert(d.t.create_entity({name = GATE, position = {40, 0}, force = "player", raise_built = true})).unit_number
+    game.forces["player"].technologies["bte-stargate-unlimited"].researched = false
+  end, ready = open, check = function(d)
+    connected(d, true, "sending", "receiving")
+    local closing = listed(d.a).connection.closes_at
+    expect("the end of the operating time", closing and closing > game.tick, true)
+    game.forces["player"].technologies["bte-stargate-unlimited"].researched = true
+    expect("the destination", changes(heard("changed", d.a)), "destination")
+    local events = heard("connection-changed")
+    expect("the connection opens", changes(events), "opening open")
+    expect("from", events[2].from, d.a)
+    expect("to", events[2].to, d.b)
+    expect("one way", events[2].two_way, false)
+    local rest = {}
+    for _, event in ipairs(heard("changed")) do
+      if event.unit_number == storage.trapped then rest[#rest + 1] = event end
+    end
+    expect("a gate that a handler removes", changes(rest), "built removed")
+    expect("a removed gate has no entity", rest[2].gate, nil)
+  end},
 
   {name = "a traveler pays", act = function(d)
     call("set_charge", d.a.unit_number, 5e9)
     d.walker.teleport({1, 2.5})
   end, ready = function(d) return count(d.t, "character") == 1 end, check = function(d)
     near("taken once from the sender", spent(), 50 * MJ, 25 * MJ)
-    d.t.find_entities_filtered({name = "character"})[1].destroy()
+    local walker = d.t.find_entities_filtered({name = "character"})[1]
+    expect("who has crossed", crossed("traveler-crossed", d.a, d.b).entity, walker)
+    walker.destroy()
   end},
   {name = "a small biter pays", act = function(d)
     d.s.create_entity({name = "small-biter", position = {1, 2.5}, force = "enemy"})
   end, ready = function(d) return count(d.t, "small-biter") == 1 end, check = function(d)
     near("taken once from the sender", spent(), 50 * MJ, 25 * MJ)
+    crossed("traveler-crossed", d.a, d.b)
     d.t.find_entities_filtered({name = "small-biter"})[1].destroy()
   end},
   {name = "someone who cannot pay dies and the gate closes", act = function(d)
@@ -461,6 +567,8 @@ local steps = {
     d.walker = assert(d.s.create_entity({name = "character", position = {1, 2.5}, force = "player"}))
   end, ready = function(d) return not open(d) and not d.walker.valid end, check = function(d)
     expect("nobody arrives", count(d.t, "character"), 0)
+    expect("nobody has crossed", #heard("traveler-crossed"), 0)
+    expect("the connection closes", changes(heard("connection-changed")), "closed:travel-energy")
     expect("the gate says why", call("state", d.a.unit_number).last_shutdown.reason, "travel-energy")
     call("change_setting", "deadly-kawoosh", true)
   end},
@@ -496,9 +604,15 @@ local steps = {
   {name = "a train enters a full gate", act = function(d)
     d.loco = train(d.s, 3, {"cost A", "cost far"}, false, 181)
     d.quote = train_cost(d.a, d.loco)
+    storage.train = d.loco.train.id
   end, ready = function() return call("rail_transfers") == 1 end, check = function(d) d.free_run = age() end},
   {name = "and pays once", act = function() end, ready = arrived(4), check = function(d)
-    expect("it arrives coupled", #d.t.find_entities_filtered({name = STOCK})[1].train.carriages, 4)
+    local whole = d.t.find_entities_filtered({name = STOCK})[1].train
+    ---@cast whole -nil
+    expect("it arrives coupled", #whole.carriages, 4)
+    local event = crossed("train-crossed", d.a, d.b)
+    expect("the train", event.train, whole)
+    expect("its id before", event.old_train_id, storage.train)
     clear(d)
   end},
   -- 1.7 GJ for the train.
@@ -991,8 +1105,12 @@ local steps = {
     call("set_charge", d.a2.unit_number, FULL)
     call("set_charge", d.b2.unit_number, FULL)
     d.loco = train(d.m, 13, {"cost A2", "cost B2", "cost end"})
+    storage.train = d.loco.train.id
+    heard("train-crossed")
   end, ready = function(d) return count(d.n, STOCK) == 14 and call("rail_transfers") == 0 end, check = function(d)
     expect("coupled", #d.n.find_entities_filtered({name = STOCK})[1].train.carriages, 14)
+    -- Once, after the second gate.
+    expect("the id before the first gate", crossed("train-crossed", d.b2, d.c).old_train_id, storage.train)
     for _, car in pairs(d.n.find_entities_filtered({name = STOCK})) do car.destroy() end
   end},
   {name = "and is cut there when the energy runs out", hold = 0.3e9, held = second, act = function(d)
@@ -1003,6 +1121,116 @@ local steps = {
   end, check = function(d)
     expect("only the locomotive has reached the end", count(d.n, STOCK), 1)
     log("cost run: chain cut, left " .. count(d.m, STOCK) .. " before and " .. count(d.b2.surface, STOCK) .. " between the gates")
+    for _, surface in pairs({d.m, d.n, d.b2.surface}) do
+      for _, car in pairs(surface.find_entities_filtered({name = STOCK})) do car.destroy() end
+    end
+  end},
+
+  -- Events for other mods, on two gates of their own.
+  {name = "a connection is switched off before it opens", act = function(d)
+    d.p, d.q = gate(lab("cost-p"), 0, "cost P"), gate(lab("cost-q"), 0, "cost Q")
+    heard("connection-changed")
+    connect(d.p, d.q)
+    call("set_enabled", d.p.unit_number, false)
+  end, ready = function(d) return age() > 5 and rested(d.p) end, check = function(d)
+    expect("it closes without having been open", changes(heard("connection-changed", d.p)), "opening closed:manual")
+    connect(d.p, d.q)
+  end},
+  {name = "a connection for a vehicle", act = function() end, ready = function(d)
+    return call("is_open", d.p.unit_number)
+  end, check = function(d)
+    heard("traveler-crossed")
+    d.car = assert(d.p.surface.create_entity({name = "car", position = {1, 2.5}, force = "player"}))
+    d.walker = assert(d.p.surface.create_entity({name = "character", position = {12, 12}, force = "player"}))
+    d.car.set_driver(d.walker)
+  end},
+  {name = "a vehicle and its driver raise one event", act = function() end, ready = function(d)
+    return count(d.q.surface, "car") == 1
+  end, check = function(d)
+    expect("the vehicle", crossed("traveler-crossed", d.p, d.q).entity, d.q.surface.find_entities_filtered({name = "car"})[1])
+    call("set_enabled", d.p.unit_number, false)
+  end},
+  {name = "an open connection is switched off", act = function() end, ready = function(d)
+    return age() > 5 and rested(d.p)
+  end, check = function(d)
+    expect("the connection", changes(heard("connection-changed", d.p)), "opening open closed:manual")
+    call("set_duplex", d.p.unit_number, true)
+    call("set_charge", d.q.unit_number, FULL)
+    connect(d.p, d.q)
+  end},
+  {name = "a two-way connection", act = function() end, ready = function(d)
+    return call("is_open", d.q.unit_number)
+  end, check = function(d)
+    local events = heard("connection-changed", d.p)
+    expect("the connection", changes(events), "opening open")
+    expect("two ways", events[1].two_way and events[2].two_way, true)
+    heard("changed")
+    storage.gone = d.q.unit_number
+    d.q.destroy({raise_destroy = true})
+  end},
+  {name = "a connected gate is removed", act = function() end, ready = function(d)
+    return age() > 5 and rested(d.p)
+  end, check = function(d)
+    local events = heard("connection-changed", d.p)
+    expect("the connection", changes(events), "closed:lost")
+    expect("the gate that is left", events[1].from, d.p)
+    expect("the gate that is gone", events[1].to, nil)
+    expect("its number", events[1].to_unit_number, storage.gone)
+    expect("the other one loses its destination", changes(heard("changed", d.p)), "destination")
+    local gone = heard("changed")
+    expect("it is removed", changes(gone), "removed")
+    expect("by number", gone[1].unit_number, storage.gone)
+    expect("by name", gone[1].gate_name, "cost Q")
+    call("set_duplex", d.p.unit_number, false)
+    d.q = gate(lab("cost-r"), 0, "cost R")
+    game.forces["player"].technologies["bte-stargate-unlimited"].researched = false
+    connect(d.p, d.q)
+  end},
+  {name = "a connection with a time limit", act = function() end, ready = function(d)
+    return call("is_open", d.p.unit_number)
+  end, check = function(d)
+    heard("connection-changed")
+    call("elapsed", d.p.unit_number, 1e8)
+    -- The test moves the start of the connection back, which no event reports.
+    storage.blind = true
+  end},
+  {name = "and reaches it", act = function() end, ready = function(d)
+    return age() > 5 and not call("is_open", d.p.unit_number)
+  end, check = function(d)
+    expect("the connection", changes(heard("connection-changed", d.p)), "closed:timeout")
+    storage.blind = nil
+    game.forces["player"].technologies["bte-stargate-unlimited"].researched = true
+    -- The first gate has to cool down for a minute, so the other one sends.
+    d.p, d.q = d.q, d.p
+    connect(d.p, d.q)
+  end},
+  {name = "a connection to a surface", act = function() end, ready = function(d)
+    return call("is_open", d.p.unit_number)
+  end, check = function(d)
+    heard("connection-changed")
+    heard("changed")
+    storage.gone = d.q.unit_number
+    game.delete_surface(d.q.surface)
+    -- The surface goes at the end of the tick.
+    storage.blind = true
+  end},
+  {name = "that is deleted", act = function() end, ready = function(d) return age() > 5 and rested(d.p) end, check = function(d)
+    storage.blind = nil
+    local events = heard("connection-changed", d.p)
+    expect("the connection", changes(events), "closed:lost")
+    expect("the gate that is gone", events[1].to, nil)
+    expect("the other one loses its destination", changes(heard("changed", d.p)), "destination")
+    expect("the gate is removed", heard("changed")[1].unit_number, storage.gone)
+    storage.gone = d.p.unit_number
+    -- Another script removes a gate without telling anyone.
+    d.p.destroy()
+    storage.blind = true
+  end},
+  {name = "a gate that disappears silently", act = function() end, ready = function() return age() > 31 end, check = function()
+    storage.blind = nil
+    local events = heard("changed")
+    expect("it is removed", changes(events), "removed")
+    expect("the silent one", events[1].unit_number, storage.gone)
   end}
 }
 
@@ -1016,7 +1244,29 @@ remote.add_interface("bte-stargate-cost-test", {
   end
 })
 
+for _, event in pairs({"changed", "connection-changed", "traveler-crossed", "train-crossed"}) do
+  script.on_event("bte-on-stargate-" .. event, function(data)
+    ---@cast data StargateEvent
+    storage.heard[#storage.heard + 1] = {event = event, data = data}
+    if event == "changed" then
+      read_one(data.gate, data.unit_number)
+    elseif event == "connection-changed" then
+      read_one(data.from, data.from_unit_number)
+      read_one(data.to, data.to_unit_number)
+    end
+    if storage.trap and data.change == "built" and data.unit_number == storage.trapped then
+      storage.trap = nil
+      data.gate.destroy({raise_destroy = true})
+      -- What a handler causes is raised one tick later.
+      storage.blind = true
+    elseif data.change == "removed" and data.unit_number == storage.trapped then
+      storage.blind = nil
+    end
+  end)
+end
+
 script.on_init(function()
+  storage.heard, storage.ids = {}, {}
   for _, technology in pairs(game.forces["player"].technologies) do technology.researched = true end
   local s, t, m, n = lab("cost-a"), lab("cost-b"), lab("cost-c"), lab("cost-d")
   local d = {s = s, t = t, m = m, n = n}
@@ -1038,6 +1288,7 @@ script.on_init(function()
   straight(n, 1, 9, 191)
   assert(n.create_entity({name = "train-stop", position = {-1, 151}, direction = defines.direction.south, force = "player"})).backer_name = "cost end"
   storage.data, storage.step = d, 0
+  read_all()
 end)
 
 -- The game shows a "no path" alert one tick after a train loses its path (graphics probe).
@@ -1049,6 +1300,7 @@ script.on_event(defines.events.on_tick, function()
   ---@type CostTest
   local d = storage.data
   if storage.done then return end
+  if not storage.blind then compare_known() end
   local lost = storage.lost
   if lost and game.tick > lost.tick then
     storage.lost = nil
@@ -1061,7 +1313,7 @@ script.on_event(defines.events.on_tick, function()
     local step = steps[storage.step]
     if not step then
       storage.done = true
-      log("STARGATE_COST_TEST_PASS: costs, distance sources, travelers, trains at the entry signal, and chains")
+      log("STARGATE_COST_TEST_PASS: costs, distance sources, travelers, trains at the entry signal, chains, and events")
       return
     end
     storage.acting, storage.since, storage.spent, storage.charge = true, game.tick, 0, nil

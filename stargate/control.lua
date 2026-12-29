@@ -12,6 +12,7 @@ local Cybersyn = require("scripts.cybersyn")
 local Hazards = require("scripts.hazards")
 local Review = require("scripts.settings_review")
 local TravelCost = require("scripts.travel_cost")
+local Events = require("scripts.events")
 require("scripts.remote_interface")
 
 -- Enrolled logistic-train dispatcher integrations. Adding a new train manager is a matter of adding
@@ -271,6 +272,8 @@ script.on_event(defines.events.on_tick, function()
   if Hazards.pending() then
     Hazards.update()
   end
+  -- Last, as handlers of other mods can change anything.
+  Events.raise()
 end)
 
 script.on_event({defines.events.on_cutscene_cancelled, defines.events.on_cutscene_finished}, function(event_data)

@@ -5,7 +5,7 @@
 -- A map setting switches it on. The weights and the rate are in the bte-stargate-travel-cost mod-data
 -- (prototypes/travel_cost.lua). Only wagons count their cargo. This module only computes costs:
 -- Gate.spend takes them, scripts/transfer.lua and scripts/railway.lua decide when.
--- Rules and the interface for other mods: docs/travel-cost.md.
+-- Rules: docs/travel-cost.md. Interface for other mods: docs/mod-interface.md.
 local TravelCost = {}
 
 local GRAMS_PER_KG = 1000

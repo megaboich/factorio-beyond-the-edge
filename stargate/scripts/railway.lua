@@ -25,6 +25,7 @@ local Riders = require("scripts.rail_riders")
 local TravelCost = require("scripts.travel_cost")
 local Hazards = require("scripts.hazards")
 local Notices = require("scripts.notices")
+local Events = require("scripts.events")
 
 ---@class GateCar
 ---@field car LuaEntity
@@ -65,6 +66,7 @@ local Notices = require("scripts.notices")
 ---@field stop integer?
 ---@field stuck integer?
 ---@field waiting_at integer?
+---@field old_id integer? The id the train had before its first gate, for other mods; nil in older saves.
 ---@field rate number? Joules per tonne for every carriage, fixed at the start; nil in older saves.
 ---@field paid integer? The carriage whose travel cost was taken last, by unit number.
 ---@field unpaid boolean? The store ran out on the carriage in the ring.
@@ -808,6 +810,7 @@ local function start(record, target, train, car, chain)
   local held = held_trains()
   local saved = {manual = chain and chain.saved.manual or not chain and train.manual_mode and not held[train.id]}
   held[train.id] = nil
+  if chain then transfer.old_id = chain.old_id else transfer.old_id = train.id end
   transfer.rate = crossing_rate(record, target, train, saved.manual)
   if schedule then
     saved.records = schedule.get_records()
@@ -1664,6 +1667,12 @@ local function finish(index, transfer)
   if transfer.holding then Gate.end_receive(transfer.to, transfer.sent == 0) end
   prune_guards()
   finish_arrived(transfer)
+  local last, target = transfer.last, Gate.get(transfer.to)
+  local train = last and last.valid and last.train
+  -- One that is already going into another gate counts once it is through there.
+  if train and target and not in_transfer(train) then
+    Events.train(train, transfer.old_id, Gate.get(transfer.from), target)
+  end
 end
 
 -- Departure can end long before arrival. Release unused credits exactly once, and give the

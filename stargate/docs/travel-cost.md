@@ -9,7 +9,7 @@ cost = weight × energy per tonne × distance factor
 ```
 
 - **Weight:** A fixed value for characters, vehicles, creatures, and carriages. Only wagons add their cargo and fluid. Inventories are not read for anything but wagons.
-- **Distance factor:** The shortest path along the space connections, divided by 15,000 km, and at least 1. It is 1 on one surface, on surfaces without a planet, and when no route exists. Hidden connections are skipped: mods with moving planets add them as shorter and longer variants of a route. Another mod can [supply the distance](#distance-source).
+- **Distance factor:** The shortest path along the space connections, divided by 15,000 km, and at least 1. It is 1 on one surface, on surfaces without a planet, and when no route exists. Hidden connections are skipped: mods with moving planets add them as shorter and longer variants of a route. Another mod can [supply the distance](mod-interface.md#distance-source).
 
 `scripts/travel_cost.lua` only computes costs. The `bte-stargate-travel-cost` map setting turns the feature on. It applies to existing gates at once. It destroys or converts none of them, so the settings review shows no conflict.
 
@@ -76,65 +76,6 @@ Change the `bte-stargate-travel-cost` `mod-data` prototype in `data-updates.lua`
 
 The game gives units no weight, so their maximum health decides. Higher quality raises it. Creatures from other mods need no change. Tanks have the same type as cars, so add those of another mod to `names`.
 
-## Remote interface
+## Other mods
 
-Costs are in joules, and 0 while the map setting is off. The cost functions return `nil` for a gate without a destination and for any entity that is not a finished Stargate.
-
-| `remote.call("bte-stargate", ...)` | Returns |
-| --- | --- |
-| `"version"` | `1`. Raised by a change that breaks callers. |
-| `"get_gates", force_index` | [All finished gates](#gates-and-connections) of one force, or of every force without an index. |
-| `"travel_cost_per_tonne", gate` | Cost of one tonne to the gate's destination. |
-| `"travel_cost", gate, entity` | Cost of one character, vehicle, or carriage. |
-| `"train_travel_cost", gate, train` | Cost of a whole train. |
-| `"set_travel_distance_source", interface, method` | Nothing. Registers the distance source and replaces any other. |
-| `"remove_travel_distance_source", interface, method` | Nothing. |
-
-### Gates and connections
-
-`get_gates` returns a list with one table for each finished Stargate. It works with the map setting on or off. The tables are copies, so changing them does not change a gate.
-
-| Field | Meaning |
-| --- | --- |
-| `gate` | The Stargate entity. |
-| `name` | The name of the gate. |
-| `destination` | The Stargate selected as destination, or `nil`. A connection from another gate does not change it. |
-| `connection` | The current connection, or `nil`. |
-| `connection.gate` | The Stargate at the other end. It can belong to another force. |
-| `connection.direction` | `"sending"`, `"receiving"`, or `"two-way"`, as seen from `gate`. |
-| `connection.open` | `false` while the gates charge and open, then `true`. |
-
-Both ends of a connection list it. To draw each connection once, skip a gate whose `unit_number` is higher than that of the other end. With a force index, the other end can be missing from the list. No event reports a change, so call the function when the map is shown and about once a second while it stays open.
-
-```lua
-for _, info in pairs(remote.call("bte-stargate", "get_gates", player.force_index)) do
-  if info.connection and info.connection.open then
-    draw_line(info.gate.surface, info.connection.gate.surface, info.connection.direction)
-  end
-end
-```
-
-### Distance source
-
-A mod that moves planets can supply the current distance. The function gets `{gate, destination, distance}`, where `distance` is the gate's own value in km or `nil`, and returns kilometers.
-
-- The gate divides the answer by the reference distance. Unlike the gate's own distance, a shorter one lowers the cost below the plain rate, and 0 makes the crossing free.
-- `nil`, or anything but a finite number of at least 0, keeps the gate's own distance.
-- The function is not asked about gates on one surface.
-- Each gate keeps its factor for up to one second, so a change can take that long to apply to travelers, quotes, and signal `M`. A gate asks again when it checks a train and when a train starts to cross.
-- The registration is saved with the game and dropped when its mod is removed.
-- The function must depend only on the game state, or multiplayer games desync.
-- A cost requested inside the function uses the gate's own distance.
-
-```lua
-remote.add_interface("my-orbits", {
-  stargate_distance = function(crossing)
-    local from, to = crossing.gate.surface.planet, crossing.destination.surface.planet
-    return from and to and current_kilometers(from.name, to.name) or nil
-  end
-})
--- In on_init and on_configuration_changed:
-if remote.interfaces["bte-stargate"] then
-  remote.call("bte-stargate", "set_travel_distance_source", "my-orbits", "stargate_distance")
-end
-```
+Cost quotes and the distance source are part of the [interface for other mods](mod-interface.md).

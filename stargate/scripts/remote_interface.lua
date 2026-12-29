@@ -1,4 +1,4 @@
--- The public interface for other mods, `remote.call("bte-stargate", ...)`: docs/travel-cost.md.
+-- The public interface for other mods, `remote.call("bte-stargate", ...)`: docs/mod-interface.md.
 -- Costs are in joules. Functions given an entity that is not a finished Stargate, or a gate without
 -- a destination, return nil.
 local Gate = require("scripts.gate")
@@ -17,8 +17,16 @@ end
 local function connection(record)
   local link, other = record.link, Gate.partner(record)
   if not (link and other) then return nil end
-  return {gate = other.entity, open = link.opened ~= nil,
+  return {gate = other.entity, open = link.opened ~= nil, closes_at = link.opened and link.limit and link.opened + link.limit,
     direction = link.duplex and "two-way" or link.from == record.unit_number and "sending" or "receiving"}
+end
+
+---@param record StargateRecord
+---@return StargateInfo
+local function describe(record)
+  local destination = Gate.selected(record)
+  return {gate = record.entity, name = record.name, destination = destination and destination.entity,
+    connection = connection(record)}
 end
 
 remote.add_interface("bte-stargate", {
@@ -32,12 +40,17 @@ remote.add_interface("bte-stargate", {
     local list = {}
     for _, record in pairs(storage.gates or {}) do
       if record.entity.valid and (not force_index or record.entity.force_index == force_index) then
-        local destination = Gate.selected(record)
-        list[#list + 1] = {gate = record.entity, name = record.name, destination = destination and destination.entity,
-          connection = connection(record)}
+        list[#list + 1] = describe(record)
       end
     end
     return list
+  end,
+  -- The same for one gate.
+  ---@param gate LuaEntity
+  ---@return StargateInfo?
+  get_gate = function(gate)
+    local record = ends(gate)
+    return record and describe(record) or nil
   end,
   -- The cost of one tonne to the gate's destination, as signal M.
   ---@param gate LuaEntity

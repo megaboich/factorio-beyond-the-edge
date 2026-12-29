@@ -248,6 +248,8 @@ def check_buildings(t):
     t.check("receiving veil holds for three seconds after the last arrival", power and power["data"]["receive_hold_ticks"], 180)
     t.check("a gate stores 10 GJ, upkeep 1 GW, charges at 1 GW, refills at 200 MW",
             power and [power.get("data", {}).get(k) for k in ("capacity", "upkeep", "charge_rate", "refill")], [10e9, 1e9, 1e9, 200e6])
+    for event in ("changed", "connection-changed", "traveler-crossed", "train-crossed"):
+        t.prototype("custom-event", f"bte-on-stargate-{event}")
     cost = t.prototype("mod-data", "bte-stargate-travel-cost")
     t.check("travel cost of 100 MJ per tonne up to 15,000 km, and the weights the README lists in kg",
             cost and [cost["data"].get(k) for k in ("energy_per_tonne", "reference_distance", "character", "car", "spidertron", "locomotive", "wagon", "creature", "fluid")],

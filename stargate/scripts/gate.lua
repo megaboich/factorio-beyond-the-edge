@@ -9,6 +9,7 @@ local Progression = require("scripts.progression")
 local Circuits = require("scripts.circuits")
 local Hazards = require("scripts.hazards")
 local Notices = require("scripts.notices")
+local Events = require("scripts.events")
 
 -- LuaLS annotations for saved gate state (see docs/testing.md). Factorio treats them
 -- as comments. A finished gate always has a unit number, unlike some other entities.
@@ -1067,6 +1068,7 @@ function Gate.register(entity)
   storage.gate_order = nil
   Destinations.clear_cache()
   apply(record)
+  Events.gate(record, "built")
 end
 
 ---@param record StargateRecord
@@ -1147,6 +1149,7 @@ function Gate.pair(record, other)
   end
   apply(record)
   Routes.invalidate()
+  Events.gate(record, "destination")
   return true
 end
 
@@ -1268,6 +1271,7 @@ local function shutdown(link, reason, failure)
   local source, target = Gate.get(link.from), Gate.get(link.to)
   local elapsed = link.opened and game.tick - link.opened or 0
   storage.links[link.from] = nil
+  Events.connection(link, "closed", reason)
   stop_end(source, elapsed, reason)
   stop_end(target, elapsed, reason)
   if failure and Gate.cut_train then
@@ -1303,6 +1307,7 @@ function Gate.set_enabled(record, enabled)
   -- Gate.blocked already checked the selected destination.
   ---@cast other -nil
   local link = connect(record, other)
+  Events.connection(link, "opening")
   -- Gate.blocked only admits disconnected senders that can ignite now. Start on
   -- this tick before another tick of leakage takes either bank below FULL.
   if disconnected(record) or link.duplex and disconnected(other) then link.ignition = game.tick end
@@ -1355,6 +1360,7 @@ local function advance_link(link, now)
   if a.open and (not link.duplex or b.open) then
     link.opened, link.limit = now, Progression.limit(a.entity.force)
     a.crossed, b.crossed = nil, nil
+    Events.connection(link, "open")
   elseif link.ignition and (not Gate.starting(a) or link.duplex and not Gate.starting(b)) then
     shutdown(link, "ignition", true)
   end
@@ -1412,7 +1418,9 @@ end
 ---@param record StargateRecord
 ---@param name string
 function Gate.set_name(record, name)
+  local renamed = record.name ~= name
   record.name = name
+  if renamed then Events.gate(record, "renamed") end
   storage.gate_order = nil
   -- The station of a gate in station mode carries its name (scripts/rail_station.lua).
   if record.station and record.station.valid and record.station.backer_name ~= name then
@@ -1465,9 +1473,11 @@ local function prune(on_removed)
           other.partner = nil
           if other.entity.valid then
             apply(other)
+            Events.gate(other, "destination")
           end
         end
       end
+      Events.gate(record, "removed")
     end
   end
 end
@@ -1600,7 +1610,10 @@ function Gate.removed(entity, on_removed, destroyed)
     unpair(record)
     -- Every gate that selected this one as its destination loses it.
     for _, other in pairs(storage.gates) do
-      if other.partner == id and other.entity.valid then unpair(other) end
+      if other.partner == id and other.entity.valid then
+        unpair(other)
+        Events.gate(other, "destination")
+      end
     end
     remove_barriers(record)
     if on_removed then
@@ -1612,6 +1625,7 @@ function Gate.removed(entity, on_removed, destroyed)
     if storage.active_gates then
       storage.active_gates[id] = nil
     end
+    Events.gate(record, "removed")
   end
 end
 
