@@ -9,7 +9,8 @@ The runner:
 1. Packages the mod and checks that the ZIP excludes `tests/`.
 2. Smoke-tests a fresh save with the package alone.
 3. Runs `stargate/tests/mods/bte-stargate-runtime-test` in a headless save.
-4. Repeats steps 2 and 3 in the base game alone, without Space Age, Quality, and Elevated Rails (`BTE_VANILLA=1`).
+4. Runs `stargate/tests/mods/bte-stargate-cost-test`, the [travel energy cost](#travel-energy-cost) suite.
+5. Repeats steps 2 to 4 in the base game alone, without Space Age, Quality, and Elevated Rails (`BTE_VANILLA=1`).
 
 In the base game the suite uses the base game bill, and the Space Age-only checks do nothing but keep their steps, so the timing stays the same: Aquilo frost, the pentapod strafer, zero gravity, spoilage, and rare quality (`SPACE_AGE`, `STRAFER`, and `RARE` in the helper's `control.lua`).
 
@@ -157,6 +158,32 @@ Ordinary trains with permanent and temporary gate stops take the open two-way co
 - A weak supply cannot cover the test bank's leakage at half charge. The window reports the entire leak. The same supply charges an empty bank without an estimate of time to full charge.
 
 The graphics run (`BTE_RIDER_TEST=1`) checks the status and Activate button on a full disconnected sender. A double-track gate waiting for its downgrade opens without an error. A setting changed at once ticks its box in an open review.
+
+## Travel energy cost
+
+`bte-stargate-cost-test` has its own mod because the map setting applies to every gate. It uses the real 10 GJ capacitors and covers:
+
+- **Costs:** characters, vehicles, creatures, locomotives, wagons, cargo, and fluids, distance between planets, and signal `M`. Costs are 0 while the setting is off.
+- **Interface:** quotes, and a distance source with valid and invalid answers, including one that asks for a quote itself. `get_gates` lists the gates of one force or all of them, with the destination and both ends of a one-way and a two-way connection while it opens and once it is open, with the end of its operating time.
+- **Events:** the test mod runs the example from [the interface reference](mod-interface.md#events), which keeps a list of gates from events alone. Every tick, it is compared with `get_gates`, so a missing gate or connection event fails the suite at any step. Single steps check a gate that is built, named, paired, removed, removed silently by a script, or deleted with its surface, also while it is connected. Others check the closing reasons `manual`, `timeout`, `lost`, and `travel-energy`, a connection that closes before it opens, and a two-way connection. A character, a biter, and a car with its driver raise one event each, and a traveler that dies in the ring raises none. A train that passes through two gates at once raises one event with the ID it had before the first. A handler that destroys a gate as soon as it is built gets its removal one tick later.
+- **Travelers:** characters and biters pay once. A character, or a Spidertron with a driver and a passenger, that cannot pay dies, nobody arrives, and the connection closes with the reason `travel-energy`. The character also dies with the deadly opening burst off.
+- **Entry signal:** green while no train is turned away. A train that approaches a gate with just enough energy arrives within 3 ticks of one at a full gate.
+- **Stacker:** two lanes with chain signals and another one after their junction. With just enough energy, a train loses no time. Without it, two trains stop at their chain signals, and the second one is not slowed down when the first is turned away. The heavier one stays while there is only enough for the lighter one, and both cross in the end. A train is also turned away while another stands in the queue.
+- **Uneven lanes:** a heavy train far back in a long lane reserves the way before a light one close to the gate, and the other way round. The gate has to know which one it is.
+- **Alerts:** no train may be in the `no_path` state a tick after it entered it, as players would get an alert.
+- **Waiting:** an automatic train waits at the signal under its own schedule. It leaves when there is enough energy, when the distance shrinks, or when the setting is turned off. A train that costs more than a full store never leaves.
+- **Moving planets:** the cost of a waiting train follows the distance within a second. If the distance changes after the signal has let a train through, the train pays the rate at the start of the crossing. With just enough energy, it loses no wagon when the distance doubles before the ring or during the crossing.
+- **Cut trains:** when the energy is used up after a train was let through, one wagon is lost, the locomotive arrives, and the rest stays coupled at the gate in manual mode. A locomotive driven by hand into a gate without energy is lost with its driver. A train still coming out of another gate enters the next one without waiting, and is cut in the same way.
+- **Sabotage:** five Spidertrons jump in with a train of 9 carriages that had just enough energy. All five cross, and the train loses one carriage. The same train also loses one when the gate's power supply is cut during the crossing.
+- **Too heavy:** a train that no gate can pay for keeps a light one waiting in the other lane of the stacker. The light one goes once the heavy one is removed.
+- **Sent elsewhere:** a waiting train gets another destination. It leaves whole, and the entry signal opens.
+- **Hidden locomotive:** the cost of a train during its crossing does not include the locomotive that the gate adds.
+- **Opening:** a locomotive stands at the red signal when the gate opens with too little energy. It must not get past the signal. The opening burst is harmless here, as it would destroy the locomotive.
+- **Packs:** six biters arrive in one scan with energy for two. One dies, and the rest stay outside the closed gate.
+- **Shutdown:** a started train crosses after the gate is switched off, or is cut if the store runs out.
+- **Two-way:** a traveler is paid for by the gate it enters. When that gate runs out, a train going in at the other end is cut.
+
+The pass marker is `STARGATE_COST_TEST_PASS`.
 
 ## Logistic train layouts
 

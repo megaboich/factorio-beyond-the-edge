@@ -3,14 +3,16 @@
 -- Wires, publishing, and comparing are in scripts/circuit_signals.lua, shared with Warp Drive.
 local Progression = require("scripts.progression")
 local CircuitSignals = require("scripts.circuit_signals")
+local TravelCost = require("scripts.travel_cost")
 local Circuits = {}
 -- The readings, in the order the window lists them. Raise GATE_LOOK (scripts/gate.lua) with a change here.
-Circuits.keys = {"E", "A", "D", "I", "L", "C"}
+-- M is 0, and hidden from the window, while the travel energy cost is off.
+Circuits.keys = {"E", "A", "D", "I", "L", "C", "M"}
 
 -- The signal of `key` (G for the address, or an output key): the player's choice, or nil when they
 -- cleared it. A gate that never chose one uses the virtual signal of the same letter.
 -- Shared and read-only: callers must not change them.
-local DEFAULTS = CircuitSignals.defaults({"G", "E", "A", "D", "I", "L", "C"})
+local DEFAULTS = CircuitSignals.defaults({"G", "E", "A", "D", "I", "L", "C", "M"})
 
 ---@param record StargateRecord
 ---@param key string
@@ -145,6 +147,10 @@ function Circuits.values(record, energy, values)
   values.I = record.inbound or 0
   values.C = record.cool_until and math.max(0, math.ceil((record.cool_until - game.tick) / 60)) or 0
   values.L = start and math.floor((game.tick - (record.crossed or start)) / 60) or 0
+  -- Also for the selected destination before activation, so circuits can compare the cost first.
+  local to = other or record.partner and storage.gates[record.partner]
+  -- Rounded up, so that a cost worked out from it is never too low.
+  values.M = to and to.entity.valid and math.min(2147483647, math.ceil(TravelCost.per_tonne(record, to) / 1e6)) or 0
   return values
 end
 
@@ -202,10 +208,10 @@ function Circuits.read(record, research, now)
       record.address, record.stop, record.start = nil, nil, nil
     end
     if not reads then return end
-    -- With no link, only arrivals, cooldown, and whole MJ can produce a reading. Removing
+    -- With no link, only arrivals, cooldown, whole MJ, and the travel cost can produce a reading. Removing
     -- the private combinator clears its last output and leaves the player's wires intact.
     if not record.link and (record.inbound or 0) == 0 and (record.cool_until or 0) <= now
-        and (record.bank and record.bank.charge or 0) < 1e6 then
+        and (record.bank and record.bank.charge or 0) < 1e6 and not (record.partner and TravelCost.enabled()) then
       if record.publisher then Circuits.remove(record) end
       return
     end

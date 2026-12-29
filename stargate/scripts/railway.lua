@@ -11,13 +11,21 @@
 -- smashes carriages that cannot come out, and gives the complete train its schedule back. If the
 -- partner has no tracks, the signal stays red, but a train that enters anyway is taken and every
 -- carriage is wrecked there (derail()).
+--
+-- With the travel energy cost on, a train that reserves the entry signal is turned away while the gate
+-- has not enough energy for it, and waits at the red signal (funded()). Past the signal nothing waits:
+-- each carriage pays as it goes in, and the first that cannot closes the connection (step_in()). The
+-- rate is fixed when the train starts to cross (crossing_rate()).
 local Gate = require("scripts.gate")
 local Progression = require("scripts.progression")
 local Station = require("scripts.rail_station")
 local Transfer = require("scripts.transfer")
 local Parking = require("scripts.rail_parking")
 local Riders = require("scripts.rail_riders")
+local TravelCost = require("scripts.travel_cost")
+local Hazards = require("scripts.hazards")
 local Notices = require("scripts.notices")
+local Events = require("scripts.events")
 
 ---@class GateCar
 ---@field car LuaEntity
@@ -58,6 +66,10 @@ local Notices = require("scripts.notices")
 ---@field stop integer?
 ---@field stuck integer?
 ---@field waiting_at integer?
+---@field old_id integer? The id the train had before its first gate, for other mods; nil in older saves.
+---@field rate number? Joules per tonne for every carriage, fixed at the start; nil in older saves.
+---@field paid integer? The carriage whose travel cost was taken last, by unit number.
+---@field unpaid boolean? The store ran out on the carriage in the ring.
 ---@field body_in integer?
 ---@field body_out integer?
 ---@field acceleration number?
@@ -597,6 +609,179 @@ local function carriages(train, chain)
   return count
 end
 
+-- How often the cost of a train that was turned away is worked out again, as its cargo or the distance
+-- can change.
+local RECOUNT_TICKS = 60
+
+-- The trains heading for the gate's station.
+---@param station LuaEntity
+---@return LuaTrain[]
+local function bound(station)
+  local trains = {}
+  for _, train in pairs(station.get_train_stop_trains()) do
+    if not train.manual_mode and train.has_path and train.path_end_stop == station then trains[#trains + 1] = train end
+  end
+  return trains
+end
+
+local TURNS = {defines.rail_connection_direction.straight, defines.rail_connection_direction.left,
+  defines.rail_connection_direction.right}
+
+local BEHIND = {[defines.rail_direction.front] = defines.rail_direction.back,
+  [defines.rail_direction.back] = defines.rail_direction.front}
+
+-- Whether `train` has reserved the way up to and including `entry`: every signal on its own path to there
+-- is reserved. A train beside it, in another lane, has a closed signal ahead. A signal can only be
+-- reserved by a train that has no other one before it, so this cannot be mistaken.
+---@param train LuaTrain
+---@param entry LuaEntity
+---@return boolean
+local function has_reserved(train, entry)
+  local path = train.path
+  if not path then return false end
+  local rails, size, i = path.rails, path.size, path.current
+  local at = (path.is_front and train.front_end or train.back_end).make_copy()
+  while i <= size and rails[i] ~= at.rail do i = i + 1 end
+  -- A signal belongs to the rail before it or to the one after it, depending on which of the two places
+  -- beside the joint it stands at. The one at the start of this segment is behind the train.
+  local passed = at.rail.get_rail_segment_signal(BEHIND[at.direction], true)
+  while i <= size do
+    for _, signal in pairs({at.rail.get_rail_segment_signal(BEHIND[at.direction], true) or passed,
+      at.rail.get_rail_segment_signal(at.direction, false) or passed}) do
+      if signal == entry then return true end
+      if signal ~= passed and signal.signal_state ~= defines.signal_state.reserved then return false end
+    end
+    i = i + 1
+    local ahead = i <= size and rails[i]
+    local moved = false
+    for _, turn in ipairs(TURNS) do
+      local try = at.make_copy()
+      if ahead and try.move_forward(turn) and try.rail == ahead then
+        at, moved = try, true
+        break
+      end
+    end
+    if not moved then return false end
+  end
+  return false
+end
+
+-- The train that has reserved the entry signal. The game does not tell which one has.
+---@param station LuaEntity
+---@param entry LuaEntity
+---@return LuaTrain?
+local function reserving(station, entry)
+  local moving = {}
+  for _, train in pairs(bound(station)) do
+    if train.state == defines.train_state.on_the_path or train.state == defines.train_state.arrive_station then
+      moving[#moving + 1] = train
+    end
+  end
+  for i = 2, #moving do
+    if has_reserved(moving[i], entry) then return moving[i] end
+  end
+  -- Most of the time, only one train is on the move.
+  return moving[1]
+end
+
+-- Makes a train drop its reservation of the entry signal, which has to be closed by now. It then
+-- brakes for the red signal, or for a chain signal before it, and stops there as usual.
+-- Closing a signal does not stop a train that has reserved it, but replacing a rail behind it does.
+-- This stops every train heading for the gate, wherever it is, so each gets its path and speed back.
+-- Switching the train to manual and back would do too, but Cybersyn 2 then gives up its delivery.
+---@param record StargateRecord
+---@param station LuaEntity
+local function turn_away(record, station)
+  local trains, speeds = bound(station), {}
+  for i, train in pairs(trains) do speeds[i] = train.speed end
+  if not Station.replace_rail(record) then return end
+  for i, train in pairs(trains) do
+    if train.valid then
+      -- Also those that stand at a signal, or players get a "no path" alert one tick later.
+      train.recalculate_path(true)
+      train.speed = speeds[i]
+    end
+  end
+end
+
+-- Whether the entry signal may be green, as far as the travel energy cost goes. It stays green until a
+-- train that the gate cannot pay for reserves it. The signal then closes, and at the next check, once
+-- the circuit network has closed it, the train is turned away. It opens again when there is enough
+-- energy for that train. If another one goes first, it is checked in the same way.
+---@param record StargateRecord
+---@param target StargateRecord
+---@return boolean
+local function funded(record, target)
+  local station, entry = record.station, record.entry_signal
+  if not TravelCost.enabled() or not (station and station.valid and entry and entry.valid) then
+    record.refused, record.cleared, record.approved = nil, nil, nil
+    return true
+  end
+  local reserved = entry.signal_state == defines.signal_state.reserved
+  local refused = record.refused
+  if refused then
+    local train = refused.train
+    if not refused.turned then
+      refused.turned = true
+      if reserved then turn_away(record, station) end
+      return false
+    end
+    if game.tick % RECOUNT_TICKS < Gate.TRANSFER_TICKS then
+      if not train.valid or train.manual_mode or train.path_end_stop ~= station then
+        record.refused = nil
+        return true
+      end
+      refused.cost = TravelCost.at_rate(TravelCost.current_rate(record, target), train.carriages)
+    end
+    if not Gate.affords(record, refused.cost) then return false end
+    record.refused = nil
+    return true
+  end
+  if not reserved then
+    record.cleared = nil
+  elseif not record.cleared then
+    -- Checked once, as soon as it reserves the signal, while it still has room to brake.
+    local train = reserving(station, entry)
+    local rate = TravelCost.current_rate(record, target)
+    local cost = train and TravelCost.at_rate(rate, train.carriages) or 0
+    if train and not Gate.affords(record, cost) then
+      record.refused = {train = train, cost = cost}
+      return false
+    end
+    record.cleared = cost
+    record.approved = train and {train = train.id, to = target.unit_number, rate = rate} or nil
+  end
+  return true
+end
+
+-- The rate for a train that starts to cross, fixed for all of its carriages. With mods that move planets
+-- the distance can change at any time, and a rise must not cost the train a wagon. There are two moments:
+--   1. The train reserves the entry signal: funded() checks that the store covers the whole train. This is
+--      the last point where it can be turned away. Trains reserve a signal about when they reach their
+--      braking distance, so soon after it they cannot stop before the gate.
+--   2. Its front crosses the gate's edge, a second or more later: the crossing starts, at the rate of this
+--      moment.
+-- If the rate has risen in between and the store cannot cover the new one, the train pays the rate of the
+-- first moment, which the store did cover. This is rare: planets hardly move in that time, and the gate goes
+-- on charging. It takes a distance that jumps, or a weak power grid (reported with a jump of 20%).
+-- Only the rate is protected. Energy lost to a power cut or another traveler can still cut the train.
+-- `cleared` is gone by the second moment, as the train has passed the signal, hence `approved`.
+---@param record StargateRecord
+---@param target StargateRecord
+---@param train LuaTrain
+---@param manual boolean?
+---@return number
+local function crossing_rate(record, target, train, manual)
+  local rate, approved = TravelCost.current_rate(record, target), record.approved
+  if not approved or approved.train ~= train.id then return rate end
+  record.approved = nil
+  if not manual and approved.to == target.unit_number and approved.rate < rate
+    and not Gate.affords(record, TravelCost.at_rate(rate, train.carriages)) then
+    return approved.rate
+  end
+  return rate
+end
+
 -- Takes `train` into `record`'s gate. Returns false, leaving it be, if limbo has not a parking slot
 -- for each of its carriages; the gate then waits for that many (record.slots_needed).
 ---@param record StargateRecord
@@ -625,6 +810,8 @@ local function start(record, target, train, car, chain)
   local held = held_trains()
   local saved = {manual = chain and chain.saved.manual or not chain and train.manual_mode and not held[train.id]}
   held[train.id] = nil
+  if chain then transfer.old_id = chain.old_id else transfer.old_id = train.id end
+  transfer.rate = crossing_rate(record, target, train, saved.manual)
   if schedule then
     saved.records = schedule.get_records()
     saved.interrupts = schedule.get_interrupts()
@@ -818,16 +1005,16 @@ function Railway.check()
       -- quarters of this sync's cost (measured), and a free exit with no transfer running nearly always
       -- means room. Closed gates skip the partner lookup entirely unless a train is in the block.
       local incoming = record.railway == "single" and receiving(record)
-      local ready, tracks = false, false
+      local ready, green = false, false
       if record.open and not incoming then
         local target = Gate.partner(record)
         if target and target.entity.valid and not receiving(target) then
-          tracks = layout(target) ~= nil
           -- Also closed while limbo has no parking slot for the train it last had to turn away.
           ready = Station.exit_clear(target) and Parking.free() >= (record.slots_needed or 1)
+          green = ready and layout(target) ~= nil and funded(record, target)
         end
       end
-      Station.interlock(record, ready and tracks, ready or (occupied and occupied[id]) == true)
+      Station.interlock(record, green, ready or (occupied and occupied[id]) == true)
       if rail.valid and rail.trains_in_block > 0 and record.entity.valid then
         local target = Gate.partner(record)
         -- A receiving veil blocks even reserved automatic trains and handovers from another gate.
@@ -1480,6 +1667,12 @@ local function finish(index, transfer)
   if transfer.holding then Gate.end_receive(transfer.to, transfer.sent == 0) end
   prune_guards()
   finish_arrived(transfer)
+  local last, target = transfer.last, Gate.get(transfer.to)
+  local train = last and last.valid and last.train
+  -- One that is already going into another gate counts once it is through there.
+  if train and target and not in_transfer(train) then
+    Events.train(train, transfer.old_id, Gate.get(transfer.from), target)
+  end
 end
 
 -- Departure can end long before arrival. Release unused credits exactly once, and give the
@@ -1500,8 +1693,9 @@ local function end_departure(transfer, car)
   end
 end
 
--- Power loss is the only shutdown that interrupts an admitted departure. The engine may
--- have moved one more rear edge past the plane since step_in last ran. Park it first.
+-- Running out of energy, for the upkeep or for a travel cost, is the only shutdown that interrupts an
+-- admitted departure. A carriage that could not be paid for is lost. The engine may have moved one more
+-- rear edge past the plane since step_in last ran. Park it first.
 ---@param record StargateRecord
 function Gate.cut_train(record)
   local plane = center(record).y + RING_PLANE
@@ -1513,8 +1707,11 @@ function Gate.cut_train(record)
         if box.left_top.y < plane then
           local rest = front.get_connected_rolling_stock(defines.rail_direction.front)
             or front.get_connected_rolling_stock(defines.rail_direction.back)
-          if box.right_bottom.y > plane or not park(transfer, record, front) then
-            wreck(record, front, front.position)
+          if transfer.unpaid or box.right_bottom.y > plane or not park(transfer, record, front) then
+            -- Its driver dies with it.
+            local driver = Riders.eject(front)
+            debris(front.surface, front, front.position)
+            if driver and driver.valid then Hazards.destroy(driver, record.entity) end
           end
           front = rest
         end
@@ -1764,6 +1961,15 @@ local function step_in(transfer, record, target, train, speed, handed)
   local delay = transfer.delay or 0
   local fits = ready and (delay > 0 or not transfer.queue[transfer.next_out] and room(transfer, target, front.name))
   if ready and (fits or delay == 0 and not handed and blocked(transfer)) then
+    -- Each carriage pays as it goes in, once even if parking it has to be tried again.
+    if fits and transfer.paid ~= front.unit_number then
+      transfer.paid = front.unit_number
+      if not Gate.spend(record, TravelCost.at_rate(transfer.rate or TravelCost.per_tonne(record, target), {front})) then
+        transfer.unpaid = true
+        Gate.overdraw(record) -- cuts this train
+        return
+      end
+    end
     -- Inspect the locomotive list only on the tick we attempt to remove this carriage.
     local puller = last_puller(transfer, record, train, front)
     local rest = front.get_connected_rolling_stock(defines.rail_direction.front)
@@ -1974,6 +2180,22 @@ function Railway.update()
   for index = #storage.rail_transfers, 1, -1 do
     advance(index, storage.rail_transfers[index], tick)
   end
+end
+
+-- What a gate's next train costs, for its window: the state of the train, and the joules it still needs.
+---@param record StargateRecord
+---@return 'waits'|'approaches'|'crosses'|nil,number
+function Railway.travel_need(record)
+  if not (record.railway and TravelCost.enabled()) then return nil, 0 end
+  for _, transfer in pairs(storage.rail_transfers) do
+    local target = Gate.get(transfer.to)
+    if transfer.from == record.unit_number and target and transfer.car and transfer.car.valid and transfer.car.train then
+      return "crosses", TravelCost.at_rate(transfer.rate or TravelCost.per_tonne(record, target), transfer.car.train.carriages)
+    end
+  end
+  if record.refused then return "waits", record.refused.cost end
+  if record.cleared then return "approaches", record.cleared end
+  return nil, 0
 end
 
 ---@return boolean

@@ -15,6 +15,8 @@ local toggles = {
     default_value = true, order = "e"},
   -- Shows the cheap twin of each upgrade (prototypes/technologies.lua) instead of the normal one.
   {type = "bool-setting", name = "bte-stargate-easy-research", setting_type = "runtime-global",
-    default_value = false, order = "f"}
+    default_value = false, order = "f"},
+  {type = "bool-setting", name = "bte-stargate-travel-cost", setting_type = "runtime-global",
+    default_value = false, order = "g"}
 }
 data:extend(toggles)

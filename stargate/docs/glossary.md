@@ -52,7 +52,9 @@ This also rules out show terms the mod does not use (see the table below), quote
 | Passing through a gate | **cross**, **pass through**, **crossing** (noun), **in transit** | teleport, warp, jump (in descriptions), step through (for trains or vehicles) | Characters walk, vehicles drive, and trains pass through. "Step" applies only to characters. |
 | Anything that crosses | **traveler** for characters and vehicles; **train** and **carriage** for rolling stock | object, entity | `I` "Incoming objects" is an existing circuit label and stays as it is. |
 | Energy store | **capacitor bank** or **capacitors**; **charge**; **stored energy** (GUI) | battery, accumulator | The shared model is the [power bank](../../docs/power.md). Use "power bank" only in technical docs. |
+| Energy spent on crossings | **travel energy cost**; "the gate **spends** stored energy" | fee, toll, price, fuel | The map setting is **Hardcore: travel energy cost**. Weights are in tonnes (t), rates in MJ per tonne. Trains **wait** at the entry signal for enough stored energy. Past it, what cannot be paid for is **destroyed**, and the connection closes. |
 | Time limit | **operating time** | duration, uptime | Matches the technology names. |
+| A map setting that would destroy or convert gates, or close their connections | **conflicts with existing gates** | affects, changes existing gates | Other settings, such as the travel energy cost, also apply to existing gates, but without a conflict. |
 | Rest after shutdown | **cooldown** | recharge time | |
 | Rail feature | **train station mode**, **station gate**, **single track**, **double track** | rail gate, train gate | |
 | The panel in the bottom left corner of the gate | **control panel** | console, west tower | It has a **large screen** (the gate's role), a **small screen** (arrivals), and a **bar** (the charge). Circuit wires connect next to it. |

@@ -8,6 +8,15 @@
 ---@overload fun(interface:'cybersyn2', method:'get_or_create_topology', name:string):integer
 ---@overload fun(interface:'cybersyn2', method:'route_plugin_handoff', delivery:integer, train:LuaTrain?)
 ---@overload fun(interface:'cybersyn2', method:'fail_delivery', delivery:integer, reason:string)
+---@overload fun(interface:'bte-stargate', method:'version'):integer
+---@overload fun(interface:'bte-stargate', method:'get_gates', force_index:integer?):StargateInfo[]
+---@overload fun(interface:'bte-stargate', method:'get_gate', gate:LuaEntity):StargateInfo?
+---@overload fun(interface:'bte-stargate', method:'travel_cost_per_tonne', gate:LuaEntity):number?
+---@overload fun(interface:'bte-stargate', method:'travel_cost', gate:LuaEntity, traveler:LuaEntity):number?
+---@overload fun(interface:'bte-stargate', method:'train_travel_cost', gate:LuaEntity, train:LuaTrain):number?
+---@overload fun(interface:'bte-stargate', method:'set_travel_distance_source'|'remove_travel_distance_source', name:string, method_name:string)
+-- A distance source another mod registered (stargate/docs/mod-interface.md).
+---@overload fun(interface:string, method:string, crossing:{gate:LuaEntity,destination:LuaEntity,distance:number?}):unknown
 -- Test interfaces
 ---@overload fun(interface:'cybersyn2', method:'query', query:{type:'vehicles', luatrain_ids:integer[]}):table
 ---@overload fun(interface:'things', method:'create_thing', options:{entity:LuaEntity,tags:Tags}):string?

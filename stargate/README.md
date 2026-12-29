@@ -72,7 +72,7 @@ Selecting a finished gate opens its window. The top shows what the gate is doing
 
 - **Name:** A new gate gets a name such as *Nauvis gate 1*. Its **ID** is a separate number for circuit control. It stays the same when the gate is renamed and is never reused.
 - **Destination:** Chooses the gate to connect to. Each gate keeps its own destination, and several gates can share one. A gate marked **Busy** is in another connection. It can be chosen before that connection closes. In multiplayer with several forces, the list also shows the gates of the other forces. See [Multiplayer with several forces](#multiplayer-with-several-forces).
-- **Stored energy:** Shows this gate's charge and, in two-way mode, the partner's. **Keep buffer charged** keeps this gate's capacitors full, so it can open without waiting.
+- **Stored energy:** Shows this gate's charge and, in two-way mode, the partner's. **Keep buffer charged** keeps this gate's capacitors full, so it can open without waiting. With the [travel energy cost](#travel-energy-cost) on, it also shows the cost per tonne to the destination.
 
 ### Activating a gate
 
@@ -117,7 +117,7 @@ Travelers and trains always come out on the south side of a gate. Nothing can en
 
 ### Closing and cooldown
 
-A connection closes when a player or a circuit condition deactivates it, when it reaches the operating time, or when a gate that needs power runs out of it. The operating time starts once the wormhole has formed. Unused charge stays in the capacitors.
+A connection closes when a player or a circuit condition deactivates it, when it reaches the operating time, or when a gate that needs energy runs out of it. The operating time starts once the wormhole has formed. Unused charge stays in the capacitors.
 
 If something is still in transit in a one-way connection, the receiving gate closes 3 s after the last arrival.
 
@@ -178,6 +178,40 @@ If generation falls short while the gate is open, the bank covers the difference
 
 Formulas, decay curves, and sharing charts: [Power bank mechanics](../docs/power.md).
 
+### Travel energy cost
+
+With the **Hardcore: travel energy cost** [map setting](#map-settings) on, the sending gate spends stored energy on everything it sends: **100 MJ per tonne**.
+
+| Traveler or carriage | Counts as | Cost |
+| --- | --- | --- |
+| Character, with any inventory | 0.5 t | 50 MJ |
+| Car, with any cargo and passengers | 1 t | 100 MJ |
+| Tank or Spidertron, with any cargo and passengers | 2 t | 200 MJ |
+| Biter or other creature with up to 100 health | 0.5 t | 50 MJ |
+| Any other creature | 1 t | 100 MJ |
+| Locomotive | 2 t | 200 MJ |
+| Empty wagon | 1 t | 100 MJ |
+| Cargo wagon with 4,000 iron plates | 5 t | 500 MJ |
+| Full fluid wagon | 6 t | 600 MJ |
+
+- **Cargo:** Only cargo in wagons adds weight. Items weigh the same as in a rocket. 10,000 units of fluid weigh 1 t.
+- **Creatures:** Those with up to 100 health are small and medium biters and spitters, and small wrigglers.
+- **Distance:** The cost follows the shortest space route. It is the same up to 15,000 km, such as from Nauvis to Vulcanus. Longer routes cost more in proportion: Nauvis to Aquilo is 45,000 km and costs three times as much.
+- **Who pays:** Each gate pays for what it sends. Arrivals are free. In a two-way connection, both gates pay for their own side.
+- **Trains:** The gate checks an automatic train once, when it approaches the [entry signal](#signaling-and-transit-rules). Without enough energy for the whole train, the train waits at the signal.
+- **Moving planets:** With mods that move planets, the cost changes with the distance. While a train waits, the gate works out its cost again every second. All carriages pay the rate from the moment the train starts to cross.
+- **Too heavy trains:** A train that costs more than the 10 GJ a gate can store never gets a green signal. It blocks the trains behind it and in other lanes until it is unloaded or removed.
+- **No check:** Characters, vehicles, creatures, trains driven by hand, and trains still coming out of another gate go straight in.
+- **Payment:** Every traveler and carriage pays when it goes through the ring.
+
+⚠️ **Out of energy:** Whatever is in the ring and cannot be paid for is destroyed: the carriage with its driver, the vehicle with everyone in it, the character, or the creature. The connection then closes, in both directions.
+
+- Carriages that are already through still arrive. Those behind the ring stay at the gate, cut off and in manual mode.
+- The green signal is no guarantee. A Spidertron or a pack of biters that goes in with a train can use up the energy the train needs, and so can a power shortage.
+- A train that has started to cross when the gate is switched off goes on with the energy that is left, and is cut if that runs out.
+
+For example, a locomotive with four wagons of iron plates costs 2.2 GJ to a nearby planet. A gate has about 2 GJ left after opening and refills at 200 MW, so the train waits a moment.
+
 ### Freezing on Aquilo
 
 On planets that require heating, such as Aquilo, a finished gate needs **1 MW of heat** from adjacent heat pipes. For comparison, a Rocket Silo needs 300 kW.
@@ -217,13 +251,13 @@ A train goes wherever the gate is connected when it enters. If **Nauvis Gate** i
 
 ### Signaling and transit rules
 
-- **Entry signal:** Each station gate has a built-in rail signal. It turns green when the gate is open and the arrival track at the partner gate is clear. It stays red if the partner gate has no tracks. Automatic trains wait at a red signal. With **Deadly opening burst** on, add a [chain signal](#deadly-opening-burst) so that they wait further back.
+- **Entry signal:** Each station gate has a built-in rail signal. It turns green when the gate is open and the arrival track at the partner gate is clear. It stays red if the partner gate has no tracks. Automatic trains wait at a red signal. With **Deadly opening burst** on, add a [chain signal](#deadly-opening-burst) so that they wait further back. With the [travel energy cost](#travel-energy-cost) on, the signal turns red when a train approaches that the gate has not enough energy for. The train then stops at the signal, or at a chain signal before it, such as in a stacker. The signal turns green again once there is enough energy.
 - **Manual trains:** Manually driven trains ignore the signal, but a closed gate stops them before the ring. On a single track, the gate also stops them while another train is arriving. The arriving train can still hit a train that waits in its path.
 - **Crossing:** Trains enter at full speed, one carriage at a time. They keep their cargo, fuel, equipment, drivers, train group, and schedule. An automatic train heads for its next stop as soon as its first carriage is out.
 - **Long trains:** A train can be longer than the track between two gates and pass through several gates at once. An automatic train that is still coming out of one gate does not wait at the next one if that gate's partner has no tracks. It enters and is destroyed.
 - **Collisions:** An arriving train runs over what stands behind or in front of the ring. Tanks and the largest biters can survive this and wreck carriages.
 - **Blocked exits:** If an arriving train stops before its last carriage is out, the gate pushes it forward. If the train cannot move, the carriages still crossing are destroyed with their cargo.
-- **Shutdown:** A train that has started to cross finishes its crossing. If the sending gate runs out of power instead, the carriage halfway through the ring is destroyed. The carriages behind it stop at the gate, and those already through still arrive.
+- **Shutdown:** A train that has started to cross finishes its crossing. If the sending gate runs out of energy instead, the carriage halfway through the ring is destroyed with its driver. The carriages behind it stop at the gate, and those already through still arrive.
 - **Gate destruction:** If the sending gate is destroyed, carriages in transit still arrive. If the receiving gate is destroyed, they are lost with their cargo. Their drivers land together at a random place on a planet they have visited.
 - **Messages:** When a train is destroyed on arrival, players get a chat message with the location. If the receiving gate is destroyed, they get a message with the landing place. In multiplayer, these messages go to the force that owns the train, and the first one also goes to the force that owns the gate.
 
@@ -277,6 +311,7 @@ The **Input** and **Output** sections of the window each have an **R** and a **G
 | `I` | Incoming travelers and carriages still in transit. A vehicle and its crew count as one. |
 | `L` | Seconds since the last crossing in either direction, or since opening if there was none. |
 | `C` | Seconds until the cooldown of this gate ends, or 0 when it is over. |
+| `M` | [Travel energy cost](#travel-energy-cost) of one tonne to the destination in MJ, also before activation. It is 0 while the map setting is off. |
 
 The <img src="docs/active-stargate-signal.png" width="24" height="24" alt=""> **Active Stargate** signal is an icon for circuits, map markers, station names, and chat. No gate uses it by default. Gate messages in chat show it before each gate's name.
 
@@ -294,10 +329,11 @@ The <img src="docs/active-stargate-signal.png" width="24" height="24" alt=""> **
 | **Allow multiple gates per planet** | On | Players can build more than one gate per planet. Turning it off destroys every gate except the oldest on each planet. |
 | **Allow unlimited operation** | On | Connections can stay open with no time limit. Otherwise, they close after 38 minutes at most. |
 | **Cheat: easy research for gate features** | Off | Every upgrade costs only tier 1 science packs: 1,000 × 60 s, or 2,000 × 60 s in tier 3. Turning it on or off keeps all research and progress. |
+| **Hardcore: travel energy cost** | Off | The sending gate spends stored energy on everything it sends, by weight and distance. If it runs out, what is in the ring is destroyed and the connection closes. See [Travel energy cost](#travel-energy-cost). |
 
 Turning off an "Allow" setting hides its research and takes the feature away from existing gates. Completed research works again when the setting is turned back on.
 
-The **settings review** window previews how a change would affect the current game. It opens when an update adds new settings, or when an admin changes a setting that affects existing gates. The change then waits until the admin selects **Apply**.
+The **settings review** window previews how a change would affect the current game. It opens when an update adds new settings, or when an admin makes a change that conflicts with existing gates. The change then waits until the admin selects **Apply**.
 
 ### Deadly opening burst
 
@@ -318,7 +354,7 @@ The burst is dangerous at both gates. Keep both gates and the area in front of t
 ## Compatibility and technical details
 
 - **Dependencies:** `base >= 2.1.0`. Optional: `space-age >= 2.1.0`, `LogisticTrainNetwork >= 2.7.1`, and `cybersyn2 >= 0.6.1`.
-- **Other mods:** Overhaul mods can replace the construction materials, kit recipe, and research costs. Site deliveries are rounded up to whole stacks.
+- **Other mods:** Overhaul mods can replace the construction materials, kit recipe, and research costs. Site deliveries are rounded up to whole stacks. Mods can also change the weights and distances of the travel energy cost, and follow gates, connections, and crossings with events ([interface for other mods](docs/mod-interface.md)).
 - **Multiplayer:** Experimental. The mod is tested with one player and with characters of several forces, but not with several connected players.
 - **Saves from 0.1:** Gate pairings, station tracks, and circuit conditions are kept, together with the research the gates already use.
 - **Technical references:**
@@ -327,6 +363,8 @@ The burst is dangerous at both gates. Keep both gates and the area in front of t
   - [Portal transit](docs/portal-transit.md): how travelers cross, and emergency landings.
   - [Railway mechanics](docs/railway.md): how trains cross, and a comparison with RiftRail and the Space Exploration space elevator.
   - [Logistic train integration](docs/logistic-trains.md): routing, LTN, and Cybersyn 2.
+  - [Travel energy cost](docs/travel-cost.md): how costs are paid.
+  - [Interface for other mods](docs/mod-interface.md): remote functions and events.
   - [Power bank mechanics](../docs/power.md): the shared capacitor model.
   - [Remaining plan](PLAN.md): proposals that are not implemented yet.
 - **Asset attribution:** Scripts in this repository generate the construction stages, ring and track sprites, remnants, map markers, GUI track diagrams, icons, and gate sounds. The crossing sounds use two CC0 recordings from Freesound: [Underwater Movement](https://freesound.org/people/Tim_Verberne/sounds/484187/) by Tim_Verberne and [Underwater Submerge Transition](https://freesound.org/people/KolbyRFX/sounds/852167/) by KolbyRFX. The electric arcs use the Tesla turret beam graphics from Space Age, or the Destroyer's electric beam from the base game without it. Each bolt plays the base game's accumulator window closing sound.

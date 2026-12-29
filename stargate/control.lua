@@ -11,6 +11,9 @@ local Ltn = require("scripts.ltn")
 local Cybersyn = require("scripts.cybersyn")
 local Hazards = require("scripts.hazards")
 local Review = require("scripts.settings_review")
+local TravelCost = require("scripts.travel_cost")
+local Events = require("scripts.events")
+require("scripts.remote_interface")
 
 -- Enrolled logistic-train dispatcher integrations. Adding a new train manager is a matter of adding
 -- its adapter module here; inactive mods are filtered out at load so vanilla runs pay zero cost.
@@ -117,6 +120,7 @@ local function rebuild()
   Routes.init_storage()
   Progression.apply_settings()
   Progression.discover()
+  TravelCost.rebuild()
   if storage.ltn then
     storage.ltn.links = {}
   end
@@ -268,6 +272,8 @@ script.on_event(defines.events.on_tick, function()
   if Hazards.pending() then
     Hazards.update()
   end
+  -- Last, as handlers of other mods can change anything.
+  Events.raise()
 end)
 
 script.on_event({defines.events.on_cutscene_cancelled, defines.events.on_cutscene_finished}, function(event_data)
@@ -363,6 +369,6 @@ end)
 -- Lets the headless runtime tests drive what the window does; registered only alongside their helper mods
 -- (and the demo video director in media-posts/, which pairs a gate on camera).
 if script.active_mods["bte-stargate-runtime-test"] or script.active_mods["bte-stargate-ltn-test"]
-  or script.active_mods["bte-stargate-cybersyn-test"] or script.active_mods["bte-video-director"] then
+  or script.active_mods["bte-stargate-cybersyn-test"] or script.active_mods["bte-stargate-cost-test"] or script.active_mods["bte-video-director"] then
   require("scripts.test_interface")(rebuild)
 end

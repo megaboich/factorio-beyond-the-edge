@@ -187,6 +187,9 @@ local function destroy(entity, gate)
   elseif entity.valid and entity.type == "item-entity" then entity.destroy() end
 end
 
+-- Whatever is in the ring when the energy runs out dies with its riders.
+Hazards.destroy = destroy
+
 -- The search returns bodies that only touch the ring's zone. Like the open gate, go by their centres.
 ---@param burst GateBurst
 local function burn(burst)

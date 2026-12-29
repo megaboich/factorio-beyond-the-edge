@@ -44,6 +44,9 @@
 -- south.
 local Destinations = require("scripts.destinations")
 local Gate = require("scripts.gate")
+local TravelCost = require("scripts.travel_cost")
+local Hazards = require("scripts.hazards")
+local Events = require("scripts.events")
 
 local Transfer = {}
 
@@ -489,6 +492,14 @@ function Transfer.start(entity, record)
   end
   local partner = Gate.partner(record)
   if not partner or not allowed(entity, partner.entity.surface) then return end
+  -- An earlier traveler of the same scan may have closed the connection.
+  if not Gate.is_open(record) then return end
+  -- Nothing waits at the ring: it crosses, or it dies there and the gate closes.
+  if not Gate.spend(record, TravelCost.quote(record, partner, {entity})) then
+    Hazards.destroy(entity, record.entity)
+    Gate.overdraw(record)
+    return
+  end
   -- End any arrival run-out still driving this traveller, handing riders back to their characters
   -- before `watching` starts the next gate's departure cutscene.
   stop_exits_for(entity)
@@ -814,6 +825,8 @@ local function finish(id, transfer)
     return
   end
   Transfer.mark_arrived(entity, gate)
+  -- Not for one sent back to where it came from.
+  if target and gate == target.entity then Events.traveler(entity, source, target) end
   local exit = run_out(entity)
   if #watchers > 0 then
     -- Back to the characters, now at the far gate, then straight into cutscenes that follow the traveller.

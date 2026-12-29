@@ -9,6 +9,7 @@ local Progression = require("scripts.progression")
 local Circuits = require("scripts.circuits")
 local Hazards = require("scripts.hazards")
 local Notices = require("scripts.notices")
+local Events = require("scripts.events")
 
 -- LuaLS annotations for saved gate state (see docs/testing.md). Factorio treats them
 -- as comments. A finished gate always has a unit number, unlike some other entities.
@@ -144,6 +145,11 @@ local Notices = require("scripts.notices")
 ---@field veil_fx LuaRenderObject[]?
 ---@field lights_state integer?
 ---@field arrive_direction defines.rail_direction?
+---@field travel_factor TravelCostFactor? Kept for a second by scripts/travel_cost.lua.
+---@field entry_signal LuaEntity?
+---@field refused {train:LuaTrain,cost:number,turned:boolean?}? The train the entry signal is closed for until there is enough energy.
+---@field cleared number? The cost of the train that has reserved the entry signal, once checked.
+---@field approved {train:integer,to:integer,rate:number}? The last train that was let through, its exit, and its rate, until it starts to cross.
 ---@field depart_filter EntitySearchFilters?
 ---@field depart_edge_y number?
 ---@field barriers table<string,LuaEntity?>?
@@ -711,6 +717,41 @@ function Gate.take_charge(record)
   return store.received or 0
 end
 
+-- The most a gate can store, in joules. A train that costs more never gets a green signal.
+---@return number
+function Gate.full_charge()
+  return capacity() * FULL
+end
+
+-- Whether the store holds a travel cost.
+---@param record StargateRecord
+---@param joules number
+---@return boolean
+function Gate.affords(record, joules)
+  return (bank(record).charge or 0) >= joules
+end
+
+-- Takes a travel cost from the sending gate's store. Returns false if the store had less: it is empty
+-- now, what tried to cross is lost, and Gate.overdraw has to follow.
+---@param record StargateRecord
+---@param joules number
+---@return boolean
+function Gate.spend(record, joules)
+  if joules <= 0 then return true end
+  local store = bank(record)
+  if store.direct then
+    -- A full store fed by the engine is no longer full. The first ticks back on the adaptive request
+    -- draw on the store, as after opening, and are not a power shortage.
+    PowerBank.leave_direct(store, record.capacitor)
+    record.upkeep_ramping = record.open or nil
+  end
+  record.capacitor_idle = nil
+  local left = (store.charge or 0) - joules
+  store.charge = math.max(0, left)
+  wake(record)
+  return left >= 0
+end
+
 -- Whether an open gate's store is draining: the network gave less than the upkeep last tick.
 ---@param record StargateRecord
 ---@return boolean?
@@ -1027,6 +1068,7 @@ function Gate.register(entity)
   storage.gate_order = nil
   Destinations.clear_cache()
   apply(record)
+  Events.gate(record, "built")
 end
 
 ---@param record StargateRecord
@@ -1107,6 +1149,7 @@ function Gate.pair(record, other)
   end
   apply(record)
   Routes.invalidate()
+  Events.gate(record, "destination")
   return true
 end
 
@@ -1228,11 +1271,23 @@ local function shutdown(link, reason, failure)
   local source, target = Gate.get(link.from), Gate.get(link.to)
   local elapsed = link.opened and game.tick - link.opened or 0
   storage.links[link.from] = nil
+  Events.connection(link, "closed", reason)
   stop_end(source, elapsed, reason)
   stop_end(target, elapsed, reason)
   if failure and Gate.cut_train then
     if source then Gate.cut_train(source) end
     if target and link.duplex then Gate.cut_train(target) end
+  end
+end
+
+-- A crossing cost more than the store held: closes the connection as a power failure does, and cuts the
+-- train going in. After a normal shutdown, a started train still goes in on what the store has left.
+---@param record StargateRecord
+function Gate.overdraw(record)
+  if record.link then
+    shutdown(record.link, "travel-energy", true)
+  else
+    Gate.cut_train(record)
   end
 end
 
@@ -1252,6 +1307,7 @@ function Gate.set_enabled(record, enabled)
   -- Gate.blocked already checked the selected destination.
   ---@cast other -nil
   local link = connect(record, other)
+  Events.connection(link, "opening")
   -- Gate.blocked only admits disconnected senders that can ignite now. Start on
   -- this tick before another tick of leakage takes either bank below FULL.
   if disconnected(record) or link.duplex and disconnected(other) then link.ignition = game.tick end
@@ -1304,6 +1360,7 @@ local function advance_link(link, now)
   if a.open and (not link.duplex or b.open) then
     link.opened, link.limit = now, Progression.limit(a.entity.force)
     a.crossed, b.crossed = nil, nil
+    Events.connection(link, "open")
   elseif link.ignition and (not Gate.starting(a) or link.duplex and not Gate.starting(b)) then
     shutdown(link, "ignition", true)
   end
@@ -1361,7 +1418,9 @@ end
 ---@param record StargateRecord
 ---@param name string
 function Gate.set_name(record, name)
+  local renamed = record.name ~= name
   record.name = name
+  if renamed then Events.gate(record, "renamed") end
   storage.gate_order = nil
   -- The station of a gate in station mode carries its name (scripts/rail_station.lua).
   if record.station and record.station.valid and record.station.backer_name ~= name then
@@ -1414,9 +1473,11 @@ local function prune(on_removed)
           other.partner = nil
           if other.entity.valid then
             apply(other)
+            Events.gate(other, "destination")
           end
         end
       end
+      Events.gate(record, "removed")
     end
   end
 end
@@ -1549,7 +1610,10 @@ function Gate.removed(entity, on_removed, destroyed)
     unpair(record)
     -- Every gate that selected this one as its destination loses it.
     for _, other in pairs(storage.gates) do
-      if other.partner == id and other.entity.valid then unpair(other) end
+      if other.partner == id and other.entity.valid then
+        unpair(other)
+        Events.gate(other, "destination")
+      end
     end
     remove_barriers(record)
     if on_removed then
@@ -1561,6 +1625,7 @@ function Gate.removed(entity, on_removed, destroyed)
     if storage.active_gates then
       storage.active_gates[id] = nil
     end
+    Events.gate(record, "removed")
   end
 end
 

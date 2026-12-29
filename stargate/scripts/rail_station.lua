@@ -147,13 +147,15 @@ function Station.remove(record)
     end
   end
   record.rails, record.edge_rail, record.arrive_rail, record.arrive_direction, record.station = nil, nil, nil, nil, nil
-  record.rail_signals, record.exit_signal, record.entry_control, record.entry_open, record.train_block = nil, nil, nil, nil, nil
+  record.rail_signals, record.exit_signal, record.entry_signal = nil, nil, nil
+  record.entry_control, record.entry_open, record.train_block = nil, nil, nil
   record.depart_filter, record.depart_edge_y = nil, nil
+  record.refused, record.cleared, record.approved = nil, nil, nil
   Routes.invalidate()
 end
 
 -- The layout's version: gates built with an earlier one get the missing pieces and a moved station.
-local LAYOUT = 8
+local LAYOUT = 9
 
 -- Keeps an invisible rolling-stock-only barrier across the departure lane while the gate cannot
 -- accept a train, so manual and remotely driven trains stop before the veil instead of rolling
@@ -293,7 +295,7 @@ local function build(record)
   end
   record.exit_signal = signal(EXIT_SIGNAL, spec.arrive - SIGNAL_DX, NORTH)
   local entry = signal(ENTRY_SIGNAL, spec.depart + SIGNAL_DX, defines.direction.south)
-  record.rail_signals = signals
+  record.entry_signal, record.rail_signals = entry, signals
   -- The entry signal's switch, closed until Railway.check finds the gate ready.
   if entry and not (record.entry_control and record.entry_control.valid) then
     local control = surface.create_entity({name = ENTRY_CONTROL, position = entry.position, force = gate.force,
@@ -320,6 +322,31 @@ local function build(record)
   record.unit_number = id
   station_gates()[id] = record
   Routes.invalidate()
+end
+
+-- Replaces a hidden rail behind the ring, so that every path through it is computed again.
+---@param record StargateRecord
+---@return boolean
+function Station.replace_rail(record)
+  local spec = layout(record)
+  if not spec then return false end
+  local c = center(record)
+  local surface = record.entity.surface
+  -- Neither the station's rail nor one the signals are connected to.
+  local position = {c.x + spec.depart, c.y + HIDDEN_Y[3]}
+  local old = surface.find_entity(HIDDEN, position)
+  if not old then return false end
+  local at
+  for i, rail in pairs(record.rails) do
+    if rail == old then at = i end
+  end
+  if not old.destroy() then return false end
+  local rail = surface.create_entity({name = HIDDEN, position = position, direction = NORTH,
+    force = record.entity.force, create_build_effect_smoke = false})
+  if not rail then return false end
+  rail.destructible = false
+  record.rails[at or #record.rails + 1] = rail
+  return true
 end
 
 -- Whether the block out of `target`'s arrival lane is free and not reserved, as its exit signal
