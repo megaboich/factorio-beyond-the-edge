@@ -7,7 +7,8 @@
 --   leaves its depot through a gate (D to E) before it loads, and comes back to deliver.
 -- Checks the surface connections registered with LTN, the gate stops added to each train's
 -- schedule, that each delivery completes and its train is back at its depot, then that removing a
--- gate drops the connections that ran through it.
+-- gate drops the connections that ran through it. All the while, the buildings of the gates are
+-- replaced with copies and back.
 local GATE = "bte-stargate"
 local LTN = "logistic-train-network"
 local TIMEOUT = 30000
@@ -503,9 +504,10 @@ register = function()
         if case.name == "advanced" then
           -- Rebuild the exit after dispatch. The schedule can still reach every stop,
           -- but the new gate has a different ID. The delivery must use the live link.
-          local away = case.to_gate.surface
+          -- Not in this tick: a gate built at once in the same place would count as the same gate.
+          case.rebuild_on = case.to_gate.surface
           case.to_gate.destroy({raise_destroy = true})
-          case.replacement = gate(away, 0, "single", "LTN gate E")
+          case.rebuild_at = game.tick + 1
         end
         log("STARGATE_LTN_TEST: " .. case.name .. " schedule " .. case.route .. " at_provider=" .. tostring(case.was_at_provider))
       end
@@ -549,16 +551,56 @@ local function report()
   return table.concat(cases, "; ") .. "; trains: " .. table.concat(where, "; ")
 end
 
+-- Replaces every gate's building with a copy and back, as a mod with seasons does, every second time
+-- without events. Trains, routes, and deliveries must not notice. Returns the new buildings by the unit
+-- numbers of the old ones.
+local COPY, SWAP_FROM, SWAP_EVERY = "bte-stargate-test-copy", 400, 330
+---@return table<integer,LuaEntity>
+local function swap_gates()
+  local silent = (game.tick - SWAP_FROM) % (2 * SWAP_EVERY) == 0
+  local replaced = {}
+  for _, surface in pairs(game.surfaces) do
+    for _, old in pairs(surface.find_entities_filtered({name = {GATE, COPY}})) do
+      local number = old.unit_number
+      ---@cast number -nil
+      if not silent then script.raise_script_destroy({entity = old}) end
+      local new = assert(surface.create_entity({name = old.name == GATE and COPY or GATE, position = old.position,
+        force = old.force, direction = old.direction, quality = old.quality, fast_replace = true, spill = false,
+        snap_to_grid = false, create_build_effect_smoke = false}))
+      if not silent then script.raise_script_built({entity = new}) end
+      replaced[number] = new
+    end
+  end
+  return replaced
+end
+
 script.on_event(defines.events.on_tick, function(event)
   local cases = storage.cases
   if not cases or storage.done then
     return
+  end
+  if event.tick >= SWAP_FROM and not storage.removed and (event.tick - SWAP_FROM) % SWAP_EVERY == 0 then
+    local numbers = {}
+    for i, case in pairs(cases) do
+      numbers[i] = {}
+      for _, key in ipairs({"b2", "i1", "from_gate", "to_gate", "replacement"}) do
+        if case[key] and case[key].valid then numbers[i][key] = case[key].unit_number end
+      end
+    end
+    local replaced = swap_gates()
+    for i, keys in pairs(numbers) do
+      for key, number in pairs(keys) do cases[i][key] = replaced[number] end
+    end
   end
   if event.tick == 60 then
     expect("surface connections registered with LTN (three pairs for multi-hop, one each for the six others)",
       remote.call("bte-stargate-test", "ltn_links"), 9)
   end
   local advanced = cases[2]
+  if advanced.rebuild_at and game.tick >= advanced.rebuild_at then
+    advanced.replacement = gate(advanced.rebuild_on, 0, "single", "LTN gate E")
+    advanced.rebuild_at = nil
+  end
   if advanced.replacement and remote.call("bte-stargate-test", "state", advanced.from_gate.unit_number).cooldown == 0 then
     connect(advanced.from_gate, advanced.replacement)
     advanced.replacement = nil

@@ -47,6 +47,7 @@ local Gate = require("scripts.gate")
 local TravelCost = require("scripts.travel_cost")
 local Hazards = require("scripts.hazards")
 local Events = require("scripts.events")
+local Buildings = require("scripts.buildings")
 
 local Transfer = {}
 
@@ -411,7 +412,7 @@ end
 -- gates are never held. Entries saved before the hold named its gate were plain ticks; they are
 -- treated as expired.
 ---@param entity LuaEntity
----@param record {entity:{unit_number:integer}}
+---@param record {unit_number:integer}
 ---@return boolean
 function Transfer.can_enter(entity, record)
   local arrived = storage.arrived
@@ -420,7 +421,7 @@ function Transfer.can_enter(entity, record)
     return true
   end
   if type(hold) == "table" and game.tick < hold.until_tick then
-    if hold.gate ~= record.entity.unit_number then
+    if hold.gate ~= record.unit_number then
       return true
     end
     hold.until_tick = game.tick + ARRIVED_TICKS
@@ -441,7 +442,7 @@ function Transfer.mark_arrived(entity, gate)
     end
   end
   if entity.unit_number then
-    storage.arrived[entity.unit_number] = {gate = gate.unit_number, until_tick = game.tick + ARRIVED_TICKS}
+    storage.arrived[entity.unit_number] = {gate = Buildings.key(gate), until_tick = game.tick + ARRIVED_TICKS}
   end
 end
 
@@ -536,7 +537,7 @@ function Transfer.start(entity, record)
   Gate.hold(partner)
   Gate.enter(record, partner)
   storage.transfers[id] = {
-    entity = entity, watchers = watchers, from = record.entity.unit_number,
+    entity = entity, watchers = watchers, from = record.unit_number,
     to = partner.unit_number, start = game.tick, shape = shape, due = game.tick + Gate.TRAVEL_TICKS,
     switch = game.tick + Gate.CUT_TICKS,
     origin = origin, dx = origin.position.x - gate.x - 1, shielded = shielded

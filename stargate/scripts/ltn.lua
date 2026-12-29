@@ -13,6 +13,7 @@
 -- Optional LTN (Logistic Train Network) support: paired station gates carry LTN deliveries between
 -- surfaces, also through chains of gates. How it works and why: docs/logistic-trains.md.
 local Routes = require("scripts.routes")
+local Buildings = require("scripts.buildings")
 
 local Ltn = {}
 
@@ -145,16 +146,21 @@ local function depot_stops(train, schedule, surface_index, force)
   return name, stops
 end
 
+-- Whether gates carry a delivery between surfaces. LTN drops a connection from it when one of the buildings goes, also
+-- if another mod has only replaced it, so a delivery without any live connection counts as well.
 ---@param delivery LtnDelivery
 ---@return boolean
 local function ours(delivery)
+  local others = false
   for _, connection in pairs(delivery.surface_connections or {}) do
-    local e1, e2 = connection.entity1, connection.entity2
-    if (e1 and e1.valid and e1.name == "bte-stargate") or (e2 and e2.valid and e2.name == "bte-stargate") then
-      return true
+    for _, entity in pairs({connection.entity1, connection.entity2}) do
+      if entity.valid then
+        if Buildings.is_gate[entity.name] then return true end
+        others = true
+      end
     end
   end
-  return false
+  return not others
 end
 
 -- Routes one new delivery: looks up provider and requester in O(1) by unit_number (no on_stops_updated
@@ -164,7 +170,7 @@ end
 ---@param graph GateGraph
 local function route_delivery(delivery, graph)
   local train = delivery.train
-  if not (train and train.valid and ours(delivery)) then
+  if not (train and train.valid) then
     return
   end
   local provider = delivery.from_id and game.get_entity_by_unit_number(delivery.from_id)
@@ -175,7 +181,7 @@ local function route_delivery(delivery, graph)
   local car = train.carriages[1]
   local here, force = car.surface_index, car.force
   local force_index = car.force_index
-  if here == provider.surface_index and here == requester.surface_index then
+  if here == provider.surface_index and here == requester.surface_index or not ours(delivery) then
     return
   end
   local p_index, _, p_type = remote.call(LTN, "get_next_logistic_stop", train)

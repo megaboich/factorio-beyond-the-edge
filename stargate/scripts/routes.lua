@@ -143,7 +143,8 @@ function Routes.signature(list)
   local parts = {}
   for i = 1, #list do
     local link = list[i]
-    parts[i] = link.id .. ">" .. link.partner.entity.unit_number .. "@" .. link.force .. ":" .. link.from .. ":" .. link.name
+    -- The buildings, not only the gates: LTN keeps its connections by entity.
+    parts[i] = link.gate.entity.unit_number .. ">" .. link.partner.entity.unit_number .. "@" .. link.force .. ":" .. link.from .. ":" .. link.name
   end
   return table.concat(parts, "|")
 end

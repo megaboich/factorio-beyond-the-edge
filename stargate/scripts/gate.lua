@@ -10,6 +10,7 @@ local Circuits = require("scripts.circuits")
 local Hazards = require("scripts.hazards")
 local Notices = require("scripts.notices")
 local Events = require("scripts.events")
+local Buildings = require("scripts.buildings")
 
 -- LuaLS annotations for saved gate state (see docs/testing.md). Factorio treats them
 -- as comments. A finished gate always has a unit number, unlike some other entities.
@@ -59,7 +60,9 @@ local Events = require("scripts.events")
 
 ---@class StargateRecord
 ---@field entity StargateEntity
----@field unit_number integer Factorio's entity ID, used as the key in storage.gates.
+---@field unit_number integer The entity ID of its first building, used as the key in storage.gates.
+---@field building integer? The entity ID of its building, once another mod has replaced the first one.
+---@field lost boolean? Set while the gate is being removed: no building can be given to it any more.
 ---@field id integer Public address shown in the gate window and on the circuit network.
 ---@field name string
 ---@field surface LuaSurface
@@ -184,7 +187,6 @@ local FADE_TICKS = Visuals.FADE_TICKS
 local VEIL_FORM_TICKS = Visuals.VEIL_FORM_TICKS
 local settled = Visuals.settled
 
-local GATE = "bte-stargate"
 local EXPERIMENTAL_TECH = "bte-stargate-experimental-gates"
 local RAIL_TECH = "bte-stargate-rail-transit"
 -- The building's centre is one tile south-east of its position (prototypes/entities.lua).
@@ -269,7 +271,7 @@ end
 ---@param record StargateRecord?
 local function wake(record)
   if record and record.entity and record.entity.valid then
-    active_gates()[record.entity.unit_number] = record
+    active_gates()[record.unit_number] = record
   end
 end
 
@@ -295,13 +297,102 @@ local function default_name(surface)
   return planet .. " gate " .. index
 end
 
+-- Gives a gate the building that replaced its own (scripts/buildings.lua). Everything else stays: the
+-- key, the connection, trips in transit, and the hidden parts around the building.
+---@param record StargateRecord
+---@param entity StargateEntity
+local function attach(record, entity)
+  local key, keys = record.unit_number, storage.gate_keys or {}
+  storage.gate_keys = keys
+  if record.building then keys[record.building] = nil end
+  record.entity, record.building = entity, nil
+  if entity.unit_number ~= key then
+    record.building = entity.unit_number
+    keys[entity.unit_number] = key
+  end
+  if storage.detached then storage.detached[key] = nil end
+  Circuits.reconnect(record)
+  Hazards.replaced(key, entity)
+  -- Gate.update brings the new building's state and the pictures up to date. This can run in the
+  -- middle of any change to the gate, so nothing here may advance its connection.
+  record.shown = nil
+  wake(record)
+  Destinations.clear_cache()
+  Routes.invalidate()
+  Events.gate(record, "replaced")
+end
+
+-- Whether a building can be the next one of this gate. One of another force is a new gate, and so is one
+-- that already has data of its own. The force comes from the announced removal, or else from the parts.
+---@param record StargateRecord
+---@param entity LuaEntity
+---@return boolean
+local function may_succeed(record, entity)
+  if storage.gates[Buildings.key(entity)] then return false end
+  local owner = storage.detached and storage.detached[record.unit_number]
+  if not owner then
+    local part = record.entity.valid and record.entity or record.capacitor
+    owner = part and part.valid and part.force_index
+  end
+  return not owner or owner == entity.force_index
+end
+
+---@param record StargateRecord
+---@param entity LuaEntity
+---@return boolean
+local function same_place(record, entity)
+  local position = entity.position
+  return record.cx == position.x + CENTER and record.cy == position.y + CENTER and record.surface == entity.surface
+end
+
+-- The gate with this key, or with this building. A building that was replaced without an event is
+-- found here, before anything takes the gate for lost.
 ---@param unit_number integer?
 ---@return StargateRecord?
 function Gate.get(unit_number)
-  local record = storage.gates[unit_number]
-  if record and record.entity.valid then
+  local gates, keys = storage.gates, storage.gate_keys
+  local record = gates[unit_number] or keys and gates[keys[unit_number]]
+  if not record or record.entity.valid then return record end
+  if record.lost then return end
+  local surface = record.surface
+  -- A record from an old save has no geometry before Gate.rebuild.
+  local entity = surface and surface.valid and record.cx
+    and Buildings.at(surface, {x = record.cx - CENTER, y = record.cy - CENTER})
+  if entity and may_succeed(record, entity) then
+    attach(record, entity)
     return record
   end
+end
+
+-- Whether a new building belongs to a gate of its force that stands there already. No two gates share a
+-- place, so it replaces the gate's own, whichever of the two the other mod announces first.
+---@param entity LuaEntity
+---@return boolean
+function Gate.adopt(entity)
+  local record = storage.gates[Buildings.key(entity)]
+  if record then
+    -- The other mod could not replace the building and announces the old one again.
+    if storage.detached then storage.detached[record.unit_number] = nil end
+    return true
+  end
+  for _, other in pairs(storage.gates) do
+    if same_place(other, entity) and may_succeed(other, entity) then
+      ---@cast entity StargateEntity
+      attach(other, entity)
+      return true
+    end
+  end
+  return false
+end
+
+-- A script announced that it destroys the building. It may be replacing it, so the gate waits for
+-- Gate.settle, which runs before anything else in the next tick.
+---@param entity LuaEntity
+function Gate.detach(entity)
+  local record = storage.gates[Buildings.key(entity)]
+  if not record or record.entity ~= entity then return end
+  storage.detached = storage.detached or {}
+  storage.detached[record.unit_number] = entity.force_index
 end
 
 ---@param record StargateRecord
@@ -429,7 +520,7 @@ local function geometry(record)
     local cx, cy = position.x + CENTER, position.y + CENTER
     local ry = cy + RING_Z
     local area = {{cx - PORTAL_HALF_WIDTH, ry + PORTAL_BACK}, {cx + PORTAL_HALF_WIDTH, ry + PORTAL_FRONT}}
-    record.unit_number = gate.unit_number
+    record.unit_number = record.unit_number or gate.unit_number
     record.surface = surface
     record.can_freeze = planet ~= nil and planet.prototype.entities_require_heating
     record.cx, record.cy = cx, cy
@@ -694,7 +785,7 @@ function Gate.collect()
     return
   end
   for id, record in pairs(active) do
-    if record.entity.valid then
+    if record.entity.valid or Gate.get(id) then
       collect(id, record, active)
     else
       active[id] = nil
@@ -1053,7 +1144,7 @@ end
 
 ---@param entity LuaEntity
 function Gate.register(entity)
-  if not (entity and entity.valid) or storage.gates[entity.unit_number] then
+  if not (entity and entity.valid) or storage.gates[Buildings.key(entity)] then
     return
   end
   -- Circuit conditions start switched off; the player ticks them on in the window.
@@ -1064,7 +1155,7 @@ function Gate.register(entity)
   geometry(record)
   assign_address(record)
   Circuits.init(record)
-  storage.gates[entity.unit_number] = record
+  storage.gates[record.unit_number] = record
   storage.gate_order = nil
   Destinations.clear_cache()
   apply(record)
@@ -1138,7 +1229,7 @@ function Gate.pair(record, other)
   if Gate.locked(record) then
     return false, {"bte-stargate-gui.transfer-in-progress"}
   end
-  record.partner = other and other.entity.unit_number
+  record.partner = other and other.unit_number
   -- A double-track destination needs two-way travel. Turn it on when allowed, and turn it back off
   -- when the next destination does not need it, unless the player chose it.
   local needs_duplex = double(record) or double(other)
@@ -1452,32 +1543,74 @@ function Gate.candidates(record)
   return list
 end
 
--- Drops records of gates that are gone, unpairing their partners.
+---@param record StargateRecord
+local function forget_building(record)
+  if record.building then storage.gate_keys[record.building] = nil end
+  if storage.detached then storage.detached[record.unit_number] = nil end
+end
+
+-- Drops the record of a gate whose building is gone, unpairing its partners.
+---@param id integer
+---@param record StargateRecord
+---@param on_removed GateRemoval
+local function drop(id, record, on_removed)
+  record.lost = true
+  forget_building(record)
+  shutdown(record.link, "lost")
+  remove_barriers(record)
+  if on_removed then
+    on_removed(id, record)
+  end
+  remove_companions(record)
+  storage.gates[id] = nil
+  storage.gate_order = nil
+  if storage.active_gates then
+    storage.active_gates[id] = nil
+  end
+  for _, other in pairs(storage.gates) do
+    if other.partner == id then
+      other.partner = nil
+      if other.entity.valid then
+        apply(other)
+        Events.gate(other, "destination")
+      end
+    end
+  end
+  Events.gate(record, "removed")
+end
+
+-- Drops records of gates that are gone.
 ---@param on_removed GateRemoval
 local function prune(on_removed)
   for id, record in pairs(storage.gates) do
-    if not record.entity.valid then
-      shutdown(record.link, "lost")
-      remove_barriers(record)
-      if on_removed then
-        on_removed(id, record)
-      end
-      remove_companions(record)
-      storage.gates[id] = nil
-      storage.gate_order = nil
-      if storage.active_gates then
-        storage.active_gates[id] = nil
-      end
-      for _, other in pairs(storage.gates) do
-        if other.partner == id then
-          other.partner = nil
-          if other.entity.valid then
-            apply(other)
-            Events.gate(other, "destination")
-          end
-        end
-      end
-      Events.gate(record, "removed")
+    if not Gate.get(id) then drop(id, record, on_removed) end
+  end
+end
+
+-- Makes room for a new gate where another one has just lost its building, before the new one gets its
+-- parts. A clone is always a new gate, and so is one of another force.
+---@param entity LuaEntity
+---@param on_removed GateRemoval
+function Gate.evict(entity, on_removed)
+  for id, record in pairs(storage.gates) do
+    if not record.entity.valid and same_place(record, entity) then
+      drop(id, record, on_removed)
+      return
+    end
+  end
+end
+
+-- Removes the gates that a script destroyed without putting another building in their place. A gate
+-- whose building still stands was only announced.
+---@param on_removed GateRemoval
+function Gate.settle(on_removed)
+  local detached = storage.detached
+  if not detached then return end
+  storage.detached = nil
+  for id in pairs(detached) do
+    if storage.gates[id] and not Gate.get(id) then
+      prune(on_removed)
+      return
     end
   end
 end
@@ -1490,11 +1623,14 @@ function Gate.rebuild(on_removed)
   storage.experiment_completed = nil
   storage.legacy_grants = nil
   -- Pruning may tear down a station before either subsystem's normal rebuild.
-  for _, record in pairs(storage.gates) do Circuits.split_signals(record) end
+  for id, record in pairs(storage.gates) do
+    record.unit_number = record.unit_number or id
+    Circuits.split_signals(record)
+  end
   storage.split_signals = true
   prune(on_removed)
   for _, surface in pairs(game.surfaces) do
-    for _, entity in pairs(surface.find_entities_filtered({name = GATE})) do
+    for _, entity in pairs(surface.find_entities_filtered({name = Buildings.names})) do
       Gate.register(entity)
     end
   end
@@ -1598,10 +1734,10 @@ end
 ---@param on_removed GateRemoval
 ---@param destroyed boolean?
 function Gate.removed(entity, on_removed, destroyed)
-  local id = entity.unit_number
+  local id = Buildings.key(entity)
   local record = storage.gates[id]
-  if record then
-    ---@cast id -nil
+  -- Another building may have taken this one's place before the event.
+  if record and record.entity == entity then
     if destroyed then
       Hazards.explode(record)
       report_destroyed(record)
@@ -1620,6 +1756,7 @@ function Gate.removed(entity, on_removed, destroyed)
       on_removed(id, record)
     end
     remove_companions(record)
+    forget_building(record)
     storage.gates[id] = nil
     storage.gate_order = nil
     if storage.active_gates then
@@ -1651,7 +1788,7 @@ end
 ---@param position MapPosition
 ---@return LuaEntity?
 function Gate.portal_at(surface, position)
-  for _, entity in pairs(surface.find_entities_filtered({name = GATE, position = position, radius = 8})) do
+  for _, entity in pairs(surface.find_entities_filtered({name = Buildings.names, position = position, radius = 8})) do
     local record = Gate.get(entity.unit_number)
     if record and in_portal(record, position) then return entity end
   end

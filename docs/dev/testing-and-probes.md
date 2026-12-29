@@ -76,6 +76,14 @@ Found while filming the Warp Drive demo (`media-posts/warp-drive/video/`), check
 - **Game time against wall time:** while filming at 1920x1080 with `screencapture`, the game ran about 2% slower than real time, so marks in game seconds drifted about 6 s behind the recording over 5 minutes. The log's wall-clock prefix on each `log()` line keeps marks in step with the recording.
 - **Text fields:** a click in a signal value field puts the cursor at the click, so backspaces do not clear it, and Cmd+A did not select it. Set such values by script.
 
+## Testing with another mod's settings and commands
+
+Found while testing Stargate with Winter is Coming (`stargate/tests/run-winter-tests.sh`):
+
+- **Settings:** a script cannot change another mod's settings, but a test mod that loads after it can change `default_value` in `settings-updates.lua`. A fresh test home then uses the new default.
+- **Commands:** a script cannot run a console command of another mod. The runner unpacks a copy of the mod and adds a remote interface to its `control.lua` that calls the command's handler.
+- **`player.exit_cutscene()`** raises an error if no cutscene runs. Check `player.controller_type` first.
+
 ## Without `/Applications/factorio.app` (Steam-Only macOS)
 
 When only the Steam build is installed, export:

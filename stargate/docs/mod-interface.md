@@ -23,11 +23,13 @@ Costs are in joules, and 0 while the map setting is off. The cost functions retu
 
 | Field | Meaning |
 | --- | --- |
-| `gate` | The Stargate entity. |
+| `gate` | The Stargate entity. Another mod can [replace it](#replaced-buildings). |
+| `gate_id` | The gate ID shown in the gate window. It never changes and is never used again. |
 | `name` | The name of the gate. |
 | `destination` | The Stargate selected as destination, or `nil`. A connection from another gate does not change it. |
 | `connection` | The current connection, or `nil`. |
 | `connection.gate` | The Stargate at the other end. It can belong to another force. |
+| `connection.gate_id` | The ID of that gate. |
 | `connection.direction` | `"sending"`, `"receiving"`, or `"two-way"`, as seen from `gate`. |
 | `connection.open` | `false` while the gates charge and open, then `true`. |
 | `connection.closes_at` | The tick at which the operating time ends. `nil` while the gates open, and without a time limit. |
@@ -40,16 +42,16 @@ The events are `custom-event` prototypes (`prototypes/events.lua`), so other mod
 
 | Event | Raised when | Fields |
 | --- | --- | --- |
-| `bte-on-stargate-changed` | A gate is built, removed, or renamed, or has another destination. | `change`, `gate`, `unit_number`, `gate_name` |
-| `bte-on-stargate-connection-changed` | Two gates start to open a connection, it is open, or it closes. | `change`, `from`, `to`, `from_unit_number`, `to_unit_number`, `two_way`, `reason` |
-| `bte-on-stargate-traveler-crossed` | A character, vehicle, or creature has arrived. | `entity`, `from`, `to` |
-| `bte-on-stargate-train-crossed` | A train is through with its last carriage and has its schedule back. | `train`, `old_train_id`, `from`, `to` |
+| `bte-on-stargate-changed` | A gate is built, removed, or renamed, or has another destination or building. | `change`, `gate`, `gate_id`, `unit_number`, `gate_name` |
+| `bte-on-stargate-connection-changed` | Two gates start to open a connection, it is open, or it closes. | `change`, `from`, `to`, `from_gate_id`, `to_gate_id`, `from_unit_number`, `to_unit_number`, `two_way`, `reason` |
+| `bte-on-stargate-traveler-crossed` | A character, vehicle, or creature has arrived. | `entity`, `from`, `to`, `from_gate_id`, `to_gate_id` |
+| `bte-on-stargate-train-crossed` | A train is through with its last carriage and has its schedule back. | `train`, `old_train_id`, `from`, `to`, `from_gate_id`, `to_gate_id` |
 
-- **`change` of a gate:** `"built"`, `"removed"`, `"renamed"`, or `"destination"`. A gate loses its destination when that gate is removed, which also raises the event.
+- **`change` of a gate:** `"built"`, `"removed"`, `"renamed"`, `"destination"`, or [`"replaced"`](#replaced-buildings). More can be added, so handle unknown ones. A gate loses its destination when that gate is removed, which also raises the event.
 - **`change` of a connection:** `"opening"`, `"open"`, or `"closed"`. A connection can close without having been open.
 - **`from` and `to`:** The sending and the receiving gate. With `two_way`, `from` is the gate that was activated.
 - **`reason`:** Only with `"closed"`. `"manual"`, `"circuit"`, `"timeout"` (the operating time is over), `"power"`, `"frozen"`, `"travel-energy"`, `"ignition"` (the gates could not finish opening), `"destroyed"`, or `"lost"` (a gate was removed). More can be added, so handle unknown ones.
-- **Entities can be missing:** `gate`, `from`, and `to` are `nil` if the gate no longer exists when the event is raised. Keep gates by `unit_number`.
+- **Entities can be missing:** `gate`, `from`, and `to` are `nil` if the gate no longer exists when the event is raised. Keep gates by `gate_id`.
 - **`old_train_id`:** The game gives a train a new ID when it crosses. This is the ID from before. Carriages that were lost or stayed behind are not part of `train`. A train that passes through several gates at once raises one event, after the last of them, with its ID from before the first.
 - **Drivers and passengers:** Only their vehicle or train raises an event.
 - **Timing:** `scripts/events.lua` collects the events and raises them at the end of the tick, or in the next one. Handlers can therefore change or destroy gates.
@@ -62,25 +64,36 @@ local function read_all()
   storage.gates = {}
   if not remote.interfaces["bte-stargate"] then return end
   for _, info in pairs(remote.call("bte-stargate", "get_gates")) do
-    storage.gates[info.gate.unit_number] = info
+    storage.gates[info.gate_id] = info
   end
 end
 script.on_init(read_all)
 script.on_configuration_changed(read_all)
 
-local function read_one(gate, unit_number)
-  storage.gates[unit_number] = gate and remote.call("bte-stargate", "get_gate", gate)
+local function read_one(gate, gate_id)
+  storage.gates[gate_id] = gate and remote.call("bte-stargate", "get_gate", gate)
 end
 if defines.events["bte-on-stargate-changed"] then
   script.on_event("bte-on-stargate-changed", function(event)
-    read_one(event.gate, event.unit_number)
+    read_one(event.gate, event.gate_id)
   end)
   script.on_event("bte-on-stargate-connection-changed", function(event)
-    read_one(event.from, event.from_unit_number)
-    read_one(event.to, event.to_unit_number)
+    read_one(event.from, event.from_gate_id)
+    read_one(event.to, event.to_gate_id)
   end)
 end
 ```
+
+## Replaced buildings
+
+A mod can replace the building of a finished gate with its own version, for example to change its need for heat with the season. The gate keeps its ID, name, destination, tracks, charge, connection, and trains in transit.
+
+- **What counts as a gate:** Every building with the fixed recipe `bte-stargate-portal`. A copy of the `bte-stargate` prototype has it.
+- **How to replace it:** Create the new building at the same position with `fast_replace = true`, which also keeps the wires. Without it, the wires have to be connected again.
+- **Events:** `script_raised_destroy` and `script_raised_built` are welcome in either order, but not needed. After `script_raised_destroy` alone, the gate is removed at the start of the next tick.
+- **A new gate in the same place:** If a script destroys a gate and builds one of the same force there in the same tick, it counts as the same gate. A gate of another force is a new gate, and so is a gate cloned onto the place.
+- **`unit_number`, `from_unit_number`, and `to_unit_number`:** The unit number of the first building of the gate. `gate.unit_number` can differ.
+- **Heat:** The building decides whether the gate freezes. If a copy with `heating_energy = "0W"` exists, construction sites show frost only on planets that required heating before the final fixes stage.
 
 ## Distance source
 

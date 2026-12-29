@@ -46,6 +46,12 @@ if [[ "${BTE_RIDER_TEST:-0}" == "1" || "${BTE_RIDER_TEST:-0}" == "replay" ]]; th
   fi
   "$RUN" graphics 2800 "$PACKAGE" "$HELPER" | tee "$TEST_ROOT/rider.log"
   grep -q 'STARGATE_RIDER_PASS' "$TEST_ROOT/rider.log"
+  # Also with a player: a gate's window stays open when another mod replaces its building.
+  if [[ "$BTE_RIDER_TEST" == "1" ]]; then
+    "$RUN" graphics 6000 "$PACKAGE" "$ROOT_DIR/tests/mods/bte-stargate-swap-test" | tee "$TEST_ROOT/swap.log"
+    grep -q 'STARGATE_SWAP_WINDOW_PASS' "$TEST_ROOT/swap.log"
+    grep -q 'STARGATE_SWAP_TEST_PASS' "$TEST_ROOT/swap.log"
+  fi
   if [[ "$BTE_RIDER_TEST" == "replay" ]]; then
     # Use a private cache for playback so the shared base save never needs replacing.
     saves="${BTE_FACTORIO_HOME:-$HOME/Library/Caches/bte-factorio}/write-data/saves"
@@ -78,6 +84,12 @@ for vanilla in 0 1; do
   BTE_VANILLA=$vanilla "$RUN" run 34000 "$PACKAGE" "$ROOT_DIR/tests/mods/bte-stargate-cost-test" | tee "$TEST_ROOT/cost.log"
   if ! grep -q 'STARGATE_COST_TEST_PASS' "$TEST_ROOT/cost.log"; then
     printf 'Stargate travel cost test did not emit its pass marker (%s)\n' "$label" >&2
+    exit 1
+  fi
+
+  BTE_VANILLA=$vanilla "$RUN" run 12000 "$PACKAGE" "$ROOT_DIR/tests/mods/bte-stargate-swap-test" | tee "$TEST_ROOT/swap.log"
+  if ! grep -q 'STARGATE_SWAP_TEST_PASS' "$TEST_ROOT/swap.log"; then
+    printf 'Stargate building replacement test did not emit its pass marker (%s)\n' "$label" >&2
     exit 1
   fi
 done

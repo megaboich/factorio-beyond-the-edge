@@ -53,6 +53,13 @@ function Circuits.set_network(record, side, color, on)
   end
 end
 
+-- Wires the readings to a new building of the gate. The player's wires come over with the building, as
+-- the game carries them over when it replaces one.
+---@param record StargateRecord
+function Circuits.reconnect(record)
+  if record.publisher then CircuitSignals.set_outputs(record.publisher, record.entity, record.output_networks) end
+end
+
 ---@param record StargateRecord
 function Circuits.remove(record)
   local publisher = record.publisher

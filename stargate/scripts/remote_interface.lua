@@ -3,11 +3,12 @@
 -- a destination, return nil.
 local Gate = require("scripts.gate")
 local TravelCost = require("scripts.travel_cost")
+local Buildings = require("scripts.buildings")
 
 ---@param gate LuaEntity
 ---@return StargateRecord?,StargateRecord?
 local function ends(gate)
-  local record = gate and gate.valid and gate.name == "bte-stargate" and Gate.get(gate.unit_number)
+  local record = gate and gate.valid and Buildings.is_gate[gate.name] and Gate.get(gate.unit_number)
   if not record then return nil end
   return record, Gate.partner(record)
 end
@@ -17,7 +18,7 @@ end
 local function connection(record)
   local link, other = record.link, Gate.partner(record)
   if not (link and other) then return nil end
-  return {gate = other.entity, open = link.opened ~= nil, closes_at = link.opened and link.limit and link.opened + link.limit,
+  return {gate = other.entity, gate_id = other.id, open = link.opened ~= nil, closes_at = link.opened and link.limit and link.opened + link.limit,
     direction = link.duplex and "two-way" or link.from == record.unit_number and "sending" or "receiving"}
 end
 
@@ -25,7 +26,7 @@ end
 ---@return StargateInfo
 local function describe(record)
   local destination = Gate.selected(record)
-  return {gate = record.entity, name = record.name, destination = destination and destination.entity,
+  return {gate = record.entity, gate_id = record.id, name = record.name, destination = destination and destination.entity,
     connection = connection(record)}
 end
 
@@ -39,7 +40,7 @@ remote.add_interface("bte-stargate", {
   get_gates = function(force_index)
     local list = {}
     for _, record in pairs(storage.gates or {}) do
-      if record.entity.valid and (not force_index or record.entity.force_index == force_index) then
+      if Gate.get(record.unit_number) and (not force_index or record.entity.force_index == force_index) then
         list[#list + 1] = describe(record)
       end
     end

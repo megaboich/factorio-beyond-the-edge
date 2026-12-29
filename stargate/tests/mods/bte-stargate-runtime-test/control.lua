@@ -1272,6 +1272,9 @@ local steps = {
     end
     storage.c.destroy()
     storage.z.destroy({raise_destroy = true})
+  end},
+  -- A gate that a script destroys is removed at the start of the next tick.
+  {2, function()
     remote.call("bte-stargate-test", "pair", storage.a.unit_number, storage.b.unit_number)
     local a, b = storage.a, storage.b
     b.die()

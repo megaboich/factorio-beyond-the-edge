@@ -23,12 +23,14 @@
 -- Returned by Stargate's `get_gates` and `get_gate` (stargate/scripts/remote_interface.lua).
 ---@class StargateConnection
 ---@field gate LuaEntity The gate at the other end.
+---@field gate_id integer
 ---@field direction 'sending'|'receiving'|'two-way'
 ---@field open boolean False while the gates charge and open.
 ---@field closes_at integer? The tick at which the operating time ends; nil while it opens or without a limit.
 
 ---@class StargateInfo
 ---@field gate LuaEntity
+---@field gate_id integer Stays the same when another mod replaces the building.
 ---@field name string
 ---@field destination LuaEntity? The selected destination, also while another gate is connected.
 ---@field connection StargateConnection?
@@ -37,12 +39,15 @@
 ---@class StargateEvent
 ---@field name integer
 ---@field tick integer
----@field change 'built'|'removed'|'renamed'|'destination'|'opening'|'open'|'closed'|nil
+---@field change 'built'|'removed'|'renamed'|'replaced'|'destination'|'opening'|'open'|'closed'|nil
 ---@field gate LuaEntity?
+---@field gate_id integer?
 ---@field unit_number integer?
 ---@field gate_name string?
 ---@field from LuaEntity?
 ---@field to LuaEntity?
+---@field from_gate_id integer?
+---@field to_gate_id integer?
 ---@field from_unit_number integer?
 ---@field to_unit_number integer?
 ---@field two_way boolean?

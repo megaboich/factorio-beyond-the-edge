@@ -34,6 +34,8 @@
 ---@field replaced LuaEntity?
 ---@field replacement LuaEntity?
 ---@field repair_at integer?
+---@field rebuild_on LuaSurface?
+---@field rebuild_at integer?
 ---@field reconnected integer?
 ---@field old_id integer?
 ---@field destroyed integer?

@@ -481,7 +481,7 @@ end
 local function guarded(car, record)
   local guard = storage.rail_guard[car.unit_number]
   if type(guard) == "table" and game.tick < guard.tick then
-    return guard.gate == record.entity.unit_number
+    return guard.gate == record.unit_number
   end
   storage.rail_guard[car.unit_number] = nil
   return false
@@ -792,7 +792,7 @@ end
 ---@return boolean
 local function start(record, target, train, car, chain)
   local transfer = {
-    from = record.entity.unit_number, to = target.entity.unit_number, car = car,
+    from = record.unit_number, to = target.unit_number, car = car,
     delay = LIMBO_TICKS, queue = {}, next_out = 1, sent = 0,
     trackless = not layout(target) or nil, force = car.force_index, exit_name = target.name
   }
@@ -864,7 +864,7 @@ local function hold(train, record)
   local trains = held_trains()
   local held = trains[train.id]
   if not held then
-    held = {train = train, gate = record.entity.unit_number}
+    held = {train = train, gate = record.unit_number}
     trains[train.id] = held
   end
   train.manual_mode = true

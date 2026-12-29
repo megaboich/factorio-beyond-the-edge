@@ -51,6 +51,18 @@ Overhaul mods can replace `data.raw["mod-data"]["bte-stargate-construction-bill"
    - It is locked to a hidden zero-ingredient `bte-stargate-portal` recipe on a `void` energy source.
    - The machine provides wire connectors, the hum, and native Aquilo freezing (`heating_energy = "1MW"`). Scripted conditions control the connection independently of the recipe.
 
+### Buildings replaced by other mods
+
+The need for heat belongs to a prototype and cannot change with the season. Mods with seasons, such as Winter is Coming, therefore replace a building with a copy of its prototype and announce the old one as destroyed. `scripts/buildings.lua` recognizes a gate by the fixed recipe `bte-stargate-portal`, which copies inherit. No other mod is named in the code.
+
+- **Key:** `storage.gates` keeps a gate under the unit number of its first building (`record.unit_number`), so destinations, links, trips, and guards stay valid. `storage.gate_keys` leads from the unit number of a later building (`record.building`) to that key. `Gate.get` takes either number. Read the current building from `record.entity`, and never use its unit number as a key.
+- **Removal by script:** `script_raised_destroy` only marks the gate in `storage.detached`. `Gate.settle` runs first in the next tick and removes the gate if no other gate building stands in its place. Gates that are killed, mined, or on a deleted surface are removed at once.
+- **Attaching:** `Gate.adopt` gives a new building to the gate at the same position, before the placement limit is checked. If the building was replaced without events, `Gate.get` finds the new one when the old one is no longer valid. `attach` wires the readings again, updates the cause of deaths in the opening burst, and invalidates the routes, because LTN keeps its connections by entity.
+- **New gates in the same place:** A building of another force and a clone are new gates. `Gate.detach` keeps the force of the old building. Without an event, the force of the capacitor counts. `Gate.evict` removes the old gate before the new one gets its parts, and `record.lost` keeps the removal from attaching the new building.
+- **Construction:** Another mod can replace the finished gate while the `script_raised_built` of its creation runs. `create_entity` then returns `nil`, and `replace` looks for the gate at the position.
+- **Frost on sites:** The thermometer of a site is never replaced. If a gate copy without a need for heat exists, only planets that required heating in the data updates stage count as cold (`data-updates.lua`, `bte-stargate-cold-planets`). With settings that make winter freeze all buildings, sites on Nauvis therefore show no frost in winter.
+- **Broken gates from older versions:** They have the recipe but no record. `Gate.rebuild` registers them as new gates.
+
 ## Progression and connections
 
 `scripts/progression.lua` checks the force's production total at initialization, on configuration changes, on force merges, and once per second. It counts scrap on Fulgora, or stone on all surfaces without Space Age (`DISCOVERY`). At `10,000`, `script_trigger_research` completes `bte-stargate-ancient-artifacts`, which has a `scripted` trigger. This makes `bte-stargate-experimental-gates` (shown as **Stargate artifact decryption**) available for lab research, and that technology unlocks the kit recipe. The engine does not allow a trigger and a science cost on one technology. A force that already has the decryption, such as one from a 0.1 save, gets the artifacts with it.

@@ -34,3 +34,10 @@ data:extend({
 })
 -- Lets the runtime test verify rolling-stock equipment grid conservation across surface cloning.
 data.raw.locomotive.locomotive.equipment_grid = data.raw.locomotive.locomotive.equipment_grid or "medium-equipment-grid"
+-- A copy of the gate, as a mod with seasons makes: the test replaces each gate's building with it and back.
+---@type AssemblingMachinePrototype
+local original = data.raw["assembling-machine"]["bte-stargate"]
+original.fast_replaceable_group = "bte-stargate-test-swap"
+local copy = table.deepcopy(original)
+copy.name = "bte-stargate-test-copy"
+data:extend({copy})

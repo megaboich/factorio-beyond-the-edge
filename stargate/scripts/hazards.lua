@@ -1,5 +1,6 @@
----@alias GateBurst {gate:LuaEntity, link:StargateLink?, surface:LuaSurface, cx:number, cy:number, at:integer, ring:EntitySearchFilters?, struck:boolean?}
+---@alias GateBurst {gate:LuaEntity, id:integer?, link:StargateLink?, surface:LuaSurface, cx:number, cy:number, at:integer, ring:EntitySearchFilters?, struck:boolean?}
 
+local Buildings = require("scripts.buildings")
 local Hazards = {}
 local protected = {["rail-signal"] = true, ["rail-chain-signal"] = true, ["rail-ramp"] = true,
   ["rail-support"] = true, ["straight-rail"] = true, ["half-diagonal-rail"] = true,
@@ -56,7 +57,7 @@ local function catch(character, gate, at)
     return
   end
   ---@cast key -nil
-  storage.kawoosh_victims[key] = {entity = character, gate = gate, position = character.position,
+  storage.kawoosh_victims[key] = {entity = character, gate = gate, id = Buildings.key(gate), position = character.position,
     speed = character.character_running_speed_modifier, at = at}
   character.character_running_speed_modifier = -1
 end
@@ -127,7 +128,7 @@ end
 ---@param record StargateRecord
 function Hazards.burst(record)
   if not deadly(record) then return end
-  local burst = {gate = record.entity, link = record.link, surface = record.surface, cx = record.cx, cy = record.cy,
+  local burst = {gate = record.entity, id = record.unit_number, link = record.link, surface = record.surface, cx = record.cx, cy = record.cy,
     at = game.tick + STRIKE, ring = record.search_filter}
   for _, entity in pairs(caught(burst)) do
     if entity.type == "character" then
@@ -153,13 +154,24 @@ function Hazards.cancel(gate, at)
   end
 end
 
+-- The gate `id` has another building (scripts/buildings.lua), which now is the cause of every death.
+---@param id integer
+---@param gate LuaEntity
+function Hazards.replaced(id, gate)
+  for _, list in pairs({storage.kawoosh_bursts or {}, storage.kawoosh_victims or {}}) do
+    for _, entry in pairs(list) do
+      if entry.id == id then entry.gate = gate end
+    end
+  end
+end
+
 -- A new sender can reuse the receiver after 60 ticks, before the old strike at tick 64.
 -- Bursts saved before link tracking still expire as soon as formation stops.
 ---@param burst GateBurst
 ---@return boolean
 local function forming(burst)
   local gate = burst.gate
-  local record = gate.valid and storage.gates[gate.unit_number]
+  local record = gate.valid and storage.gates[Buildings.key(gate)]
   return record and (not burst.link or record.link == burst.link) and record.veil_from ~= nil
     and not record.open and record.receiving ~= "steady" or false
 end
