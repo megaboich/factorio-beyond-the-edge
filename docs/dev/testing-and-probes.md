@@ -84,6 +84,25 @@ Found while testing Stargate with Winter is Coming (`stargate/tests/run-winter-t
 - **Commands:** a script cannot run a console command of another mod. The runner unpacks a copy of the mod and adds a remote interface to its `control.lua` that calls the command's handler.
 - **`player.exit_cutscene()`** raises an error if no cutscene runs. Check `player.controller_type` first.
 
+## Controlling a Running Game
+
+Found with probe mods on 2.1.28 (Steam build, macOS) while building the [live director](../../media-posts/tools/live/README.md):
+
+- **UDP into the game:** with `--enable-lua-udp=<port>`, a mod that calls `helpers.recv_udp()` every tick gets packets as `on_udp_packet_received`. It works with `--load-game` and `--benchmark-graphics`, with a round trip of about 35 ms, and 50 packets sent at once all arrived. In a headless `--benchmark` run `helpers.send_udp` works, but nothing is received.
+- **Packet size:** a packet of 4,000 bytes arrived in the game and one of 8,000 did not. The game sent 9,000 bytes, but not 12,000.
+- **`tick_paused` stops `on_tick`:** a mod that receives commands in `on_tick` cannot be told to resume. `game.speed = 0.02` (about 1.2 ticks a second) is close to a pause and still receives.
+- **RCON needs a dedicated server:** `--rcon-bind` opened its port with `--start-server`, but not with `--load-game`, `--host`, or `--benchmark`. On a server, commands also run while `tick_paused` is true, `ticks_to_run` steps an exact number of ticks, and a command of 20,000 bytes arrived.
+- **Spectators ignore remote view:** after `set_controller{type = defines.controllers.spectator}`, `set_controller{type = remote, ...}` did nothing and raised no error. `player.teleport` moved the view. Remote view works from the `god` controller. Read `player.surface` and `controller_type` back instead of trusting the call.
+- **Remote view hides the character's vehicle:** with the character in a locomotive and the player in remote view, `player.vehicle` was nil and `player.driving` false (headless probe). `LuaEntity.get_driver` and `set_driver` of the vehicle work.
+- **A dead player stops a windowed test:** after the character died in single player, the game stayed on the death screen and `on_tick` stopped. The same run without a window went on, but remote view then failed with "the player's controller does not allow remote view".
+- **The camera's surface changes the game:** headless runs of one save with remote view on five planets, compared at four points over 6,000 ticks, differed in logistic robots after 600 to 1,500 ticks, and later in units and trains. Only Nauvis and Vulcanus matched. The cause is not known: the character was on Fulgora, and the spectator and `god` controllers gave differences too. Cameras at two places on Nauvis matched over 6,000 ticks. For a split screen of two planets, keep takes short, and compare their logs before joining them.
+- **`screencapture -v` needs a fixed length:** it wrote its movie only when the time given with `-V` was up. After SIGINT it ended without a file, and a key on its standard input did nothing (macOS, tested on 6 s recordings). Give it a length that covers the take, and wait for it.
+- **`screencapture` with the lid closed:** it recorded with an external display connected. Without one, `screencapture -v` hung, and only a still screenshot (`-x`) returned.
+- **Train window in a video:** `player.opened = locomotive` opens the train's window at the left edge, also while the camera is in remote view. Stops that are not on the train's surface are red (graphics screenshot).
+- **Radar signals between planets:** since 2.1, a radar can share circuit signals with other planets. `LuaRadarControlBehavior.mode` is then `defines.control_behavior.radar.mode.universe`. `LuaEntity.get_signals` on such radars returned the same signals on five planets in the same tick (headless probe).
+- **Text on the map:** `game.take_screenshot` always draws the world, never the map, so pictures of the map need `screencapture`. `rendering.draw_line` with `render_mode = "chart"` works for routes. Text drawn that way at scale 2 was too small to read in a 1080p video, as are the names of the train stops. Add names in the edit.
+- **Which way to use:** the live director for a game with a window, `tests/factorio.sh` with a test mod for repeatable tests, and RCON on a dedicated server if a test has to pause and step without a window.
+
 ## Without `/Applications/factorio.app` (Steam-Only macOS)
 
 When only the Steam build is installed, export:

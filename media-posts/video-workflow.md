@@ -15,6 +15,8 @@ Each folder keeps the YouTube title and description (`youtube-description.txt`) 
 - `ffmpeg-full` (Homebrew, `/opt/homebrew/opt/ffmpeg-full/bin/ffmpeg`) for every cut, encode, and mix.
 - Factorio from Steam. Starting the Steam build with arguments needs `SteamAppId=427520`, and Steam asks once per launch to allow the custom arguments. Steam restarts the game from another directory, so every path passed to Factorio must be absolute.
 - Space Lab only: Xcode command-line tools (`swiftc`) for the two helpers in `tools/` (`movemouse.swift`, `winbounds.swift`), shared with Stargate's `record.sh`, and Screen Recording permission for the terminal or app that runs the scripts.
+- [`tools/live/`](tools/live/README.md): opens a save and takes commands while the game runs (camera, waiting for an event, Lua), then plays the session again for each take.
+- [`tools/music/`](tools/music/README.md): a page to listen to the game's music and mark the part to use in a video.
 
 ## Lessons Learned
 

@@ -1,0 +1,18 @@
+# The trailer's shots in order (draft.py). Story and reasons: ../trailer-plan.md.
+# source: clip:<file>@<seconds>, take:<timeline>@<tick>, freeze (the last frame before it), bridge (dissolve between stories), black, or todo (not built yet).
+# length: seconds, or @ and the tick of the timeline at which the shot ends.
+# Every shot starts with a cut.
+#
+# name        length  source                    what is seen
+# 1. The opening burst
+lure          26.0    clip:lure-split.mp4@3.0   The biters, the burst, and the escape to Aquilo
+rail          10.5    bridge                    The island fades into the rail yard behind the game's technology tree
+# 2. One gate per planet
+yard          @4100   take:take@300             One shot, no cuts: the trains, the gate's circuit, the blue train's schedule, then blue goes
+arrival       @6365      take:take@4225            Fulgora, no cuts: blue leaves while a train leaves Vulcanus, and the camera follows it to its station on Aquilo
+radar         @7895      take:take@6420            Fulgora, a dissolve: the radar, and purple goes home
+home          @8940   take:take@8082            Nauvis: purple comes home, and the camera follows it to the science station
+green         @11690  take:take@11430           Same picture, a dissolve: the green train arrives
+blue          @16785  take:take@16200           Same picture, a dissolve: the blue train arrives, and all science is delivered
+more          11.0    bridge                    The science station darkens behind the technology tree: three more technologies
+# 3. More Stargate research: still to build. The transition dissolves into its first shot, as `rail` does.

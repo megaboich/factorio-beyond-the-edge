@@ -166,6 +166,14 @@ local function start(p)
       end
     end
   end
+  -- Both takes set it, so that they play out the same.
+  if SCENE.nauvis_daytime then game.surfaces["nauvis"].daytime = SCENE.nauvis_daytime end
+  for _, name in pairs{"nauvis", "aquilo"} do
+    log("DIRECTOR daytime " .. name .. " " .. game.surfaces[name].daytime .. " darkness " .. game.surfaces[name].darkness)
+  end
+  for name, setting in pairs(settings.global) do
+    if name:find("^bte%-stargate") then log("DIRECTOR setting " .. name .. " " .. tostring(setting.value)) end
+  end
   log("DIRECTOR running speed " .. c.character_running_speed)
   game.speed = SLOW_SPEED
   log("DIRECTOR ready")

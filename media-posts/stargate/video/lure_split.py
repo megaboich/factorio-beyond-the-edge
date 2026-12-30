@@ -2,7 +2,7 @@
 """Joins the biter lure takes 7 (Nauvis) and 7b (Aquilo) into lure-split.mp4 at 1440p (README.md, Clip 7).
 
 A divider at x = D(t) splits the frame, as in split.py: Nauvis on the left, Aquilo on the right, each
-panel centred on its own picture. Aquilo slides in to 40% just before the burst, and to the full frame as
+panel centred on its own picture. The takes are in v6-noon/, or in the folder given as the argument. Aquilo slides in to 40% just before the burst, and to the full frame as
 the biters come through. All times are game ticks. The picture appears at the director's `start` event,
 found as the end of the recording's black frames, and the wall-clock times in the log place later ticks.
 """
@@ -12,7 +12,7 @@ import subprocess
 import sys
 
 FFMPEG = "/opt/homebrew/opt/ffmpeg-full/bin/ffmpeg"
-OUT = pathlib.Path(__file__).resolve().parent / "../../video-demo-output/stargate/v5-lure"
+OUT = pathlib.Path(__file__).resolve().parent / "../../video-demo-output/stargate" / (sys.argv[1] if len(sys.argv) > 1 else "v6-noon")
 W, H = 2560, 1440
 FIRST, LAST = -108, 1600
 SYNC = 487                   # both gates burst on this tick, so the takes are lined up here

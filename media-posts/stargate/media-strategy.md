@@ -39,7 +39,7 @@ The video has game sound and burned-in captions, and no narration. Reddit plays 
 Caption rules, so that every caption can be read comfortably:
 
 - One line of about 40 characters, occasionally two.
-- At most about 12 characters a second: a 40-character line stays at least 3.5 s, and none stays under 2 s.
+- About 12 characters a second: a 40-character line stays about 3.5 s, and none stays under 2 s. Up to 15 characters a second where the picture leaves no more time.
 - Short phrases rather than sentences.
 - Captions only where something needs naming. Many fragments need none.
 - One caption at a time, never across a cut.

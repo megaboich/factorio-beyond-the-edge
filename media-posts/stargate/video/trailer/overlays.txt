@@ -1,0 +1,84 @@
+# The trailer's overlays (draft.py). Times are <shot>+<seconds>, or <shot>@<tick of its timeline>. Kinds and places are those of ../stage2.py, and:
+#   research  a card with the word RESEARCHED and a technology's name, bottom left
+#   tree      a technology tree between two stories (tree.py). The place is its name there: railway or upgrades. The text is the heading and
+#             the descriptions: "<heading>|<first>|<second>|<third>". The names come from the mod, and the times of the research are in tree.py.
+#   ring      an orange frame around x,y,w,h in 1080p pixels
+#   name      the name of a place on the map, at x,y (its left end, in 1080p pixels). The game's own names are too small.
+#             Two numbers and "right" give its right end instead. One more number draws a line from there to that x.
+#   status    what a gate does now, top right: "<gate>|<state>". The place is 1, or 2 for a second gate below it, or x,y.
+#   split     another recording slides in from the left, and out again if it ends before the cut. The place is its width, and the x of the
+#             center to show in its picture and in the shot's. The text is its name and first tick.
+#   dissolve  the last shot goes on and fades out over this one. The text is its recording and the tick it was cut at.
+#   tag       also at x,y
+#   schedule  a gate's open intervals at x,y: "<gate>|<tick>". The tick is when the highlighted connection opens (SCHEDULES in draft.py).
+# Planet icons mark places and stations. Captions, gate status, and the schedule use plain text.
+# "|" sets a small label above the line (a second line in a title), and "//" breaks the line.
+#
+# start          end             kind      place          text
+# 1. The opening burst
+lure+0.4         lure+2.9        caption   bottom         Here is a Stargate
+lure+3.4         lure+6.5        caption   bottom         I wonder if the biters will follow me
+lure+7.1         lure+11.3       tag       top-left       Nauvis
+lure+7.1         lure+11.3       tag       top-right      Aquilo
+lure+9.2         lure+12.2       caption   bottom         Oh, the opening kawoosh killed some
+lure+16.6        lure+20.0       caption   bottom         Welcome to Aquilo
+lure+21.0        lure+25.0       title     bottom         Stargate|A mod for Factorio
+rail+0.25        rail+9.5        tree      railway         What else can go through a Stargate?|Characters and vehicles can cross|Trains can pass through gates|Circuit signals control the gates
+# 2. One gate per planet
+yard@325         yard@520        chapter   bottom         One gate per planet setup
+yard@325         yard@540        tag       top-left       Nauvis
+yard@550         yard@990        ring      950,521,38,48
+yard@550         yard@990        name      860,545,right,944  To Fulgora
+yard@610         yard@990        ring      950,585,38,48
+yard@610         yard@990        name      860,609,right,944  To Gleba
+yard@670         yard@990        ring      950,649,38,112
+yard@670         yard@990        name      860,705,right,944  To Vulcanus
+yard@670         yard@965        caption   bottom         One destination at a time
+yard@1065        yard@1380       caption   right          Circuits set the destination//and open the gate
+yard@1451        yard@1685       caption   bottom         The gate is open to Vulcanus
+yard@1506        yard@2600       schedule  960,30         Nauvis gate|1451
+yard@2600        yard@4050       schedule  960,30         Nauvis gate|3851
+yard@1785        yard@1896       ring      512,534,66,102
+yard@1725        yard@1896       caption   bottom         The clock repeats at fixed intervals
+yard@1902        yard@2140       ring      512,734,66,190
+yard@1902        yard@2146       caption   bottom         Each combinator takes a turn//sending gate signals
+yard@2150        yard@2338       ring      512,736,66,24
+yard@2150        yard@2338       name      492,748,right  Nauvis to Vulcanus
+yard@2640        yard@2985       ring      26,574,392,432
+yard@2628        yard@2985       caption   bottom         Red stops are on other planets.//Send the train there to add or edit them
+yard@2992        yard@3062       ring      26,414,392,32
+yard@2992        yard@3175       caption   bottom         The blue train goes to Fulgora first
+yard@3185        yard@3315       ring      738,498,100,70
+yard@3185        yard@3315       name      720,533,right  Reads the gate status
+yard@3320        yard@3460       ring      772,600,80,46
+yard@3320        yard@3595       caption   bottom         The signal stays red until//the gate opens to Fulgora
+yard@3851        yard@4050       caption   bottom         Let's travel with the blue train
+arrival@4235     arrival@4470    tag       top-left       Fulgora
+arrival@4330     arrival@4580    caption   bottom         The blue train goes to Aquilo now
+arrival@4610     arrival@4895    caption   bottom         Our gate on Nauvis never opens//directly to Aquilo
+arrival@5035     arrival@6230    split     768,860,1036   take-split@5035
+arrival@5620     arrival@5900    tag       top-right      Aquilo
+arrival@5099     arrival@5351    status    70,64          Vulcanus gate|Opening to Nauvis
+arrival@5351     arrival@5620    status    70,64          Vulcanus gate|Open to Nauvis
+arrival@5099     arrival@5351    status    838,64         Fulgora gate|Opening to Aquilo
+arrival@5351     arrival@5620    status    838,64         Fulgora gate|Open to Aquilo
+arrival@4970     arrival@5160    caption   right          Two connections//at once
+arrival@5950     arrival@6140    caption   bottom         The blue train loads science packs
+arrival@6150     arrival@6362    caption   bottom         Then it heads back through Fulgora
+radar+0          radar+0.6       dissolve  -              take@6365
+radar@6460       radar@6670      tag       top-left       Fulgora
+radar@6545       radar@6770      ring      752,662,136,144
+radar@6522       radar@6770      caption   bottom         Radars link all the gates//on one circuit network
+radar@6790       radar@6995      caption   bottom         One central setup controls every gate
+radar@7055       radar@7350      caption   bottom         The purple train waits for its turn
+radar@7130       radar@7875      schedule  70,64          Fulgora gate|7751
+home@8095        home@8320       tag       top-left       Nauvis
+home@8460        home@8660       caption   bottom         Science packs arrive from all planets
+home@8470        home@8620       name      1230,464       From Vulcanus
+home@8680        home@8940       name      1230,739       From Fulgora
+green+0          green+0.6       dissolve  -              take@8940
+green@11460      green@11690     name      1230,864       From Gleba
+blue+0           blue+0.6        dissolve  -              take@11690
+blue@16240       blue@16540      name      1230,600       From Aquilo
+# 3. More Stargate research
+more+0.25        more+11         tree      upgrades       More Stargate research|Build several gates on each planet|Travel both ways through an open gate|Trains cross both ways at once
