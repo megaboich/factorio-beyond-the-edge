@@ -74,7 +74,7 @@ for vanilla in 0 1; do
   BTE_VANILLA=$vanilla "$RUN" run 120 "$PACKAGE" > "$TEST_ROOT/smoke.log"
   printf 'STARGATE_TEST_PASS: fresh-save smoke test (%s)\n' "$label"
 
-  BTE_VANILLA=$vanilla "$RUN" run 75000 "$PACKAGE" "$HELPER" | tee "$TEST_ROOT/run.log"
+  BTE_VANILLA=$vanilla "$RUN" run 80000 "$PACKAGE" "$HELPER" | tee "$TEST_ROOT/run.log"
 
   if ! grep -q 'STARGATE_TEST_PASS: filters, exact slots, completion, staged build, replacement, grid snapping, gate pairing, power, circuit, transfer, vehicle and enemy transfer, train transfer, and mining paths completed' "$TEST_ROOT/run.log"; then
     printf 'Stargate runtime test did not emit its pass marker (%s)\n' "$label" >&2
@@ -84,6 +84,12 @@ for vanilla in 0 1; do
   BTE_VANILLA=$vanilla "$RUN" run 34000 "$PACKAGE" "$ROOT_DIR/tests/mods/bte-stargate-cost-test" | tee "$TEST_ROOT/cost.log"
   if ! grep -q 'STARGATE_COST_TEST_PASS' "$TEST_ROOT/cost.log"; then
     printf 'Stargate travel cost test did not emit its pass marker (%s)\n' "$label" >&2
+    exit 1
+  fi
+
+  BTE_VANILLA=$vanilla "$RUN" run 10000 "$PACKAGE" "$ROOT_DIR/tests/mods/bte-stargate-cut-test" | tee "$TEST_ROOT/cut.log"
+  if ! grep -q 'STARGATE_CUT_TEST_PASS' "$TEST_ROOT/cut.log"; then
+    printf 'Stargate cut train test did not emit its pass marker (%s)\n' "$label" >&2
     exit 1
   fi
 

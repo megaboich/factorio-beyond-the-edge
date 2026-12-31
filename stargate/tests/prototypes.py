@@ -180,6 +180,10 @@ def check_buildings(t):
     remnants = t.prototype("corpse", "bte-stargate-remnants")
     if remnants:
         t.check("remnants lie on the remnants layer", remnants.get("final_render_layer"), "remnants")
+    for name in ("locomotive", "cargo-wagon", "fluid-wagon", "artillery-wagon"):
+        wreck = t.prototype("corpse", f"bte-stargate-{name}-remnants")
+        if wreck:
+            t.check(f"the wreck of a {name} lies on the gate's floor", wreck.get("final_render_layer"), "lower-object")
     for type_name, name in [("container", BUILDINGS[0]), ("assembling-machine", BUILDINGS[2])]:
         building = t.prototype(type_name, name)
         if building:

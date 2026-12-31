@@ -117,11 +117,22 @@ Travelers and trains always come out on the south side of a gate. Nothing can en
 
 ### Closing and cooldown
 
-A connection closes when a player or a circuit condition deactivates it, when it reaches the operating time, or when a gate that needs energy runs out of it. The operating time starts once the wormhole has formed. Unused charge stays in the capacitors.
-
-If something is still in transit in a one-way connection, the receiving gate closes 3 s after the last arrival.
+A connection closes when a player or a circuit condition deactivates it, when it reaches the operating time, or when a gate that needs energy runs out of it. The operating time starts once the wormhole has formed. Unused charge stays in the capacitors. When a gate runs out of energy, players get a chat message with its location. In multiplayer, the forces that own the two gates get it.
 
 The cooldown lasts 10% of the time the gate was open, up to 60 s. For example, a 5-minute connection gives 30 s of cooldown. The receiving gate of a one-way connection has none, so it can start a return trip as soon as the last crossing finishes.
+
+### Laws of crossing
+
+1. **What goes in comes out.** Everything that has passed through the ring arrives at the other gate, even if the sending gate has closed or been destroyed since. Only the laws below make exceptions.
+2. **A gate that closes lets trains finish.** Trains that have started to cross go through. Nothing else can enter. In a one-way connection, the receiving gate closes 3 s after the last arrival.
+3. **A gate that runs out of energy does not wait.** It closes at once and [cuts in two](#signaling-and-transit-rules) any train that is going in. This also applies while the gate lets a train finish. In two-way mode, trains at both gates are cut.
+4. **Without room, a train crashes.** The gate pushes an arriving train forward if it stops too early. If the train cannot move, the carriage at the exit is destroyed, with every carriage behind it. The cause does not matter: another train, the end of the track, or a next gate that is closed or busy.
+5. **Arriving trains run over what is in their way.** This includes characters, creatures, and vehicles on either side of the ring. Tanks and the largest biters can survive this and wreck carriages.
+6. **Without tracks, a train is destroyed.** If the other gate has no tracks, every carriage is destroyed on arrival. The [entry signal](#signaling-and-transit-rules) does not stop trains driven by hand, or trains still coming out of another gate.
+7. **If the receiving gate is destroyed, trains in transit are lost.** Their drivers land together at a random place on a planet they have visited.
+8. **Every opening clears wrecks** from the gate and the area in front of it.
+
+Destroyed carriages lose their cargo. Their drivers survive, except under law 3.
 
 ### Characters, vehicles, and wildlife
 
@@ -204,11 +215,7 @@ With the **Hardcore: travel energy cost** [map setting](#map-settings) on, the s
 - **No check:** Characters, vehicles, creatures, trains driven by hand, and trains still coming out of another gate go straight in.
 - **Payment:** Every traveler and carriage pays when it goes through the ring.
 
-⚠️ **Out of energy:** Whatever is in the ring and cannot be paid for is destroyed: the carriage with its driver, the vehicle with everyone in it, the character, or the creature. The connection then closes, in both directions.
-
-- Carriages that are already through still arrive. Those behind the ring stay at the gate, cut off and in manual mode.
-- The green signal is no guarantee. A Spidertron or a pack of biters that goes in with a train can use up the energy the train needs, and so can a power shortage.
-- A train that has started to cross when the gate is switched off goes on with the energy that is left, and is cut if that runs out.
+⚠️ **Out of energy:** A traveler or carriage that the gate cannot pay for is destroyed in the ring, with everyone inside. The gate has then run out of energy, and [law 3](#laws-of-crossing) applies. The green signal is no guarantee: a Spidertron or a pack of biters that goes in with a train can use up the energy the train needs, and so can a power shortage.
 
 For example, a locomotive with four wagons of iron plates costs 2.2 GJ to a nearby planet. A gate has about 2 GJ left after opening and refills at 200 MW, so the train waits a moment.
 
@@ -216,13 +223,11 @@ For example, a locomotive with four wagons of iron plates costs 2.2 GJ to a near
 
 On planets that require heating, such as Aquilo, a finished gate needs **1 MW of heat** from adjacent heat pipes. For comparison, a Rocket Silo needs 300 kW.
 
-A frozen gate cannot charge or send, its stored charge leaks away, and its lights go dark. It can still **receive** travelers and trains through a one-way connection. Construction and assembly continue in the cold.
+A frozen gate cannot charge or send, its stored charge leaks away, and its lights go dark. It can still **receive** travelers and trains through a one-way connection. A gate that freezes while it sends closes as if it had run out of energy ([law 3](#laws-of-crossing)). Construction and assembly continue in the cold.
 
 ## Train station mode
 
 After **Stargate rail transit** research, the **Train station** selector in the gate window turns a gate into a station gate. It lays tracks through the gate and adds a train stop named after the gate. Trains pass this stop without stopping.
-
-⚠️ If the other gate has no tracks, automatic trains wait at the [entry signal](#signaling-and-transit-rules). A manually driven train can still enter, and every carriage is then destroyed on arrival with its cargo. The driver is thrown clear.
 
 - **Single track:** One central track serves both directions in turn. Two trains waiting nose to nose at paired gates block each other, so two-way traffic needs passing sidings outside the gates.
 - **Double track, right-hand or left-hand running:** Separate departure and arrival tracks, 4 tiles apart. Trains can cross in both directions at the same time. This requires **Double track Stargates** research and **Two-way** mode.
@@ -251,15 +256,14 @@ A train goes wherever the gate is connected when it enters. If **Nauvis Gate** i
 
 ### Signaling and transit rules
 
+The [laws of crossing](#laws-of-crossing) say when trains are cut, crash, or are lost.
+
 - **Entry signal:** Each station gate has a built-in rail signal. It turns green when the gate is open and the arrival track at the partner gate is clear. It stays red if the partner gate has no tracks. Automatic trains wait at a red signal. With **Deadly opening burst** on, add a [chain signal](#deadly-opening-burst) so that they wait further back. With the [travel energy cost](#travel-energy-cost) on, the signal turns red when a train approaches that the gate has not enough energy for. The train then stops at the signal, or at a chain signal before it, such as in a stacker. The signal turns green again once there is enough energy.
 - **Manual trains:** Manually driven trains ignore the signal, but a closed gate stops them before the ring. On a single track, the gate also stops them while another train is arriving. The arriving train can still hit a train that waits in its path.
 - **Crossing:** Trains enter at full speed, one carriage at a time. They keep their cargo, fuel, equipment, drivers, train group, and schedule. An automatic train heads for its next stop as soon as its first carriage is out.
-- **Long trains:** A train can be longer than the track between two gates and pass through several gates at once. An automatic train that is still coming out of one gate does not wait at the next one if that gate's partner has no tracks. It enters and is destroyed.
-- **Collisions:** An arriving train runs over what stands behind or in front of the ring. Tanks and the largest biters can survive this and wreck carriages.
-- **Blocked exits:** If an arriving train stops before its last carriage is out, the gate pushes it forward. If the train cannot move, the carriages still crossing are destroyed with their cargo.
-- **Shutdown:** A train that has started to cross finishes its crossing. If the sending gate runs out of energy instead, the carriage halfway through the ring is destroyed with its driver. The carriages behind it stop at the gate, and those already through still arrive.
-- **Gate destruction:** If the sending gate is destroyed, carriages in transit still arrive. If the receiving gate is destroyed, they are lost with their cargo. Their drivers land together at a random place on a planet they have visited.
-- **Messages:** When a train is destroyed on arrival, players get a chat message with the location. If the receiving gate is destroyed, they get a message with the landing place. In multiplayer, these messages go to the force that owns the train, and the first one also goes to the force that owns the gate.
+- **Long trains:** A train can be longer than the track between two gates and pass through several gates at once.
+- **Cut trains:** When a gate runs out of energy, the carriage in its ring is destroyed and leaves a wreck at both gates. The rear half stops at the sending gate. The front half comes out and stops just past the receiving gate. Both halves keep their schedule and train group, but stay in manual mode until a player switches them back to automatic. An LTN or Cybersyn 2 delivery of the train fails.
+- **Messages:** When a train is destroyed on arrival, players get a chat message with the location. When a train is cut in two, they get one with the locations of both halves. If the receiving gate is destroyed, they get a message with the landing place. In multiplayer, these messages go to the force that owns the train. The first one also goes to the force that owns the receiving gate, and the second one to the forces that own the two gates.
 
 **Tip:** On the arrival side, place the first rail signal, junction, or station at least the length of your longest train past the gate.
 
@@ -329,7 +333,7 @@ The <img src="docs/active-stargate-signal.png" width="24" height="24" alt=""> **
 | **Allow multiple gates per planet** | On | Players can build more than one gate per planet. Turning it off destroys every gate except the oldest on each planet. |
 | **Allow unlimited operation** | On | Connections can stay open with no time limit. Otherwise, they close after 38 minutes at most. |
 | **Cheat: easy research for gate features** | Off | Every upgrade costs only tier 1 science packs: 1,000 × 60 s, or 2,000 × 60 s in tier 3. Turning it on or off keeps all research and progress. |
-| **Hardcore: travel energy cost** | Off | The sending gate spends stored energy on everything it sends, by weight and distance. If it runs out, what is in the ring is destroyed and the connection closes. See [Travel energy cost](#travel-energy-cost). |
+| **Hardcore: travel energy cost** | Off | The sending gate spends stored energy on everything it sends, by weight and distance. See [Travel energy cost](#travel-energy-cost). |
 
 Turning off an "Allow" setting hides its research and takes the feature away from existing gates. Completed research works again when the setting is turned back on.
 

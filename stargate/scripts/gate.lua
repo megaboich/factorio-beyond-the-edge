@@ -1356,8 +1356,8 @@ end
 
 ---@param link StargateLink
 ---@param reason string
----@param failure boolean?
-local function shutdown(link, reason, failure)
+---@param failed StargateRecord? The gate that failed, which cuts the trains going in at either end.
+local function shutdown(link, reason, failed)
   if not link then return end
   local source, target = Gate.get(link.from), Gate.get(link.to)
   local elapsed = link.opened and game.tick - link.opened or 0
@@ -1365,7 +1365,12 @@ local function shutdown(link, reason, failure)
   Events.connection(link, "closed", reason)
   stop_end(source, elapsed, reason)
   stop_end(target, elapsed, reason)
-  if failure and Gate.cut_train then
+  if failed and source and target and (reason == "power" or reason == "travel-energy") then
+    local other = failed == source and target or source
+    Notices.send({failed.entity.force, other.entity.force}, "gate-out-of-energy", Notices.gate(failed.name),
+      Notices.gate(other.name), Notices.place(failed.entity.surface, center(failed)))
+  end
+  if failed and Gate.cut_train then
     if source then Gate.cut_train(source) end
     if target and link.duplex then Gate.cut_train(target) end
   end
@@ -1376,7 +1381,7 @@ end
 ---@param record StargateRecord
 function Gate.overdraw(record)
   if record.link then
-    shutdown(record.link, "travel-energy", true)
+    shutdown(record.link, "travel-energy", record)
   else
     Gate.cut_train(record)
   end
@@ -1422,6 +1427,14 @@ local function failure_reason(record)
   end
 end
 
+-- After a normal shutdown, a train that is going in finishes only while its gate still works: a gate that
+-- freezes or has nothing stored cuts it. There is no upkeep any more, so the network does not matter.
+---@param record StargateRecord
+---@return boolean
+function Gate.exhausted(record)
+  return record.can_freeze and record.entity.frozen or (bank(record).charge or 0) <= 1
+end
+
 -- One owner advances the two banks together. No departure scan can observe half an activation.
 ---@param link StargateLink
 ---@param now integer
@@ -1429,8 +1442,9 @@ end
 local function advance_link(link, now)
   local a, b = Gate.get(link.from), Gate.get(link.to)
   if not a or not b then return shutdown(link, "lost") end
-  local failure = failure_reason(a) or link.duplex and failure_reason(b)
-  if failure then return shutdown(link, failure, true) end
+  local failure, failed = failure_reason(a), a
+  if not failure and link.duplex then failure, failed = failure_reason(b), b end
+  if failure then return shutdown(link, failure, failed) end
   if link.opened then
     if link.limit and now - link.opened >= link.limit then return shutdown(link, "timeout") end
     if not link.duplex then engage_receiver(a, b, now) end
@@ -1453,7 +1467,7 @@ local function advance_link(link, now)
     a.crossed, b.crossed = nil, nil
     Events.connection(link, "open")
   elseif link.ignition and (not Gate.starting(a) or link.duplex and not Gate.starting(b)) then
-    shutdown(link, "ignition", true)
+    shutdown(link, "ignition", a)
   end
 end
 

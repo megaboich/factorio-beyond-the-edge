@@ -87,3 +87,21 @@ for _, type_name in pairs({"locomotive", "cargo-wagon", "fluid-wagon", "artiller
     end
   end
 end
+
+-- The gate's floor is drawn over ordinary remnants, and the hidden parts a gate places as it opens and
+-- closes remove them. These copies are for carriages wrecked on it (remains() in scripts/railway.lua).
+for _, type_name in pairs({"locomotive", "cargo-wagon", "fluid-wagon", "artillery-wagon", "infinity-cargo-wagon"}) do
+  for name, prototype in pairs(data.raw[type_name] or {}) do
+    local remnants = data.raw.corpse[name .. "-remnants"]
+    if remnants then
+      local wreck = table.deepcopy(remnants)
+      wreck.name = "bte-stargate-" .. remnants.name
+      wreck.localised_name = remnants.localised_name
+        or {"remnant-name", prototype.localised_name or {"entity-name." .. name}}
+      wreck.hidden_in_factoriopedia = true
+      wreck.final_render_layer = "lower-object"
+      wreck.remove_on_entity_placement = false
+      data:extend({wreck})
+    end
+  end
+end

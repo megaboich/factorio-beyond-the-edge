@@ -53,7 +53,8 @@ return function(rebuild)
     for _, force in pairs(forces) do
       if not told[force.index] then
         told[force.index] = true
-        storage.test_messages[#storage.test_messages + 1] = {force = force.name, key = "bte-stargate-notice." .. key, gate = (...)}
+        storage.test_messages[#storage.test_messages + 1] = {force = force.name, key = "bte-stargate-notice." .. key, gate = (...),
+          args = {...}}
       end
     end
     send(forces, key, ...)
@@ -61,7 +62,7 @@ return function(rebuild)
 
   remote.add_interface("bte-stargate-test", {
     -- The messages sent since the last call.
-    ---@return {force:string,key:string,gate:LocalisedString}[]
+    ---@return {force:string,key:string,gate:LocalisedString,args:LocalisedString[]}[]
     messages = function()
       local sent = storage.test_messages or {}
       storage.test_messages = nil

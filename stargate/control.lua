@@ -51,6 +51,13 @@ if #ACTIVE_DISPATCHERS > 0 then
       ACTIVE_DISPATCHERS[i].arrived(train)
     end
   end
+  ---@param ids integer[]
+  ---@param train LuaTrain
+  Railway.hooks.cut = function(ids, train)
+    for i = 1, #ACTIVE_DISPATCHERS do
+      ACTIVE_DISPATCHERS[i].cut(ids, train)
+    end
+  end
 end
 
 -- A gate going: active dispatchers hear of it, then its rails are cleared. If a script removed the gate,
@@ -382,6 +389,7 @@ end)
 if script.active_mods["bte-stargate-runtime-test"] or script.active_mods["bte-stargate-ltn-test"]
   or script.active_mods["bte-stargate-cybersyn-test"] or script.active_mods["bte-stargate-cost-test"]
   or script.active_mods["bte-stargate-swap-test"] or script.active_mods["bte-stargate-winter-test"]
+  or script.active_mods["bte-stargate-cut-test"]
   or script.active_mods["bte-video-director"] then
   require("scripts.test_interface")(rebuild)
 end

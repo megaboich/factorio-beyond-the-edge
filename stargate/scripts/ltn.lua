@@ -14,6 +14,7 @@
 -- surfaces, also through chains of gates. How it works and why: docs/logistic-trains.md.
 local Routes = require("scripts.routes")
 local Buildings = require("scripts.buildings")
+local Parking = require("scripts.rail_parking")
 
 local Ltn = {}
 
@@ -385,6 +386,36 @@ function Ltn.arrived(train)
       schedule.go_to_station(index)
     end
   end
+end
+
+-- A gate that failed cut `train`, which had one of `ids` until then. LTN has no call to fail a delivery,
+-- but does it itself for a train that no longer exists. So the delivery goes to one that is then removed.
+---@param ids integer[]
+---@param train LuaTrain
+function Ltn.cut(ids, train)
+  if not available() then
+    return
+  end
+  local data = state()
+  for _, car in pairs(train.carriages) do
+    data.moving[car.unit_number] = nil
+  end
+  local slot, surface, position = Parking.take({})
+  if not slot then
+    return
+  end
+  ---@cast surface -nil
+  ---@cast position -nil
+  local stand_in = surface.create_entity({name = "bte-stargate-tug", position = position,
+    direction = defines.direction.south, force = train.carriages[1].force})
+  if stand_in and stand_in.train then
+    for _, id in pairs(ids) do
+      data.homes[id] = nil
+      remote.call(LTN, "reassign_delivery", id, stand_in.train)
+    end
+    stand_in.destroy()
+  end
+  Parking.release({slot = slot})
 end
 
 function Ltn.check()

@@ -39,6 +39,8 @@
 ---@field reconnected integer?
 ---@field old_id integer?
 ---@field destroyed integer?
+---@field cut integer?
+---@field group string?
 ---@field failed integer?
 ---@field reached integer?
 ---@field loaded integer?

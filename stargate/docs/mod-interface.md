@@ -52,7 +52,7 @@ The events are `custom-event` prototypes (`prototypes/events.lua`), so other mod
 - **`from` and `to`:** The sending and the receiving gate. With `two_way`, `from` is the gate that was activated.
 - **`reason`:** Only with `"closed"`. `"manual"`, `"circuit"`, `"timeout"` (the operating time is over), `"power"`, `"frozen"`, `"travel-energy"`, `"ignition"` (the gates could not finish opening), `"destroyed"`, or `"lost"` (a gate was removed). More can be added, so handle unknown ones.
 - **Entities can be missing:** `gate`, `from`, and `to` are `nil` if the gate no longer exists when the event is raised. Keep gates by `gate_id`.
-- **`old_train_id`:** The game gives a train a new ID when it crosses. This is the ID from before. Carriages that were lost or stayed behind are not part of `train`. A train that passes through several gates at once raises one event, after the last of them, with its ID from before the first.
+- **`old_train_id`:** The game gives a train a new ID when it crosses. This is the ID from before. Carriages that were lost or stayed behind are not part of `train`. If the sending gate failed and cut the train, `train` stands behind the receiving gate in manual mode. A train that passes through several gates at once raises one event, after the last of them, with its ID from before the first.
 - **Drivers and passengers:** Only their vehicle or train raises an event.
 - **Timing:** `scripts/events.lua` collects the events and raises them at the end of the tick, or in the next one. Handlers can therefore change or destroy gates.
 - **No event:** A changed force, for example after two forces are merged, and a changed travel energy cost.

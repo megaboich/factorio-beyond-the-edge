@@ -10,8 +10,9 @@ The runner:
 2. Smoke-tests a fresh save with the package alone.
 3. Runs `stargate/tests/mods/bte-stargate-runtime-test` in a headless save.
 4. Runs `stargate/tests/mods/bte-stargate-cost-test`, the [travel energy cost](#travel-energy-cost) suite.
-5. Runs `stargate/tests/mods/bte-stargate-swap-test`, the [building replacement](#replaced-buildings) suite.
-6. Repeats steps 2 to 5 in the base game alone, without Space Age, Quality, and Elevated Rails (`BTE_VANILLA=1`).
+5. Runs `stargate/tests/mods/bte-stargate-cut-test`, the [cut train](#cut-trains) suite.
+6. Runs `stargate/tests/mods/bte-stargate-swap-test`, the [building replacement](#replaced-buildings) suite.
+7. Repeats steps 2 to 6 in the base game alone, without Space Age, Quality, and Elevated Rails (`BTE_VANILLA=1`).
 
 In the base game the suite uses the base game bill, and the Space Age-only checks do nothing but keep their steps, so the timing stays the same: Aquilo frost, the pentapod strafer, zero gravity, spoilage, and rare quality (`SPACE_AGE`, `STRAFER`, and `RARE` in the helper's `control.lua`).
 
@@ -139,7 +140,7 @@ The Stargate suites run [LuaLS](../../docs/dev/lua-static-checking.md) before st
   - A 31-carriage train goes through four gate pairs in a row. On each surface the track loops round from one gate's exit into the next (laid with the rail planner's extensions). The train enters each next gate while its tail still comes out of the one before. It arrives whole, coupled, and heading for its stop.
   - A 61-carriage train at 0.35 tiles per tick spans three transfers at once. After the third gate accepts it, competing traffic takes every unreserved slot. All 61 carriages must still arrive coupled.
   - Through two pairs, a train pushed by a locomotive at its rear and a train driven by hand go on the same way.
-  - An automatic train whose scheduled second gate closes waits with its head on the loop and its tail parked in limbo. All 15 carriages arrive coupled when that gate reopens.
+  - An automatic train whose scheduled second gate closes jams there as well. What is out stays coupled, the rest is wrecked, and one message is sent. When that gate opens again, the train goes through without help and drives to its stop.
   - A train whose next stop is not the gate its track leads into, or one driven by hand into a closed gate, jams there and its rest is wrecked. No transfer is left running and nothing is left at the first gate.
 - Supersonic modded 5-carriage trains (`max_speed = 9.0`, `braking_force = 200`, hyperfuel) enter cleanly and stay coupled across an immediate 180° curve right outside the partner gate's edge. This covers automatic trains with an empty gate wait condition across staggered 3-tick arrival phases, and trains driven by hand at 6.5 tiles/tick.
 - Carriages are taken only once behind the veil. Arrivals land behind the partner's veil.
@@ -217,6 +218,22 @@ The graphics run (`BTE_RIDER_TEST=1`) checks the status and Activate button on a
 - **Two-way:** a traveler is paid for by the gate it enters. When that gate runs out, a train going in at the other end is cut.
 
 The pass marker is `STARGATE_COST_TEST_PASS`.
+
+## Cut trains
+
+`bte-stargate-cut-test` cuts trains by taking the power and the charge from a gate, or its heat. Every case has gates of its own, and all run at the same time. The pass marker is `STARGATE_CUT_TEST_PASS`. A case that fails ends with a line in the log, and the others go on. It covers:
+
+- **Both halves:** each is coupled, stands in manual mode, and has its schedule, current stop, and train group. The rear of the front half is clear of the ring and at most 4 tiles past the gate's edge. It never gains speed after its last carriage is out, and brakes for 5 to 45 ticks.
+- **Where the cut falls:** after 1, 3, and 17 carriages, in the first carriage, in the last one, in a single locomotive, before anything has gone in, and after everything has. In the last case and after a normal shutdown, the train drives on and no message about it is sent.
+- **Trains:** automatic ones, ones driven by hand at 0.2 to 1.45 tiles per tick, one with a driver in the front half, and one pushed by a locomotive at its rear, so that a tug leads the front half.
+- **Surroundings:** single and double tracks, trains cut in both directions at once, a red signal just past the gate, a freezing gate on Aquilo, and rebuilds between the cut and the stop.
+- **Messages:** one per train, with links to where its halves stand, and one about the gate, but not if it froze or was switched off.
+- **Planned shutdown:** a train that is going in finishes. If the gate runs out of energy or freezes before it is through, the train is cut.
+- **Wrecks:** a lost carriage leaves one at each gate, and it is still there after the gate has closed. The receiving gate closes within 2 ticks of the explosion. When the gates open again, the opening burst clears the wrecks, whether it is deadly or not.
+- **Afterwards:** a front half that is switched back to automatic reaches its next stop. When the gates open again, both halves stay where they are, and with the deadly opening burst they lose the carriages in its reach.
+- **Chains:** a train of 36 carriages spans two pairs of gates. The first gate fails, and the front half stops behind the last one. In another run the second gate fails, for an automatic train and one driven by hand. The rear half stands there, the carriages without room behind it are wrecked at the gate they come out of, and one message about them is sent. If the second gate is open but a locomotive has just gone in, the train jams as well. What is out arrives coupled, and no carriage is left on the track or in transit.
+
+The LTN and Cybersyn 2 tests cut a train on its way to a provider. The delivery has to fail, and a new train then makes it.
 
 ## Logistic train layouts
 

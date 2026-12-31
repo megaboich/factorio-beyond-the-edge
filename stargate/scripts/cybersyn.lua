@@ -278,6 +278,46 @@ function Cybersyn.released(car, clone)
   end
 end
 
+-- Puts a taken-over train back into its Cybersyn 2 group, with the schedule it had there.
+---@param train LuaTrain
+---@param group {name:string,records:ScheduleRecord[],interrupts:ScheduleInterrupt[]}
+---@return LuaSchedule
+local function rejoin(train, group)
+  train.schedule = nil
+  train.group = group.name
+  local schedule = train.get_schedule()
+  if schedule.get_record_count() == 0 then
+    schedule.set_records(group.records)
+    schedule.set_interrupts(group.interrupts)
+  end
+  return schedule
+end
+
+-- A gate that failed cut `train`, which had one of `ids` until then. It is back in its group, so Cybersyn 2
+-- takes it up again once a player switches it to automatic. Its delivery fails.
+---@param ids integer[]
+---@param train LuaTrain
+function Cybersyn.cut(ids, train)
+  local data = storage.cybersyn
+  if not (data and available()) then
+    return
+  end
+  local record
+  for _, id in pairs(ids) do
+    record, data.trains[id] = record or data.trains[id], nil
+  end
+  for _, car in pairs(train.carriages) do
+    record, data.moving[car.unit_number] = record or data.moving[car.unit_number], nil
+  end
+  if not record then
+    return
+  end
+  rejoin(train, record.group)
+  train.manual_mode = true
+  remote.call(CS2, "route_plugin_handoff", record.delivery, nil)
+  remote.call(CS2, "fail_delivery", record.delivery, "train cut by a gate that failed")
+end
+
 ---@param train LuaTrain
 function Cybersyn.arrived(train)
   local data = storage.cybersyn
@@ -293,13 +333,7 @@ function Cybersyn.arrived(train)
         data.trains[train.id] = record
         return
       end
-      train.schedule = nil
-      train.group = record.group.name
-      local schedule = train.get_schedule()
-      if schedule.get_record_count() == 0 then
-        schedule.set_records(record.group.records)
-        schedule.set_interrupts(record.group.interrupts)
-      end
+      local schedule = rejoin(train, record.group)
       if schedule.get_record_count() > 0 then
         schedule.go_to_station(1)
       end
