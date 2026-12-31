@@ -155,6 +155,7 @@ local Buildings = require("scripts.buildings")
 ---@field approved {train:integer,to:integer,rate:number}? The last train that was let through, its exit, and its rate, until it starts to cross.
 ---@field depart_filter EntitySearchFilters?
 ---@field depart_edge_y number?
+---@field stopped table<integer,MapPosition.struct>? Cut carriages still on the departure lane, by unit number.
 ---@field barriers table<string,LuaEntity?>?
 ---@field next_arc_tick integer?
 ---@field last_arc_tick integer?
@@ -1370,20 +1371,18 @@ local function shutdown(link, reason, failed)
     Notices.send({failed.entity.force, other.entity.force}, "gate-out-of-energy", Notices.gate(failed.name),
       Notices.gate(other.name), Notices.place(failed.entity.surface, center(failed)))
   end
-  if failed and Gate.cut_train then
-    if source then Gate.cut_train(source) end
-    if target and link.duplex then Gate.cut_train(target) end
-  end
+  if failed and Gate.cut_train then Gate.cut_train(link.from, link.to, link.duplex) end
 end
 
 -- A crossing cost more than the store held: closes the connection as a power failure does, and cuts the
 -- train going in. After a normal shutdown, a started train still goes in on what the store has left.
 ---@param record StargateRecord
-function Gate.overdraw(record)
+---@param transfer GateTrain? Only an admitted train can still spend energy after shutdown.
+function Gate.overdraw(record, transfer)
   if record.link then
     shutdown(record.link, "travel-energy", record)
-  else
-    Gate.cut_train(record)
+  elseif transfer then
+    Gate.cut_train(transfer.from, transfer.to, transfer.duplex)
   end
 end
 

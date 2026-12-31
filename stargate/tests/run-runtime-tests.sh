@@ -35,7 +35,31 @@ if unzip -Z1 "$PACKAGE" | grep '/tests/' >/dev/null; then
   exit 1
 fi
 
-# The graphics benchmark supplies a player. Only the explicit replay mode writes autosaves.
+# Replay each snapshot in a private cache so the shared base save stays intact.
+replay_saves() {
+  local helper="$1" prefix="$2" ticks="$3" marker="$4" phase
+  shift 4
+  local saves="${BTE_FACTORIO_HOME:-$HOME/Library/Caches/bte-factorio}/write-data/saves" base=base.zip
+  if [[ "${BTE_VANILLA:-0}" == 1 ]]; then base=base-vanilla.zip; fi
+  for phase in "$@"; do
+    mkdir "$TEST_ROOT/$phase"
+    mv "$saves/_autosave-$prefix$phase.zip" "$TEST_ROOT/$phase/$base"
+    BTE_FACTORIO_HOME="$TEST_ROOT/$phase" "$RUN" run "$ticks" "$PACKAGE" "$helper" | tee "$TEST_ROOT/$phase.log"
+    grep -q "$marker: $phase$" "$TEST_ROOT/$phase.log"
+  done
+}
+
+# The graphics benchmark supplies a player. Only the explicit replay modes write autosaves.
+if [[ "${BTE_CUT_REPLAY:-0}" == "1" ]]; then
+  prefix="${TEST_ROOT##*/}-"
+  cp -R "$ROOT_DIR/tests/mods/bte-stargate-cut-test" "$TEST_ROOT/"
+  helper="$TEST_ROOT/bte-stargate-cut-test"
+  printf '\nsnapshots.prefix = "%s"\n' "$prefix" >> "$helper/control.lua"
+  "$RUN" graphics 1800 "$PACKAGE" "$helper" | tee "$TEST_ROOT/cut.log"
+  grep -q 'STARGATE_CUT_REPLAY_PASS: braking' "$TEST_ROOT/cut.log"
+  replay_saves "$helper" "$prefix" 1800 STARGATE_CUT_REPLAY_PASS pending braking
+  exit 0
+fi
 HELPER="$ROOT_DIR/tests/mods/bte-stargate-runtime-test"
 if [[ "${BTE_RIDER_TEST:-0}" == "1" || "${BTE_RIDER_TEST:-0}" == "replay" ]]; then
   if [[ "$BTE_RIDER_TEST" == "replay" ]]; then
@@ -53,16 +77,7 @@ if [[ "${BTE_RIDER_TEST:-0}" == "1" || "${BTE_RIDER_TEST:-0}" == "replay" ]]; th
     grep -q 'STARGATE_SWAP_TEST_PASS' "$TEST_ROOT/swap.log"
   fi
   if [[ "$BTE_RIDER_TEST" == "replay" ]]; then
-    # Use a private cache for playback so the shared base save never needs replacing.
-    saves="${BTE_FACTORIO_HOME:-$HOME/Library/Caches/bte-factorio}/write-data/saves"
-    base=base.zip
-    if [[ "${BTE_VANILLA:-0}" == 1 ]]; then base=base-vanilla.zip; fi
-    for tick in 6 115 214; do
-      mkdir "$TEST_ROOT/$tick"
-      mv "$saves/_autosave-$prefix$tick.zip" "$TEST_ROOT/$tick/$base"
-      BTE_FACTORIO_HOME="$TEST_ROOT/$tick" "$RUN" run 460 "$PACKAGE" "$HELPER" | tee "$TEST_ROOT/$tick.log"
-      grep -q "STARGATE_RIDER_REPLAY_PASS: $tick$" "$TEST_ROOT/$tick.log"
-    done
+    replay_saves "$HELPER" "$prefix" 460 STARGATE_RIDER_REPLAY_PASS 6 115 214
   fi
   exit 0
 fi

@@ -483,6 +483,7 @@ script.on_init(function()
   halved.loco = train(halved.home, halved.depot.backer_name, 1, 290, false, 3)
   halved.group = halved.loco.train.group
   storage.cases = {multi_hop(), elsewhere("depot elsewhere", "", "stone"), tie(), moving, lost, two_track(), broken_rail(), halved}
+  storage.halved = halved
 end)
 
 ---@param train LuaTrain
@@ -603,7 +604,11 @@ local function cut_short(case)
         expect("which is coupled", #whole.carriages, #half)
         expect("in manual mode", whole.manual_mode, true)
         expect("and stands", whole.speed, 0)
-        if s == away then expect("back in its Cybersyn 2 group", whole.group, case.group) end
+        expect("back in its Cybersyn 2 group on " .. s.name, whole.group, case.group)
+        local schedule = whole.get_schedule()
+        expect("no temporary delivery records", schedule.get_record_count(), 1)
+        expect("the original depot", schedule.get_record({schedule_index = 1}).station, case.depot.backer_name)
+        expect("the dispatcher has released this half", remote.call("bte-stargate-test", "dispatcher_tracks", whole), false)
       end
       for _, s in pairs({home, away}) do
         for _, car in pairs(s.find_entities_filtered(stock)) do car.destroy({raise_destroy = true}) end
@@ -722,13 +727,13 @@ script.on_event(defines.events.on_tick, function(event)
           local behavior = case.orders.get_control_behavior()
           ---@cast behavior LuaConstantCombinatorControlBehavior
           behavior.get_section(1).clear_slot(1)
-        elseif train.station == case.depot and case.reached and train.group and (case ~= lost and case ~= cases[8] or case.replaced) then
+        elseif train.station == case.depot and case.reached and train.group and (case ~= lost and case ~= storage.halved or case.replaced) then
           case.returned = case.returned or game.tick
         end
       end
     end
   end
-  cut_short(cases[8])
+  cut_short(storage.halved)
   local all = true
   for _, case in pairs(cases) do
     all = all and case.returned ~= nil

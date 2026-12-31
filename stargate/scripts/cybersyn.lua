@@ -216,6 +216,15 @@ local function route_callback(delivery_id, action, topology_id, _, train, stock,
   )
 end
 
+-- Keep the original group with the transfer too. The delivery follows just the leading carriage,
+-- which can be several gates ahead or already destroyed when a gate cuts off the rear.
+---@param record {group:{name:string,records:ScheduleRecord[],interrupts:ScheduleInterrupt[]}}
+---@return boolean,GateSchedule
+local function taken(record)
+  local group = record.group
+  return true, {manual = true, group = group.name, records = group.records, interrupts = group.interrupts, current = 1}
+end
+
 -- Follows a taken-over train into its clone at the partner gate, including chained transfers where a
 -- long train enters the next gate before its tail has finished leaving the previous one (skipping
 -- Cybersyn.arrived for the earlier hop).
@@ -223,7 +232,7 @@ end
 ---@param clone LuaEntity
 ---@param car LuaEntity
 ---@param neighbours LuaEntity[]
----@return boolean
+---@return boolean,GateSchedule?
 function Cybersyn.parked(candidates, clone, car, neighbours)
   local data = storage.cybersyn
   if not data then
@@ -235,7 +244,7 @@ function Cybersyn.parked(candidates, clone, car, neighbours)
     if record then
       data.trains[id] = nil
       data.moving[clone.unit_number] = record
-      return true
+      return taken(record)
     end
   end
   if next(data.moving) then
@@ -244,7 +253,7 @@ function Cybersyn.parked(candidates, clone, car, neighbours)
       data.moving[car.unit_number] = nil
       record.hops = math.max(1, record.hops - 1)
       data.moving[clone.unit_number] = record
-      return true
+      return taken(record)
     end
     if neighbours then
       for _, n in pairs(neighbours) do
@@ -255,7 +264,7 @@ function Cybersyn.parked(candidates, clone, car, neighbours)
               data.moving[member.unit_number] = nil
               record.hops = math.max(1, record.hops - 1)
               data.moving[clone.unit_number] = record
-              return true
+              return taken(record)
             end
           end
         end

@@ -223,17 +223,20 @@ The pass marker is `STARGATE_COST_TEST_PASS`.
 
 `bte-stargate-cut-test` cuts trains by taking the power and the charge from a gate, or its heat. Every case has gates of its own, and all run at the same time. The pass marker is `STARGATE_CUT_TEST_PASS`. A case that fails ends with a line in the log, and the others go on. It covers:
 
-- **Both halves:** each is coupled, stands in manual mode, and has its schedule, current stop, and train group. The rear of the front half is clear of the ring and at most 4 tiles past the gate's edge. It never gains speed after its last carriage is out, and brakes for 5 to 45 ticks.
+- **Both halves:** each is coupled, stands in manual mode, and has its schedule, current stop, and train group. A manual train starts with its second stop selected. Both halves must keep that selection. The rear of the front half is clear of the ring and at most 4 tiles past the gate's edge. It never gains speed after its last carriage is out, and brakes for 5 to 45 ticks.
 - **Where the cut falls:** after 1, 3, and 17 carriages, in the first carriage, in the last one, in a single locomotive, before anything has gone in, and after everything has. In the last case and after a normal shutdown, the train drives on and no message about it is sent.
 - **Trains:** automatic ones, ones driven by hand at 0.2 to 1.45 tiles per tick, one with a driver in the front half, and one pushed by a locomotive at its rear, so that a tug leads the front half.
 - **Surroundings:** single and double tracks, trains cut in both directions at once, a red signal just past the gate, a freezing gate on Aquilo, and rebuilds between the cut and the stop.
 - **Messages:** one per train, with links to where its halves stand, and one about the gate, but not if it froze or was switched off.
-- **Planned shutdown:** a train that is going in finishes. If the gate runs out of energy or freezes before it is through, the train is cut.
+- **Planned shutdown:** a train that is going in finishes. If the gate runs out of energy or freezes before it is through, the train is cut. In two-way mode, a power failure at one end cuts both trains even after shutdown.
 - **Wrecks:** a lost carriage leaves one at each gate, and it is still there after the gate has closed. The receiving gate closes within 2 ticks of the explosion. When the gates open again, the opening burst clears the wrecks, whether it is deadly or not.
-- **Afterwards:** a front half that is switched back to automatic reaches its next stop. When the gates open again, both halves stay where they are, and with the deadly opening burst they lose the carriages in its reach.
+- **Afterwards:** a front half that is switched back to automatic reaches its next stop. When the gates open again, both halves stay where they are, and with the deadly opening burst they lose the carriages in its reach. All timed guards expire even while the halves stand.
 - **Chains:** a train of 36 carriages spans two pairs of gates. The first gate fails, and the front half stops behind the last one. In another run the second gate fails, for an automatic train and one driven by hand. The rear half stands there, the carriages without room behind it are wrecked at the gate they come out of, and one message about them is sent. If the second gate is open but a locomotive has just gone in, the train jams as well. What is out arrives coupled, and no carriage is left on the track or in transit.
+- **Overlapping failures:** the second gate fails 10 ticks after the first. Each cut gets a message. The first receiver still closes with its delayed wreck. The middle part keeps the second gate selected. Only one crossing event carries the original train ID.
 
-The LTN and Cybersyn 2 tests cut a train on its way to a provider. The delivery has to fail, and a new train then makes it.
+The LTN and Cybersyn 2 tests cut a train on its way to a provider. Both halves must be free of delivery records before the test removes them. LTN loses all spare parking for 100 ticks during braking and must still fail the delivery. Both Cybersyn 2 halves must have the original depot schedule and group. A new train then makes the delivery.
+
+`BTE_CUT_REPLAY=1 ./stargate/tests/run-runtime-tests.sh` opens the game for the single-track case. It saves while the wreck is pending and again while the front half brakes. Each save runs headlessly in a private test home through the stop and the return to automatic mode. The markers are `STARGATE_CUT_REPLAY_PASS: pending` and `STARGATE_CUT_REPLAY_PASS: braking`.
 
 ## Logistic train layouts
 

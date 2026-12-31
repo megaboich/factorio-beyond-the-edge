@@ -129,13 +129,11 @@ end
 ---@param record StargateRecord
 function Hazards.burst(record)
   storage.kawoosh_bursts = storage.kawoosh_bursts or {}
-  if not deadly(record) then
-    table.insert(storage.kawoosh_bursts, {gate = record.entity, id = record.unit_number, link = record.link,
-      surface = record.surface, cx = record.cx, cy = record.cy, at = game.tick + STRIKE, harmless = true})
-    return
-  end
   local burst = {gate = record.entity, id = record.unit_number, link = record.link, surface = record.surface, cx = record.cx, cy = record.cy,
-    at = game.tick + STRIKE, ring = record.search_filter}
+    at = game.tick + STRIKE, harmless = not deadly(record)}
+  table.insert(storage.kawoosh_bursts, burst)
+  if burst.harmless then return end
+  burst.ring = record.search_filter
   for _, entity in pairs(caught(burst)) do
     if entity.type == "character" then
       catch(entity, burst.gate, burst.at)
@@ -143,7 +141,6 @@ function Hazards.burst(record)
       for _, rider in pairs(riders(entity)) do catch(rider, burst.gate, burst.at) end
     end
   end
-  table.insert(storage.kawoosh_bursts, burst)
 end
 
 -- Release immediately, before another sender can hold the same character with a later deadline.
@@ -258,6 +255,7 @@ function Hazards.update()
       if now >= burst.at and not burst.struck then
         burst.struck = true
         strike(burst)
+        if burst.harmless then table.remove(bursts, i) end
       end
       -- Bursts saved before the ring was deadly have no ring.
       if burst.ring then burn(burst) end

@@ -104,7 +104,18 @@ return function(rebuild)
     end,
     ltn_records = function()
       local ltn = storage.ltn
-      return table_size(ltn and ltn.homes or {}) + table_size(ltn and ltn.moving or {})
+      return table_size(ltn and ltn.homes or {}) + table_size(ltn and ltn.moving or {}) + table_size(ltn and ltn.cuts or {})
+    end,
+    -- Other deliveries may still be running when the cut train stops.
+    ---@param train LuaTrain
+    ---@return boolean
+    dispatcher_tracks = function(train)
+      local cs, ltn = storage.cybersyn, storage.ltn
+      if cs and cs.trains[train.id] or ltn and (ltn.homes[train.id] or ltn.cuts and ltn.cuts[train.id]) then return true end
+      for _, car in pairs(train.carriages) do
+        if cs and cs.moving[car.unit_number] or ltn and ltn.moving[car.unit_number] then return true end
+      end
+      return false
     end,
     ---@param id integer
     ---@return GateTestState?

@@ -31,11 +31,11 @@ if #ACTIVE_DISPATCHERS > 0 then
   ---@param car LuaEntity
   ---@param candidates integer[]
   ---@param neighbours LuaEntity[]
+  ---@return GateSchedule? recovery Original schedule for stock left behind after a dispatcher takeover.
   Railway.hooks.parked = function(candidates, clone, car, neighbours)
     for i = 1, #ACTIVE_DISPATCHERS do
-      if ACTIVE_DISPATCHERS[i].parked(candidates, clone, car, neighbours) then
-        return
-      end
+      local taken, recovery = ACTIVE_DISPATCHERS[i].parked(candidates, clone, car, neighbours)
+      if taken then return recovery end
     end
   end
   ---@param car LuaEntity

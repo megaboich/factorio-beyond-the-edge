@@ -199,8 +199,11 @@ local function route_delivery(delivery, graph)
   ---@cast r_index -nil
   local schedule = train.get_schedule()
   local depot_name, depots = depot_stops(train, schedule, here, force)
+  -- Track deliveries even when no return route is needed. A cut must fail those too.
+  local home = {}
+  state().homes[train.id] = home
   if requester.surface_index ~= here and depots and #depots > 0 then
-    state().homes[train.id] = {station = depot_name, surface = here, force = force_index}
+    home.station, home.surface, home.force = depot_name, here, force_index
     local route = Routes.best(graph, requester, requester.surface_index, here, depots, train, force_index)
     if route then
       add_stops(schedule, r_index + 1, route)
@@ -220,6 +223,32 @@ local function route_delivery(delivery, graph)
       add_stops(schedule, p_index, route)
     end
   end
+end
+
+-- LTN fails deliveries assigned to a train that disappears. Borrow one parking rail for a single
+-- call. If the pool is full or the tug cannot be placed, the 30-tick check tries again.
+---@param ids integer[]
+---@param train LuaTrain
+---@return boolean
+local function fail_delivery(ids, train)
+  local stock = train.valid and train.front_stock
+  if not stock then return true end -- LTN already sees the train as lost.
+  local slot, surface, position = Parking.take({})
+  if not slot then return false end
+  ---@cast surface -nil
+  ---@cast position -nil
+  local tug = surface.create_entity({name = "bte-stargate-tug", position = position,
+    direction = defines.direction.south, force = stock.force})
+  local ready = tug and tug.train
+  if ready then
+    -- A false result means that id no longer has a delivery. Try the other side of the split.
+    for _, id in ipairs(ids) do
+      if remote.call(LTN, "reassign_delivery", id, ready) then break end
+    end
+  end
+  if tug and tug.valid then tug.destroy() end
+  Parking.release({slot = slot})
+  return ready ~= nil
 end
 
 ---@param event LtnEvent
@@ -249,6 +278,7 @@ function Ltn.on_delivery_completed(event)
     return
   end
   data.homes[event.train_id] = nil
+  if not home.surface then return end
   local train = event.train
   if not (train and train.valid and train.carriages[1]) then
     return
@@ -334,8 +364,8 @@ function Ltn.parked(candidates, clone, car, neighbours)
       break
     end
   end
-  if home then
-    data.moving[clone.unit_number] = home
+  if home or reassigned then
+    data.moving[clone.unit_number] = home or {}
   end
   return reassigned
 end
@@ -388,8 +418,7 @@ function Ltn.arrived(train)
   end
 end
 
--- A gate that failed cut `train`, which had one of `ids` until then. LTN has no call to fail a delivery,
--- but does it itself for a train that no longer exists. So the delivery goes to one that is then removed.
+-- Remember both possible ids across a split. Only the dispatcher can identify the surviving delivery.
 ---@param ids integer[]
 ---@param train LuaTrain
 function Ltn.cut(ids, train)
@@ -397,31 +426,31 @@ function Ltn.cut(ids, train)
     return
   end
   local data = state()
+  local tracked
+  for _, id in ipairs(ids) do
+    tracked, data.homes[id] = tracked or data.homes[id], nil
+  end
   for _, car in pairs(train.carriages) do
-    data.moving[car.unit_number] = nil
+    tracked, data.moving[car.unit_number] = tracked or data.moving[car.unit_number], nil
   end
-  local slot, surface, position = Parking.take({})
-  if not slot then
-    return
+  if not tracked and not remote.call(LTN, "get_next_logistic_stop", train, 1) then return end
+  if not fail_delivery(ids, train) then
+    data.cuts = data.cuts or {}
+    data.cuts[train.id] = ids
   end
-  ---@cast surface -nil
-  ---@cast position -nil
-  local stand_in = surface.create_entity({name = "bte-stargate-tug", position = position,
-    direction = defines.direction.south, force = train.carriages[1].force})
-  if stand_in and stand_in.train then
-    for _, id in pairs(ids) do
-      data.homes[id] = nil
-      remote.call(LTN, "reassign_delivery", id, stand_in.train)
-    end
-    stand_in.destroy()
-  end
-  Parking.release({slot = slot})
 end
 
 function Ltn.check()
   local data = storage.ltn
   if not data then
     return
+  end
+  if data.cuts and available() then
+    for id, ids in pairs(data.cuts) do
+      local train = game.train_manager.get_train_by_id(id)
+      if not train or fail_delivery(ids, train) then data.cuts[id] = nil end
+    end
+    if not next(data.cuts) then data.cuts = nil end
   end
   if next(data.homes) then
     for id in pairs(data.homes) do

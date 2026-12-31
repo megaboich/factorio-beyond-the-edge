@@ -9,6 +9,8 @@ local GROUP = "cut group"
 local RING, EDGE, REACH = 2, 7, 4
 -- Carriages of a train long enough to be in two gates at once.
 local CHAIN = 36
+-- The replay runner sets this only on its temporary copy of the helper.
+local snapshots = {}
 
 ---@class CutPlan
 ---@field name string
@@ -35,6 +37,7 @@ local CHAIN = 36
 ---@field a LuaEntity
 ---@field b LuaEntity
 ---@field loco LuaEntity
+---@field back LuaEntity?
 ---@field driver LuaEntity?
 ---@field cut integer?
 ---@field stopped integer?
@@ -186,9 +189,8 @@ end
 ---@param y number
 ---@param cars string
 ---@param stops string[]
----@param speed number?
 ---@return LuaEntity
-local function train(s, x, y, cars, stops, speed)
+local function train(s, x, y, cars, stops)
   local first
   for i = 1, #cars do
     local kind = cars:sub(i, i)
@@ -220,12 +222,13 @@ local function wrecks(g)
 end
 
 -- The carriage furthest in at the sending gate. Only the departure lane counts.
----@param case CutCase
+---@param gate_entity LuaEntity
+---@param mode string?
 ---@return LuaEntity?
-local function next_in(case)
-  local c, best = case.a.position, nil
-  local x = c.x + (case.mode == "right" and 3 or 1)
-  for _, car in pairs(carriages(case.a.surface, {{x - 0.5, -10}, {x + 0.5, 300}})) do
+local function next_in(gate_entity, mode)
+  local c, best = gate_entity.position, nil
+  local x = c.x + (mode == "right" and 3 or 1)
+  for _, car in pairs(carriages(gate_entity.surface, {{x - 0.5, -10}, {x + 0.5, 300}})) do
     if not best or car.position.y < best.position.y then best = car end
   end
   return best
@@ -236,7 +239,7 @@ end
 ---@return fun(case:CutCase):boolean
 local function halfway(count)
   return function(case)
-    local car = next_in(case)
+    local car = next_in(case.a, case.mode)
     return car ~= nil and storage.passed[case.name] == count
       and car.bounding_box.left_top.y < 1 + RING - 1 and car.bounding_box.right_bottom.y > 1 + RING + 2.5
   end
@@ -263,6 +266,9 @@ local CASES = {
   {name = "normal", cars = "Lwwww", front = 5, rear = 0, when = halfway(2), normal = true},
   -- Switched off with a train going in, then out of energy before the train is through.
   {name = "planned", cars = "Lwwwww", front = 3, rear = 2, told = "train-cut", when = halfway(3), planned = true},
+  {name = "planned double", cars = "Lwwwww", front = 3, rear = 2, told = "train-cut", when = halfway(3),
+    planned = true, mode = "right", returning = true},
+  {name = "manual second", cars = "LwwwLw", front = 3, rear = 2, told = "train-cut", when = halfway(3), speed = 0.35},
   {name = "signal", cars = "Lwwwww", front = 3, rear = 2, told = "train-cut", when = halfway(3), signal = 36},
   {name = "double", cars = "Lwwwww", front = 3, rear = 2, told = "train-cut", when = halfway(3), mode = "right", returning = true,
     reopen = "harmless"},
@@ -316,7 +322,7 @@ local function build(case)
   if case.returning then
     local home = assert(s.create_entity({name = "train-stop", position = {arrive - 2, 181}, direction = defines.direction.south, force = "player"}))
     home.backer_name = case.name .. " home"
-    storage.back = train(t, depart, 30, "Lwwwww", {case.name .. " B", case.name .. " home"})
+    case.back = train(t, depart, 30, "Lwwwww", {case.name .. " B", case.name .. " home"})
   end
   expect("pairing", call("pair", case.a.unit_number, case.b.unit_number), true)
   if case.cold then
@@ -356,6 +362,10 @@ local function stands(case, g, cars, label)
   expect(label .. " has its group", whole.group, GROUP .. case.name .. " A")
   local schedule = whole.get_schedule()
   expect(label .. " has its stops", schedule.get_record_count(), 2)
+  expect(label .. " has its gate", schedule.get_record({schedule_index = 1}).station, case.name .. " A")
+  expect(label .. " has its destination", schedule.get_record({schedule_index = 2}).station, case.name .. " far")
+  local second = case.name == "manual second" or g == case.b and not case.speed
+  expect(label .. " kept its selected stop", schedule.current, second and 2 or 1)
 end
 
 -- The northern end of the northernmost of `cars`, relative to the center of `g`.
@@ -437,7 +447,6 @@ local function check(case)
   end
   if not case.returning then linked(case.name, text, case.b) end
   stands(case, case.b, front, "the front half")
-  expect(case.name .. ": the front half heads for its next stop", front[1].train.get_schedule().current, case.speed and 1 or 2)
   local y = tail(case.b, front)
   expect(case.name .. ": the front half is clear of the ring and near the gate (" .. y .. ")", y >= RING and y <= EDGE + REACH, true)
   -- Once the last carriage is out, it gets slower on every tick and takes a few ticks to stop.
@@ -490,7 +499,12 @@ local function advance(case)
     case.state = "opening"
   elseif case.state == "opening" then
     if not call("is_open", a) or case.mode == "right" and not call("is_open", b) then return end
-    if case.returning then storage.back.train.manual_mode = false end
+    if case.back then case.back.train.manual_mode = false end
+    if case.name == "manual second" then
+      case.loco.train.get_schedule().go_to_station(2)
+      case.loco.train.manual_mode = true
+      expect("selected stop before crossing", case.loco.train.get_schedule().current, 2)
+    end
     if case.speed then case.loco.train.speed = case.speed else case.loco.train.manual_mode = false end
     case.state = "crossing"
   elseif case.state == "crossing" then
@@ -530,6 +544,7 @@ local function advance(case)
       case.places = positions(case)
     end
   elseif case.state == "stopped" and game.tick >= case.stopped + 90 then
+    if case.returning then expect(case.name .. ": both trains were cut", #told(case, "train-cut"), 2) end
     if case.told then
       for unit, place in pairs(positions(case)) do
         expect(case.name .. ": nothing moves after the stop", case.places[unit] and case.places[unit].y, place.y)
@@ -596,6 +611,7 @@ local function chain(id)
   straight(t, 1, 9, 9 + 7 * CHAIN + 48)
   assert(t.create_entity({name = "train-stop", position = {-1, 7 * CHAIN + 47}, direction = defines.direction.south, force = "player"})).backer_name = id .. " end"
   c.loco = train(s, 1, 12, "LL" .. ("w"):rep(CHAIN - 2), {id .. " A", id .. " B2", id .. " end"})
+  c.old_id = c.loco.train.id
   expect("pairing", call("pair", c.a.unit_number, c.b1.unit_number), true)
   expect("pairing", call("pair", c.b2.unit_number, c.c.unit_number), true)
   connect(c.a, c.b1)
@@ -608,7 +624,12 @@ local function advance_chain(c)
   local a, b2 = c.a.unit_number, c.b2.unit_number
   if c.state == "opening" then
     if call("is_open", a) and call("is_open", b2) then
-      if c.id ~= "driven" then c.loco.train.manual_mode = false end
+      if c.id == "driven" then
+        c.loco.train.get_schedule().go_to_station(2)
+        c.loco.train.manual_mode = true
+      else
+        c.loco.train.manual_mode = false
+      end
       c.state = "crossing"
     end
   elseif c.state == "crossing" and c.id == "busy" then
@@ -645,11 +666,25 @@ local function advance_chain(c)
   elseif c.state == "crossing" then
     if c.id == "driven" and c.loco.valid then c.loco.train.speed = 0.6 end
     if #call("parked", c.c.surface.name) > 1 and #cars_at(c.a) > 2 then
+      if c.id == "both" then
+        -- Cut through a carriage at A. Fail B2 before the wreck is due at B1.
+        if not c.first_cut then
+          local lead = next_in(c.a)
+          if not lead or lead.bounding_box.left_top.y >= 2 or lead.bounding_box.right_bottom.y < 4.5 then return end
+          power(c.a, false)
+          c.first_cut = game.tick
+          return
+        end
+        if game.tick < c.first_cut + 10 then return end
+      end
       power(c.id == "first" and c.a or c.b2, false)
       c.cut, c.state = game.tick, "cut"
-      c.crossed = #call("parked", c.c.surface.name)
     end
   elseif c.state == "cut" then
+    if c.first_cut and game.tick == c.first_cut + 206 then
+      expect("first cut destroyed a carriage", wrecks(c.a), 1)
+      expect("first receiver closes with the delayed wreck", call("state", c.b1.unit_number).receiving, "closing")
+    end
     local left = {}
     for _, g in ipairs({c.a, c.b1, c.c}) do left[#left + 1] = #cars_at(g) end
     local settled = not call("in_rail_transfer", c.c.unit_number) and not call("in_rail_transfer", a)
@@ -659,15 +694,21 @@ local function advance_chain(c)
     expect("chain: the front half is out and coupled", #front[1].train.carriages, #front)
     expect("chain: in manual mode", front[1].train.manual_mode, true)
     expect("chain: and stands", front[1].train.speed, 0)
-    expect("chain: heading for its stop", front[1].train.get_schedule().current, c.id == "driven" and 1 or 3)
+    expect("chain: heading for its stop", front[1].train.get_schedule().current, c.id == "driven" and 2 or 3)
+    expect("one crossing event for the original train", storage.crossings[c.old_id], 1)
     local y = tail(c.c, front)
     expect("chain: near the last gate (" .. y .. ")", y >= RING and y <= EDGE + REACH, true)
     local found = {}
     for _, message in ipairs(storage.told) do
       if message.key == "bte-stargate-notice.train-cut" and serpent.line(message.args):find("]chain " .. c.id .. " ") then found[#found + 1] = message end
     end
-    expect("chain: one message", #found, 1)
-    local text = serpent.line(found[1].args)
+    expect("chain: one message per cut", #found, c.first_cut and 2 or 1)
+    if c.first_cut then
+      local first = serpent.line(found[1].args)
+      linked("first cut", first, c.a)
+      linked("first cut", first, c.b2)
+    end
+    local text = serpent.line(found[#found].args)
     linked("chain " .. c.id, text, c.c)
     linked("chain " .. c.id, text, c.id == "first" and c.a or c.b2)
     if c.id == "first" then
@@ -677,10 +718,12 @@ local function advance_chain(c)
       c.state = "done"
     else
       local rear = cars_at(c.b2)
+      expect("the rear still heads for the second gate", rear[1].train.get_schedule().current, 2)
       expect("chain: the rear half stands at the second gate", rear[1].train.speed == 0 and rear[1].train.manual_mode, true)
       -- What finds no room behind it is crushed, like behind any other train that cannot move on.
       expect("chain: the rear half is coupled", #rear[1].train.carriages, #rear)
-      expect("chain: nothing is left at the first gate or in transit", left[1] + call("rail_transfers"), 0)
+      expect("chain: nothing is left in transit", call("rail_transfers"), 0)
+      expect("chain: only the first cut leaves stock at the first gate", left[1] > 0, c.first_cut ~= nil)
       expect("chain: what had no room is wrecked at the gate it came out of", wrecks(c.b1) > 0, true)
       local blocked = 0
       for _, message in ipairs(storage.told) do
@@ -705,32 +748,68 @@ local function attempt(name, case, step)
   end
 end
 
-script.on_init(function()
+script.on_event("bte-on-stargate-train-crossed", function(event)
+  ---@cast event {old_train_id:integer?}
+  local id = event.old_train_id
+  if id then storage.crossings[id] = (storage.crossings[id] or 0) + 1 end
+end)
+
+local function setup()
+  storage.crossings = {}
   storage.told, storage.passed, storage.failures = {}, {}, {}
   for _, technology in pairs(game.forces["player"].technologies) do technology.researched = true end
   local deadly = {}
-  for _, case in ipairs(CASES) do
+  storage.cases = {}
+  for i, plan in ipairs(CASES) do
+    local case = plan --[[@as CutCase]]
     storage.passed[case.name] = 0
     if case.reopen == "deadly" then
       deadly[#deadly + 1] = "cut " .. case.name .. " a"
       deadly[#deadly + 1] = "cut " .. case.name .. " b"
     end
-  end
-  storage.cases = {}
-  for i, plan in ipairs(CASES) do
-    local case = plan --[[@as CutCase]]
     build(case)
     -- Functions cannot be saved.
     local saved = {}
     for key, value in pairs(case) do if type(value) ~= "function" then saved[key] = value end end
     storage.cases[i] = saved
+    if snapshots.prefix then break end
   end
   call("harmless_kawoosh", deadly)
-  storage.chains = {chain("first"), chain("second"), chain("driven"), chain("busy")}
+  storage.chains = snapshots.prefix and {} or {chain("first"), chain("second"), chain("driven"), chain("busy"), chain("both")}
+end
+
+script.on_init(function()
+  if snapshots.prefix then
+    if remote.interfaces["freeplay"] then remote.call("freeplay", "set_skip_intro", true) end
+  else
+    setup()
+  end
 end)
+
+-- Save after stripping the test callbacks from storage. Use observed braking, not a fixed tick
+-- that might miss the interval after a change to the approach speed.
+---@param case CutCase
+local function snapshot(case)
+  if script.active_mods["zzz-bte-run-stop"] or case.state ~= "cut" then return end
+  local speeds = case.speeds
+  if not storage.snapshot and #call("parked", case.b.surface.name) == case.front and wrecks(case.a) == 1 then
+    storage.snapshot = "pending"
+  elseif storage.snapshot == "pending" and #speeds > 1 and speeds[#speeds] > 0 and speeds[#speeds] < speeds[1] * 0.8 then
+    storage.snapshot = "braking"
+  else
+    return
+  end
+  game.auto_save(snapshots.prefix .. storage.snapshot)
+end
 
 script.on_event(defines.events.on_tick, function()
   if storage.done then return end
+  if snapshots.prefix then
+    for _, player in pairs(game.players) do
+      if player.controller_type == defines.controllers.cutscene then player.exit_cutscene() end
+    end
+    if not storage.cases then setup() end
+  end
   storage.start = storage.start or game.tick
   for _, message in ipairs(call("messages")) do storage.told[#storage.told + 1] = message end
   local waiting = {}
@@ -742,6 +821,7 @@ script.on_event(defines.events.on_tick, function()
     end
     case.when = nil
   end
+  if snapshots.prefix then snapshot(storage.cases[1]) end
   for _, c in ipairs(storage.chains) do
     if c.state ~= "done" then
       attempt("chain " .. c.id, c, advance_chain)
@@ -749,9 +829,15 @@ script.on_event(defines.events.on_tick, function()
     end
   end
   if #waiting == 0 then
+    -- No stationary half should keep entries in the timed arrival table. Give the last ordinary
+    -- arrival its 300 ticks and one station maintenance pass.
+    storage.settled = storage.settled or game.tick
+    if game.tick < storage.settled + 330 then return end
     storage.done = true
     if #storage.failures > 0 then fail(#storage.failures .. " cases: " .. storage.failures[1]) end
+    expect("all timed guards expired while the cut trains stood", call("rail_guards"), 0)
     log("STARGATE_CUT_TEST_PASS: both halves of cut trains stop at their gates, and players are told where")
+    if snapshots.prefix then log("STARGATE_CUT_REPLAY_PASS: " .. tostring(storage.snapshot)) end
   elseif game.tick > storage.start + TIMEOUT then
     fail("timed out after " .. #storage.failures .. " failures: " .. table.concat(waiting, ", "))
   end

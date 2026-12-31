@@ -458,6 +458,7 @@ script.on_init(function()
   for _, car in pairs(halved.loco.train.carriages) do car.destroy() end
   halved.loco = train(halved.home, halved.depot.backer_name, 1, 290, false, 3)
   storage.cases = {multi_hop(), advanced(), tie(), lost, two_track(), at_provider(), broken_rail(), halved}
+  storage.halved = halved
   storage.at_provider_case = storage.cases[6]
   register()
 end)
@@ -536,7 +537,7 @@ register = function()
       return
     end
     ---@cast event {shipment:table<string,integer>}
-    if storage.cases[8].cut and not storage.cut_failed and event.shipment["item,sulfur"] then
+    if storage.halved.cut and not storage.cut_failed and event.shipment["item,sulfur"] then
       storage.cut_failed = true
       return
     end
@@ -600,6 +601,15 @@ local function cut_short(case)
     remote.call("bte-stargate-test", "take_charge", d.unit_number)
     remote.call("bte-stargate-test", "set_charge", d.unit_number, 0)
     case.cut = game.tick
+  elseif not storage.full_at and away.count_entities_filtered(stock) >= 2
+      and #remote.call("bte-stargate-test", "parked", home.name) == 0 then
+    -- Other transfers reserve the last free slots while the front half brakes.
+    storage.full_at = game.tick
+    remote.call("bte-stargate-test", "hog_slots", 0)
+  elseif storage.full_at and game.tick < storage.full_at + 100 then
+    remote.call("bte-stargate-test", "hog_slots", 0)
+  elseif storage.full_at and game.tick == storage.full_at + 100 then
+    remote.call("bte-stargate-test", "hog_slots", nil)
   elseif not case.replaced and game.tick >= case.cut + 700 then
     if not case.failed then
       expect("the gate has cut the train", remote.call("bte-stargate-test", "is_open", d.unit_number), false)
@@ -611,7 +621,9 @@ local function cut_short(case)
         expect("which is coupled", #whole.carriages, #half)
         expect("in manual mode", whole.manual_mode, true)
         expect("and stands", whole.speed, 0)
+        expect("the dispatcher has released this half", remote.call("bte-stargate-test", "dispatcher_tracks", whole), false)
       end
+      expect("the parking pool was full during braking", storage.full_at ~= nil, true)
       expect("LTN has failed the delivery of the cut train", storage.cut_failed, true)
       for _, s in pairs({home, away}) do
         for _, car in pairs(s.find_entities_filtered(stock)) do car.destroy({raise_destroy = true}) end
@@ -688,7 +700,7 @@ script.on_event(defines.events.on_tick, function(event)
     lost.replaced = train(lost.home, lost.depot.backer_name)
     lost.replaced.train.manual_mode = false
   end
-  cut_short(cases[8])
+  cut_short(storage.halved)
   local all = true
   for _, case in pairs(cases) do
     -- Let all trains park at their depots once LTN has scanned all 22 stops (~360 ticks).
@@ -718,7 +730,7 @@ script.on_event(defines.events.on_tick, function(event)
             ---@cast behavior LuaConstantCombinatorControlBehavior
             behavior.get_section(1).clear_slot(1)
           end
-        elseif (train.station == case.depot or train.station == case.start_depot) and case.reached and (case ~= lost and case ~= cases[8] or case.replaced) then
+        elseif (train.station == case.depot or train.station == case.start_depot) and case.reached and (case ~= lost and case ~= storage.halved or case.replaced) then
           case.returned = case.returned or game.tick
         end
       end
