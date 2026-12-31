@@ -54,6 +54,8 @@ This also rules out show terms the mod does not use (see the table below), quote
 | Energy store | **capacitor bank** or **capacitors**; **charge**; **stored energy** (GUI) | battery, accumulator | The shared model is the [power bank](../../docs/power.md). Use "power bank" only in technical docs. |
 | Energy spent on crossings | **travel energy cost**; "the gate **spends** stored energy" | fee, toll, price, fuel | The map setting is **Hardcore: travel energy cost**. Weights are in tonnes (t), rates in MJ per tonne. Trains **wait** at the entry signal for enough stored energy. Past it, what cannot be paid for is **destroyed**, and the connection closes. |
 | Time limit | **operating time** | duration, uptime | Matches the technology names. |
+| A train cut by a gate that runs out of energy or freezes | **cut in two**, **front half** (what came out), **rear half** (what stayed) | split, severed, decoupled | Use "half" also when the parts are not equal. |
+| What happens to things that cross when a gate closes, fails, or has no room | **laws of crossing**, "law 3" | rules of transit | The numbered list in the manual is the only place that states them. Other sections link to it. Add a law at the end, or update every "law" reference. |
 | A map setting that would destroy or convert gates, or close their connections | **conflicts with existing gates** | affects, changes existing gates | Other settings, such as the travel energy cost, also apply to existing gates, but without a conflict. |
 | Rest after shutdown | **cooldown** | recharge time | |
 | Rail feature | **train station mode**, **station gate**, **single track**, **double track** | rail gate, train gate | |

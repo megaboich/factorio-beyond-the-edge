@@ -31,11 +31,11 @@ if #ACTIVE_DISPATCHERS > 0 then
   ---@param car LuaEntity
   ---@param candidates integer[]
   ---@param neighbours LuaEntity[]
+  ---@return GateSchedule? recovery Original schedule for stock left behind after a dispatcher takeover.
   Railway.hooks.parked = function(candidates, clone, car, neighbours)
     for i = 1, #ACTIVE_DISPATCHERS do
-      if ACTIVE_DISPATCHERS[i].parked(candidates, clone, car, neighbours) then
-        return
-      end
+      local taken, recovery = ACTIVE_DISPATCHERS[i].parked(candidates, clone, car, neighbours)
+      if taken then return recovery end
     end
   end
   ---@param car LuaEntity
@@ -49,6 +49,13 @@ if #ACTIVE_DISPATCHERS > 0 then
   Railway.hooks.arrived = function(train)
     for i = 1, #ACTIVE_DISPATCHERS do
       ACTIVE_DISPATCHERS[i].arrived(train)
+    end
+  end
+  ---@param ids integer[]
+  ---@param train LuaTrain
+  Railway.hooks.cut = function(ids, train)
+    for i = 1, #ACTIVE_DISPATCHERS do
+      ACTIVE_DISPATCHERS[i].cut(ids, train)
     end
   end
 end
@@ -382,6 +389,7 @@ end)
 if script.active_mods["bte-stargate-runtime-test"] or script.active_mods["bte-stargate-ltn-test"]
   or script.active_mods["bte-stargate-cybersyn-test"] or script.active_mods["bte-stargate-cost-test"]
   or script.active_mods["bte-stargate-swap-test"] or script.active_mods["bte-stargate-winter-test"]
+  or script.active_mods["bte-stargate-cut-test"]
   or script.active_mods["bte-video-director"] then
   require("scripts.test_interface")(rebuild)
 end

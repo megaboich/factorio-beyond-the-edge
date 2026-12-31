@@ -13,7 +13,7 @@ Date: 2026-12-16
     - New technology, Double track Stargates: separate arrival and departure tracks in two-way mode.
     - New technology, Multiple gates per surface: more than one gate on a surface.
     - Experimental: in multiplayer, gates can connect to gates of other forces, including hostile ones. The destination list shows the owner, and that force gets a message when the connection opens.
-    - New chat messages with the location when a gate is destroyed, and when a train is destroyed at a gate or lost in transit.
+    - New chat messages with the location when a gate is destroyed, and when a train is destroyed at a gate, cut in two, or lost in transit, and when a connection closes because a gate ran out of energy.
     - New signal, Active Stargate: an icon of an open gate for circuits, map markers, station names, and chat.
     - New gate window with the state of the connection, a timer, charging progress, and the reason why the last connection closed.
     - Once a wire is connected, the gate window shows the circuit network settings. It has checkboxes to use the red wire, the green wire, or both, separately for input and output.
@@ -36,9 +36,10 @@ Date: 2026-12-16
     - Cars and tanks without a driver roll to a stop about 30 tiles from the gate.
     - Arriving trains run over characters, creatures, and vehicles behind the ring instead of losing carriages to them.
     - Closed station gates stop manually driven trains.
+    - A long train that is still coming out of one gate no longer waits in transit when the next gate is closed or busy. The first carriage without room to come out is destroyed, with every carriage behind it.
     - Manually driven trains can enter a gate when the other gate has no tracks, and are destroyed on arrival. Automatic trains still wait at the signal.
     - Characters, vehicles, creatures, and trains cannot be attacked while in transit.
-    - If the power fails, the carriage halfway through the sending gate is destroyed. After a normal shutdown, trains finish crossing.
+    - If a gate runs out of energy, the carriage halfway through the sending gate is destroyed and the train is cut in two. A burning wreck is left at both gates. Both halves stop at their gates in manual mode. After a normal shutdown, trains finish crossing.
     - Saves from 0.1 keep their gate pairings, tracks, circuit conditions, and the research their gates already use.
   Graphics:
     - Redrew the gate in a style closer to the base game.

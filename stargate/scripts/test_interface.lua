@@ -53,7 +53,8 @@ return function(rebuild)
     for _, force in pairs(forces) do
       if not told[force.index] then
         told[force.index] = true
-        storage.test_messages[#storage.test_messages + 1] = {force = force.name, key = "bte-stargate-notice." .. key, gate = (...)}
+        storage.test_messages[#storage.test_messages + 1] = {force = force.name, key = "bte-stargate-notice." .. key, gate = (...),
+          args = {...}}
       end
     end
     send(forces, key, ...)
@@ -61,7 +62,7 @@ return function(rebuild)
 
   remote.add_interface("bte-stargate-test", {
     -- The messages sent since the last call.
-    ---@return {force:string,key:string,gate:LocalisedString}[]
+    ---@return {force:string,key:string,gate:LocalisedString,args:LocalisedString[]}[]
     messages = function()
       local sent = storage.test_messages or {}
       storage.test_messages = nil
@@ -103,7 +104,18 @@ return function(rebuild)
     end,
     ltn_records = function()
       local ltn = storage.ltn
-      return table_size(ltn and ltn.homes or {}) + table_size(ltn and ltn.moving or {})
+      return table_size(ltn and ltn.homes or {}) + table_size(ltn and ltn.moving or {}) + table_size(ltn and ltn.cuts or {})
+    end,
+    -- Other deliveries may still be running when the cut train stops.
+    ---@param train LuaTrain
+    ---@return boolean
+    dispatcher_tracks = function(train)
+      local cs, ltn = storage.cybersyn, storage.ltn
+      if cs and cs.trains[train.id] or ltn and (ltn.homes[train.id] or ltn.cuts and ltn.cuts[train.id]) then return true end
+      for _, car in pairs(train.carriages) do
+        if cs and cs.moving[car.unit_number] or ltn and ltn.moving[car.unit_number] then return true end
+      end
+      return false
     end,
     ---@param id integer
     ---@return GateTestState?

@@ -12,9 +12,11 @@ local ENTRY_CONTROL = "bte-stargate-entry-control"
 local CLOSE_SIGNAL = {type = "virtual", name = "signal-red"}
 -- Invisible barrier across the departure lane while the gate cannot accept a train.
 local TRAIN_BLOCK = "bte-stargate-train-block"
--- Flush with RING_PLANE (2) so the barrier spans 2.0..3.0 relative to centre: stopped trains
+-- A carriage passes the ring when its rear clears this plane, in tiles south of the center.
+local RING_PLANE = 2
+-- Flush with the ring so the barrier spans 2.0..3.0 relative to center: stopped trains
 -- keep their nose ahead of the veil while wagons on the gate's south edge (y = 6) remain clear.
-local BARRIER_Y = 2.5
+local BARRIER_Y = RING_PLANE + 0.5
 -- Signals sit beside a lane's rail end: west of it facing north guards southbound trains, east of it
 -- facing south northbound ones (measured; any other side or direction is placed but never attached).
 local SIGNAL_DX = 1.5
@@ -149,7 +151,7 @@ function Station.remove(record)
   record.rails, record.edge_rail, record.arrive_rail, record.arrive_direction, record.station = nil, nil, nil, nil, nil
   record.rail_signals, record.exit_signal, record.entry_signal = nil, nil, nil
   record.entry_control, record.entry_open, record.train_block = nil, nil, nil
-  record.depart_filter, record.depart_edge_y = nil, nil
+  record.depart_filter, record.depart_edge_y, record.stopped = nil, nil, nil
   record.refused, record.cleared, record.approved = nil, nil, nil
   Routes.invalidate()
 end
@@ -448,6 +450,7 @@ end
 
 Station.ROLLING_STOCK = ROLLING_STOCK
 Station.EDGE = EDGE
+Station.RING_PLANE = RING_PLANE
 Station.RAIL_END = RAIL_END
 Station.center = center
 Station.layout = layout

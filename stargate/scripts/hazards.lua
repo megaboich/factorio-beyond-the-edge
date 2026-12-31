@@ -1,4 +1,4 @@
----@alias GateBurst {gate:LuaEntity, id:integer?, link:StargateLink?, surface:LuaSurface, cx:number, cy:number, at:integer, ring:EntitySearchFilters?, struck:boolean?}
+---@alias GateBurst {gate:LuaEntity, id:integer?, link:StargateLink?, surface:LuaSurface, cx:number, cy:number, at:integer, ring:EntitySearchFilters?, struck:boolean?, harmless:boolean?}
 
 local Buildings = require("scripts.buildings")
 local Hazards = {}
@@ -124,12 +124,16 @@ end
 
 -- At ignition, people in the zone are held so they cannot run clear. The column strikes STRIKE
 -- ticks later and destroys whatever stands in the zone then. Until the gate opens, the forming veil
--- also kills every traveller in the ring at once, before and after the strike.
+-- also kills every traveller in the ring at once, before and after the strike. A burst that is not deadly
+-- only clears wrecks (strike()).
 ---@param record StargateRecord
 function Hazards.burst(record)
-  if not deadly(record) then return end
+  storage.kawoosh_bursts = storage.kawoosh_bursts or {}
   local burst = {gate = record.entity, id = record.unit_number, link = record.link, surface = record.surface, cx = record.cx, cy = record.cy,
-    at = game.tick + STRIKE, ring = record.search_filter}
+    at = game.tick + STRIKE, harmless = not deadly(record)}
+  table.insert(storage.kawoosh_bursts, burst)
+  if burst.harmless then return end
+  burst.ring = record.search_filter
   for _, entity in pairs(caught(burst)) do
     if entity.type == "character" then
       catch(entity, burst.gate, burst.at)
@@ -137,8 +141,6 @@ function Hazards.burst(record)
       for _, rider in pairs(riders(entity)) do catch(rider, burst.gate, burst.at) end
     end
   end
-  storage.kawoosh_bursts = storage.kawoosh_bursts or {}
-  table.insert(storage.kawoosh_bursts, burst)
 end
 
 -- Release immediately, before another sender can hold the same character with a later deadline.
@@ -220,6 +222,11 @@ end
 ---@param burst GateBurst
 local function strike(burst)
   local gate = burst.gate
+  -- Wrecks and remains from before, not those the burst makes. The body of a player has another type.
+  for _, wreck in pairs(touched(burst, "corpse")) do
+    if wreck.valid then wreck.destroy() end
+  end
+  if burst.harmless then return end
   for _, entity in pairs(caught(burst)) do
     if entity.valid then destroy(entity, gate) end
   end
@@ -248,6 +255,7 @@ function Hazards.update()
       if now >= burst.at and not burst.struck then
         burst.struck = true
         strike(burst)
+        if burst.harmless then table.remove(bursts, i) end
       end
       -- Bursts saved before the ring was deadly have no ring.
       if burst.ring then burn(burst) end

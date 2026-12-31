@@ -107,7 +107,7 @@ end
 
 -- The first use of a slot lays the whole rail. A fast train can beat the asynchronous request,
 -- and a deleted limbo can be recreated mid-trip. Force generation only on those cold misses.
----@param transfer GateTrain
+---@param transfer {reserved:integer?}
 ---@return integer?,LuaSurface?,MapPosition.struct?
 function Parking.take(transfer)
   local pool = storage.rail_slots

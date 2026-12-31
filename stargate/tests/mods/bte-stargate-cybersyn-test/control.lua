@@ -373,7 +373,7 @@ local function elsewhere(name, key, item, moving)
   straight(away, 1, 9, 401)
   local provider, stock = stop(away, {-1, 201}, south, prefix .. "away provider", 1, {{item, 2000}})
   connect(d, e)
-  return {name = name, surfaces = {home.name, away.name}, home = home, north_depot = north_depot,
+  return {name = name, surfaces = {home.name, away.name}, home = home, north_depot = north_depot, from_gate = d,
     loco = moving and train(home, depot.backer_name, 1, 360, true) or train(home, depot.backer_name),
     provider = provider, requester = requester, depot = depot, stock = stock, orders = orders, item = item, legs = {},
     want = "CS gate " .. key .. "D > " .. prefix .. "away provider | CS gate " .. key .. "E > " .. prefix .. "home requester"}
@@ -477,7 +477,13 @@ script.on_init(function()
   moving.late = true
   local lost = elsewhere("destroyed", "lost ", "coal")
   lost.want = nil
-  storage.cases = {multi_hop(), elsewhere("depot elsewhere", "", "stone"), tie(), moving, lost, two_track(), broken_rail()}
+  local halved = elsewhere("cut short", "half ", "sulfur")
+  halved.want = nil
+  for _, car in pairs(halved.loco.train.carriages) do car.destroy() end
+  halved.loco = train(halved.home, halved.depot.backer_name, 1, 290, false, 3)
+  halved.group = halved.loco.train.group
+  storage.cases = {multi_hop(), elsewhere("depot elsewhere", "", "stone"), tie(), moving, lost, two_track(), broken_rail(), halved}
+  storage.halved = halved
 end)
 
 ---@param train LuaTrain
@@ -570,6 +576,55 @@ local function swap_gates()
   return replaced
 end
 
+-- The cut train's sending gate loses its power while the train goes through. The delivery must fail at
+-- once: its train is in two halves, both in manual mode. After the gate has power again, a new train makes it.
+---@param case DispatcherCase
+local function cut_short(case)
+  local home, away = case.home, game.surfaces[case.surfaces[2]]
+  local d = case.from_gate
+  ---@cast d -nil
+  local stock = {type = {"locomotive", "cargo-wagon"}}
+  local source = home.find_entities_filtered({name = "bte-stargate-test-power"})[1]
+  if not case.cut then
+    local out = #remote.call("bte-stargate-test", "parked", home.name) + away.count_entities_filtered(stock)
+    if out < 2 or home.count_entities_filtered(stock) == 0 then return end
+    source.power_production, source.energy = 0, 0
+    home.find_entities_filtered({name = "bte-stargate-capacitor", position = d.position, radius = 8})[1].energy = 0
+    remote.call("bte-stargate-test", "take_charge", d.unit_number)
+    remote.call("bte-stargate-test", "set_charge", d.unit_number, 0)
+    case.cut = game.tick
+  elseif not case.replaced and game.tick >= case.cut + 700 then
+    if not case.failed then
+      expect("the gate has cut the train", remote.call("bte-stargate-test", "is_open", d.unit_number), false)
+      for _, s in pairs({home, away}) do
+        local half = s.find_entities_filtered(stock)
+        expect("a half of the cut train on " .. s.name, #half > 1, true)
+        local whole = half[1].train
+        ---@cast whole -nil
+        expect("which is coupled", #whole.carriages, #half)
+        expect("in manual mode", whole.manual_mode, true)
+        expect("and stands", whole.speed, 0)
+        expect("back in its Cybersyn 2 group on " .. s.name, whole.group, case.group)
+        local schedule = whole.get_schedule()
+        expect("no temporary delivery records", schedule.get_record_count(), 1)
+        expect("the original depot", schedule.get_record({schedule_index = 1}).station, case.depot.backer_name)
+        expect("the dispatcher has released this half", remote.call("bte-stargate-test", "dispatcher_tracks", whole), false)
+      end
+      for _, s in pairs({home, away}) do
+        for _, car in pairs(s.find_entities_filtered(stock)) do car.destroy({raise_destroy = true}) end
+      end
+      source.power_production, source.energy = 1e9, 1e10
+      remote.call("bte-stargate-test", "set_charge", d.unit_number, 10e9)
+      case.failed = game.tick
+    end
+    if remote.call("bte-stargate-test", "state", d.unit_number).cooldown > 0 then return end
+    local ok, reason = remote.call("bte-stargate-test", "set_enabled", d.unit_number, true)
+    assert(ok, "Gate activation failed: " .. serpent.line(reason))
+    case.replaced = train(home, case.depot.backer_name)
+    case.replaced.train.manual_mode = false
+  end
+end
+
 script.on_event(defines.events.on_tick, function(event)
   local cases = storage.cases
   if not cases or storage.done then
@@ -579,7 +634,7 @@ script.on_event(defines.events.on_tick, function(event)
     local numbers = {}
     for i, case in pairs(cases) do
       numbers[i] = {}
-      for _, key in ipairs({"b2", "i1"}) do
+      for _, key in ipairs({"b2", "i1", "from_gate"}) do
         if case[key] and case[key].valid then numbers[i][key] = case[key].unit_number end
       end
     end
@@ -672,12 +727,13 @@ script.on_event(defines.events.on_tick, function(event)
           local behavior = case.orders.get_control_behavior()
           ---@cast behavior LuaConstantCombinatorControlBehavior
           behavior.get_section(1).clear_slot(1)
-        elseif train.station == case.depot and case.reached and train.group and (case ~= lost or lost.replaced) then
+        elseif train.station == case.depot and case.reached and train.group and (case ~= lost and case ~= storage.halved or case.replaced) then
           case.returned = case.returned or game.tick
         end
       end
     end
   end
+  cut_short(storage.halved)
   local all = true
   for _, case in pairs(cases) do
     all = all and case.returned ~= nil
@@ -695,7 +751,7 @@ script.on_event(defines.events.on_tick, function(event)
       expect("taken-over records left once every train is home", remote.call("bte-stargate-test", "cybersyn_records"), 0)
       local leaked = remote.call("cybersyn2", "query", {type = "vehicles", luatrain_ids = {cases[5].old_id}})
       expect("destroyed volatile vehicle cleaned up in Cybersyn 2", #(leaked and leaked.data or {}), 0)
-      log("STARGATE_CYBERSYN_TEST_PASS: multi-hop, depot-elsewhere, tie-break, moving, destroyed-train, two-track RHD, and broken-rail deliveries done,"
+      log("STARGATE_CYBERSYN_TEST_PASS: multi-hop, depot-elsewhere, tie-break, moving, destroyed-train, two-track RHD, broken-rail, and cut-train deliveries done,"
         .. " every train back at its depot, the network split with a gate and duplicate stop")
       storage.done = true
     end

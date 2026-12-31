@@ -310,8 +310,8 @@ end
 -- so on for `pairs` pairs. Its head reaches each next gate while its tail is still coming out of the
 -- one before. Cases: a locomotive leading; one pushing from the rear (`pushed`), so no locomotive
 -- faces out ahead when the head reaches the next gate; a train driven by hand (`manual`); one whose
--- next stop is not the gate its track leads into (`skip`); and one meeting a closed gate (`closed`).
--- The last two jam (`jam`): what was still coming out of the gate before is wrecked. With `approach`
+-- next stop is not the gate its track leads into (`skip`); and one meeting a closed gate (`closed`,
+-- also in automatic mode further below). The last two jam (`jam`): what was still coming out of the gate before is wrecked. With `approach`
 -- no gate comes before: the train runs south and round the U-turn into the first gate, its tail still
 -- further north than its head (a save: it was taken only once almost stopped at the station).
 ---@type GateTrialSpec[]
@@ -1503,12 +1503,12 @@ local steps = {
     local first, second = {{-8, -8}, {10, 40}}, {{32, -8}, {50, 40}}
     expect("the locomotive came through", crash.cb.count_entities_filtered({type = "locomotive", area = first}), 1)
     expect("no wagon survives", crash.cb.count_entities_filtered({type = "cargo-wagon", area = first}), 0)
-    expect("both left remnants", crash.cb.count_entities_filtered({name = "cargo-wagon-remnants", area = first}), 2)
+    expect("both left remnants", crash.cb.count_entities_filtered({name = "bte-stargate-cargo-wagon-remnants", area = first}), 2)
     local loco = crash.cb.find_entities_filtered({type = "locomotive", area = second})[1]
     expect("the second locomotive got out", loco and loco.position.y > 3, true)
     local w = crash.cb.find_entities_filtered({type = "cargo-wagon", area = second})[1]
     expect("its wagon, the last one sent, was crushed in the ring (" .. (w and w.position.y or "-") .. ", loco " .. (loco and loco.position.y or "-") .. ")", crash.cb.count_entities_filtered({type = "cargo-wagon", area = second}), 0)
-    expect("and left remnants", crash.cb.count_entities_filtered({name = "cargo-wagon-remnants", area = second}), 1)
+    expect("and left remnants", crash.cb.count_entities_filtered({name = "bte-stargate-cargo-wagon-remnants", area = second}), 1)
     local driver = assert(storage.crash_driver)
     expect("the wagon's driver was thrown clear at the partner", driver.valid and driver.surface.name, "bte-test-crash-b")
     -- The partner is a left-hand gate: its arrival lane is at x 3, the centre at x 1.
@@ -1833,9 +1833,9 @@ local steps = {
     local fast = storage.fast
     local arrived = fast.fb.find_entities_filtered({type = "locomotive"})[1]
     log("STARGATE_TEST_INFO: short block: loco " .. tostring(arrived and serpent.line(arrived.position)) .. " cars "
-      .. tostring(arrived and #arrived.train.carriages) .. " remnants " .. fast.fb.count_entities_filtered({name = "cargo-wagon-remnants"}))
+      .. tostring(arrived and #arrived.train.carriages) .. " remnants " .. fast.fb.count_entities_filtered({name = "bte-stargate-cargo-wagon-remnants"}))
     expect("with too little room the locomotive comes out and survives", arrived ~= nil and not fast.loco.valid, true)
-    expect("and the rear is wrecked", fast.fb.count_entities_filtered({name = "cargo-wagon-remnants"}) >= 1, true)
+    expect("and the rear is wrecked", fast.fb.count_entities_filtered({name = "bte-stargate-cargo-wagon-remnants"}) >= 1, true)
     -- From the ring on: a surviving wagon can stand with its rear just out of the ring (y 3 to 9),
     -- depending on the tick the push stopped, and would hold the next train at the entry signal.
     for _, e in pairs(fast.fb.find_entities_filtered({type = {"locomotive", "cargo-wagon", "rail-signal", "cargo-wagon-remnants", "locomotive-remnants"},
@@ -3119,19 +3119,34 @@ for _, step in ipairs(Audit.steps(expect)) do steps[#steps + 1] = step end
 for _, step in ipairs(require("rivals").steps(expect)) do steps[#steps + 1] = step end
 for _, step in ipairs(require("review").steps(expect)) do steps[#steps + 1] = step end
 for _, step in ipairs(require("easy").steps(expect)) do steps[#steps + 1] = step end
--- The scheduled second gate closes after dispatch. The first gate must pause releases
--- with the train spanning the loop, then hand over the entire train when the exit returns.
+-- The scheduled second gate closes after dispatch. An automatic train jams there like one driven by hand.
 steps[#steps + 1] = {5, function()
-  start_chain({id = "pause", pairs = 2, wagons = 14, closed = true})
+  call("messages")
+  start_chain({id = "closed", pairs = 2, wagons = 14, closed = true, jam = true})
 end}
-steps[#steps + 1] = {1400, function()
+steps[#steps + 1] = {2000, function()
   local chain = storage.chain
-  local parked = #call("parked", chain.surfaces[1].name)
-  local middle = chain.surfaces[2].count_entities_filtered{type = {"locomotive", "cargo-wagon"}}
-  expect("scheduled head waits with its tail parked", parked > 0 and middle > 0 and parked + middle, 15)
-  expect("reopen the scheduled exit", call("set_enabled", chain.departures[2].unit_number, true), true)
+  local stock = {type = {"locomotive", "cargo-wagon"}}
+  local rest = chain.surfaces[2].find_entities_filtered(stock)
+  chain.rest = #rest
+  expect("closed chain: some of it is out", #rest > 0 and #rest < 15, true)
+  expect("closed chain: what is out stays coupled", #rest[1].train.carriages, #rest)
+  expect("closed chain: nothing waits in transit", call("rail_transfers"), 0)
+  expect("closed chain: nothing is left at the first gate", chain.surfaces[1].count_entities_filtered(stock), 0)
+  local sent = call("messages")
+  expect("closed chain: one message", #sent == 1 and sent[1].key, "bte-stargate-notice.train-blocked")
+  expect("closed chain: the gate opens again", call("set_enabled", chain.departures[2].unit_number, true), true)
 end}
-steps[#steps + 1] = {2250, check_chain}
+steps[#steps + 1] = {2250, function()
+  local chain = storage.chain
+  storage.chain = nil
+  local cars = chain.surfaces[3].find_entities_filtered({type = {"locomotive", "cargo-wagon"}})
+  expect("closed chain: what was out goes through once the gate opens", #cars, chain.rest)
+  expect("closed chain: coupled", #cars[1].train.carriages, chain.rest)
+  local stop = cars[1].train.station or cars[1].train.path_end_stop
+  expect("closed chain: and drives on to its stop", stop and stop.backer_name, "bte-test-chain-far")
+  for _, s in pairs(chain.surfaces) do game.delete_surface(s) end
+end}
 -- An automatic train that spans two gate pairs, the last of which ends at a gate without tracks. It is
 -- already crossing, so the red signal does not stop it.
 steps[#steps + 1] = {5, function()

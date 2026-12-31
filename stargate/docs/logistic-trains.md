@@ -61,6 +61,7 @@ Requires `? LogisticTrainNetwork >= 2.7.1`. It uses only LTN's documented `logis
 - **Trains that moved before the event:** LTN fires `on_dispatcher_updated` at the end of its dispatch cycle, which spans several ticks. A fast train may already have left its depot. It may even have finished loading at a nearby provider on the same surface, with `get_next_logistic_stop` already at `"requester"`. `route_delivery` detects both cases. It resolves all candidate home depot bays from the schedule's first record and updates the active destination index when it pushes back the current stop.
 - **Requester delivery reset:** With LTN's `ltn-dispatcher-requester-delivery-reset` setting active, LTN removes temporary stops when the train leaves the requester, just before firing `on_delivery_completed`. `storage.ltn.homes` records each cross-surface train's home depot. It is tracked across clones and chained gates through `storage.ltn.moving`. On `on_delivery_completed`, the return gate hops are inserted again.
 - **Clone handoff:** `Ltn.parked` calls `reassign_delivery` with the train IDs from before and after uncoupling the leading carriage. Its parked clone carries the delivery during the `204`-tick wait. `Ltn.released` moves the delivery from the parked train to the arrival clone once placement succeeds. LTN sees a valid train throughout the wait and tracks later couplings itself. After the final gate, `Ltn.arrived` calls `get_or_create_next_temp_stop`.
+- **Cut trains:** LTN's interface has no call to fail a delivery, and LTN does not react to manual mode. It does fail a delivery whose train no longer exists. When a failing gate has [cut a train](railway.md#cut-trains), `Ltn.cut` therefore reassigns the delivery to a hidden locomotive on a parking rail and destroys that locomotive. If the pool is full or the locomotive cannot be placed, `Ltn.check` retries the saved train IDs every 30 ticks. LTN sends its usual message and `on_delivery_failed`.
 
 ## Cybersyn 2 integration (`scripts/cybersyn.lua`)
 
@@ -78,6 +79,7 @@ Requires `? cybersyn2 >= 0.6.1`. `prototypes/cybersyn.lua` registers `bte-starga
   - its `LuaTrainGroup` is restored, with group records recreated if it was the group's only train;
   - `route_plugin_handoff(delivery_id, train)` returns control to Cybersyn 2.
 - **Destroyed train cleanup:** Every `30` ticks, `Cybersyn.check` looks for tracked trains or emerging carriages destroyed mid-route. It calls `route_plugin_handoff(delivery_id, nil)` and then `fail_delivery`. This disposes of Cybersyn 2's volatile `Cybersyn.Train` wrapper without triggering queued cross-surface `goto` operations on the next tick.
+- **Cut trains:** `Cybersyn.parked` returns the original group schedule for the transfer to keep in `recovery`. The gate can then restore the rear half even if the first carriage is already several gates ahead. `Cybersyn.cut` restores the group of the half with the delivery and fails the delivery once. Both halves stay in manual mode.
 
 ## Adding another train-dispatcher adapter
 
@@ -90,9 +92,10 @@ Requires `? cybersyn2 >= 0.6.1`. `prototypes/cybersyn.lua` registers `bte-starga
   register = function(),                                -- bind remote interfaces / mod events
   sync = function(graph, force_update),                 -- 30-tick O(1) revision check against Routes.get()
   gate_removed = function(gate_id),                     -- pre-destruction link cleanup
-  parked = function(candidates, clone, car, nb),        -- first carriage enters limbo, including chained hops
+  parked = function(candidates, clone, car, nb),        -- returns whether tracked and an optional recovery schedule
   released = function(car, clone),                      -- first carriage successfully leaves limbo
   arrived = function(train),                            -- restore schedule / hand off completed consist
+  cut = function(ids, train),                           -- a failing gate cut the train: fail its delivery
   check = function(),                                   -- optional 30-tick orphan/failure sweep
 }
 ```
