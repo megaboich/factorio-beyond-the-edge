@@ -22,6 +22,7 @@
 ---@field random {surface:integer,position:MapPosition}?
 ---@field viewed boolean?
 ---@field shielded boolean? Whether it could be damaged before the trip; nil in older saves.
+---@field lost boolean? A gate failed: it dies as it comes out.
 
 -- Sending a traveller through a gate: a character on foot, a car, tank, or spidertron with whoever
 -- rides it (or nobody, or driven remotely), or a biter, spitter, or pentapod. Entering an open portal
@@ -65,6 +66,8 @@ local ARRIVAL_TICKS = 60
 local FADE_TICKS = {23, 45, 68}
 local FADE_INTENSITY = 0.35
 local ARRIVAL_INTENSITY = 0.6
+-- How much bigger the glow is of a traveler that dies as it comes out, because the gate failed.
+local LOST_FLASH = 1.5
 -- How far the traveller runs out from where it appears, to the same spot as when it appeared in
 -- front of the portal and ran 5 tiles.
 local EXIT_DISTANCE = 6.5
@@ -778,6 +781,18 @@ local function crush(entity)
   return entity.valid
 end
 
+-- The gate failed, so whatever is in transit from `from` to `to` dies as it comes out, in a bigger flash.
+---@param from integer
+---@param to integer
+function Gate.lose_travelers(from, to)
+  for _, transfer in pairs(storage.transfers or {}) do
+    if transfer.from == from and transfer.to == to and not transfer.lost and transfer.entity.valid then
+      local shape = transfer.shape or glow_shape(transfer.entity)
+      transfer.lost, transfer.shape = true, {shape[1], shape[2] * LOST_FLASH, shape[3]}
+    end
+  end
+end
+
 ---@param id integer
 ---@param transfer GateTransit
 local function finish(id, transfer)
@@ -814,6 +829,15 @@ local function finish(id, transfer)
   if transfer.shielded then entity.destructible = true end
   local shape = transfer.shape or glow_shape(entity)
   splash(shape, surface, {entity.position.x, entity.position.y + shape[3]})
+  if transfer.lost then
+    fade(shape, surface, {entity.position.x, entity.position.y + shape[3]})
+    -- Players must control their characters again before one can die.
+    leave_all(transfer.watchers)
+    if entity.destructible then
+      if gate then Hazards.destroy(entity, gate) else entity.die() end
+    end
+    return
+  end
   fade(shape, surface, {entity = entity, offset = {0, shape[3]}})
   if crowded then
     -- Players must control their characters again before one can die.

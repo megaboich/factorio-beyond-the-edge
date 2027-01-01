@@ -249,7 +249,7 @@ The [kawoosh](kawoosh.md) opens the gate over 192 ticks (48 frames, plus one hel
 
 **Deadly opening burst** is on by default. `Review.configuration_changed` turns it off in a save that has never reviewed the setting, which means that the save comes from 0.1. The settings review that opens after the update then shows it off. The mod can only see the save, so this does not apply to new games of players who had 0.1 installed.
 
-With the setting on, `scripts/hazards.lua` holds characters in the zone at ignition. It checks the zone again at tick 64, the first frame at full extension (frame 16). Closing the connection releases held characters immediately. Each burst retains its own link so that a new connection at the same gate cannot trigger the old strike. Relative to the building center, `ZONE` covers `−7 to 7` by `−5 to 7` on the gate. South of it, it covers three rows of 6 tiles and one of 4 tiles. The holding, damage, and ghost removal checks all catch every entity whose collision box reaches into the zone (`touched`), and use the same [sprite measurements](kawoosh.md#factorio-integration). `INSET` keeps out boxes that only share an edge with the zone, such as those of a gate right beside this one.
+With the setting on, `scripts/hazards.lua` holds characters in the zone at ignition. It checks the zone again at tick 64, the first frame at full extension (frame 16). Closing the connection releases held characters immediately. Each burst retains its own link so that a new connection at the same gate cannot trigger the old strike. `ZONE` follows what the foam covers on the screen. Relative to the building center, it is 9 tiles wide from `−3` to `3` (the ring's opening), 6 tiles wide from `3` to `10` (the column), and 4 tiles wide from `10` to `11` (its tip). The column stops 4 tiles in front of the gate. An earlier zone covered the whole width of the gate and destroyed a tank 3 tiles beside the foam. The holding, damage, and ghost removal checks all catch every entity whose collision box reaches into the zone (`touched`), and use the same [sprite measurements](kawoosh.md#factorio-integration). Remnants have no collision box, so the strike clears them up to 1.5 tiles outside the zone (`WRECK_REACH`). It does so before it destroys anything, so what a burst leaves stays until the next one. The hidden parts that a gate places later, such as the veil as it opens, have `preserve_ghosts_and_corpses` for this. `INSET` keeps out boxes that only share an edge with the zone, such as those of a gate right beside this one.
 
 An automatic locomotive that waits at the entry signal is destroyed. It stops with its center 11 tiles and its front 8.4 tiles south of the building center, and the zone ends at 11. A signal on the fourth tile in front of the gate moves the front to 12.4 tiles. One on the third tile leaves it at 10.4, still in the zone.
 
@@ -273,9 +273,17 @@ The same setting makes two other parts of the opening dangerous:
 
 1. **Forming:** `engage_receiver` runs from `advance_link` on the tick the sender's discharge ends and its veil starts forming. It sets `ignite_at` to that tick, so `advance_receiver` starts the receiver's kawoosh in the same `apply`, ending on the sender's `veil_from`. At ignition `scripts/hazards.lua` tests entity centers against the lethal rows before placing the barrier. A link already open on load (an older save) settles the receiver at once.
 2. **Steady:** Both veils settle together. While the link exists, `Gate.end_receive` sets no idle timer, so the veil stays between arrivals. The receiver cannot close the link: `Gate.set_enabled` refuses a passive gate, and its circuit stop is ignored.
-3. **Closing:** `stop_end` sets `receive_until` to the shutdown tick when nothing holds the veil, so the receiver fades with its sender. Otherwise the last `Gate.end_receive` starts the `180`-tick idle timer. If an accepted train never sent a carriage, as after a power loss, the fade starts at once. The normal `60`-tick fade plays, and the barrier stays in place through it.
+3. **Closing:** `stop_end` sets `receive_until` to the shutdown tick when nothing holds the veil, so the receiver fades with its sender. Otherwise the last `Gate.end_receive` starts the `180`-tick idle timer. If an accepted train never sent a carriage, the fade starts at once. A [failed gate](#a-gate-that-fails) does not wait for what holds the veil. The normal `60`-tick fade plays, and the barrier stays in place through it.
 
-Only a live connection accepts a traveler or a train, and each holds the veil from then on. The receiver is therefore always open for an arrival, and nothing opens it again after a shutdown.
+Only a live connection accepts a traveler or a train, and each holds the veil from then on. After a planned shutdown, the receiver is therefore still open for every arrival. Nothing opens it again.
+
+### A gate that fails
+
+`shutdown` calls `Gate.fail` if a gate has no energy left, cannot pay a travel cost, or freezes. `Railway` calls it too if that happens while a train still goes in after a planned shutdown.
+
+1. Both veils start to fade on the same tick, whatever holds them. The holds stay, so both gates are locked until everything in transit has come out.
+2. `Gate.cut_train` [cuts the trains](railway.md#cut-trains) going in and marks the carriages in limbo as lost.
+3. `Gate.lose_travelers` marks the travelers in limbo as lost. `finish()` in `transfer.lua` places each one at its usual time, with a glow 1.5 times as large, and passes it to `Hazards.destroy`. Riders die with their vehicle.
 
 The gate record stores the counts, phase, and deadlines. Rebuild adopts old transfers and preserves their existing deadlines.
 
@@ -301,8 +309,8 @@ The Stargate emulator (`tools/html-emulator/stargate/`, `?out=blender` for the B
 | `hum` | 0.80 | 4 s loop | From charging through discharge, veil formation, and operation. |
 | `open` | 0.80 | 4.1 s | Once at ignition. The echo continues for 0.9 s after travel becomes possible. |
 | `close` | 0.64 | 2 s | Once when the veil starts to fade. The rush lasts 1 s and the echo lasts another 1 s. |
-| `wagon-1` to `wagon-6` | 0.56 | 0.67 s each | One random whoosh on entry and another on exit for each carriage. |
-| `traveller-1` to `traveller-6` | 0.39 | 0.67 s each | The same for each traveler: a softer whoosh, 30% quieter than a carriage's. |
+| `wagon-1` to `wagon-6` | 0.49 | 0.67 s each | One random whoosh on entry and another on exit for each carriage. |
+| `traveller-1` to `traveller-6` | 0.39 | 0.67 s each | The same for each traveler: a softer whoosh, 20% quieter than a carriage's. |
 | `person-1` to `person-6` | 0.80 | 1.2 s each | A random splash alongside each character's whoosh. |
 | `vehicle` | 0.80 | 2.5 s | The splash for vehicles and units. |
 | `train-body` | 0.80 | 1.4 s | Bubbling starts with the first carriage at each gate. |
@@ -314,4 +322,4 @@ Each charging strike plays `bte-stargate-charge-zap` at its source chevron. This
 
 The [opening and closing cues](kawoosh.md#opening-sound) follow veil visibility. Cancelling during discharge stops the hum and arcs without playing a closing cue. Cancelling during formation starts the closing cue because the veil is already visible. Factorio lets the opening sound finish once triggered.
 
-The [traveler splash](portal-transit.md#crossing-sounds) and [train bubbling](railway.md#crossing-sounds) keep their own gains. The carriage whoosh plays 30% below 0.80, and the traveler whoosh another 30% below that (3.1 dB each). Carriages pass at speed, so only they get the sharp whoosh. Only train carriages apply a further reduction above 30 tiles/s. See [audio generation](../../docs/dev/generated-assets.md#stargate-crossing-sound-references) and [listening checks](testing.md#checking-the-sound-mix).
+The [traveler splash](portal-transit.md#crossing-sounds) and [train bubbling](railway.md#crossing-sounds) keep their own gains. Carriages pass at speed, so their whoosh strikes harder and is brighter than a traveler's. But they add up, above all when two trains cross, so it has little hiss and is only 2 dB louder. Two trains of 12 carriages at 30 tiles/s peak about 3 LU above the crossing of a vehicle (the crossing clips alone, without engines and wheels). The author found a sharper whoosh at 0.56 (4 LU above) tiring, and a darker one at 0.42 (2 LU above) too weak. Only train carriages apply a further reduction above 30 tiles/s. See [audio generation](../../docs/dev/generated-assets.md#stargate-crossing-sound-references) and [listening checks](testing.md#checking-the-sound-mix).

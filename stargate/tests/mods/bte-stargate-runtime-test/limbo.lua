@@ -226,7 +226,7 @@ function Limbo.check(expect)
     local trial = trials[name]
     expect(name .. ": connection closes at both ends", not call("is_open", trial.a.unit_number)
       and not call("is_open", trial.b.unit_number), true)
-    expect(name .. ": parked front arrives", trial.destination.count_entities_filtered(STOCK), name == "timeout" and 4 or 1)
+    expect(name .. ": the front in transit arrives only after a planned shutdown", trial.destination.count_entities_filtered(STOCK), name == "timeout" and 4 or 0)
     expect(name .. ": uncrossed rear", trial.source.count_entities_filtered(STOCK), name == "timeout" and 0 or name == "gap" and 3 or 2)
     if name ~= "timeout" then
       expect(name .. ": both ends report the power failure", call("state", trial.a.unit_number).last_shutdown.reason == "power"

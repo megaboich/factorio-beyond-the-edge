@@ -150,7 +150,9 @@ local function show_body(record, red, dark, starting)
       local c = record.center
       entity = gate.surface.create_entity({
         name = name, position = {c.x, c.y + (key == "devices" and DEVICES_Y or RING_Z)}, force = gate.force,
-        create_build_effect_smoke = false
+        create_build_effect_smoke = false,
+        -- The remains of what the burst destroyed stay under a hidden part until the next burst.
+        preserve_ghosts_and_corpses = true
       })
       entity.destructible = false
       record[key] = entity
@@ -201,7 +203,8 @@ local function show_light(record, key, name, visible)
   if not (entity and entity.valid) then
     local c = record.center
     entity = record.entity.surface.create_entity({
-      name = name, position = {c.x, c.y + RING_Z}, force = record.entity.force, create_build_effect_smoke = false
+      name = name, position = {c.x, c.y + RING_Z}, force = record.entity.force, create_build_effect_smoke = false,
+      preserve_ghosts_and_corpses = true
     })
     entity.destructible = false
     record[key] = entity
@@ -325,7 +328,8 @@ local function show_veil(record, was_visible, visible)
       local gate = record.entity
       local c = record.center
       entity = gate.surface.create_entity({
-        name = name, position = {c.x, c.y + RING_Z}, force = gate.force, create_build_effect_smoke = false
+        name = name, position = {c.x, c.y + RING_Z}, force = gate.force, create_build_effect_smoke = false,
+        preserve_ghosts_and_corpses = true
       })
       entity.destructible = false
       -- The variation whose loop shows its first frame now (its frame is the tick's, at

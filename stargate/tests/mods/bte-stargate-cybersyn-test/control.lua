@@ -480,10 +480,17 @@ script.on_init(function()
   local halved = elsewhere("cut short", "half ", "sulfur")
   halved.want = nil
   for _, car in pairs(halved.loco.train.carriages) do car.destroy() end
-  halved.loco = train(halved.home, halved.depot.backer_name, 1, 290, false, 3)
+  -- Long enough to have carriages at both gates and in transit at once.
+  halved.loco = train(halved.home, halved.depot.backer_name, 1, 290, false, 26)
   halved.group = halved.loco.train.group
-  storage.cases = {multi_hop(), elsewhere("depot elsewhere", "", "stone"), tie(), moving, lost, two_track(), broken_rail(), halved}
-  storage.halved = halved
+  -- This one is cut before anything is out: its delivery is lost in transit.
+  local early = elsewhere("cut early", "early ", "wood")
+  early.want, early.early = nil, true
+  for _, car in pairs(early.loco.train.carriages) do car.destroy() end
+  early.loco = train(early.home, early.depot.backer_name, 1, 290, false, 3)
+  early.group = early.loco.train.group
+  storage.cases = {multi_hop(), elsewhere("depot elsewhere", "", "stone"), tie(), moving, lost, two_track(), broken_rail(), halved, early}
+  storage.halved = {halved, early}
 end)
 
 ---@param train LuaTrain
@@ -577,7 +584,8 @@ local function swap_gates()
 end
 
 -- The cut train's sending gate loses its power while the train goes through. The delivery must fail at
--- once: its train is in two halves, both in manual mode. After the gate has power again, a new train makes it.
+-- once: its train is in two halves, both in manual mode, or only the rear half is left. After the gate has
+-- power again, a new train makes it.
 ---@param case DispatcherCase
 local function cut_short(case)
   local home, away = case.home, game.surfaces[case.surfaces[2]]
@@ -586,7 +594,8 @@ local function cut_short(case)
   local stock = {type = {"locomotive", "cargo-wagon"}}
   local source = home.find_entities_filtered({name = "bte-stargate-test-power"})[1]
   if not case.cut then
-    local out = #remote.call("bte-stargate-test", "parked", home.name) + away.count_entities_filtered(stock)
+    -- Two carriages are out at the other gate, or in transit.
+    local out = case.early and #remote.call("bte-stargate-test", "parked", home.name) or away.count_entities_filtered(stock)
     if out < 2 or home.count_entities_filtered(stock) == 0 then return end
     source.power_production, source.energy = 0, 0
     home.find_entities_filtered({name = "bte-stargate-capacitor", position = d.position, radius = 8})[1].energy = 0
@@ -596,7 +605,8 @@ local function cut_short(case)
   elseif not case.replaced and game.tick >= case.cut + 700 then
     if not case.failed then
       expect("the gate has cut the train", remote.call("bte-stargate-test", "is_open", d.unit_number), false)
-      for _, s in pairs({home, away}) do
+      if case.early then expect("nothing in transit arrives", away.count_entities_filtered(stock), 0) end
+      for _, s in pairs(case.early and {home} or {home, away}) do
         local half = s.find_entities_filtered(stock)
         expect("a half of the cut train on " .. s.name, #half > 1, true)
         local whole = half[1].train
@@ -727,13 +737,13 @@ script.on_event(defines.events.on_tick, function(event)
           local behavior = case.orders.get_control_behavior()
           ---@cast behavior LuaConstantCombinatorControlBehavior
           behavior.get_section(1).clear_slot(1)
-        elseif train.station == case.depot and case.reached and train.group and (case ~= lost and case ~= storage.halved or case.replaced) then
+        elseif train.station == case.depot and case.reached and train.group and (case ~= lost and case ~= storage.halved[1] and case ~= storage.halved[2] or case.replaced) then
           case.returned = case.returned or game.tick
         end
       end
     end
   end
-  cut_short(storage.halved)
+  for _, case in ipairs(storage.halved) do cut_short(case) end
   local all = true
   for _, case in pairs(cases) do
     all = all and case.returned ~= nil

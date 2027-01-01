@@ -22,21 +22,25 @@ local SHOCK_DAMAGE, SHOCK_REACH = 4, 2
 local RING_Z, RING_HALF_WIDTH = 2, 5
 local CREATURES = {"character", "unit", "spider-unit"}
 
--- The rectangles that the burst covers, relative to the gate: the gate without its two northern rows, then
--- four rows south of it that follow the foam on frame 16.
-local ZONE = {{-7, -5, 7, 7}, {-3, 7, 3, 10}, {-2, 10, 2, 11}}
+-- The rectangles that the burst covers, relative to the gate: what the foam of frame 16 covers on the screen,
+-- the ring's opening and then the column south of it. Whatever it does not seem to touch survives.
+local ZONE = {{-4.5, -3, 4.5, 3}, {-3, 3, 3, 10}, {-2, 10, 2, 11}}
 -- An area search also returns boxes that only share an edge with it, such as those of a gate right beside this one.
 local INSET = 0.01
+-- Remnants have no collision box, only a position. They are cleared up to this far outside the rectangles.
+local WRECK_REACH = -1.5
 
 -- Everything whose collision box reaches into the zone, turned boxes included. Can list an entity twice.
 ---@param burst GateBurst
 ---@param kind string? Only entities of this type.
+---@param inset number?
 ---@return LuaEntity[]
-local function touched(burst, kind)
+local function touched(burst, kind, inset)
+  inset = inset or INSET
   local found = {}
   for _, r in ipairs(ZONE) do
     for _, entity in pairs(burst.surface.find_entities_filtered({type = kind, area = {
-        {burst.cx + r[1] + INSET, burst.cy + r[2] + INSET}, {burst.cx + r[3] - INSET, burst.cy + r[4] - INSET}}})) do
+        {burst.cx + r[1] + inset, burst.cy + r[2] + inset}, {burst.cx + r[3] - inset, burst.cy + r[4] - inset}}})) do
       found[#found + 1] = entity
     end
   end
@@ -223,7 +227,7 @@ end
 local function strike(burst)
   local gate = burst.gate
   -- Wrecks and remains from before, not those the burst makes. The body of a player has another type.
-  for _, wreck in pairs(touched(burst, "corpse")) do
+  for _, wreck in pairs(touched(burst, "corpse", WRECK_REACH)) do
     if wreck.valid then wreck.destroy() end
   end
   if burst.harmless then return end

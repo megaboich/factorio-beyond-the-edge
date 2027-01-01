@@ -554,10 +554,17 @@ CROSSINGS = ((75, 2900, 140), (65, 3400, 155), (70, 2800, 170),
              (90, 3200, 140), (75, 2600, 155), (90, 3100, 170))
 
 
-def generate_crossing(ffmpeg: str, index: int, soft: bool = False) -> list[float]:
-    """A short falling rush at contact, with the original underwater movement behind it. The soft one
-    swells instead of striking, starts lower, lasts longer, and loses its hiss."""
+# How each whoosh departs from the sharp rush of CROSSINGS: the pitch and the length of its fall, its
+# rise (s), the low-pass that takes off its hiss (Hz), and its fade-in (s). Carriages pass at speed, so
+# theirs strikes harder, but many pass at a time: with its full hiss, a train was shrill.
+CARRIAGE = (0.7, 1.2, 0.035, 2200, 0.025)
+TRAVELLER = (0.5, 1.6, 0.11, 1400, 0.06)
+
+
+def generate_crossing(ffmpeg: str, index: int, softness: tuple[float, float, float, float, float]) -> list[float]:
+    """A falling rush that swells at contact, with the original underwater movement behind it."""
     trim, top, fall = CROSSINGS[index]
+    pitch, stretch, attack, cutoff, fade_in = softness
     source = water_recording(ffmpeg, f"stargate-wagon-{index + 1}")
     seconds = len(source) / SAMPLE_RATE
     water = silence(seconds)
@@ -565,24 +572,22 @@ def generate_crossing(ffmpeg: str, index: int, soft: bool = False) -> list[float
     # The carriage's splash peaks after 16 ticks. Clear the tail for the next carriage.
     for i in range(len(water)):
         water[i] *= 1 - 0.8 * smoothstep((i / SAMPLE_RATE - 0.25) / 0.2)
-    if soft:
-        top, fall = 0.5 * top, 1.6 * fall
-    spray = crossing_spray(seconds, 0xB100 + 2 * index, top, fall / 1000, 0.11 if soft else 0.02)
 
-    # Level each take by energy rather than its highest bubble. Leave peak headroom for the
-    # separate splash or train body, the gate's hum, and overlapping whooshes on fast trains.
     def rms(samples: Sequence[float]) -> float:
         return math.sqrt(sum(x * x for x in samples) / len(samples))
 
-    body_gain = 0.115 / rms(water)
-    spray_gain = 0.19 / rms(spray[:samples_for(0.15)])
-    mixed = [0.32 * math.tanh((body_gain * x + spray_gain * y) / 0.32) for x, y in zip(water, spray)]
-    if soft:
-        mixed = svf(mixed, 1400)
-        # The carriage's level, so the playback gains alone set how much quieter this is.
-        level = rms(generate_crossing(ffmpeg, index)) / rms(mixed)
-        mixed = [level * x for x in mixed]
-    return fade_edges(mixed, fade_in=0.06 if soft else 0.018, fade_out=0.045)
+    # Level each take by energy rather than its highest bubble. Leave peak headroom for the
+    # separate splash or train body, the gate's hum, and overlapping whooshes on fast trains.
+    def mix(top: float, fall: float, attack: float) -> list[float]:
+        spray = crossing_spray(seconds, 0xB100 + 2 * index, top, fall / 1000, attack)
+        body_gain = 0.115 / rms(water)
+        spray_gain = 0.19 / rms(spray[:samples_for(0.15)])
+        return [0.32 * math.tanh((body_gain * x + spray_gain * y) / 0.32) for x, y in zip(water, spray)]
+
+    mixed = svf(mix(pitch * top, stretch * fall, attack), cutoff)
+    # Both whooshes get the level of the sharp rush, so the playback gains alone set how loud they are.
+    level = rms(fade_edges(mix(top, fall, 0.02), fade_in=0.018, fade_out=0.045)) / rms(mixed)
+    return fade_edges([level * x for x in mixed], fade_in=fade_in, fade_out=0.045)
 
 
 def generate_train_body(ffmpeg: str) -> list[float]:
@@ -636,8 +641,8 @@ def outputs(ffmpeg: str) -> dict[str, Callable[[], Sequence[float]]]:
     return {
         "stargate-open": generate_open,
         "stargate-close": generate_close,
-        **{f"stargate-wagon-{i + 1}": lambda i=i: generate_crossing(ffmpeg, i) for i in range(len(CROSSINGS))},
-        **{f"stargate-traveller-{i + 1}": lambda i=i: generate_crossing(ffmpeg, i, soft=True) for i in range(len(CROSSINGS))},
+        **{f"stargate-wagon-{i + 1}": lambda i=i: generate_crossing(ffmpeg, i, CARRIAGE) for i in range(len(CROSSINGS))},
+        **{f"stargate-traveller-{i + 1}": lambda i=i: generate_crossing(ffmpeg, i, TRAVELLER) for i in range(len(CROSSINGS))},
         "stargate-train-body": lambda: generate_train_body(ffmpeg),
         "stargate-hum": generate_hum,
     }

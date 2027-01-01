@@ -456,9 +456,15 @@ script.on_init(function()
   local halved = advanced("cut short", "half ", "sulfur", 128)
   halved.want = nil
   for _, car in pairs(halved.loco.train.carriages) do car.destroy() end
-  halved.loco = train(halved.home, halved.depot.backer_name, 1, 290, false, 3)
-  storage.cases = {multi_hop(), advanced(), tie(), lost, two_track(), at_provider(), broken_rail(), halved}
-  storage.halved = halved
+  -- Long enough to have carriages at both gates and in transit at once.
+  halved.loco = train(halved.home, halved.depot.backer_name, 1, 290, false, 26)
+  -- This one is cut before anything is out: its delivery is lost in transit.
+  local early = advanced("cut early", "early ", "wood", 256)
+  early.want, early.early = nil, true
+  for _, car in pairs(early.loco.train.carriages) do car.destroy() end
+  early.loco = train(early.home, early.depot.backer_name, 1, 290, false, 3)
+  storage.cases = {multi_hop(), advanced(), tie(), lost, two_track(), at_provider(), broken_rail(), halved, early}
+  storage.halved = {halved, early}
   storage.at_provider_case = storage.cases[6]
   register()
 end)
@@ -537,9 +543,11 @@ register = function()
       return
     end
     ---@cast event {shipment:table<string,integer>}
-    if storage.halved.cut and not storage.cut_failed and event.shipment["item,sulfur"] then
-      storage.cut_failed = true
-      return
+    for _, case in ipairs(storage.halved) do
+      if case.cut and not case.cut_failed and event.shipment["item," .. case.item] then
+        case.cut_failed = true
+        return
+      end
     end
     fail("delivery failed: " .. serpent.line(event))
   end)
@@ -585,7 +593,8 @@ local function swap_gates()
 end
 
 -- The cut train's sending gate loses its power while the train goes through. The delivery must fail at
--- once: its train is in two halves, both in manual mode. After the gate has power again, a new train makes it.
+-- once: its train is in two halves, both in manual mode, or only the rear half is left. After the gate has
+-- power again, a new train makes it.
 ---@param case DispatcherCase
 local function cut_short(case)
   local home, away = case.home, game.surfaces[case.surfaces[2]]
@@ -594,26 +603,28 @@ local function cut_short(case)
   local stock = {type = {"locomotive", "cargo-wagon"}}
   local source = home.find_entities_filtered({name = "bte-stargate-test-power"})[1]
   if not case.cut then
-    local out = #remote.call("bte-stargate-test", "parked", home.name) + away.count_entities_filtered(stock)
+    -- Two carriages are out at the other gate, or in transit.
+    local out = case.early and #remote.call("bte-stargate-test", "parked", home.name) or away.count_entities_filtered(stock)
     if out < 2 or home.count_entities_filtered(stock) == 0 then return end
     source.power_production, source.energy = 0, 0
     home.find_entities_filtered({name = "bte-stargate-capacitor", position = d.position, radius = 8})[1].energy = 0
     remote.call("bte-stargate-test", "take_charge", d.unit_number)
     remote.call("bte-stargate-test", "set_charge", d.unit_number, 0)
     case.cut = game.tick
-  elseif not storage.full_at and away.count_entities_filtered(stock) >= 2
+  elseif not case.early and not storage.full_at and away.count_entities_filtered(stock) >= 2
       and #remote.call("bte-stargate-test", "parked", home.name) == 0 then
     -- Other transfers reserve the last free slots while the front half brakes.
     storage.full_at = game.tick
     remote.call("bte-stargate-test", "hog_slots", 0)
-  elseif storage.full_at and game.tick < storage.full_at + 100 then
+  elseif not case.early and storage.full_at and game.tick < storage.full_at + 100 then
     remote.call("bte-stargate-test", "hog_slots", 0)
-  elseif storage.full_at and game.tick == storage.full_at + 100 then
+  elseif not case.early and storage.full_at and game.tick == storage.full_at + 100 then
     remote.call("bte-stargate-test", "hog_slots", nil)
-  elseif not case.replaced and game.tick >= case.cut + 700 then
+  elseif not case.replaced and game.tick >= case.cut + 1400 then -- LTN looks for failed deliveries every 560 ticks or less often.
     if not case.failed then
       expect("the gate has cut the train", remote.call("bte-stargate-test", "is_open", d.unit_number), false)
-      for _, s in pairs({home, away}) do
+      if case.early then expect("nothing in transit arrives", away.count_entities_filtered(stock), 0) end
+      for _, s in pairs(case.early and {home} or {home, away}) do
         local half = s.find_entities_filtered(stock)
         expect("a half of the cut train on " .. s.name, #half > 1, true)
         local whole = half[1].train
@@ -623,8 +634,8 @@ local function cut_short(case)
         expect("and stands", whole.speed, 0)
         expect("the dispatcher has released this half", remote.call("bte-stargate-test", "dispatcher_tracks", whole), false)
       end
-      expect("the parking pool was full during braking", storage.full_at ~= nil, true)
-      expect("LTN has failed the delivery of the cut train", storage.cut_failed, true)
+      expect("the parking pool was full during braking", case.early or storage.full_at ~= nil, true)
+      expect("LTN has failed the delivery of the cut train", case.cut_failed, true)
       for _, s in pairs({home, away}) do
         for _, car in pairs(s.find_entities_filtered(stock)) do car.destroy({raise_destroy = true}) end
       end
@@ -659,8 +670,8 @@ script.on_event(defines.events.on_tick, function(event)
     end
   end
   if event.tick == 60 then
-    expect("surface connections registered with LTN (three pairs for multi-hop, one each for the seven others)",
-      remote.call("bte-stargate-test", "ltn_links"), 10)
+    expect("surface connections registered with LTN (three pairs for multi-hop, one each for the eight others)",
+      remote.call("bte-stargate-test", "ltn_links"), 11)
   end
   local advanced = cases[2]
   if advanced.rebuild_at and game.tick >= advanced.rebuild_at then
@@ -700,7 +711,7 @@ script.on_event(defines.events.on_tick, function(event)
     lost.replaced = train(lost.home, lost.depot.backer_name)
     lost.replaced.train.manual_mode = false
   end
-  cut_short(storage.halved)
+  for _, case in ipairs(storage.halved) do cut_short(case) end
   local all = true
   for _, case in pairs(cases) do
     -- Let all trains park at their depots once LTN has scanned all 22 stops (~360 ticks).
@@ -730,7 +741,7 @@ script.on_event(defines.events.on_tick, function(event)
             ---@cast behavior LuaConstantCombinatorControlBehavior
             behavior.get_section(1).clear_slot(1)
           end
-        elseif (train.station == case.depot or train.station == case.start_depot) and case.reached and (case ~= lost and case ~= storage.halved or case.replaced) then
+        elseif (train.station == case.depot or train.station == case.start_depot) and case.reached and (case ~= lost and case ~= storage.halved[1] and case ~= storage.halved[2] or case.replaced) then
           case.returned = case.returned or game.tick
         end
       end
@@ -739,18 +750,18 @@ script.on_event(defines.events.on_tick, function(event)
   end
   if storage.removed then
     if game.tick == storage.removed + 45 then
-      -- B2, I1, and the duplicate-named LTN gate D are all dropped (7 left: A-B1 + 6 other cases).
-      expect("surface connections once B2 and I1 are gone and LTN gate D collides", remote.call("bte-stargate-test", "ltn_links"), 7)
+      -- B2, I1, and the duplicate-named LTN gate D are all dropped (8 left: A-B1 + 7 other cases).
+      expect("surface connections once B2 and I1 are gone and LTN gate D collides", remote.call("bte-stargate-test", "ltn_links"), 8)
       storage.dup_stop.destroy({raise_destroy = true})
     elseif game.tick >= storage.removed + 90 then
-      expect("surface connections once duplicate stop is removed", remote.call("bte-stargate-test", "ltn_links"), 8)
+      expect("surface connections once duplicate stop is removed", remote.call("bte-stargate-test", "ltn_links"), 9)
       expect("tracked LTN home/moving records left once every train is home", remote.call("bte-stargate-test", "ltn_records"), 0)
       log("STARGATE_LTN_TEST_PASS: multi-hop, advanced, tie-break, destroyed-train, two-track RHD, at-provider, broken-rail, and cut-train deliveries completed, every"
         .. " train back at its depot, connections dropped with a gate and duplicate stop")
       storage.done = true
     end
   elseif all then
-    expect("completed deliveries", storage.completed, 8)
+    expect("completed deliveries", storage.completed, 9)
     expect("a delivery stayed on its train while the train waited in limbo", storage.seen_in_limbo, true)
     expect("at-provider train had already reached provider before on_dispatcher_updated", cases[6].was_at_provider, true)
     for _, case in pairs(cases) do

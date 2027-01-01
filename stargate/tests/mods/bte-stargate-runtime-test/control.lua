@@ -802,7 +802,7 @@ local steps = {
     connect(a, b)
     expect("a linked receiver cannot change its destination", call("pair", b.unit_number, a.unit_number), false)
     storage.safe = surface().create_entity({name = "character", position = {1, -4.25}, force = "player"})
-    storage.exposed = surface().create_entity({name = "character", position = {2, -3.75}, force = "player"})
+    storage.exposed = surface().create_entity({name = "character", position = {2, -1}, force = "player"})
     -- The gate is centered at (1, 1). Check both sides of the steps in the rounded front.
     ---@param name string
     ---@param x number
@@ -845,7 +845,7 @@ local steps = {
     expect("the settled veil has no arcs", surface().count_entities_filtered({name = "bte-stargate-charge-arc"}), 0)
     storage.opening_arc_probe = nil
     expect("rear two rows survive", storage.safe.valid, true)
-    expect("behind the ring is lethal past the safe strip", storage.exposed.valid, false)
+    expect("the foam is lethal behind the ring", storage.exposed.valid, false)
     storage.safe.destroy()
     -- From here on the burst is harmless, except in the tests about it. The crossing tests
     -- place travelers in its path while the gates open.

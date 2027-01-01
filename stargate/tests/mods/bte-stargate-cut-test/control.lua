@@ -1,14 +1,14 @@
 -- Trains that are cut because a gate runs out of energy or freezes: where both halves stop, in which
 -- state, and what players are told. Every case has gates of its own, and all run at the same time.
 local GATE = "bte-stargate"
-local TIMEOUT = 9000
+local TIMEOUT = 12000
 local FULL = 10e9
 local STOCK = {type = {"locomotive", "cargo-wagon"}}
 local GROUP = "cut group"
 -- Relative to the gate's center: the ring's plane, the south edge, and how far past it a half may stop.
 local RING, EDGE, REACH = 2, 7, 4
 -- Carriages of a train long enough to be in two gates at once.
-local CHAIN = 36
+local CHAIN = 64
 -- The replay runner sets this only on its temporary copy of the helper.
 local snapshots = {}
 
@@ -16,8 +16,8 @@ local snapshots = {}
 ---@field name string
 ---@field cars string What the train consists of, from its front: L and l are locomotives facing forward and back, w is a wagon.
 ---@field when fun(case:CutCase):boolean? Whether to cut it now.
----@field front integer How many carriages come out.
----@field rear integer How many stay behind.
+---@field out boolean? Some carriages are already out when it is cut. They survive.
+---@field kept integer? How many stay behind, if none may be lost.
 ---@field told string? The message about the train.
 ---@field mode string?
 ---@field speed number? Driven by hand at this speed.
@@ -42,11 +42,14 @@ local snapshots = {}
 ---@field cut integer?
 ---@field stopped integer?
 ---@field speeds number[]
----@field out integer?
+---@field coupled integer?
+---@field failed integer?
 ---@field places table<integer,MapPosition.struct>?
 ---@field pipe LuaEntity?
 ---@field reopened integer?
----@field early integer?
+---@field front integer? How many carriages had come out when the gate failed.
+---@field rear integer? How many stay behind.
+---@field out_at_cut integer
 
 ---@param message string
 local function fail(message)
@@ -74,7 +77,7 @@ end
 local function lab(name)
   local s = game.create_surface(name)
   s.generate_with_lab_tiles = true
-  s.request_to_generate_chunks({0, 128}, 6)
+  s.request_to_generate_chunks({0, 256}, 10)
   s.force_generate_chunk_requests()
   return s
 end
@@ -245,54 +248,70 @@ local function halfway(count)
   end
 end
 
+-- Whether a carriage stands half in the ring once `count` have come out at the other gate.
+---@param count integer
+---@return fun(case:CutCase):boolean
+local function arriving(count)
+  return function(case)
+    if case.out_at_cut < count then return false end
+    local car = next_in(case.a, case.mode)
+    return car ~= nil and car.bounding_box.left_top.y < 1 + RING - 1 and car.bounding_box.right_bottom.y > 1 + RING + 2.5
+  end
+end
+
+-- Long enough to have carriages at both gates and in transit at once.
+local LONG = "LL" .. ("w"):rep(28)
+
 ---@type CutPlan[]
 local CASES = {
-  {name = "single", cars = "Lwwwww", front = 3, rear = 2, told = "train-cut", when = halfway(3), resume = true},
-  {name = "early", cars = "Lwwwww", front = 1, rear = 4, told = "train-cut", when = halfway(1), rebuild = true},
+  {name = "single", cars = LONG, out = true, told = "train-cut", when = arriving(3), resume = true},
+  {name = "rebuilt", cars = LONG, out = true, told = "train-cut", when = arriving(2), rebuild = true},
   -- Its front has been out for a while and drives itself when the energy runs out.
-  {name = "late", cars = "Lwwwwwwwwwwwwwwwwwww", front = 17, rear = 2, told = "train-cut", when = halfway(17), speed = 0.35},
-  {name = "fast", cars = "Lwwwwwww", front = 5, rear = 2, told = "train-cut", when = halfway(5), speed = 1.45, from = 12},
-  {name = "driven", cars = "Lww", front = 1, rear = 1, told = "train-cut", when = halfway(1), speed = 0.2},
-  -- Pushed by a locomotive at its rear: no locomotive comes out, so a hidden one leads it.
-  {name = "pushed", cars = "wwwwL", front = 2, rear = 2, told = "train-cut", when = halfway(2)},
-  {name = "last", cars = "Lwww", front = 3, rear = 0, told = "train-cut-end", when = halfway(3)},
-  {name = "whole", cars = "Lwww", front = 0, rear = 4, told = "train-stopped", when = function(case)
+  {name = "late", cars = LONG, out = true, told = "train-cut", when = arriving(8), speed = 0.35},
+  {name = "fast", cars = LONG, told = "train-cut-end", when = halfway(5), speed = 1.45, from = 12},
+  {name = "driven", cars = "Lww", told = "train-cut-end", when = halfway(1), speed = 0.2},
+  -- Pushed by locomotives at its rear: no locomotive comes out, so a hidden one leads it.
+  {name = "pushed", cars = ("w"):rep(26) .. "LLL", out = true, told = "train-cut", when = arriving(3)},
+  {name = "last", cars = "Lwww", told = "train-cut-lost", when = halfway(3)},
+  {name = "whole", cars = "Lwww", kept = 4, told = "train-stopped", when = function(case)
     return call("in_rail_transfer", case.a.unit_number) and storage.passed[case.name] == 0
   end},
-  {name = "first", cars = "Lwww", front = 0, rear = 3, told = "train-cut-end", when = halfway(0)},
-  {name = "alone", cars = "L", front = 0, rear = 0, told = "train-cut-lost", when = halfway(0)},
-  -- Its last carriage has already gone in, so nothing is cut.
-  {name = "through", cars = "Lww", front = 3, rear = 0, when = function(case) return storage.passed[case.name] == 3 end},
-  {name = "normal", cars = "Lwwww", front = 5, rear = 0, when = halfway(2), normal = true},
+  {name = "first", cars = "Lwww", told = "train-cut-end", when = halfway(0)},
+  {name = "alone", cars = "L", told = "train-cut-lost", when = halfway(0)},
+  -- Its last carriage has already gone in and the first is not out yet: the whole train is in transit.
+  {name = "through", cars = "Lww", told = "train-cut-lost", when = function(case) return storage.passed[case.name] == 3 end},
+  -- All of it is out, but its end has not cleared the ring.
+  {name = "clear", cars = "Lww", out = true, when = function(case) return case.out_at_cut == 3 end},
+  {name = "normal", cars = "Lwwww", when = halfway(2), normal = true},
   -- Switched off with a train going in, then out of energy before the train is through.
-  {name = "planned", cars = "Lwwwww", front = 3, rear = 2, told = "train-cut", when = halfway(3), planned = true},
-  {name = "planned double", cars = "Lwwwww", front = 3, rear = 2, told = "train-cut", when = halfway(3),
+  {name = "planned", cars = LONG, out = true, told = "train-cut", when = arriving(3), planned = true},
+  {name = "planned double", cars = LONG, out = true, told = "train-cut", when = arriving(3),
     planned = true, mode = "right", returning = true},
-  {name = "manual second", cars = "LwwwLw", front = 3, rear = 2, told = "train-cut", when = halfway(3), speed = 0.35},
-  {name = "signal", cars = "Lwwwww", front = 3, rear = 2, told = "train-cut", when = halfway(3), signal = 36},
-  {name = "double", cars = "Lwwwww", front = 3, rear = 2, told = "train-cut", when = halfway(3), mode = "right", returning = true,
+  {name = "manual second", cars = LONG, out = true, told = "train-cut", when = arriving(3), speed = 0.35},
+  {name = "signal", cars = LONG, out = true, told = "train-cut", when = arriving(3), signal = 60},
+  {name = "double", cars = LONG, out = true, told = "train-cut", when = arriving(3), mode = "right", returning = true,
     reopen = "harmless"},
-  {name = "burst", cars = "Lwwwww", front = 3, rear = 2, told = "train-cut", when = halfway(3), mode = "right", reopen = "deadly"},
-  {name = "again", cars = "Lwwwww", front = 3, rear = 2, told = "train-cut", when = halfway(3), reopen = "harmless"},
-  {name = "again deadly", cars = "Lwwwww", front = 3, rear = 2, told = "train-cut", when = halfway(3), reopen = "deadly"}
+  {name = "burst", cars = LONG, out = true, told = "train-cut", when = arriving(3), mode = "right", reopen = "deadly"},
+  {name = "again", cars = LONG, out = true, told = "train-cut", when = arriving(3), reopen = "harmless"},
+  {name = "again deadly", cars = LONG, out = true, told = "train-cut", when = arriving(3), reopen = "deadly"}
 }
 if script.active_mods["space-age"] then
-  CASES[#CASES + 1] = {name = "frozen", cars = "Lwwwww", front = 3, rear = 2, told = "train-cut", when = halfway(3), cold = true}
-  CASES[#CASES + 1] = {name = "planned frozen", cars = "Lwwwww", front = 3, rear = 2, told = "train-cut", when = halfway(3), cold = true, planned = true}
+  CASES[#CASES + 1] = {name = "frozen", cars = LONG, out = true, told = "train-cut", when = arriving(3), cold = true}
+  CASES[#CASES + 1] = {name = "planned frozen", cars = LONG, out = true, told = "train-cut", when = arriving(3), cold = true, planned = true}
 end
 
 ---@param case CutCase
 local function build(case)
-  case.mode, case.speeds = case.mode or "single", {}
+  case.mode, case.speeds, case.out_at_cut = case.mode or "single", {}, 0
   local s
   if case.cold then
     s = game.planets[case.planned and "bte-stargate-test-cold" or "aquilo"].create_surface()
-    s.request_to_generate_chunks({0, 40}, 4)
+    s.request_to_generate_chunks({0, 120}, 6)
     s.force_generate_chunk_requests()
     local tiles = {}
-    for x = -20, 20 do for y = -20, 120 do tiles[#tiles + 1] = {name = "refined-concrete", position = {x, y}} end end
+    for x = -20, 20 do for y = -20, 280 do tiles[#tiles + 1] = {name = "refined-concrete", position = {x, y}} end end
     s.set_tiles(tiles)
-    for _, entity in pairs(s.find_entities_filtered({area = {{-20, -20}, {20, 120}}})) do
+    for _, entity in pairs(s.find_entities_filtered({area = {{-20, -20}, {20, 280}}})) do
       if entity.valid and entity.type ~= "character" then entity.destroy() end
     end
   else
@@ -303,11 +322,11 @@ local function build(case)
   if case.cold then case.pipe = assert(s.create_entity({name = "heat-interface", position = {-6.5, 8.5}, force = "player"})) end
   local double = case.mode == "right"
   for _, x in pairs(double and {-1, 3} or {1}) do
-    straight(s, x, 9, 191)
-    straight(t, x, 9, 191)
+    straight(s, x, 9, case.cold and 271 or 291)
+    straight(t, x, 9, 291)
   end
   local arrive, depart = double and -1 or 1, double and 3 or 1
-  local far = assert(t.create_entity({name = "train-stop", position = {arrive - 2, 181}, direction = defines.direction.south, force = "player"}))
+  local far = assert(t.create_entity({name = "train-stop", position = {arrive - 2, 281}, direction = defines.direction.south, force = "player"}))
   far.backer_name = case.name .. " far"
   if case.signal then
     t.create_entity({name = "rail-signal", position = {-0.5, case.signal}, direction = defines.direction.north, force = "player"})
@@ -320,9 +339,9 @@ local function build(case)
     case.loco.set_driver(case.driver)
   end
   if case.returning then
-    local home = assert(s.create_entity({name = "train-stop", position = {arrive - 2, 181}, direction = defines.direction.south, force = "player"}))
+    local home = assert(s.create_entity({name = "train-stop", position = {arrive - 2, 281}, direction = defines.direction.south, force = "player"}))
     home.backer_name = case.name .. " home"
-    case.back = train(t, depart, 30, "Lwwwww", {case.name .. " B", case.name .. " home"})
+    case.back = train(t, depart, 30, LONG, {case.name .. " B", case.name .. " home"})
   end
   expect("pairing", call("pair", case.a.unit_number, case.b.unit_number), true)
   if case.cold then
@@ -393,31 +412,39 @@ local function check(case)
   if case.signal then
     for i = #front, 1, -1 do if #front[i].train.carriages == 1 then table.remove(front, i) end end
   end
-  expect(case.name .. ": carriages that came out", #front, case.front + (case.returning and 2 or 0))
-  expect(case.name .. ": carriages left behind", #rear, case.rear + (case.returning and 3 or 0))
   expect(case.name .. ": no hidden locomotive is left", case.a.surface.count_entities_filtered({name = "bte-stargate-tug"})
     + case.b.surface.count_entities_filtered({name = "bte-stargate-tug"}), 0)
+  local back = 0
   if case.returning then
     -- The trains of the other direction, by lane.
     for _, list in pairs({front, rear}) do
       local lane = list == front and case.b.position.x - 1 or case.a.position.x + 3
       for i = #list, 1, -1 do if math.abs(list[i].position.x - lane) > 1 then table.remove(list, i) end end
     end
-    local there = carriages(case.a.surface, {{-2, -10}, {0, 200}})
-    local here = carriages(case.b.surface, {{2, -10}, {4, 200}})
-    expect(case.name .. ": the train the other way also has a front half", #there, 3)
-    expect(case.name .. ": and a rear half", #here, 2)
+    local there = carriages(case.a.surface, {{-2, -10}, {0, 300}})
+    local here = carriages(case.b.surface, {{2, -10}, {4, 300}})
+    expect(case.name .. ": the train the other way also has a front half", #there > 0 and #there[1].train.carriages, #there)
+    expect(case.name .. ": and a rear half", #here > 0 and #here[1].train.carriages, #here)
     for _, list in pairs({there, here}) do
       expect(case.name .. ": which stands in manual mode", list[1].train.manual_mode and list[1].train.speed, 0)
     end
     local at = tail(case.a, there)
     expect(case.name .. ": near the gate (" .. at .. ")", at >= RING and at <= EDGE + REACH, true)
     expect(case.name .. ": one message for each train", #told(case, "train-cut"), 2)
+    back = #LONG - #there - #here
+    expect(case.name .. ": and what was in transit is lost", back > 3, true)
   end
-  -- The lost carriage leaves a wreck at each gate, half in the ring.
-  local lost = #case.cars - case.front - case.rear
-  expect(case.name .. ": wrecks at the sending gate", wrecks(case.a), lost + (case.returning and 1 or 0))
-  expect(case.name .. ": wrecks at the receiving gate", wrecks(case.b), lost + (case.returning and 1 or 0))
+  case.front, case.rear = #front, #rear
+  -- What was in transit or in the ring comes out at the other gate as a wreck. The carriage in the ring leaves
+  -- one at the sending gate as well.
+  local lost = #case.cars - #front - #rear
+  local here, there = wrecks(case.a) - back, wrecks(case.b) - lost
+  log("cut run: " .. case.name .. ": " .. #front .. " out, " .. lost .. " lost, " .. #rear .. " behind, wrecks " .. wrecks(case.a) .. " and " .. wrecks(case.b))
+  expect(case.name .. ": at most the carriage in the ring is wrecked at the sending gate (" .. here .. ")", here == 0 or here == 1, true)
+  expect(case.name .. ": all that is lost is wrecked at the receiving gate (" .. there .. ")", there == 0 or case.returning and there == 1, true)
+  expect(case.name .. ": carriages are out", #front > 0, case.out or case.normal or false)
+  if case.kept then expect(case.name .. ": nothing is lost", #rear, case.kept) end
+  if case.out and case.told then expect(case.name .. ": what was in transit is lost", lost > 3, true) end
   if not case.told then
     for _, key in ipairs({"train-cut", "train-cut-end", "train-cut-lost", "train-stopped"}) do
       expect(case.name .. ": no message about the train", #told(case, key), 0)
@@ -433,7 +460,8 @@ local function check(case)
     local total = 0
     for _, key in ipairs({"train-cut", "train-cut-end", "train-cut-lost", "train-stopped", "train-blocked"}) do total = total + #told(case, key) end
     expect(case.name .. ": one message about the train", total, 1)
-    if case.rear > 0 or case.front == 0 then linked(case.name, text, case.a)
+    if case.name == "through" then linked(case.name, text, case.b)
+    elseif case.rear > 0 or case.front == 0 then linked(case.name, text, case.a)
     else expect(case.name .. ": no link to the sending gate", text:find(case.a.surface.name, 1, true), nil) end
   end
   if case.rear > 0 then
@@ -441,7 +469,9 @@ local function check(case)
     local y = tail(case.a, rear)
     expect(case.name .. ": the rear half stands at the gate (" .. y .. ")", y < EDGE + REACH, true)
   end
+  if case.driver then expect(case.name .. ": a driver in transit dies", case.driver.valid, false) end
   if case.front == 0 then
+    if case.name == "through" then return end
     expect(case.name .. ": no word of a front half", text:find(case.b.surface.name, 1, true), nil)
     return
   end
@@ -459,10 +489,6 @@ local function check(case)
   log("cut run: " .. case.name .. " stops " .. y .. " tiles from the center, after " .. slowing .. " ticks of braking from " .. case.speeds[1])
   expect(case.name .. ": it brakes visibly", slowing >= 5, true)
   expect(case.name .. ": it brakes hard", slowing <= 45, true)
-  if case.driver then
-    expect(case.name .. ": the driver is still in the front half", case.driver.valid and case.driver.vehicle ~= nil
-      and case.driver.surface == case.b.surface, true)
-  end
 end
 
 ---@param case CutCase
@@ -475,11 +501,22 @@ local function positions(case)
   return places
 end
 
+-- The carriages of the case's train that are out at the receiving gate.
+---@param case CutCase
+---@return LuaEntity[]
+local function arrived(case)
+  local x = case.mode == "right" and -1 or 1
+  local cars = carriages(case.b.surface, {{x - 0.5, -10}, {x + 0.5, 300}})
+  for i = #cars, 1, -1 do if case.signal and cars[i].position.y == case.signal + 20 then table.remove(cars, i) end end
+  return cars
+end
+
 ---@param case CutCase
 local function count_passed(case)
   -- The carriages that have gone in, from what is missing at the sending gate.
   local x = case.mode == "right" and 3 or 1
   local left = #carriages(case.a.surface, {{x - 0.5, -10}, {x + 0.5, 300}})
+  case.out_at_cut = #arrived(case)
   storage.passed[case.name] = #case.cars - left
 end
 
@@ -522,22 +559,23 @@ local function advance(case)
       case.cut, case.state = game.tick, "cut"
     end
   elseif case.state == "cut" then
-    -- The receiving gate closes with the explosion. With a train the other way, it may have to stay open.
-    if not case.returning and wrecks(case.b) > 0 and call("state", b).receiving == "steady" then
-      case.early = (case.early or 0) + 1
-      expect(case.name .. ": the receiving gate closes as the wreck comes out", case.early <= 2, true)
+    -- Both veils go out as the energy does, and do not wait for what is in transit.
+    if wrecks(case.a) > 0 then
+      case.failed = case.failed or game.tick
+      expect(case.name .. ": the receiving gate closes at once", call("state", b).receiving ~= "steady", true)
+      expect(case.name .. ": and the sending gate", call("state", a).receiving ~= "steady", true)
+      if game.tick == case.failed + 62 then
+        expect(case.name .. ": the rings are empty", (call("state", b).receiving or "closed") .. (call("state", a).receiving or "closed"), "closedclosed")
+        expect(case.name .. ": while the gate is still taken", call("state", b).locked, true)
+      end
     end
     if case.cold and call("is_open", a) then return end
     if case.rebuild and (game.tick - case.cut) % 7 == 0 then call("rebuild") end
-    local cars = {}
-    for _, car in pairs(cars_at(case.b)) do
-      if car.train and (not case.signal or #car.train.carriages > 1 or case.front == 1) and
-          (case.mode ~= "right" or math.abs(car.position.x + 1) < 1) then cars[#cars + 1] = car end
-    end
-    if case.told and case.front > 0 and #cars == case.front and call("rail_transfers") > 0 then
-      case.out = case.out or game.tick
-      -- The tick on which a carriage couples does not count.
-      if game.tick > case.out then case.speeds[#case.speeds + 1] = math.abs(cars[1].train.speed) end
+    local cars = arrived(case)
+    if case.told and #cars > 0 and call("rail_transfers") > 0 then
+      -- Until the gate has failed, more carriages come out and couple. What counts is from the last one on.
+      if case.coupled ~= #cars then case.coupled, case.speeds = #cars, {}
+      else case.speeds[#case.speeds + 1] = math.abs(cars[1].train.speed) end
     end
     if not call("in_rail_transfer", a) and not call("in_rail_transfer", b) then
       case.stopped, case.state = game.tick, "stopped"
@@ -588,8 +626,8 @@ local function advance(case)
         expect(case.name .. ": and nothing moves", case.places[unit] and case.places[unit].y, place.y)
       end
     else
-      expect(case.name .. ": the burst destroys the end of the front half", #front, 2)
-      expect(case.name .. ": and the front of the rear half", #rear, 1)
+      expect(case.name .. ": the burst destroys the end of the front half", #front, case.front - 1)
+      expect(case.name .. ": and the front of the rear half", #rear, case.rear - 1)
       expect(case.name .. ": what is out of reach stands still", front[1].train.speed + rear[1].train.speed, 0)
     end
     expect(case.name .. ": the connection stays open", call("is_open", a), true)
@@ -665,7 +703,7 @@ local function advance_chain(c)
     c.state = "done"
   elseif c.state == "crossing" then
     if c.id == "driven" and c.loco.valid then c.loco.train.speed = 0.6 end
-    if #call("parked", c.c.surface.name) > 1 and #cars_at(c.a) > 2 then
+    if #call("parked", c.c.surface.name) > 1 and #cars_at(c.c) >= (c.id == "driven" and 3 or 0) and #cars_at(c.a) > 2 then
       if c.id == "both" then
         -- Cut through a carriage at A. Fail B2 before the wreck is due at B1.
         if not c.first_cut then
@@ -681,26 +719,30 @@ local function advance_chain(c)
       c.cut, c.state = game.tick, "cut"
     end
   elseif c.state == "cut" then
-    if c.first_cut and game.tick == c.first_cut + 206 then
+    if c.first_cut and game.tick == c.first_cut + 3 then
       expect("first cut destroyed a carriage", wrecks(c.a), 1)
-      expect("first receiver closes with the delayed wreck", call("state", c.b1.unit_number).receiving, "closing")
+      expect("first receiver closes at once", call("state", c.b1.unit_number).receiving, "closing")
     end
     local left = {}
     for _, g in ipairs({c.a, c.b1, c.c}) do left[#left + 1] = #cars_at(g) end
     local settled = not call("in_rail_transfer", c.c.unit_number) and not call("in_rail_transfer", a)
     if not settled or game.tick < c.cut + 1500 then return end
     log("cut run: chain " .. c.id .. " " .. serpent.line(left) .. " transfers " .. tostring(call("in_rail_transfer", a)))
+    -- When the second gate fails, only the driven train already has a front half out of the last one.
     local front = cars_at(c.c)
-    expect("chain: the front half is out and coupled", #front[1].train.carriages, #front)
-    expect("chain: in manual mode", front[1].train.manual_mode, true)
-    expect("chain: and stands", front[1].train.speed, 0)
-    expect("chain: heading for its stop", front[1].train.get_schedule().current, c.id == "driven" and 2 or 3)
-    expect("one crossing event for the original train", storage.crossings[c.old_id], 1)
-    local y = tail(c.c, front)
-    expect("chain: near the last gate (" .. y .. ")", y >= RING and y <= EDGE + REACH, true)
+    expect("chain: a front half is out", #front > 0, c.id == "first" or c.id == "driven")
+    if #front > 0 then
+      expect("chain: the front half is out and coupled", #front[1].train.carriages, #front)
+      expect("chain: in manual mode", front[1].train.manual_mode, true)
+      expect("chain: and stands", front[1].train.speed, 0)
+      expect("chain: heading for its stop", front[1].train.get_schedule().current, c.id == "driven" and 2 or 3)
+      expect("one crossing event for the original train", storage.crossings[c.old_id], 1)
+      local y = tail(c.c, front)
+      expect("chain: near the last gate (" .. y .. ")", y >= RING and y <= EDGE + REACH, true)
+    end
     local found = {}
     for _, message in ipairs(storage.told) do
-      if message.key == "bte-stargate-notice.train-cut" and serpent.line(message.args):find("]chain " .. c.id .. " ") then found[#found + 1] = message end
+      if message.key:find("^bte%-stargate%-notice%.train%-cut") and serpent.line(message.args):find("]chain " .. c.id .. " ") then found[#found + 1] = message end
     end
     expect("chain: one message per cut", #found, c.first_cut and 2 or 1)
     if c.first_cut then
@@ -709,11 +751,11 @@ local function advance_chain(c)
       linked("first cut", first, c.b2)
     end
     local text = serpent.line(found[#found].args)
-    linked("chain " .. c.id, text, c.c)
+    if #front > 0 then linked("chain " .. c.id, text, c.c) end
     linked("chain " .. c.id, text, c.id == "first" and c.a or c.b2)
     if c.id == "first" then
       expect("chain: nothing is left between the gates", left[2], 0)
-      expect("chain: at most one carriage is lost", left[1] + left[3] >= CHAIN - 1, true)
+      expect("chain: what was in transit to the first exit is wrecked there", left[1] + left[3] + wrecks(c.b1), CHAIN)
       expect("chain: the rear half is in manual mode", cars_at(c.a)[1].train.manual_mode, true)
       c.state = "done"
     else
@@ -722,6 +764,8 @@ local function advance_chain(c)
       expect("chain: the rear half stands at the second gate", rear[1].train.speed == 0 and rear[1].train.manual_mode, true)
       -- What finds no room behind it is crushed, like behind any other train that cannot move on.
       expect("chain: the rear half is coupled", #rear[1].train.carriages, #rear)
+      expect("chain: what was in transit to the last gate is wrecked there", wrecks(c.c) > 1, true)
+      expect("chain: every carriage is accounted for", left[1] + left[2] + left[3] + wrecks(c.b1) + wrecks(c.c), CHAIN)
       expect("chain: nothing is left in transit", call("rail_transfers"), 0)
       expect("chain: only the first cut leaves stock at the first gate", left[1] > 0, c.first_cut ~= nil)
       expect("chain: what had no room is wrecked at the gate it came out of", wrecks(c.b1) > 0, true)
@@ -729,7 +773,54 @@ local function advance_chain(c)
       for _, message in ipairs(storage.told) do
         if message.key == "bte-stargate-notice.train-blocked" and serpent.line(message.args):find("]chain " .. c.id .. " B1", 1, true) then blocked = blocked + 1 end
       end
-      expect("chain: one message about it", blocked, 1)
+      -- After a failure of the first gate too, all of that is lost in transit instead.
+      expect("chain: messages about it", blocked, c.first_cut and 0 or 1)
+      c.state = "done"
+    end
+  end
+end
+
+-- Characters, creatures, and vehicles in transit when a gate fails, or is only switched off.
+---@param id string
+---@param safe boolean
+---@return table
+local function crowd(id, safe)
+  local s, t = lab("crowd " .. id .. " a"), lab("crowd " .. id .. " b")
+  local c = {id = id, safe = safe, state = "opening", travelers = {}}
+  c.a, c.b = gate(s, 0, "crowd " .. id .. " A", "single"), gate(t, 0, "crowd " .. id .. " B", "single")
+  expect("pairing", call("pair", c.a.unit_number, c.b.unit_number), true)
+  connect(c.a, c.b)
+  return c
+end
+
+---@param c table
+local function advance_crowd(c)
+  local a, b, s, t = c.a.unit_number, c.b.unit_number, c.a.surface, c.b.surface
+  local here = {type = {"character", "car", "unit", "spider-vehicle"}}
+  if c.state == "opening" and call("is_open", a) then
+    s.create_entity({name = "character", position = {-1.5, 3}, force = "player"})
+    s.create_entity({name = "small-biter", position = {0, 3}, force = "enemy"})
+    s.create_entity({name = "spidertron", position = {1, 2.5}, force = "player"})
+    local car = assert(s.create_entity({name = "car", position = {3, 2.5}, force = "player"}))
+    c.driver = assert(s.create_entity({name = "character", position = {12, 12}, force = "player"}))
+    car.set_driver(c.driver)
+    c.state = "entering"
+  elseif c.state == "entering" and s.count_entities_filtered(here) == 0 then
+    if c.safe then call("set_enabled", a, false) else power(c.a, false) end
+    c.cut, c.state = game.tick, "cut"
+  elseif c.state == "cut" then
+    local age = game.tick - c.cut
+    if age == 5 then
+      expect("crowd " .. c.id .. ": the receiving gate waits only after a normal shutdown", call("state", b).receiving, c.safe and "steady" or "closing")
+    elseif age == 70 and not c.safe then
+      expect("crowd: the ring is empty while they are in transit", call("state", b).receiving, nil)
+      expect("crowd: which keeps the gate taken", call("state", b).locked, true)
+    elseif age == 400 then
+      expect("crowd " .. c.id .. ": who arrives alive", t.count_entities_filtered(here), c.safe and 4 or 0)
+      expect("crowd " .. c.id .. ": the driver shares the fate of the car", c.driver.valid, c.safe)
+      expect("crowd " .. c.id .. ": nobody comes back", s.count_entities_filtered(here), 0)
+      expect("crowd " .. c.id .. ": nobody is left in transit", call("state", a).outgoing or 0, 0)
+      expect("crowd " .. c.id .. ": the gate is free again", call("state", b).locked or false, false)
       c.state = "done"
     end
   end
@@ -775,6 +866,7 @@ local function setup()
     if snapshots.prefix then break end
   end
   call("harmless_kawoosh", deadly)
+  storage.crowds = snapshots.prefix and {} or {crowd("lost", false), crowd("safe", true)}
   storage.chains = snapshots.prefix and {} or {chain("first"), chain("second"), chain("driven"), chain("busy"), chain("both")}
 end
 
@@ -792,7 +884,7 @@ end)
 local function snapshot(case)
   if script.active_mods["zzz-bte-run-stop"] or case.state ~= "cut" then return end
   local speeds = case.speeds
-  if not storage.snapshot and #call("parked", case.b.surface.name) == case.front and wrecks(case.a) == 1 then
+  if not storage.snapshot and #call("parked", case.b.surface.name) > 0 and wrecks(case.a) == 1 then
     storage.snapshot = "pending"
   elseif storage.snapshot == "pending" and #speeds > 1 and speeds[#speeds] > 0 and speeds[#speeds] < speeds[1] * 0.8 then
     storage.snapshot = "braking"
@@ -826,6 +918,12 @@ script.on_event(defines.events.on_tick, function()
     if c.state ~= "done" then
       attempt("chain " .. c.id, c, advance_chain)
       waiting[#waiting + 1] = "chain " .. c.id .. " " .. c.state
+    end
+  end
+  for _, c in ipairs(storage.crowds) do
+    if c.state ~= "done" then
+      attempt("crowd " .. c.id, c, advance_crowd)
+      waiting[#waiting + 1] = "crowd " .. c.id .. " " .. c.state
     end
   end
   if #waiting == 0 then

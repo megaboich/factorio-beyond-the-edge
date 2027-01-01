@@ -188,7 +188,7 @@ local function sync_train_block(record, allow, rail)
   end
   local created = surface.create_entity({
     name = TRAIN_BLOCK, position = {c.x + spec.depart, c.y + BARRIER_Y},
-    force = record.entity.force, create_build_effect_smoke = false
+    force = record.entity.force, create_build_effect_smoke = false, preserve_ghosts_and_corpses = true
   })
   if created then
     created.destructible = false
