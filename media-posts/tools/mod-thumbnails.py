@@ -217,18 +217,19 @@ def portal_warp(box=(90, 10, 550, 470), out=None):
     print(out)
 
 
-# Where the play button sits (fraction of width and height): over the picture, clear of the title.
-PLAY_AT = {"warp-drive": (0.72, 0.5), "spacelab": (0.73, 0.5), "stargate": (0.8, 0.5)}
+# Each video's folder, and where the play button sits (fraction of width and height): over the picture, clear of the title.
+PLAY_AT = {"warp-drive/video": (0.72, 0.5), "spacelab/video": (0.73, 0.5), "stargate/video/video1": (0.8, 0.5),
+           "stargate/video/video2": (0.75, 0.5)}
 
 
-def small(mod):
+def small(folder):
     """The YouTube thumbnail at 416x234 with a YouTube-style play button, drawn at 4x and reduced."""
     k, w, h = 4, 416, 234
-    src = HERE.parent / mod / "video" / ("video1" if mod == "stargate" else "") / "thumbnail.jpg"
+    src = HERE.parent / folder / "thumbnail.jpg"
     img = Image.open(src).convert("RGB").resize((w * k, h * k), Image.LANCZOS)
     img = img.convert("RGBA")
     bw, bh = 68 * k, 48 * k
-    fx, fy = PLAY_AT[mod]
+    fx, fy = PLAY_AT[folder]
     x0, y0 = int(w * k * fx - bw / 2), int(h * k * fy - bh / 2)
     button = Image.new("RGBA", img.size, (0, 0, 0, 0))
     d = ImageDraw.Draw(button)
@@ -263,11 +264,11 @@ def main():
         return
     if sys.argv[1:] == ["warp"]:
         youtube_warp()
-        small("warp-drive")
+        small("warp-drive/video")
         portal_warp()
         return
-    for mod in ("warp-drive", "spacelab", "stargate"):
-        small(mod)
+    for folder in PLAY_AT:
+        small(folder)
     if sys.argv[1:] == ["small"]:
         return
     youtube_spacelab()

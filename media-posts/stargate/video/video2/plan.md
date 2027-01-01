@@ -1,8 +1,6 @@
 # Stargate 0.2.0 trailer: plan
 
-A trailer for the 0.2.0 release. The draft is 5:32 long and complete. It follows the principles and caption rules of the [media strategy](../../media-strategy.md). The shots are in [`shots.txt`](shots.txt), the texts in [`overlays.txt`](overlays.txt), and the way to film them in the [README](README.md). `draft.py` checks both lists and builds a rough draft.
-
-**This is the long version.** The second story explains its circuits without hurry. Shorten it from here.
+A trailer for the 0.2.0 release. Published: <https://www.youtube.com/watch?v=Tc-ihxS6nJE> (5:32). It follows the principles and caption rules of the [media strategy](../../media-strategy.md). The shots are in [`shots.txt`](shots.txt), the texts in [`overlays.txt`](overlays.txt), and the way to film them in the [README](README.md). `draft.py` checks both lists and builds a rough draft.
 
 **The captions are the author's.**
 
@@ -103,15 +101,15 @@ This table mirrors `shots.txt` and `overlays.txt`, without the gate status. Edit
 | | | **3. A dedicated gate** | | |
 | 3:20.4 | `map` | One shot, no cuts: the station without its Vulcanus stops, over the map to the new gate, then trains both ways, and the Spidertron goes in | Place: Nauvis<br>Orange frame: the place of the old station<br>Caption: Trains to Vulcanus have moved out<br>Caption: Now they have a gate of their own<br>Caption: Two tracks, two directions<br>Caption: Always open, so no circuits needed | The technology tree closes over the station |
 | 3:47.7 | `vulcanus` | The Spidertron arrives, looks around, and goes back | Place: Vulcanus<br>Caption: Vulcanus has lots of metal and stone | Cut in the middle of the trip |
-| 4:01.3 | `power` | Nauvis, no cuts to the end: the character drives a tank into the substation, the energy runs out, a train is cut, and what is in transit comes out as wrecks. Bots repair the substation, the gate charges, and the burst hits both tracks and the tank. The character walks up to the wrecks, bots clean up, the camera moves the gate to the left, and the trains run again. The character turns to the camera. | Place: Nauvis<br>Caption: Train traffic is very heavy<br>Caption: What could possibly go wrong?<br>Caption: Energy supply disruption<br>Caption: The gate stays open while its capacitors have energy<br>Callout: Stored energy<br>Caption: But this does not last too long<br>Caption: An unplanned shutdown is fatal for everything still in transit<br>Caption: Restoring power<br>Caption: The gate charges its capacitors<br>Caption: The opening burst is fatal as well* (* Can be configured in the mod settings)<br>Closing titles: `credits.txt` | Cut in the middle of the trip |
+| 4:01.3 | `power` | Nauvis, no cuts to the end: the character drives a tank into the substation, the energy runs out, a train is cut, and what is in transit comes out as wrecks. Bots repair the substation, the gate charges, and the burst hits both tracks and the tank. The character walks up to the wrecks, bots clean up, the camera moves the gate to the left, and the trains run again. The character turns to the camera. | Place: Nauvis<br>Caption: Train traffic is very heavy<br>Caption: What could possibly go wrong?<br>Caption: Energy supply disruption<br>Caption: The gate stays open while its capacitors have energy<br>Callout: Stored energy<br>Caption: But this does not last too long<br>Caption: An unplanned shutdown is fatal for everything still in transit<br>Caption: Restoring power<br>Caption: The gate charges its capacitors<br>Caption: The opening burst is fatal as well* (* Can be configured in the mod settings)<br>Closing titles: `credits.md` | Cut in the middle of the trip |
 
 ## Sound
 
-The game's sound is filmed without music. One track of the game plays at an even volume and without a break at the cuts (`music.txt`). There is no voice. The [terms of service](https://factorio.com/terms-of-service) allow the game's content in videos.
+The game's sound is filmed without music. Each story has one track of the game, at an even volume and without a break at the cuts (`music.txt`). There is no voice. The [terms of service](https://factorio.com/terms-of-service) allow the game's content in videos.
 
 - At each cut in the second story, the sound of both sides overlaps for 1 s. The second planet of a split screen is heard at half volume.
 - The burst is the loudest sound. Lower everything else for about 1 s before each one.
-- The music plays without a break from the train yard to the crash of the tank, and ends there. Only the game is heard until the wrecks are gone. Then music plays under the closing titles.
+- The first two tracks end under the technology trees, with a moment of silence before the next one. The third one plays through the crash, the repair, and the closing titles, and fades out at the end of the video.
 
 ## Status
 
@@ -119,14 +117,7 @@ The game's sound is filmed without music. One track of the game plays at an even
 | --- | --- |
 | Story 1 | **Filmed** at noon (`v7-final/lure-split.mp4`). Used from 3.0 to 29.0 s. |
 | Story 2 | **Filmed** in the save `Continents - trains demo 10`, with sound. |
-| Transition to story 3 | **Draft ready.** It uses the last frame of the second story and the first shot of the third. |
+| Transition to story 3 | **Done.** It uses the last frame of the second story and the first shot of the third. |
 | Story 3 | **Filmed** in the save `Continents - trains demo 12`, with sound (`take-gate.json`). |
-
-### To do
-
-- [ ] The author checks the stories and the draft.
-- [ ] Decide whether the item icons stay on the wagons in the second story. The [media strategy](../../media-strategy.md#a-clean-picture) hides them, but here they show the science packs that come home.
-- [ ] The author checks the text of the closing titles.
-- [ ] Write the final captions, choose the final music, and watch the result muted.
 
 Film with **Deadly opening burst** on in every part. Updating a save from 0.1 can turn the setting off.

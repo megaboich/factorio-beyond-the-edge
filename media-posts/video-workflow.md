@@ -6,7 +6,8 @@ Shared tools and lessons for the mods' YouTube demo videos. Each video's own scr
 | --- | --- | --- |
 | Warp Drive (5:25) | <https://www.youtube.com/watch?v=i347-PD4jQw> | [`warp-drive/video/`](warp-drive/video/README.md) |
 | Space Lab (2:54) | <https://www.youtube.com/watch?v=uR_VQmMyfWI> | [`spacelab/video/`](spacelab/video/README.md) |
-| Stargate (4:39) | <https://www.youtube.com/watch?v=GeVcboYy4k0> | [`stargate/video/video1/`](stargate/video/video1/README.md) |
+| Stargate, first demo (4:39) | <https://www.youtube.com/watch?v=GeVcboYy4k0> | [`stargate/video/video1/`](stargate/video/video1/README.md) |
+| Stargate 0.2.0 trailer (5:32) | <https://www.youtube.com/watch?v=Tc-ihxS6nJE> | [`stargate/video/video2/`](stargate/video/video2/README.md) |
 
 Each folder keeps the YouTube title and description (`youtube-description.txt`) and the thumbnail (`thumbnail.jpg`). All text is burned into the picture, so there are no subtitle files.
 

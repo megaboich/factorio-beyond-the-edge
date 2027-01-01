@@ -15,7 +15,7 @@ Fields to enter at https://mods.factorio.com when uploading `bte-stargate_<versi
 
 ## Description
 
-Paste everything below the line into the Description field (Markdown). Check in the editor's preview that the video thumbnail links to YouTube.
+Paste everything below the line into the Description field (Markdown). Check in the editor's preview that both video thumbnails link to YouTube.
 
 ---
 
@@ -23,11 +23,12 @@ Build Stargates on your planets and open a wormhole between paired gates. Charac
 
 ![An open Stargate](https://raw.githubusercontent.com/megaboich/factorio-beyond-the-edge/main/stargate/docs/stargate-active.gif)
 
-### Demo video
+### Demo videos
 
-[![Watch the Stargate demo on YouTube](https://raw.githubusercontent.com/megaboich/factorio-beyond-the-edge/main/media-posts/stargate/video/video1/thumbnail-small.jpg)](https://www.youtube.com/watch?v=GeVcboYy4k0)
-
-[Watch the 4.5-minute demo on YouTube](https://www.youtube.com/watch?v=GeVcboYy4k0)
+| Opening burst, circuits, and trains (version 0.2.0) | Building a gate, Spidertron, and LTN (old demo) |
+| :---: | :---: |
+| [![Watch the Stargate 0.2.0 video on YouTube](https://raw.githubusercontent.com/megaboich/factorio-beyond-the-edge/main/media-posts/stargate/video/video2/thumbnail-small.jpg)](https://www.youtube.com/watch?v=Tc-ihxS6nJE) | [![Watch the first Stargate demo on YouTube](https://raw.githubusercontent.com/megaboich/factorio-beyond-the-edge/main/media-posts/stargate/video/video1/thumbnail-small.jpg)](https://www.youtube.com/watch?v=GeVcboYy4k0) |
+| [Watch the 5.5-minute video on YouTube](https://www.youtube.com/watch?v=Tc-ihxS6nJE) | [Watch the 4.5-minute demo on YouTube](https://www.youtube.com/watch?v=GeVcboYy4k0) |
 
 ### How it works
 
@@ -41,7 +42,7 @@ At first, you can build one gate per planet. Travel is one-way, and a connection
 - Circuit control.
 - More than one gate per planet.
 
-This is a late-game mod. Mine 10,000 scrap on Fulgora, or 10,000 stone without Space Age, to find ancient artifacts. Research then decrypts them and unlocks the Stargate. Construction needs advanced materials.
+This is a late-game mod. Mine 10,000 scrap on Fulgora, or 10,000 stone without Space Age, to unlock the research. When it is complete, you can craft the **Stargate Construction Kit**. Construction needs advanced materials.
 
 Each gate stores energy in its own capacitors. They provide the discharge that opens the wormhole, and they keep the gate open through short power shortages.
 

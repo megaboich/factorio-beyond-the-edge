@@ -2,10 +2,11 @@
 # track: a file in the game's sound/ambient folders, and with @ the second it starts at. ",131.15>110.27" jumps from one
 #        second back to another, to make the track longer. Both must be the same place in a phrase.
 # LUFS: how loud it is.
+# in, out: how long the music fades, in seconds.
 #
-# first and last: shots, or with @ a tick of the shot's timeline. The first piece ends as the tank hits the substation, with the
-# track's own ending.
+# first and last: shots, or with + a second of the shot, or with @ a tick of its timeline. Each story has its own track.
 #
-# first   last        track                                                                                        LUFS
-yard      power@3560  solar-intervention@102.722,131.15>110.279,188.52>167.637,176.80>171.583,194.82>126.994              -28
-power@5760  power     solar-intervention@60                                                                          -28
+# first   last        track                                                                                        LUFS  in    out
+lure      rail+9      main-menu                                                                                    -28   4     5
+yard      more+10.6   solar-intervention@102.722,131.15>110.279,188.52>167.637,176.80>171.583,194.82>126.994       -28   4     5
+map       power       beyond-factory-outskirts@55                                                                  -28   4     5

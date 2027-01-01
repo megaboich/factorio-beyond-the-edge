@@ -82,7 +82,7 @@ Examples from earlier corrections:
 ## Structure of a manual
 
 1. **Lead:** one short paragraph on what the mod is and requires, then a list of what it adds.
-2. **Demo video:** the image `media-posts/<mod>/video/thumbnail-small.jpg` (for Stargate, in `video/video1/`), which includes the play button, linked to YouTube.
+2. **Demo video:** the image `media-posts/<mod>/video/thumbnail-small.jpg`, which includes the play button, linked to YouTube. Stargate has two videos, in `video/video2/` and `video/video1/`. Its manual and Mod Portal page show both, the newer one first, and the root `README.md` shows only the newer one.
 3. **How it works:** numbered steps from the first research to normal use. Leave it out if the mod only adds recipes.
 4. **Buildings, technologies, and features**, in the order players need them.
 5. **Compatibility and technical details:** dependencies, existing saves, links to technical docs, and asset attribution.

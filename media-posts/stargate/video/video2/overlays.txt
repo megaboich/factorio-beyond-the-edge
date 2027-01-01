@@ -104,4 +104,4 @@ power@4515       power@4645      caption   bottom         Restoring power
 power@4740       power@4950      caption   bottom         The gate charges its capacitors
 power@5275       power@5580      caption   bottom         The opening burst is fatal as well*//* Can be configured in the mod settings
 power@6150       power@8130      scrim     right
-power@6150       power@8130      credits   right          credits.txt
+power@6150       power@8130      credits   right          credits.md

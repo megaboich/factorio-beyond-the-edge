@@ -1,7 +1,8 @@
 """The research trees between the stories, drawn with the graphics of the game's technology screen.
 
 draft.py asks for a tree's layers and draws them over the picture. The heading and the descriptions are in overlays.txt,
-separated by "|". The names come from the mod's locale. All positions are in 1080p pixels.
+separated by "|". The names come from the mod's locale. All positions are in 1080p pixels, and are converted
+to the size of the picture, which draft.py sets in stage2.py before it imports this file.
 """
 import os
 import re
@@ -26,9 +27,10 @@ TREE = 0.8  # seconds into the transition, when the window appears
 LATER = {"upgrades": 1.2}  # seconds that a tree waits for the picture behind it to get dark
 RESEARCH = 1.6  # seconds a technology takes
 
-K = 2.75  # the size of a slot, compared with the game at 100%
+S = stage2.S
+K = 2.75 * S  # the size of a slot, compared with the game at 100%
 W, H = round(72 * K), round(100 * K)
-WINDOW, GRAPH = (130, 175, 1790, 1045), (150, 243, 1770, 1025)
+WINDOW, GRAPH = (tuple(round(v * S) for v in box) for box in ((130, 175, 1790, 1045), (150, 243, 1770, 1025)))
 AVAILABLE, UNAVAILABLE, RESEARCHED = 136, 170, 187  # the rows of the slots' colors in gui-new.png
 
 
@@ -41,6 +43,9 @@ class Tech:
     tier: int = 1
     needs: tuple = ()  # numbers of technologies in the same tree. Others are above the window: "up"
     width: int = 540  # room for its texts
+
+    def __post_init__(self):
+        self.at, self.width = tuple(round(v * S) for v in self.at), self.width * S
 
 
 def corner(file):
@@ -68,7 +73,7 @@ def gui():
     return Image.open(DATA / "core/graphics/gui-new.png").convert("RGBA")
 
 
-def panel(img, box, at, corner=8, k=1.0, center=None):
+def panel(img, box, at, corner=8, k=S, center=None):
     """Draws a frame of the game: corners of `corner` pixels at `at` in gui-new.png, and stretched edges between them."""
     x0, y0, x1, y1 = map(round, box)
     c, n = round(corner * k), corner
@@ -127,34 +132,34 @@ def lines(text, font, width):
 def window(techs, texts):
     """The window with the lines and the texts, without the slots. Technologies researched before have a text only if there are enough."""
     x0, y0, x1, y1 = WINDOW
-    img = Image.new("RGBA", (1920, 1080))
+    img = Image.new("RGBA", (stage2.W, stage2.H))
     panel(img, WINDOW, (0, 0))
     d = ImageDraw.Draw(img)
-    d.text((x0 + 22, (y0 + GRAPH[1]) / 2 + 1), "Technology tree", font=stage2.font("SemiBold", 36), fill=CREAM, anchor="lm")
+    d.text((x0 + 22 * S, (y0 + GRAPH[1]) / 2 + S), "Technology tree", font=stage2.font("SemiBold", 36), fill=CREAM, anchor="lm")
     panel(img, GRAPH, (17, 0), center=(42, 8))
     # Lines that share a slot are side by side, as in the game.
     leaving = [(n, m) for m, tech in enumerate(techs) for n in tech.needs if n != "up"]
     for n, m in leaving:
         above, below = techs[n], techs[m]
         outs, ins = [b for a, b in leaving if a == n], [a for a, b in leaving if b == m]
-        a = above.at[0] + W // 2 + round(20 * (outs.index(m) - (len(outs) - 1) / 2))
-        b = below.at[0] + W // 2 + round(20 * (ins.index(n) - (len(ins) - 1) / 2))
+        a = above.at[0] + W // 2 + round(20 * S * (outs.index(m) - (len(outs) - 1) / 2))
+        b = below.at[0] + W // 2 + round(20 * S * (ins.index(n) - (len(ins) - 1) / 2))
         y, end = above.at[1] + H, below.at[1]
-        d.line([(a, y), (a, (y + end) // 2), (b, (y + end) // 2), (b, end)], fill=(150, 150, 150), width=3)
+        d.line([(a, y), (a, (y + end) // 2), (b, (y + end) // 2), (b, end)], fill=(150, 150, 150), width=round(3 * S))
     texts = [""] * (len(techs) - len(texts)) + texts
     for tech, text in zip(techs, texts):
         x, y = tech.at
         if "up" in tech.needs:
-            d.line([(x + W // 2, GRAPH[1] + 10), (x + W // 2, y)], fill=(150, 150, 150), width=3)
+            d.line([(x + W // 2, GRAPH[1] + 10 * S), (x + W // 2, y)], fill=(150, 150, 150), width=round(3 * S))
         big, small = stage2.font("SemiBold", 40), stage2.font("Regular", 32)
-        x, y = x + W + 28, y + 96
+        x, y = x + W + 28 * S, y + 96 * S
         for n, line in enumerate(lines(title(tech), big, tech.width)):
-            y += 46 if n else 0
+            y += 46 * S if n else 0
             d.text((x, y), line, font=big, fill=CREAM, anchor="ls")
-        y += 50
+        y += 50 * S
         for line in lines(text, small, tech.width):
             d.text((x, y), line, font=small, fill="white", anchor="ls")
-            y += 40
+            y += 40 * S
     return img
 
 
@@ -184,17 +189,17 @@ def image(place, text):
     heading, *texts = text.split("|")
     tree, kind, *n = place.split()
     if kind == "heading":
-        img = Image.new("RGBA", (1800, 150))
-        ImageDraw.Draw(img).text((900, 75), heading, font=stage2.font("Bold", 64), anchor="mm", fill="white")
-        return stage2.shadowed(img), 60, 20
+        img = Image.new("RGBA", (round(1800 * S), round(150 * S)))
+        ImageDraw.Draw(img).text((900 * S, 75 * S), heading, font=stage2.font("Bold", 64), anchor="mm", fill="white")
+        return stage2.shadowed(img), round(60 * S), round(20 * S)
     if kind == "window":
         return window(TREES[tree], texts), 0, 0
     tech = TREES[tree][int(n[0])]
     x, y = tech.at
     if kind == "bar":
-        bar = Image.new("RGBA", (W - 12, 12), (40, 225, 60, 255))
-        ImageDraw.Draw(bar).rectangle((0, 0, W, 3), fill=(150, 255, 160, 255))
-        return bar, x + 6, round(y + 74 * K - 6)
+        bar = Image.new("RGBA", (W - round(12 * S), round(12 * S)), (40, 225, 60, 255))
+        ImageDraw.Draw(bar).rectangle((0, 0, W, 4 * S - 1), fill=(150, 255, 160, 255))
+        return bar, x + round(6 * S), round(y + 74 * K - 6 * S)
     return slot(tech, {"available": AVAILABLE, "unavailable": UNAVAILABLE, "researched": RESEARCHED}[kind]), x, y
 
 

@@ -1,13 +1,17 @@
 # Video 2: the 0.2.0 trailer
 
+Published: <https://www.youtube.com/watch?v=Tc-ihxS6nJE>.
+
 How the trailer is put together and filmed. Story, transitions, and open points are in the [plan](plan.md).
 
 | File | What it is |
 | --- | --- |
 | `shots.txt` | The shots in order, with their length and where the picture comes from. |
 | `overlays.txt` | Every caption, place name, card, and title. Times count from the start of a shot, so they stay right when an earlier shot changes. |
-| `credits.txt` | The closing titles, which scroll up the right third. |
-| `draft.py` | Checks both lists and builds a rough draft. |
+| `credits.md` | The closing titles, which scroll up the right third. They use a small part of Markdown: headings, lists, `**highlights**`, and links. A link to GitHub, Reddit, YouTube, or the Mod Portal gets the icon of the site (`*-white.png`, from [GitHub's logos](https://github.com/logos) and [Simple Icons](https://simpleicons.org), and the game's own icon). `credits.py` draws them, and stops at markup that it does not know. |
+| `youtube-description.txt` | The YouTube title, description, and chapters. |
+| `thumbnail.py` | Builds the YouTube thumbnail, `thumbnail.jpg`, from a screenshot of the first story's burst. `./record.sh photos` takes the screenshots. `../../../tools/mod-thumbnails.py small` then makes `thumbnail-small.jpg`, with a play button, for the manuals and posts. |
+| `draft.py` | Checks both lists, and builds a rough draft or the final version. |
 | `tree.py` | Draws the technology trees between the stories, and sets when each research ends. |
 | `record.sh`, `director/` | Film the first story, in two takes. |
 | `lure_split.py` | Joins both takes of the first story with a sliding split screen. |
@@ -28,9 +32,11 @@ The `rail` and `more` transitions hold the last frame of a story and dissolve to
 
 The `tree` line in `overlays.txt` names the tree and sets its heading, its descriptions, and when the window closes. `tree.py` draws the window from the game's interface graphics (`core/graphics/gui-new.png`), so its slots look as in the game. `TREES` lists the technologies, their places, and the second each research ends. The names come from the mod's English locale. `PACKS` repeats the tiers of science packs in `stargate/prototypes/technologies.lua`. The research sound comes from the game's `core/sound/research-completed.ogg`.
 
-**Music** is not in the recordings. The first piece plays from the train yard to the crash of the tank, also under the technology tree, and ends with the track's own ending. The second piece starts after the clean-up. `music.txt` sets the track of the game that plays under each story, and `draft.py` makes its volume even. `./draft.py --part 2 --music are-we-alone@34` tries another track from its second 34, and writes `part-2-are-we-alone.mp4`. If the game is not in `/Applications`, set `FACTORIO_DATA`.
+**Music** is not in the recordings. Each story has its own track of the game, and each track fades out under the technology tree, before the next story starts. `music.txt` sets the tracks, their places, and their fades, and `draft.py` makes their volume even. `./draft.py --part 2 --music are-we-alone@34` tries another track from its second 34, and writes `part-2-are-we-alone.mp4`. If the game is not in `/Applications`, set `FACTORIO_DATA`.
 
 **Edits are fast.** Each shot is rendered with its own texts and kept until something in it changes. The shots are then joined without encoding them again. A new caption renders one shot, and only a new recording renders them all. The draft is 1080p from the Mac's hardware encoder. It is not the version to publish.
+
+**The version to publish** comes from `./draft.py --final`: `trailer-1440p.mp4`, encoded in software at 1440p, because YouTube keeps more detail at that size. The recordings are enlarged, and the texts are drawn at the full size. Run it under `caffeinate -i`.
 
 All three stories are cut from recordings and have sound.
 

@@ -225,6 +225,11 @@ script.on_event(defines.events.on_tick, function()
       aquilo.count_entities_filtered{type = "unit", area = {{-120, 210}, {0, 300}}} .. " controller " .. p.controller_type .. " sees aquilo gate " ..
       tostring(p.force.is_chunk_visible(aquilo, {-3, 5})) .. " nauvis gate " .. tostring(p.force.is_chunk_visible("nauvis", {27, -4})))
   end
+  local photos = SCENE.photos
+  if photos and n >= photos.first and n <= photos.last and (n - photos.first) % photos.every == 0 then
+    game.take_screenshot{surface = SCENE.surface, position = photos.at, zoom = photos.zoom, resolution = photos.size,
+      path = "bte-photos/burst-" .. n .. ".png", show_entity_info = false, hide_clouds = true, force_render = true}
+  end
   if n == SCENE.stop then log_event("end") end
   if n == SCENE.stop + 60 then log("DIRECTOR done") end
 end)
