@@ -1,6 +1,6 @@
 ---------------------------------------------------------------------------------------------------
 Version: 0.2.0
-Date: 2026-12-16
+Date: 2027-01-01
   Features:
     - Gates now start in one-way mode with a 5-minute time limit. Research unlocks two-way travel and longer connections.
     - New technology, Ancient Stargate artifacts: unlocks after mining 10,000 scrap on Fulgora, or 10,000 stone without Space Age. Earlier mining counts.

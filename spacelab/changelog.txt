@@ -1,6 +1,6 @@
 ---------------------------------------------------------------------------------------------------
 Version: 0.1.2
-Date: 2026-12-22
+Date: 2027-01-01
   Graphics:
     - Redrew the Growth Facility in a style closer to the base game, with new item and technology icons.
     - The Growth Facility's animations play faster.
