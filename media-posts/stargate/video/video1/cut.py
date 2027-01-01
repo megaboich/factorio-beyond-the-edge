@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-OUT = HERE.parent.parent / "video-demo-output" / "stargate"
+OUT = HERE.parents[2] / "video-demo-output" / "stargate"
 
 EDIT = ["1a", "1b"]
 

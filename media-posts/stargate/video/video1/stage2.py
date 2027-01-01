@@ -20,7 +20,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 HERE = Path(__file__).resolve().parent
-OUT = HERE.parent.parent / "video-demo-output" / "stargate"
+OUT = HERE.parents[2] / "video-demo-output" / "stargate"
 SRC = OUT / "stage1" / "journey.mov"
 STAGE = OUT / "stage2"
 W, H = 2560, 1440
@@ -92,11 +92,12 @@ def caption(text):
     lines = [l.strip() for l in line.split("//")]
     f, fk = font("SemiBold", 36), font("Bold", 22)
     probe = ImageDraw.Draw(Image.new("RGBA", (1, 1)))
-    tw = max(probe.textlength(l, font=f) for l in lines)
+    fonts = [font("SemiBold", 25) if l.startswith("*") else f for l in lines]  # a footnote is small
+    tw = max(probe.textlength(l, font=g) for l, g in zip(lines, fonts))
     kw = text_size(probe, kicker, fk, 4 * S)[0] if kicker else 0
     pad_x, pad_y, bar = 26 * S, 14 * S, 6 * S
     kh = 30 * S if kicker else 0
-    w, h = int(max(tw, kw) + 2 * pad_x + bar), int(f.size * 1.25 * len(lines) + kh + 2 * pad_y)
+    w, h = int(max(tw, kw) + 2 * pad_x + bar), int(sum(g.size for g in fonts) * 1.25 + kh + 2 * pad_y)
     m = int(24 * S)
     img = Image.new("RGBA", (w + 2 * m, h + 2 * m), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
@@ -105,8 +106,10 @@ def caption(text):
     x = m + bar + pad_x
     if kicker:
         spaced(d, (x, m + pad_y - 2 * S), kicker.upper(), fk, ORANGE + (255,), 4 * S)
-    for n, l in enumerate(lines):
-        d.text((x, m + pad_y + kh - 4 * S + n * f.size * 1.25), l, font=f, fill=(255, 255, 255, 255))
+    y = m + pad_y + kh - 4 * S
+    for l, g in zip(lines, fonts):
+        d.text((x, y), l, font=g, fill=(255, 255, 255, 255) if g is f else (205, 205, 205, 255))
+        y += g.size * 1.25
     return shadowed(img, 12, 120)
 
 

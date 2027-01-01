@@ -2,7 +2,7 @@
 
 `live.py` opens a save in a game window and takes commands while the game runs. A command can wait for an event in the game, and the next command can respond to it. The game does not restart in between.
 
-The commands go over UDP to the mod in `director/`. An answer takes about 35 ms. The engine limits behind this design are in [Controlling a Running Game](../../../docs/dev/testing-and-probes.md#controlling-a-running-game).
+The commands go over UDP to the mod in `director/`. An answer takes about 35 ms. The mod also adds the equipment `bte-video-brake`, which halves the speed of a Spidertron so that a camera can follow it. The engine limits behind this design are in [Controlling a Running Game](../../../docs/dev/testing-and-probes.md#controlling-a-running-game).
 
 ## Recommended way to work
 
@@ -79,7 +79,7 @@ finally:
 3. Play it again, and compare the gate and train events with the first run. If they differ, the scene changed the trains.
 4. Add `shot` commands and check the pictures.
 
-The [Stargate trailer](../../stargate/video/trailer/README.md) was planned this way.
+The [Stargate trailer](../../stargate/video/video2/README.md) was planned this way.
 
 ## Playing a session again
 

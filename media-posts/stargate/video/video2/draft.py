@@ -12,7 +12,7 @@ publishing: 1080p, from the Mac's hardware encoder.
 
 A `take` shot is cut from the recording of its timeline by `live.py take` (video-demo-output/live/<timeline>.mov).
 Without one, it is made of screenshots, 10 a second, in trailer-draft/frames/ (<timeline>-<tick>.jpg), and has no sound.
-A `todo` shot is a text card. The text is drawn by ../stage2.py, so it looks as in the published video.
+A `todo` shot is a text card. The text is drawn by ../video1/stage2.py, so it looks as in the published video.
 Needs Pillow, as stage2.py does.
 """
 import hashlib
@@ -27,6 +27,7 @@ from functools import lru_cache
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+VIDEO1 = HERE.parent / "video1"
 OUT = HERE.parents[2] / "video-demo-output" / "stargate" / "trailer-draft"
 FF = "/opt/homebrew/opt/ffmpeg-full/bin/ffmpeg"
 LIVE = OUT.parents[1] / "live"
@@ -193,13 +194,16 @@ def render(n, shot, before, after, items, out):
     kind, length = shot["source"].partition(":")[0], shot["length"]
     still = out.with_suffix(".png")
     if kind == "bridge":
-        # Hold the last frame, then dissolve to the next story, if there is one yet.
+        # Hold the last frame, then dissolve to the next story, if there is one yet. The next picture must already move
+        # as it fades in: a still one that starts to move after the dissolve looks like a stutter.
         # Only the last 0.8 s before the yard are clear of the recording's black lead-in.
         still = last_frame(before, still)
         source = ["-loop", "1", "-framerate", FPS, "-t", length, "-i", still]
         if after:
             movie, at = after["footage"]
-            source += ["-ss", f"{at - 0.8:.3f}", "-i", movie]
+            begins = recording(after["source"].removeprefix("take:").partition("@")[0])[2]
+            lead = 3.6 if at - 3.7 > begins else 0.8
+            source += ["-ss", f"{at - lead:.3f}", "-i", movie]
     elif shot["footage"]:
         movie, at = shot["footage"]
         source = ["-ss", f"{at:.3f}", "-i", movie]
@@ -221,11 +225,13 @@ def render(n, shot, before, after, items, out):
     if kind == "bridge":
         inputs = 2 if after else 1
         base = f"scale=1920:1080,fps={FPS},setsar=1,format=yuv444p,settb=AVTB,setpts=PTS-STARTPTS"
-        shade = f"color=c=black@0.7:s=1920x1080:r={FPS}:d={length},format=yuva420p,fade=in:d=0.8:alpha=1"
+        dark = 2 if before["source"].startswith("take:") else 0.8
+        shade = f"color=c=black@0.7:s=1920x1080:r={FPS}:d={length},format=yuva420p,fade=in:d={dark}:alpha=1"
         graph = [f"[0:v]{base}[places]", f"{shade}[shade]"]
         if after:
-            graph = [f"[0:v]{base}[first]", f"[1:v]{base},tpad=start_mode=clone:start_duration={length - 0.8}[second]",
-                     f"[first][second]xfade=transition=fade:duration=2.5:offset={length - 3.6}[places]",
+            # Not xfade: after a long still picture, it froze the second one too.
+            graph = [f"[0:v]{base}[first]", f"[1:v]{base},format=yuva444p,fade=in:d={min(2.5, lead)}:alpha=1,"
+                     f"setpts=PTS+{length - lead}/TB[second]", "[first][second]overlay=eof_action=pass:format=yuv444[places]",
                      f"{shade},fade=out:st={length - 1}:d=1:alpha=1[shade]"]
         graph.append("[places][shade]overlay[b0]")
         import tree
@@ -301,7 +307,7 @@ def drawn(item, name):
         stage2.tag(item["text"]).save(path)
         x, y = map(int, item["place"].split(","))
         return path, str(x), str(y)
-    if item["kind"] not in ("research", "ring", "name", "status", "schedule", "now"):
+    if item["kind"] not in ("research", "ring", "name", "callout", "status", "schedule", "now"):
         return stage2.layout(item, int(name))
     if item["kind"] == "name":
         x, y, *right = item["place"].split(",")
@@ -319,6 +325,17 @@ def drawn(item, name):
         stage2.write(img, (8, 14), item["text"], font, (255, 255, 255, 255), middle=True)
         img.save(path)
         return path, str(x - w if right else x), str(y - 15)
+    if item["kind"] == "callout":
+        x, y, corner, level, end = map(int, item["place"].split(","))
+        m, top = 30, min(y, level - 50)
+        img = Image.new("RGBA", (x - end + 2 * m, max(y, level) - top + 2 * m), (0, 0, 0, 0))
+        d = ImageDraw.Draw(img)
+        (x1, y1), (x2, y2), x3 = (x - end + m, y - top + m), (corner - end + m, level - top + m), m
+        d.line((x1, y1, x2, y2, x3, y2), fill=stage2.ORANGE + (255,), width=3, joint="curve")
+        d.ellipse((x1 - 5, y1 - 5, x1 + 5, y1 + 5), fill=stage2.ORANGE + (255,))
+        d.text((x3, y2 - 10), item["text"], font=stage2.font("SemiBold", 34), fill="white", anchor="ls")
+        stage2.shadowed(img, 8, 200).save(path)
+        return path, str(end - m), str(top - m)
     if item["kind"] == "status":
         status(item["text"]).save(path)
         return path, *(item["place"].split(",") if "," in item["place"] else ("1500", str(36 + 92 * (int(item["place"]) - 1))))
@@ -411,7 +428,7 @@ def playhead():
 
 def key(*parts):
     """A name for a file that changes when anything it is made from changes."""
-    code = [(HERE / "draft.py").read_text(), (HERE.parent / "stage2.py").read_text()]
+    code = [(HERE / "draft.py").read_text(), (VIDEO1 / "stage2.py").read_text()]
     return hashlib.sha1(json.dumps([*parts, *code], default=str).encode()).hexdigest()[:12]
 
 
@@ -448,18 +465,21 @@ def mix(shots, items, music, out):
             continue
         import tree
         # Crossfade the two places' ambience under the research sounds. The recording of the island
-        # has no tail, so use a few quiet seconds from it again. A take goes on after its last shot.
+        # has no tail, so use a few quiet seconds from it again. After a take, the picture stands still
+        # and the music plays on, so trains must not be heard: its sound ends, and the next one starts with the picture.
         before, after = shots[n - 1], shots[n + 1] if n + 1 < len(shots) else None
         first, a = before["footage"]
         a, start, length = a + before["length"], shot["start"], shot["length"]
         sounds = [(tree.CHIME, 0, start + t, 3.27, -10 - 3 * min(k, 1), 0.01, 0.2) for k, t in enumerate(tree.done(shot["tree"]))]
-        if before["source"].startswith("take:"):
-            sounds.append((first, a - 1.5, start - 1.5, 8 if after else length + 1.5, TAKE_GAIN, 1.5, 2))
+        quiet = before["source"].startswith("take:")
+        if quiet:
+            sounds.append((first, a - 1.5, start - 1.5, 3.5, TAKE_GAIN, 1.5, 2))
         else:
             sounds.append((first, a - 6, start - 1.5, 6, -4, 1.5, 2))
         if after:
             second, b = after["footage"]
-            sounds.append((second, b - 7, start + length - 7, 7, TAKE_GAIN, 2.25, 0.5))
+            lead = min(1 if quiet else 7, b)  # A take can start less than 7 s before its first shot.
+            sounds.append((second, b - lead, start + length - lead, lead, TAKE_GAIN, min(2.25, lead), 0.5))
         for file, at, when, duration, gain, rise, fall in sounds:
             k = len(names)
             args += ["-ss", at, "-t", duration, "-i", file]
@@ -502,14 +522,17 @@ def read_music(shots, chosen=None):
     """The tracks under the shots that are built. `chosen` is another track to try, as in music.txt."""
     at, found = {s["name"]: s for s in shots}, []
     for first, last, file, loudness, _ in rows("music.txt", 5):
+        (first, begin), (last, end) = (x.partition("@")[::2] for x in (first, last))
         if first not in at or last not in at:
             continue
+        begin = seconds(at[first], f"@{begin}") if begin else 0
+        end = seconds(at[last], f"@{end}") if end else at[last]["length"]
         name, _, second = (chosen or file).partition("@")
         second, *jumps = second.split(",")
         path = next(iter(sorted(DATA.glob(f"*/sound/ambient/**/{name}.ogg"))), None)
         if not path:
             sys.exit(f"no track {name} in {DATA}: set FACTORIO_DATA")
-        found.append({"start": at[first]["start"], "end": at[last]["start"] + at[last]["length"], "file": path,
+        found.append({"start": at[first]["start"] + begin, "end": at[last]["start"] + end, "file": path,
                       "from": second or "0", "loudness": loudness,
                       "jumps": [tuple(map(float, j.split(">"))) for j in jumps]})
     return found
@@ -538,9 +561,10 @@ def only(part, shots, items):
 
 def build(shots, items, music, movie):
     """Renders the shots that have changed, and joins all of them without encoding them again."""
-    sys.path.insert(0, str(HERE.parent))
+    sys.path.insert(0, str(VIDEO1))
     import stage2
     stage2.W, stage2.H, stage2.S, stage2.STAGE, stage2.PLANETS = 1920, 1080, 1, OUT, True
+    stage2.HERE = HERE  # the closing titles are read from this folder
     began, parts = time.monotonic(), OUT / "segments"
     for folder in (parts, OUT / "overlays"):
         folder.mkdir(parents=True, exist_ok=True)
@@ -556,6 +580,7 @@ def build(shots, items, music, movie):
         beside += [(m, at, m.stat().st_mtime) for m, at in at_side]
         made_from = [stamp(shot), texts, [(m, at, m.stat().st_mtime) for m, at in at_side], shot["last"], shot["note"] if shot["source"] == "todo" else "",
                       stamp(before) if shot["source"] == "freeze" else ""]
+        made_from += [(HERE / i["text"]).read_text() for i in texts if i["kind"] == "credits"]
         if shot["source"] == "bridge":
             import tree
             shot["tree"] = next(i["place"] for i in texts if i["kind"] == "tree")

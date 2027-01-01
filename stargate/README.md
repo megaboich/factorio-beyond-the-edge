@@ -8,7 +8,7 @@ The mod adds:
 - **Circuit control** to choose destinations, activate gates, and read their status.
 - A **technology tree with three tiers** that unlocks gates, longer connections, two-way travel, and the features above.
 
-[![Watch the Stargate demo on YouTube](../media-posts/stargate/video/thumbnail-small.jpg)](https://www.youtube.com/watch?v=GeVcboYy4k0)
+[![Watch the Stargate demo on YouTube](../media-posts/stargate/video/video1/thumbnail-small.jpg)](https://www.youtube.com/watch?v=GeVcboYy4k0)
 
 ## How it works
 

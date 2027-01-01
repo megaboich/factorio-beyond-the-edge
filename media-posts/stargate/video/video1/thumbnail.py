@@ -13,7 +13,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageChops, ImageEnhance, ImageFilter, ImageFont
 
 HERE = Path(__file__).resolve().parent
-OUT = HERE.parent.parent / "video-demo-output" / "stargate"
+OUT = HERE.parents[2] / "video-demo-output" / "stargate"
 FRAME = OUT / "thumb" / "frame.png"
 AT = 104.6
 FONTS = Path.home() / "Library/Application Support/Steam/steamapps/common/Factorio/factorio.app/Contents/data/core/fonts"

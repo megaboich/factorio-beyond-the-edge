@@ -1,10 +1,12 @@
-# The trailer's overlays (draft.py). Times are <shot>+<seconds>, or <shot>@<tick of its timeline>. Kinds and places are those of ../stage2.py, and:
+# The trailer's overlays (draft.py). Times are <shot>+<seconds>, or <shot>@<tick of its timeline>. Kinds and places are those of ../video1/stage2.py, and:
 #   research  a card with the word RESEARCHED and a technology's name, bottom left
 #   tree      a technology tree between two stories (tree.py). The place is its name there: railway or upgrades. The text is the heading and
 #             the descriptions: "<heading>|<first>|<second>|<third>". The names come from the mod, and the times of the research are in tree.py.
 #   ring      an orange frame around x,y,w,h in 1080p pixels
 #   name      the name of a place on the map, at x,y (its left end, in 1080p pixels). The game's own names are too small.
 #             Two numbers and "right" give its right end instead. One more number draws a line from there to that x.
+#   callout   a label with a line to a small thing in the picture, as in a blueprint, at x,y,x2,y2,end: from the thing at x,y to the corner at
+#             x2,y2, and from there level to the x `end`, with the text above it.
 #   status    what a gate does now, top right: "<gate>|<state>". The place is 1, or 2 for a second gate below it, or x,y.
 #   split     another recording slides in from the left, and out again if it ends before the cut. The place is its width, and the x of the
 #             center to show in its picture and in the shot's. The text is its name and first tick.
@@ -12,12 +14,12 @@
 #   tag       also at x,y
 #   schedule  a gate's open intervals at x,y: "<gate>|<tick>". The tick is when the highlighted connection opens (SCHEDULES in draft.py).
 # Planet icons mark places and stations. Captions, gate status, and the schedule use plain text.
-# "|" sets a small label above the line (a second line in a title), and "//" breaks the line.
+# "|" sets a small label above the line (a second line in a title), and "//" breaks the line. A line that starts with "*" is small.
 #
 # start          end             kind      place          text
 # 1. The opening burst
 lure+0.4         lure+2.9        caption   bottom         Here is a Stargate
-lure+3.4         lure+6.5        caption   bottom         I wonder if the biters will follow me
+lure+3.4         lure+6.5        caption   bottom         Will the biters follow me through?
 lure+7.1         lure+11.3       tag       top-left       Nauvis
 lure+7.1         lure+11.3       tag       top-right      Aquilo
 lure+9.2         lure+12.2       caption   bottom         Oh, the opening kawoosh killed some
@@ -25,7 +27,7 @@ lure+16.6        lure+20.0       caption   bottom         Welcome to Aquilo
 lure+21.0        lure+25.0       title     bottom         Stargate|A mod for Factorio
 rail+0.25        rail+9.5        tree      railway         What else can go through a Stargate?|Characters and vehicles can cross|Trains can pass through gates|Circuit signals control the gates
 # 2. One gate per planet
-yard@325         yard@520        chapter   bottom         One gate per planet setup
+yard@325         yard@520        chapter   bottom         Initial setup: One gate per planet
 yard@325         yard@540        tag       top-left       Nauvis
 yard@550         yard@990        ring      950,521,38,48
 yard@550         yard@990        name      860,545,right,944  To Fulgora
@@ -82,3 +84,24 @@ blue+0           blue+0.6        dissolve  -              take@11690
 blue@16240       blue@16540      name      1230,600       From Aquilo
 # 3. More Stargate research
 more+0.25        more+11         tree      upgrades       More Stargate research|Build several gates on each planet|Travel both ways through an open gate|Trains cross both ways at once
+map@395          map@610         tag       top-left       Nauvis
+map@395          map@620         ring      880,668,144,144
+map@410          map@610         caption   bottom         Trains to Vulcanus have moved out
+map@700          map@890         caption   bottom         Now they have a gate of their own
+map@1110         map@1300        caption   bottom         Two tracks, two directions
+map@1380         map@1590        caption   bottom         Always open, so no circuits needed
+vulcanus@2000    vulcanus@2225   tag       top-left       Vulcanus
+vulcanus@2270    vulcanus@2460   caption   bottom         Vulcanus has lots of metal and stone
+power@2800       power@3020      tag       top-left       Nauvis
+power@2910       power@3110      caption   bottom         Train traffic is very heavy
+power@3270       power@3450      caption   bottom         What could possibly go wrong?
+power@3460       power@3600      caption   bottom         Energy supply disruption
+power@3610       power@3860      caption   bottom         The gate stays open while//its capacitors have energy
+power@3625       power@4150      callout   998,427,958,387,600   Stored energy
+power@3880       power@4060      caption   bottom         But this does not last too long
+power@4185       power@4480      caption   bottom         An unplanned shutdown is fatal//for everything still in transit
+power@4515       power@4645      caption   bottom         Restoring power
+power@4740       power@4950      caption   bottom         The gate charges its capacitors
+power@5275       power@5580      caption   bottom         The opening burst is fatal as well*//* Can be configured in the mod settings
+power@6150       power@8130      scrim     right
+power@6150       power@8130      credits   right          credits.txt

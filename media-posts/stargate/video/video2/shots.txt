@@ -1,4 +1,4 @@
-# The trailer's shots in order (draft.py). Story and reasons: ../trailer-plan.md.
+# The trailer's shots in order (draft.py). Story and reasons: plan.md.
 # source: clip:<file>@<seconds>, take:<timeline>@<tick>, freeze (the last frame before it), bridge (dissolve between stories), black, or todo (not built yet).
 # length: seconds, or @ and the tick of the timeline at which the shot ends.
 # Every shot starts with a cut.
@@ -13,6 +13,9 @@ arrival       @6365      take:take@4225            Fulgora, no cuts: blue leaves
 radar         @7895      take:take@6420            Fulgora, a dissolve: the radar, and purple goes home
 home          @8940   take:take@8082            Nauvis: purple comes home, and the camera follows it to the science station
 green         @11690  take:take@11430           Same picture, a dissolve: the green train arrives
-blue          @16785  take:take@16200           Same picture, a dissolve: the blue train arrives, and all science is delivered
-more          11.0    bridge                    The science station darkens behind the technology tree: three more technologies
-# 3. More Stargate research: still to build. The transition dissolves into its first shot, as `rail` does.
+blue          @16625  take:take@16200           Same picture, a dissolve: the blue train arrives, and the character gets out
+more          12.0    bridge                    The science station darkens behind the technology tree: three more technologies
+# 3. More Stargate research
+map           @1985   take:take-gate@380        One shot, no cuts: the station without its Vulcanus stops, over the map to the new gate, trains both ways, and the Spidertron goes in
+vulcanus      @2790   take:take-gate@1985       Vulcanus: the Spidertron arrives, looks around, and goes back
+power         @8140   take:take-gate@2790       Nauvis, no cuts to the end: the tank hits the substation, the power fails, a train is cut, bots repair it, the gate charges and bursts, the trains run again, then the closing titles

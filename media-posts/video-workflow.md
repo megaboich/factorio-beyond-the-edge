@@ -1,12 +1,12 @@
 # Video Workflow
 
-Shared tools and lessons for the mods' YouTube demo videos. Each video's own scripts and notes are in `<mod>/video/`. Large media (recordings, masters, audio, uploads, screenshots) lives in the git-ignored `video-demo-output/<mod>/` (`media-posts/video-demo-output/` from the repository root); every video script reads and writes there.
+Shared tools and lessons for the mods' YouTube demo videos. Each video's own scripts and notes are in `<mod>/video/`. Stargate has two videos, in `video1/` and `video2/` there. Large media (recordings, masters, audio, uploads, screenshots) lives in the git-ignored `video-demo-output/<mod>/` (`media-posts/video-demo-output/` from the repository root); every video script reads and writes there.
 
 | Video | Published | Folder |
 | --- | --- | --- |
 | Warp Drive (5:25) | <https://www.youtube.com/watch?v=i347-PD4jQw> | [`warp-drive/video/`](warp-drive/video/README.md) |
 | Space Lab (2:54) | <https://www.youtube.com/watch?v=uR_VQmMyfWI> | [`spacelab/video/`](spacelab/video/README.md) |
-| Stargate (4:39) | <https://www.youtube.com/watch?v=GeVcboYy4k0> | [`stargate/video/`](stargate/video/README.md) |
+| Stargate (4:39) | <https://www.youtube.com/watch?v=GeVcboYy4k0> | [`stargate/video/video1/`](stargate/video/video1/README.md) |
 
 Each folder keeps the YouTube title and description (`youtube-description.txt`) and the thumbnail (`thumbnail.jpg`). All text is burned into the picture, so there are no subtitle files.
 

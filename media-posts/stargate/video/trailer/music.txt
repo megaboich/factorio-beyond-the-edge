@@ -1,7 +1,0 @@
-# The game's own tracks under the draft (draft.py). The takes are filmed without music.
-# track: a file in the game's sound/ambient folders, and with @ the second it starts at. ",131.15>110.27" jumps from one
-#        second back to another, to make the track longer. Both must be the same place in a phrase.
-# LUFS: how loud it is.
-#
-# first   last    track                                                             LUFS
-yard      blue    solar-intervention@100,131.15>110.27,188.52>167.65,176.80>171.57   -28

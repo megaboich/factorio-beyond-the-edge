@@ -33,7 +33,7 @@ Workflows for running Factorio headlessly, taking automated screenshots, replayi
 
 ## Filming the Game
 
-Found while filming the Stargate demo (`media-posts/stargate/video/`), checked frame by frame in the recordings:
+Found while filming the Stargate demo (`media-posts/stargate/video/video1/`), checked frame by frame in the recordings:
 
 - **Deterministic takes:** loading the same save with the same director mod plays out tick for tick the same, including other mods (LTN) and trains through Stargate gates. Headless `--benchmark` runs and windowed `--load-game` runs logged the same event ticks, so a headless run can plan a recording.
 - **Debug FPS counter:** `show-fps` under `[debug]` in `config.ini` (`both`, `always`, `debug`, `never`) draws the counter in recordings. A second `[debug]` section makes Factorio reject the whole file ("Bad file format; ignoring").
@@ -100,6 +100,8 @@ Found with probe mods on 2.1.28 (Steam build, macOS) while building the [live di
 - **`screencapture` with the lid closed:** it recorded with an external display connected. Without one, `screencapture -v` hung, and only a still screenshot (`-x`) returned.
 - **Train window in a video:** `player.opened = locomotive` opens the train's window at the left edge, also while the camera is in remote view. Stops that are not on the train's surface are red (graphics screenshot).
 - **Radar signals between planets:** since 2.1, a radar can share circuit signals with other planets. `LuaRadarControlBehavior.mode` is then `defines.control_behavior.radar.mode.universe`. `LuaEntity.get_signals` on such radars returned the same signals on five planets in the same tick (headless probe).
+- **Breaking something on purpose near roboports:** bots rebuilt a destroyed substation within 50 ticks (headless replay of a player save). `force.create_ghost_on_entity_death = false` prevents this. A ghost placed later with `create_entity` needs the `quality` of the original: a normal substation's ghost had no cable to a big pole 24 tiles away, and an epic one did.
+- **Filming a Spidertron:** a script cannot write its speed. A target that is moved a little every few ticks makes it speed up and brake all the time. One `autopilot_destination` for each straight leg gives an even walk. A `movement-bonus-equipment` with a negative `movement_bonus` slows it down: without exoskeletons and with a bonus of -0.5, it walked about 0.11 tiles a tick (headless replay of a player save). The live director has such an item, `bte-video-brake`.
 - **Text on the map:** `game.take_screenshot` always draws the world, never the map, so pictures of the map need `screencapture`. `rendering.draw_line` with `render_mode = "chart"` works for routes. Text drawn that way at scale 2 was too small to read in a 1080p video, as are the names of the train stops. Add names in the edit.
 - **Which way to use:** the live director for a game with a window, `tests/factorio.sh` with a test mod for repeatable tests, and RCON on a dedicated server if a test has to pause and step without a window.
 

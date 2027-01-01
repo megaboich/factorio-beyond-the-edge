@@ -14,6 +14,6 @@ It needs Python, `ffmpeg`, and the game with Space Age. The first start measures
 - `--all` also lists ambience, tracks shorter than a minute, and the pieces that the game joins into longer tracks.
 - `--data` or `FACTORIO_DATA` sets the game's data directory. The default is the Steam version on a Mac.
 
-To use a part in the Stargate trailer, write the track and its first second in [`music.txt`](../../stargate/video/trailer/music.txt), such as `fulgora-7@120`.
+To use a part in the Stargate trailer, write the track and its first second in [`music.txt`](../../stargate/video/video2/music.txt), such as `fulgora-7@120`.
 
 The page plays the files of the installed game. Do not copy them into the repository: the [terms of service](https://factorio.com/terms-of-service) allow the music in videos, but not as separate files.

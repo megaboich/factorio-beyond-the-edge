@@ -76,7 +76,7 @@ Adds Stargates that open wormholes between planets, for one-way travel or two-wa
   <th width="50%">Demo video</th>
   </tr>
   <tr><td align="center"><a href="stargate/README.md#operation-and-travel"><img src="stargate/docs/stargate-active.gif" alt="An open Stargate with rippling blue light inside the ring" width="200"></a></td>
-  <td align="center"><a href="https://www.youtube.com/watch?v=GeVcboYy4k0"><img src="media-posts/stargate/video/thumbnail-small.jpg" alt="Stargate demo on YouTube" height="182"></a></td>
+  <td align="center"><a href="https://www.youtube.com/watch?v=GeVcboYy4k0"><img src="media-posts/stargate/video/video1/thumbnail-small.jpg" alt="Stargate demo on YouTube" height="182"></a></td>
   </tr>
 </table>
 

@@ -25,7 +25,7 @@ Build Stargates on your planets and open a wormhole between paired gates. Charac
 
 ### Demo video
 
-[![Watch the Stargate demo on YouTube](https://raw.githubusercontent.com/megaboich/factorio-beyond-the-edge/main/media-posts/stargate/video/thumbnail-small.jpg)](https://www.youtube.com/watch?v=GeVcboYy4k0)
+[![Watch the Stargate demo on YouTube](https://raw.githubusercontent.com/megaboich/factorio-beyond-the-edge/main/media-posts/stargate/video/video1/thumbnail-small.jpg)](https://www.youtube.com/watch?v=GeVcboYy4k0)
 
 [Watch the 4.5-minute demo on YouTube](https://www.youtube.com/watch?v=GeVcboYy4k0)
 

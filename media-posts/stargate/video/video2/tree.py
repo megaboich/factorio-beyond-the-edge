@@ -23,6 +23,7 @@ GATE = ART / "stargate.png"
 PACKS = (("automation", "logistic", "chemical", "production", "utility", "space", "metallurgic", "electromagnetic"),
          ("agricultural", "cryogenic"), ("promethium",))
 TREE = 0.8  # seconds into the transition, when the window appears
+LATER = {"upgrades": 1.2}  # seconds that a tree waits for the picture behind it to get dark
 RESEARCH = 1.6  # seconds a technology takes
 
 K = 2.75  # the size of a slot, compared with the game at 100%
@@ -159,10 +160,12 @@ def window(techs, texts):
 
 def layers(item):
     """The tree from back to front: the window, then each technology before, during, and after its research."""
-    techs, end = TREES[item["place"]], item["end"]
+    techs, end, later = TREES[item["place"]], item["end"], LATER.get(item["place"], 0)
 
     def layer(what, start, end=end, **more):
-        return {**item, "place": f"{item['place']} {what}", "start": start, "end": end, **more}
+        if end != item["end"]:
+            end += later
+        return {**item, "place": f"{item['place']} {what}", "start": start + later, "end": end, **more}
 
     yield layer("heading", item["start"])
     yield layer("window", TREE)
@@ -197,4 +200,4 @@ def image(place, text):
 
 def done(name):
     """The seconds at which the research sound plays."""
-    return [tech.done for tech in TREES[name] if tech.done]
+    return [tech.done + LATER.get(name, 0) for tech in TREES[name] if tech.done]
