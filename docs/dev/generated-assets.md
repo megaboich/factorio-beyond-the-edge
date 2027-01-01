@@ -150,7 +150,11 @@ Compare the [candidate](http://127.0.0.1:8791/tools/html-emulator/stargate/?soun
 python3 stargate/resources/audio/generate.py --only stargate-wagon-{1..6} stargate-traveller-{1..6} stargate-train-body
 ```
 
-The original takes ranged from −26.8 to −17.6 LUFS (ffmpeg `ebur128`). Their first 80 ms sat below −50 dBFS RMS. `generate_crossing` trims 65 to 90 ms, levels the water by RMS, and adds a rush that falls from 2.6–3.4 kHz to 540 Hz in 140–170 ms. The six decoded mixes span less than 1 LU. The softer traveler whooshes (`soft=True`) use the same takes. Their rush starts at half the pitch, lasts 1.6 times as long, and rises over 110 ms instead of 20 ms. A 1.4 kHz low-pass then removes the hiss. Above 2 kHz they measured 13 dB below the carriage whooshes at equal RMS. The playback reductions apply at playback in `prototypes/entities.lua`. Changing that gain requires `npm --prefix tools/html-emulator run game-data`. It does not require re-encoding the sounds.
+The original takes ranged from −26.8 to −17.6 LUFS (ffmpeg `ebur128`). Their first 80 ms sat below −50 dBFS RMS. `generate_crossing` trims 65 to 90 ms, levels the water by RMS, and adds a rush. `CROSSINGS` describes a sharp rush for each take, which falls from 2.6–3.4 kHz to 540 Hz in 140–170 ms. `CARRIAGE` and `TRAVELLER` soften it: a lower start, a longer fall, a slower rise, and a low-pass against the hiss (2.2 kHz and 1.4 kHz). Both keep the RMS of the sharp rush.
+
+Judge the carriage whoosh in a train, not alone. The sharp rush was fine as a single clip, but 12 carriages on each of two tracks were loud and shrill. To compare, 12 whooshes 14 ticks apart were summed with the train body at their playback gains, for one train and for two, and measured with `ebur128` and octave bands. The 2–4 kHz band is 7 dB below that of the sharp rush. A version with a low-pass at 900 Hz matched the balance of a vehicle's crossing above 1 kHz within 2 dB, but the author found it underwhelming.
+
+The playback reductions apply at playback in `prototypes/entities.lua`. Changing that gain requires `npm --prefix tools/html-emulator run game-data`. It does not require re-encoding the sounds.
 
 The first train loop replays the same recording starting at 1 s. The old intro stayed at full volume there, so the two tracks added nearly 6 dB at 1.4 s. This showed up in a 100 ms RMS comparison of the decoded tracks. `generate_train_body` now fades the intro out linearly from 1 to 1.4 s to complement the loop's fade-in. To rebuild the loop with Homebrew's `ffmpeg-full`:
 

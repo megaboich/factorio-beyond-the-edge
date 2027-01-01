@@ -38,12 +38,14 @@ local function flame(surface, position, ticks)
     color = {1, 0.4, 0.08}, intensity = 0.8, time_to_live = ticks})
 end
 
--- The carriage called `name` that a failing gate cut through blows up and burns, at both gates.
+-- The carriage called `name` blows up and burns: one that a failing gate cut through, at both gates, or one
+-- that was in transit then.
 ---@param surface LuaSurface
 ---@param name string
 ---@param position MapPosition.struct
-function Wrecks.blow_up(surface, name, position)
-  remains(surface, name, position, true)
+---@param direction defines.direction?
+function Wrecks.blow_up(surface, name, position, direction)
+  remains(surface, name, position, true, direction)
   surface.create_entity({name = "massive-explosion", position = position})
   for _, offset in ipairs({{-0.6, -2}, {0.5, 0}, {-0.3, 2}}) do
     local at = {x = position.x + offset[1], y = position.y + offset[2]}

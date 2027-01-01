@@ -125,12 +125,12 @@ The cooldown lasts 10% of the time the gate was open, up to 60 s. For example, a
 
 1. **What goes in comes out.** Everything that has passed through the ring arrives at the other gate, even if the sending gate has closed or been destroyed since. Only the laws below make exceptions.
 2. **A gate that closes lets trains finish.** Trains that have started to cross go through. Nothing else can enter. In a one-way connection, the receiving gate closes 3 s after the last arrival.
-3. **A gate that runs out of energy does not wait.** It closes at once and [cuts in two](#signaling-and-transit-rules) any train that is going in. This also applies while the gate lets a train finish. In two-way mode, trains at both gates are cut.
+3. **A gate that runs out of energy does not wait.** Both gates close at once, and everything in transit is lost. Characters, creatures, vehicles, and carriages still come out of the closed gate, but die or are destroyed at that moment. A train that is going in is [cut in two](#signaling-and-transit-rules). This also applies while the gate lets a train finish. In two-way mode, it affects both directions.
 4. **Without room, a train crashes.** The gate pushes an arriving train forward if it stops too early. If the train cannot move, the carriage at the exit is destroyed, with every carriage behind it. The cause does not matter: another train, the end of the track, or a next gate that is closed or busy.
 5. **Arriving trains run over what is in their way.** This includes characters, creatures, and vehicles on either side of the ring. Tanks and the largest biters can survive this and wreck carriages.
 6. **Without tracks, a train is destroyed.** If the other gate has no tracks, every carriage is destroyed on arrival. The [entry signal](#signaling-and-transit-rules) does not stop trains driven by hand, or trains still coming out of another gate.
 7. **If the receiving gate is destroyed, trains in transit are lost.** Their drivers land together at a random place on a planet they have visited.
-8. **Every opening clears wrecks** from the gate and the area in front of it.
+8. **Every opening clears wrecks** from the gate and the area in front of it. Wrecks that the opening burst makes stay until the next opening.
 
 Destroyed carriages lose their cargo. Their drivers survive, except under law 3.
 
@@ -262,7 +262,7 @@ The [laws of crossing](#laws-of-crossing) say when trains are cut, crash, or are
 - **Manual trains:** Manually driven trains ignore the signal, but a closed gate stops them before the ring. On a single track, the gate also stops them while another train is arriving. The arriving train can still hit a train that waits in its path.
 - **Crossing:** Trains enter at full speed, one carriage at a time. They keep their cargo, fuel, equipment, drivers, train group, and schedule. An automatic train heads for its next stop as soon as its first carriage is out.
 - **Long trains:** A train can be longer than the track between two gates and pass through several gates at once.
-- **Cut trains:** When a gate runs out of energy, the carriage in its ring is destroyed and leaves a wreck at both gates. The rear half stops at the sending gate. The front half comes out and stops just past the receiving gate. Both halves keep their schedule and train group, but stay in manual mode until a player switches them back to automatic. An LTN or Cybersyn 2 delivery of the train fails.
+- **Cut trains:** When a gate runs out of energy, the carriage in its ring is destroyed and leaves a wreck at both gates. The carriages in transit are destroyed as they come out. The rear half stops at the sending gate. The front half, which is what has already come out, stops just past the receiving gate. Both halves keep their schedule and train group, but stay in manual mode until a player switches them back to automatic. An LTN or Cybersyn 2 delivery of the train fails.
 - **Messages:** When a train is destroyed on arrival, players get a chat message with the location. When a train is cut in two, they get one with the locations of both halves. If the receiving gate is destroyed, they get a message with the landing place. In multiplayer, these messages go to the force that owns the train. The first one also goes to the force that owns the receiving gate, and the second one to the forces that own the two gates.
 
 **Tip:** On the arrival side, place the first rail signal, junction, or station at least the length of your longest train past the gate.
@@ -327,7 +327,7 @@ The <img src="docs/active-stargate-signal.png" width="24" height="24" alt=""> **
 
 | Setting | Default | Effect |
 | --- | --- | --- |
-| **Deadly opening burst** | On, or off in saves from 0.1 | Every opening kills and destroys what is on the gate or in front of it. Arcs hurt creatures next to the ring of a charging gate. See [below](#deadly-opening-burst). |
+| **Deadly opening burst** | On, or off in saves from 0.1 | Every opening burst kills and destroys what it touches on the gate or in front of it. Arcs hurt creatures next to the ring of a charging gate. See [below](#deadly-opening-burst). |
 | **Allow two-way travel** | On | Paired gates can send in both directions. |
 | **Allow double tracks** | On | Two-way station gates can use separate arrival and departure tracks. |
 | **Allow multiple gates per planet** | On | Players can build more than one gate per planet. Turning it off destroys every gate except the oldest on each planet. |
@@ -345,9 +345,9 @@ With this setting on, activating a gate is dangerous:
 
 - **Charging:** Electric arcs hurt characters and creatures within 2 tiles of the ring.
 - **Opening:** From the start of the burst until the gate is open, everything that enters the ring is killed or destroyed.
-- **Opening burst:** The burst destroys everything it touches on the gate or in front of it. A vehicle is destroyed even if only its front is in the way.
+- **Opening burst:** The burst destroys everything it touches. A vehicle is destroyed even if only its front is in the way.
 
-The burst is dangerous at both gates. Keep both gates and the area in front of them clear while the wormhole forms. The burst covers the gate except for its two back (north) rows. It extends 4 tiles in front of the gate (south). The first three rows are 6 tiles wide and the last row is 4 tiles wide, all centered on the gate.
+The burst is dangerous at both gates. Keep both gates and the area in front of them clear while the wormhole forms. The burst fills the ring and shoots out to the south, up to 4 tiles past the front of the gate. It is about as wide as a double track. What stands beside it survives, even on the gate.
 
 - **Killed:** characters, biters, and other creatures.
 - **Destroyed:** vehicles, trains, buildings, construction ghosts, and trees.

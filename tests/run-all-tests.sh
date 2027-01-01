@@ -11,9 +11,10 @@ export BTE_LUA_CHECKED="$REPO_DIR"
 "$REPO_DIR/tests/run-prototype-tests.sh"
 "$REPO_DIR/warp-drive/tests/run-runtime-tests.sh"
 "$REPO_DIR/stargate/tests/run-runtime-tests.sh"
-# Only a graphics run has a player. These open a game window; leave it alone until it closes.
+# Only a graphics run has a player and can save. These open a game window; leave it alone until it closes.
 BTE_GUI_TEST=1 "$REPO_DIR/warp-drive/tests/run-runtime-tests.sh"
 BTE_RIDER_TEST=1 "$REPO_DIR/stargate/tests/run-runtime-tests.sh"
+BTE_CUT_REPLAY=1 "$REPO_DIR/stargate/tests/run-runtime-tests.sh"
 "$REPO_DIR/stargate/tests/run-ltn-tests.sh"
 "$REPO_DIR/stargate/tests/run-cybersyn-tests.sh"
 # Winter is Coming cannot be downloaded without an account, so its test runs only with WINTER_MOD.

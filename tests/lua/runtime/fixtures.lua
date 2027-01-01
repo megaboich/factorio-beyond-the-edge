@@ -40,6 +40,8 @@
 ---@field old_id integer?
 ---@field destroyed integer?
 ---@field cut integer?
+---@field early boolean?
+---@field cut_failed boolean?
 ---@field group string?
 ---@field failed integer?
 ---@field reached integer?

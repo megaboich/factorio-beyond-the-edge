@@ -657,10 +657,10 @@ local steps = {
   end, ready = function() return call("rail_transfers") == 1 end, check = function(d)
     call("set_charge", d.a.unit_number, 0.3e9)
   end},
-  {name = "and loses the wagon in the ring", act = function() end, ready = function(d)
-    return not open(d) and count(d.t, STOCK) == 1 and call("rail_transfers") == 0
+  {name = "and loses what is in the ring and in transit", act = function() end, ready = function(d)
+    return not open(d) and call("rail_transfers") == 0
   end, check = function(d)
-    expect("the locomotive has arrived", count(d.t, "locomotive"), 1)
+    expect("the locomotive is lost in transit", count(d.t, STOCK), 0)
     local left = d.s.find_entities_filtered({name = STOCK})
     expect("one wagon is lost and two stay behind", #left, 2)
     expect("coupled", #left[1].train.carriages, 2)
@@ -884,7 +884,8 @@ local steps = {
     clear(d)
   end},
 
-  -- A pack arrives in one scan. Each pays, the first that cannot dies, and the rest stay outside.
+  -- A pack arrives in one scan. Each pays, and the first that cannot dies. Those already in transit die with the
+  -- connection, and the rest stay outside.
   {name = "a pack of biters closes the gate", act = function(d)
     call("set_charge", d.a.unit_number, 120 * MJ)
     for i = 0, 5 do
@@ -893,8 +894,8 @@ local steps = {
   end, ready = function(d) return not open(d) and age() > 400 end, check = function(d)
     local over, left = count(d.t, "small-biter"), count(d.s, "small-biter")
     log("cost run: of six biters " .. over .. " crossed and " .. left .. " stayed")
-    expect("one died", over + left, 5)
-    expect("some crossed", over >= 2, true)
+    expect("nobody arrives", over, 0)
+    expect("two had paid, and one could not", left, 3)
     expect("nothing is left in transit", call("state", d.a.unit_number).outgoing or 0, 0)
     for _, surface in pairs({d.s, d.t}) do
       for _, biter in pairs(surface.find_entities_filtered({name = "small-biter"})) do biter.destroy() end
@@ -922,10 +923,11 @@ local steps = {
   end, ready = function() return call("rail_transfers") == 1 end, check = function(d)
     call("set_enabled", d.a.unit_number, false)
   end},
-  {name = "and it is cut without energy", hold = 0.3e9, held = first, act = function() end, ready = function(d)
-    return count(d.t, STOCK) == 1 and call("rail_transfers") == 0
+  {name = "and it is cut without energy", hold = 0.3e9, held = first, act = function() end, ready = function()
+    return call("rail_transfers") == 0
   end, check = function(d)
     expect("one wagon is lost and two stay behind", count(d.s, STOCK), 2)
+    expect("and the locomotive is lost in transit", count(d.t, STOCK), 0)
     clear(d)
   end},
 
@@ -959,8 +961,7 @@ local steps = {
     local left, over = count(d.s, STOCK), count(d.t, STOCK)
     log("cost run: two-way cut, " .. left .. " left, " .. over .. " crossed")
     expect("some stay behind", left > 0, true)
-    expect("those already through arrive", over >= 2, true)
-    expect("at most one is lost", left + over >= 8, true)
+    expect("those in transit are lost", over, 0)
     expect("the biter is dead or was run over", count(d.t, "small-biter") + count(d.s, "small-biter"), 0)
     clear(d)
   end},
@@ -982,15 +983,14 @@ local steps = {
       assert(d.s.create_entity({name = "spidertron", position = {-0.5 + i * 0.6, 2.5}, force = "player"}))
     end
   end},
-  {name = "and Spidertrons cost it a wagon", act = function() end, ready = function(d)
+  {name = "and Spidertrons cost it the wagons in transit", act = function() end, ready = function(d)
     return not open(d) and call("rail_transfers") == 0 and age() > 300
   end, check = function(d)
     local left, over = count(d.s, STOCK), count(d.t, STOCK)
     log("cost run: Spidertrons: " .. left .. " carriages left, " .. over .. " crossed, " .. count(d.t, "spidertron") .. " Spidertrons crossed")
-    expect("one carriage is lost", left + over, 8)
-    expect("the Spidertrons have crossed", count(d.t, "spidertron"), 5)
+    expect("the carriages in transit are lost", over, 0)
+    expect("and so are the Spidertrons", count(d.t, "spidertron") + count(d.s, "spidertron"), 0)
     expect("because of the energy", call("state", d.a.unit_number).last_shutdown.reason, "travel-energy")
-    for _, car in pairs(d.t.find_entities_filtered({name = "spidertron"})) do car.destroy() end
     clear(d)
   end},
   {name = "it opens again after the Spidertrons", act = function() end, ready = idle, check = function(d) connect(d.a, d.b) end},
@@ -1004,13 +1004,12 @@ local steps = {
     local source = d.s.find_entities_filtered({name = "bte-stargate-test-power"})[1]
     source.power_production, source.energy = 0, 0
   end},
-  {name = "and a power cut costs it a wagon", act = function() end, ready = function(d)
+  {name = "and a power cut costs it the wagons in transit", act = function() end, ready = function(d)
     return not open(d) and call("rail_transfers") == 0 and age() > 300
   end, check = function(d)
     local left, over = count(d.s, STOCK), count(d.t, STOCK)
     log("cost run: power cut: " .. left .. " carriages left, " .. over .. " crossed, " .. call("state", d.a.unit_number).last_shutdown.reason)
-    expect("some stay behind", left > 0, true)
-    expect("one carriage is lost", left + over, 8)
+    expect("some stay behind, and what was in transit is lost", left > 0 and over == 0, true)
     local source = d.s.find_entities_filtered({name = "bte-stargate-test-power"})[1]
     source.power_production, source.energy = 1e9, 1e10
     clear(d)
@@ -1119,7 +1118,7 @@ local steps = {
   end, ready = function(d)
     return not call("is_open", d.b2.unit_number) and call("rail_transfers") == 0
   end, check = function(d)
-    expect("only the locomotive has reached the end", count(d.n, STOCK), 1)
+    expect("nothing has reached the end", count(d.n, STOCK), 0)
     log("cost run: chain cut, left " .. count(d.m, STOCK) .. " before and " .. count(d.b2.surface, STOCK) .. " between the gates")
     for _, surface in pairs({d.m, d.n, d.b2.surface}) do
       for _, car in pairs(surface.find_entities_filtered({name = STOCK})) do car.destroy() end

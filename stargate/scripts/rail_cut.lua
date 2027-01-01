@@ -16,6 +16,7 @@ local Cut = {}
 ---@field lost string? A map link to where a carriage was destroyed, if one was.
 ---@field reported boolean?
 ---@field wrecked string? The name of the destroyed carriage.
+---@field flashed boolean? Whether the flash before that wreck has started.
 ---@field wreck_at integer? When its other half comes out of the partner, as a wreck, once the ring is clear.
 ---@field whole boolean? Nothing had gone in yet and nothing was lost.
 
@@ -28,6 +29,8 @@ local BRAKE_MIN, BRAKE_PER_SPEED = 4, 8
 -- Where the wreck of the carriage that was cut through lies behind the partner, from the gate's centre:
 -- its middle just south of the ring.
 local CUT_WRECK = Station.RING_PLANE + 1.5
+-- Tiles: how far to each side and to the front the wrecks of a lost train lie.
+local PILE_WIDTH, PILE_DEPTH = 1, 2
 -- Tiles a tick: the slowest it moves on to where it brakes.
 local CUT_SPEED = 0.1
 -- Tiles: near enough to that place to count as there.
@@ -76,6 +79,20 @@ function Cut.release_wreck(transfer, target, tick)
   transfer.holding = nil
 end
 
+-- Where a carriage that was in transit when the gate failed is wrecked: the first in the ring, the others piled
+-- up around it, but still on the gate, clear of a front half that stopped there.
+---@param target StargateRecord
+---@param first boolean?
+---@return MapPosition.struct
+function Cut.pile(target, first)
+  local c, spec = Station.center(target), Station.layout(target)
+  local at = {x = c.x + (spec and spec.arrive or 0), y = c.y + CUT_WRECK}
+  if not first then
+    at.x, at.y = at.x + (math.random() * 2 - 1) * PILE_WIDTH, at.y + math.random() * PILE_DEPTH
+  end
+  return at
+end
+
 -- Selecting a stop can start the train. Stop it after restoring its schedule, including after the
 -- last coupling on the upstream side of a chain.
 ---@param train LuaTrain
@@ -84,6 +101,26 @@ function Cut.stop(train, record)
   train.manual_mode = true
   train.speed = 0
   Guards.stopped(record, train)
+end
+
+-- Keeps a front half where it has stopped until its transfer ends and gives it its schedule back.
+---@param transfer GateTrain
+function Cut.hold(transfer)
+  local last = transfer.last
+  local train = last and last.valid and last.train
+  if train and not (train.manual_mode and train.speed == 0) then
+    train.manual_mode, train.speed = true, 0
+  end
+end
+
+-- The next gate has the front half. It stops the train and tells players where. The wrecks stay here.
+---@param transfer GateTrain
+---@param forward GateTrain
+function Cut.hand_on(transfer, forward)
+  local cut = transfer.cut
+  if not cut or cut.reported then return end
+  forward.cut = {gate = cut.gate, force = cut.force, rear = cut.rear, lost = cut.lost}
+  cut.reported = true
 end
 
 -- Tells players that a train was cut, and where its halves stand. `front` is a map link to the half that

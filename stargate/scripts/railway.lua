@@ -98,6 +98,8 @@ local Wrecks = require("scripts.rail_wrecks")
 ---@field halted boolean? The next gate has cut this train: the part that is out does not move on.
 ---@field halt_schedule GateSchedule? The schedule at the next gate, restored after the final coupling.
 ---@field recovery GateSchedule? Original group schedule of a train taken over by a dispatcher.
+---@field lost boolean? A gate failed: everything in the queue comes out as a wreck.
+---@field lost_from integer? The first of these carriages in the queue.
 ---@field cut GateCut? Set once its sending gate has failed with the train in it.
 
 local Railway = {}
@@ -557,13 +559,14 @@ local WHOOSH_SPEED = 0.5 -- tiles per tick
 ---@param record StargateRecord
 ---@param dx number
 ---@param train_speed number
-local function splash(record, dx, train_speed)
+---@param size number?
+local function splash(record, dx, train_speed, size)
   local gate = record.entity
   local speed = SPLASH_FRAMES / SPLASH_TICKS
   rendering.draw_animation({
     animation = "bte-stargate-splash", target = {gate.position.x + dx, gate.position.y}, surface = gate.surface,
     -- Over the veil's front part (elevated-higher-object), which would dim it.
-    render_layer = "explosion", animation_speed = speed,
+    render_layer = "explosion", animation_speed = speed, x_scale = size, y_scale = size,
     -- Factorio advances before drawing. Offset by half a tick so draw 64 still shows the
     -- final frame instead of looping to the first (as for the traveller in transfer.lua).
     animation_frame = -speed / 2, time_to_live = SPLASH_TICKS
@@ -572,7 +575,7 @@ local function splash(record, dx, train_speed)
   gate.surface.play_sound({path = "bte-stargate-wagon", position = {c.x + dx, c.y + RING_PLANE},
     volume_modifier = train_speed > WHOOSH_SPEED and math.sqrt(WHOOSH_SPEED / train_speed) or 1})
   -- A short bright cyan light on the surroundings while the splash plays (scripts/gate_visuals.lua VEIL_LIGHT).
-  rendering.draw_light({sprite = "utility/light_medium", scale = 3.5, intensity = 0.9, color = {0.3, 0.85, 1},
+  rendering.draw_light({sprite = "utility/light_medium", scale = 3.5 * (size or 1), intensity = 0.9, color = {0.3, 0.85, 1},
     surface = gate.surface, target = {c.x + dx, c.y + RING_PLANE - 1.6}, time_to_live = 48})
 end
 
@@ -581,6 +584,8 @@ end
 -- vanishing, which on screen happens earlier, once its centre passes the ring's line and it is drawn
 -- behind the ring and the veil.
 local SPLASH_PEAK_TICKS = 16
+-- How much bigger the splash is of a carriage that comes out as a wreck, because the gate failed.
+local LOST_SPLASH = 1.35
 -- How often the train body's loop is replayed while a train passes (prototypes/entities.lua).
 local BODY_TICKS = 60
 -- The departing carriage is seen to vanish a little after its centre passes the line, so its splash
@@ -891,7 +896,7 @@ local function release_held()
 end
 
 -- Defined with the transfer below.
-local restore_schedule, drop_tug
+local restore_schedule, drop_tug, handed_over
 
 -- A train still emerging from another gate can reach this entrance before its tail clears.
 -- Returns whether this gate takes it. If not, it jams: nothing waits in transit for a gate to open.
@@ -1550,7 +1555,7 @@ end
 -- tick. Correct for actual movement each tick, allowing for rail rounding and the speed cap.
 ---@param transfer GateTrain
 ---@param target StargateRecord
----@param entry GateCar
+---@param entry GateCar?
 ---@param tick integer
 ---@return number
 local function arrival_speed(transfer, target, entry, tick)
@@ -1567,7 +1572,7 @@ end
 -- speed assignments, so push it manually. That push still has to respect the next coupling.
 ---@param transfer GateTrain
 ---@param target StargateRecord
----@param entry GateCar
+---@param entry GateCar?
 ---@param tick integer
 local function move_out(transfer, target, entry, tick)
   local last = transfer.last
@@ -1576,7 +1581,7 @@ local function move_out(transfer, target, entry, tick)
   ---@cast last -nil
   local speed = arrival_speed(transfer, target, entry, tick)
   -- Still coupling carriages, or braking a half that was cut off: its speed is not its own.
-  local braking = transfer.cut and not entry
+  local braking = transfer.cut and not entry and not transfer.car
   local feeding = entry or transfer.car or braking
   if braking then speed = Cut.speed(transfer, target, speed) end
   if transfer.stop and not transfer.pushing then
@@ -1619,7 +1624,7 @@ local function finish_arrived(transfer)
   end
   if in_transfer(train) then
     -- Handed on to the next gate, whose transfer gives it its schedule back, or stops it if it was cut.
-    if transfer.cut and transfer.forward then transfer.forward.cut, transfer.cut = transfer.cut, nil end
+    if transfer.cut and not transfer.cut.reported and transfer.forward then transfer.forward.cut, transfer.cut = transfer.cut, nil end
     return
   end
   if transfer.cut then
@@ -1687,15 +1692,20 @@ end
 -- outage interrupts many connections on the same tick. Old saves stored just true in this index.
 ---@param from integer
 ---@param to integer
-local function cut_departure(from, to)
+---@return GateTrain?
+local function crossing(from, to)
   local transfer = storage.rail_receiving and storage.rail_receiving[to]
   if transfer == true then
     Railway.init_storage({})
     transfer = storage.rail_receiving[to]
   end
-  if not (transfer and transfer.from == from and transfer.car and transfer.car.valid and transfer.car.train) then return end
-  local record = Gate.get(from)
-  if not record then return end
+  return transfer and transfer.from == from and transfer or nil
+end
+
+---@param transfer GateTrain
+---@param record StargateRecord
+local function cut_departure(transfer, record)
+  if not (transfer.car and transfer.car.valid and transfer.car.train) then return end
   local id = transfer.car.train.id
   local front = transfer.led and transfer.car or leading(transfer.car.train, record)
   local lost, wrecked
@@ -1724,12 +1734,35 @@ local function cut_departure(from, to)
   end
 end
 
+-- What is in transit is lost and comes out as wrecks (lose()). The delivery of the train rides on its first
+-- carriage. What is already out stops at the gate, like the front half of a cut train.
+---@param transfer GateTrain
+---@param record StargateRecord
+local function lose_transit(transfer, record)
+  if transfer.lost or transfer.next_out > transfer.sent then return end
+  transfer.lost, transfer.lost_from = true, transfer.next_out
+  local target = Gate.get(transfer.to)
+  local cut = transfer.cut or {gate = record.name, force = record.entity.force_index}
+  cut.lost = cut.lost or target and Notices.place(target.entity.surface, center(target))
+  transfer.cut = cut
+  local first = transfer.queue[transfer.next_out]
+  if first and first.first and first.car.valid and first.car.train and Railway.hooks.cut then
+    Railway.hooks.cut({first.car.train.id}, first.car.train)
+  end
+end
+
 ---@param from integer
 ---@param to integer
 ---@param duplex boolean?
 function Gate.cut_train(from, to, duplex)
-  cut_departure(from, to)
-  if duplex then cut_departure(to, from) end
+  local transfer, record = crossing(from, to), Gate.get(from)
+  if transfer and record then
+    cut_departure(transfer, record)
+    lose_transit(transfer, record)
+    -- The next gate already has the front half, and may be done with it before the last wreck is out here.
+    if transfer.lost and handed_over(transfer) then Cut.hand_on(transfer, transfer.forward) end
+  end
+  if duplex then Gate.cut_train(to, from) end
 end
 
 -- How far beyond the gate's edge a derailed carriage may slide, in tiles, and that distance for each
@@ -1801,6 +1834,7 @@ local function collapse(transfer, deleting_surface)
       local character = entry.rider.character
       local spot = surface and point and character.valid and surface.find_non_colliding_position(character.name, point, 3, 0.5)
       Riders.land(entry, surface, spot or point)
+      if transfer.lost and character.valid then character.die() end
     end
     if entry.car.valid then
       if surface and point then
@@ -1897,8 +1931,8 @@ local function announce(transfer, target, entry, tick)
   end
   if not entry.flashed and tick >= entry.due - SPLASH_PEAK_TICKS then
     entry.flashed = true
-    splash(target, arrive_dx(target), entry.speed)
-    if not transfer.body_out then
+    splash(target, arrive_dx(target), entry.speed, transfer.lost and LOST_SPLASH or nil)
+    if not transfer.body_out and not transfer.lost then
       transfer.body_out = tick
       local t = center(target)
       target.entity.surface.play_sound({path = "bte-stargate-train-body", position = {t.x, t.y + RING_PLANE}})
@@ -2009,6 +2043,23 @@ local function step_in(transfer, record, target, train, speed, handed)
   end
 end
 
+-- Parked carriage `entry` was in transit when a gate failed: it is wrecked in the dead ring, with its rider.
+---@param target StargateRecord
+---@param entry GateCar
+---@param first boolean?
+local function lose(target, entry, first)
+  local surface, car = target.entity.surface, entry.car
+  local at = Cut.pile(target, first)
+  Parking.release(entry)
+  if car.valid then
+    local name = car.name
+    run_over(car, surface, at)
+    if car.valid then car.destroy({raise_destroy = true}) end
+    Wrecks.blow_up(surface, name, at, not first and COMPASS[math.random(0, 7) * 2] or nil)
+  end
+  Riders.lose(entry, target, at)
+end
+
 -- Steps the arrival side: brings out the next parked carriage once it is due and there is room,
 -- or crashes it if the part already out has stopped.
 ---@param transfer GateTrain
@@ -2027,6 +2078,12 @@ local function step_out(transfer, target, handed, tick)
     announce(transfer, target, pending, tick)
   end
   if tick < entry.due then return end
+  if transfer.lost then
+    lose(target, entry, head == transfer.lost_from)
+    Gate.leave(target, false)
+    queue[head], transfer.next_out = nil, head + 1
+    return
+  end
   if not entry.car.valid then
     Gate.leave(target, false)
     queue[head], transfer.next_out = nil, head + 1
@@ -2103,7 +2160,7 @@ local function departure(transfer, target, handed, tick)
   end
   -- A planned shutdown drops the link. The transfer remembers whether both ends still need power.
   if not record.link and (Gate.exhausted(record) or transfer.duplex and Gate.exhausted(target)) then
-    Gate.cut_train(transfer.from, transfer.to, transfer.duplex)
+    Gate.fail(transfer.from, transfer.to, transfer.duplex)
     return
   end
   -- A held train accelerates immediately. A moving one starts accelerating at the veil. Only
@@ -2129,7 +2186,7 @@ end
 -- recheck the coupling: a split or an interrupted downstream transfer can give control back.
 ---@param transfer GateTrain
 ---@return boolean?
-local function handed_over(transfer)
+function handed_over(transfer)
   local front = transfer.forward and transfer.forward.car
   local last = transfer.last
   return front and front.valid and last and last.valid and front.train == last.train
@@ -2152,11 +2209,17 @@ local function advance(index, transfer, tick)
   if transfer.car then departure(transfer, target, handed, tick) end
   step_out(transfer, target, handed, tick)
   local pending = transfer.queue[transfer.next_out]
-  if pending then continue_sound(transfer, "body_out", target, tick) end
+  -- Wrecks do not couple to what came out before the gate failed.
+  local coupling = not transfer.lost and pending or nil
+  if coupling then continue_sound(transfer, "body_out", target, tick) end
   -- The last car must clear the ring even when the departure gate no longer exists.
   if not (transfer.car or pending) then
     local cut = transfer.cut
     local out = emerged(transfer, target)
+    if cut and cut.wrecked and cut.wreck_at and not cut.flashed and tick >= cut.wreck_at - SPLASH_PEAK_TICKS then
+      cut.flashed = true
+      splash(target, arrive_dx(target), SPEED, LOST_SPLASH)
+    end
     if out and cut then Cut.release_wreck(transfer, target, tick) end
     local wreck_due = cut and cut.wreck_at
     local moving = cut and Cut.moving(transfer, target)
@@ -2166,7 +2229,13 @@ local function advance(index, transfer, tick)
       if not wreck_due then return finish(index, transfer) end
     end
   end
-  if not handed and transfer.last and not transfer.halted then move_out(transfer, target, pending, tick) end
+  if handed or not transfer.last or transfer.halted then return end
+  if transfer.cut and not coupling and not transfer.car and not Cut.moving(transfer, target) then
+    -- It waits here for the wrecks. In automatic mode it would creep on.
+    Cut.hold(transfer)
+  else
+    move_out(transfer, target, coupling, tick)
+  end
 end
 
 function Railway.update()

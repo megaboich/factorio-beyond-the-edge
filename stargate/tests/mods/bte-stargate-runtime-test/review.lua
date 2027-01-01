@@ -104,7 +104,19 @@ end
 ---@return GateTestStep[]
 function Review.steps(expect)
   local a, b, c, x, y, z, victim, stop, green_input
-  local spared, wagon, grazed, clear, beside, parts
+  local spared, wagon, grazed, clear, near, dry, beside, parts
+  ---@type string[]
+  local remains
+  -- What the burst left on surface x, by name and position.
+  ---@return string[]
+  local function rubble()
+    local list = {}
+    for _, corpse in pairs(x.find_entities_filtered{type = "corpse"}) do
+      list[#list + 1] = corpse.name .. " " .. serpent.line(corpse.position)
+    end
+    table.sort(list)
+    return list
+  end
   return {
     {1, function()
       for _, key in ipairs({"experimental-gates", "multiple-gates", "circuit-control", "duplex", "rail-transit", "double-track"}) do
@@ -372,6 +384,10 @@ function Review.steps(expect)
         return vehicle
       end
       grazed, clear = tank(-2.35, 11.35, 0.875), tank(5.1, 12.1, 0.125)
+      -- On the gate, but beside the foam or behind it. The last one is at the gate's front corner.
+      dry = {tank(-5, 7, 0), tank(1, -4, 0), tank(-6.5, 8.6, 0.125)}
+      -- Its remains lie partly under the parts that the gate places as it opens.
+      near = tank(-3.25, 8.95, 0.2)
       -- A gate right beside it shares its edge.
       beside = assert(x.create_entity{name = "bte-stargate", position = {-14, 0}, force = "player", raise_built = true})
       parts = x.count_entities_filtered{area = {{-19.9, -5.9}, {-6.1, 7.9}}}
@@ -391,8 +407,32 @@ function Review.steps(expect)
       expect("a chain signal keeps a train clear of the burst", spared.valid and spared.health == spared.max_health, true)
       expect("the burst destroys a turned vehicle that it touches", grazed.valid, false)
       expect("and spares a turned vehicle beside it", clear.valid, true)
+      for i, vehicle in ipairs(dry) do
+        expect("the burst spares what the foam does not reach, " .. i, vehicle.valid and vehicle.health == vehicle.max_health, true)
+      end
+      expect("the burst destroys a tank at the front of the gate", near.valid, false)
+      remains = rubble()
+      expect("and leaves the remains of all three", #remains, 3)
       expect("the burst spares the gate next door", beside.valid and beside.health == beside.max_health, true)
       expect("and all of its parts", x.count_entities_filtered{area = {{-19.9, -5.9}, {-6.1, 7.9}}}, parts)
+    end},
+    {60, function()
+      expect("the remains stay when the gate opens", table.concat(rubble(), " "), table.concat(remains, " "))
+      call("set_enabled", a, false)
+    end, ready = function() return call("is_open", a) end},
+    {120, function()
+      expect("and when it closes", table.concat(rubble(), " "), table.concat(remains, " "))
+      for _, id in pairs({a, b}) do
+        call("set_field", id, "cooldown", nil)
+        call("set_field", id, "cool_until", nil)
+      end
+      assert(call("set_enabled", a, true))
+    end},
+    {1, function()
+      expect("and until the next burst strikes", #rubble(), 3)
+    end, ready = function() return call("field", a, "veil_from") ~= nil end},
+    {70, function()
+      expect("the next burst clears them", #rubble(), 0)
       call("harmless_kawoosh", true)
       game.delete_surface(x)
       game.delete_surface(y)

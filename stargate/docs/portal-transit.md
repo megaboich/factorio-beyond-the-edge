@@ -53,7 +53,7 @@ Under Space Age remote driving, `vehicle.get_driver()` returns a `LuaPlayer` ins
 
 ![A 204-tick trip with two camera shots, then the walk out](portal-transit.svg)
 
-`Gate.TRAVEL_TICKS` is `204` ticks (`3.4 s`). The camera cuts to the receiver halfway, at tick `102` (`Gate.CUT_TICKS`), for every traveler and carriage. The receiver is [always open](architecture.md#receiving-veil) by then, even if the connection shuts down during the trip.
+`Gate.TRAVEL_TICKS` is `204` ticks (`3.4 s`). The camera cuts to the receiver halfway, at tick `102` (`Gate.CUT_TICKS`), for every traveler and carriage. The receiver is [always open](architecture.md#receiving-veil) by then, even if the connection is switched off during the trip. If a gate [fails](architecture.md#a-gate-that-fails), the ring is dark and the traveler dies at tick `204`.
 
 1. **Departure (`102` ticks):**
    - The character moves to `bte-stargate-limbo`.

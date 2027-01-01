@@ -713,8 +713,9 @@ local function variations(prefix, count, volume)
 end
 data:extend({
   {type = "sound", name = "bte-stargate-person", variations = variations("stargate-person", 6, 0.8), audible_distance_modifier = 1.5},
-  -- The whoosh of each train carriage, and the softer one of characters, vehicles, and creatures, 30% quieter.
-  {type = "sound", name = "bte-stargate-wagon", variations = variations("stargate-wagon", 6, 0.56), audible_distance_modifier = 1.5},
+  -- The whoosh of each train carriage, and the one of characters, vehicles, and creatures. Carriages add up, above all
+  -- when two trains cross, so each is only 2 dB louder than a traveler.
+  {type = "sound", name = "bte-stargate-wagon", variations = variations("stargate-wagon", 6, 0.49), audible_distance_modifier = 1.5},
   {type = "sound", name = "bte-stargate-traveller", variations = variations("stargate-traveller", 6, 0.39), audible_distance_modifier = 1.5},
   {type = "sound", name = "bte-stargate-vehicle", filename = "__bte-stargate__/resources/audio/stargate-vehicle.ogg",
     volume = 0.8, audible_distance_modifier = 1.5},

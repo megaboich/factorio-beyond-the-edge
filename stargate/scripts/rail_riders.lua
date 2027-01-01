@@ -1,6 +1,7 @@
 -- A rider belongs to a character, even if its player is looking at another surface in remote view.
 -- The cutscene is optional. Skipping one must never release a carriage out of queue order.
 local Gate = require("scripts.gate")
+local Hazards = require("scripts.hazards")
 local Transfer = require("scripts.transfer")
 local Riders = {}
 
@@ -139,6 +140,17 @@ function Riders.recover(entry, target)
     target.railway == "single" and -2.5 or 0)
   if character.valid then position = surface.find_non_colliding_position(character.name, position, 8, 0.25) or position end
   Riders.land(entry, surface, position)
+end
+
+-- The gate failed while the rider was in transit. It comes out with the wreck and dies there.
+---@param entry GateCar
+---@param target StargateRecord
+---@param position MapPosition.struct
+function Riders.lose(entry, target, position)
+  local character = entry.rider and entry.rider.character
+  if not character then return end
+  Riders.land(entry, target.entity.surface, position)
+  if character.valid then Hazards.destroy(character, target.entity) end
 end
 
 -- End our camera before disconnect so the engine logs out the rider with its character. The

@@ -405,7 +405,7 @@ local function place_barrier(record, name, dx, dy)
   local gate = record.entity
   local barrier = gate.surface.create_entity({
     name = name, position = {gate.position.x + CENTER + dx, gate.position.y + CENTER + dy},
-    force = gate.force, create_build_effect_smoke = false
+    force = gate.force, create_build_effect_smoke = false, preserve_ghosts_and_corpses = true
   })
   if barrier then
     barrier.destructible = false
@@ -1095,7 +1095,7 @@ function Gate.end_receive(id, unused)
   record.incoming = record.incoming - 1
   if record.incoming == 0 then
     record.incoming = nil
-    if record.receiving and not record.link then
+    if record.receiving and record.receiving ~= "closing" and not record.link then
       record.receive_until = game.tick + (unused and 0 or power().receive_hold_ticks)
     end
   end
@@ -1355,9 +1355,27 @@ local function stop_end(record, elapsed, reason)
   apply(record)
 end
 
+-- A gate that fails takes the wormhole with it: both veils go out at once, a train going in is cut in two,
+-- and everything in transit is lost. It still comes out when it is due, and is destroyed as it does.
+---@param from integer
+---@param to integer
+---@param duplex boolean?
+function Gate.fail(from, to, duplex)
+  for _, record in pairs({Gate.get(from) or false, Gate.get(to) or false}) do
+    if record and record.receiving and record.receiving ~= "closing" then
+      record.receive_until = game.tick
+      storage.receivers[record.unit_number] = record
+      apply(record)
+    end
+  end
+  Gate.cut_train(from, to, duplex)
+  Gate.lose_travelers(from, to)
+  if duplex then Gate.lose_travelers(to, from) end
+end
+
 ---@param link StargateLink
 ---@param reason string
----@param failed StargateRecord? The gate that failed, which cuts the trains going in at either end.
+---@param failed StargateRecord? The gate that failed, if one did.
 local function shutdown(link, reason, failed)
   if not link then return end
   local source, target = Gate.get(link.from), Gate.get(link.to)
@@ -1371,7 +1389,7 @@ local function shutdown(link, reason, failed)
     Notices.send({failed.entity.force, other.entity.force}, "gate-out-of-energy", Notices.gate(failed.name),
       Notices.gate(other.name), Notices.place(failed.entity.surface, center(failed)))
   end
-  if failed and Gate.cut_train then Gate.cut_train(link.from, link.to, link.duplex) end
+  if failed then Gate.fail(link.from, link.to, link.duplex) end
 end
 
 -- A crossing cost more than the store held: closes the connection as a power failure does, and cuts the
@@ -1382,7 +1400,7 @@ function Gate.overdraw(record, transfer)
   if record.link then
     shutdown(record.link, "travel-energy", record)
   elseif transfer then
-    Gate.cut_train(transfer.from, transfer.to, transfer.duplex)
+    Gate.fail(transfer.from, transfer.to, transfer.duplex)
   end
 end
 
