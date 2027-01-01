@@ -32,6 +32,14 @@ The cross-section is `4` tiles side apron, `2`-tile rail, `2`-tile center median
 - **True geometric center (`CENTER`):** `entity.position + (1, 1)`
 - **Sprite shift:** Every exported layer shift adds `{1, 1}` (checked in `stargate/tests/prototypes.py`).
 
+### Construction site and finished gate compared
+
+The construction site and the finished gate occupy the same tiles. The site can look larger because its hazard tape stands on posts, so the north strip is drawn about half a tile above the footprint. The finished gate has no tape. Only the devices in its north corners rise above the edge.
+
+![A construction site and a finished gate side by side on numbered tiles, with the same 14×14 outline. The hazard tape of the site and the corner devices of the gate are drawn above the top edge](construction-footprint.webp)
+
+A headless probe placed all three buildings at the same positions. Each snapped to even coordinates and blocked chests on the same `14×14` tiles.
+
 ## Three-stage construction lifecycle
 
 Each stage replaces the previous entity at the same position. Force, quality, and health fraction carry over (`scripts/construction.lua`, `prototypes/construction.lua`, `data-final-fixes.lua`).
