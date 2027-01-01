@@ -166,6 +166,14 @@ local function start(p)
       end
     end
   end
+  -- Both takes set it, so that they play out the same.
+  if SCENE.nauvis_daytime then game.surfaces["nauvis"].daytime = SCENE.nauvis_daytime end
+  for _, name in pairs{"nauvis", "aquilo"} do
+    log("DIRECTOR daytime " .. name .. " " .. game.surfaces[name].daytime .. " darkness " .. game.surfaces[name].darkness)
+  end
+  for name, setting in pairs(settings.global) do
+    if name:find("^bte%-stargate") then log("DIRECTOR setting " .. name .. " " .. tostring(setting.value)) end
+  end
   log("DIRECTOR running speed " .. c.character_running_speed)
   game.speed = SLOW_SPEED
   log("DIRECTOR ready")
@@ -175,6 +183,16 @@ script.on_event(defines.events.on_entity_died, function(event)
   storage.dead = (storage.dead or 0) + 1
   if event.entity.type == "character" then log_event("PLAYER_DIED") end
 end, {{filter = "type", type = "unit"}, {filter = "type", type = "character"}})
+
+-- Biters that crowd around a gate bite it, and its health bar would stay in the picture. Healing it in the same
+-- tick keeps the bar away and, unlike an indestructible gate, leaves the biters' behavior as it is.
+script.on_event(defines.events.on_entity_damaged, function(event)
+  local entity = event.entity
+  if entity.name:find("^bte%-stargate") and entity.health > 0 then
+    storage.bites = (storage.bites or 0) + 1
+    entity.health = entity.max_health
+  end
+end)
 
 script.on_event(defines.events.on_tick, function()
   storage.n = (storage.n or -SCENE.settle) + 1
@@ -187,6 +205,8 @@ script.on_event(defines.events.on_tick, function()
     log_event("start")
   end
   p.clear_console()
+  -- An updated save opens the window that reviews the Stargate settings. Closing it can turn the deadly burst off.
+  for _, window in pairs(p.gui.screen.children) do window.visible = false end
   local view = p.game_view_settings
   view.show_entity_tooltip, view.update_entity_selection = false, false
   p.clear_selected_entity()
@@ -200,10 +220,15 @@ script.on_event(defines.events.on_tick, function()
     local aquilo = game.surfaces["aquilo"]
     log("DIRECTOR state " .. n .. " " .. (c and (c.surface.name .. " " .. serpent.line(c.position) .. " nearest " ..
       math.floor(nearest(c)) .. " health " ..
-      math.floor(c.health)) or "no character") .. " dead " .. storage.dead .. " on aquilo " ..
+      math.floor(c.health)) or "no character") .. " dead " .. storage.dead .. " bites " .. (storage.bites or 0) .. " on aquilo " ..
       aquilo.count_entities_filtered{type = "unit"} .. " south " ..
       aquilo.count_entities_filtered{type = "unit", area = {{-120, 210}, {0, 300}}} .. " controller " .. p.controller_type .. " sees aquilo gate " ..
       tostring(p.force.is_chunk_visible(aquilo, {-3, 5})) .. " nauvis gate " .. tostring(p.force.is_chunk_visible("nauvis", {27, -4})))
+  end
+  local photos = SCENE.photos
+  if photos and n >= photos.first and n <= photos.last and (n - photos.first) % photos.every == 0 then
+    game.take_screenshot{surface = SCENE.surface, position = photos.at, zoom = photos.zoom, resolution = photos.size,
+      path = "bte-photos/burst-" .. n .. ".png", show_entity_info = false, hide_clouds = true, force_render = true}
   end
   if n == SCENE.stop then log_event("end") end
   if n == SCENE.stop + 60 then log("DIRECTOR done") end

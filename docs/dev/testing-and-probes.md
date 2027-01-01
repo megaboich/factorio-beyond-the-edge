@@ -33,7 +33,7 @@ Workflows for running Factorio headlessly, taking automated screenshots, replayi
 
 ## Filming the Game
 
-Found while filming the Stargate demo (`media-posts/stargate/video/`), checked frame by frame in the recordings:
+Found while filming the Stargate demo (`media-posts/stargate/video/video1/`), checked frame by frame in the recordings:
 
 - **Deterministic takes:** loading the same save with the same director mod plays out tick for tick the same, including other mods (LTN) and trains through Stargate gates. Headless `--benchmark` runs and windowed `--load-game` runs logged the same event ticks, so a headless run can plan a recording.
 - **Debug FPS counter:** `show-fps` under `[debug]` in `config.ini` (`both`, `always`, `debug`, `never`) draws the counter in recordings. A second `[debug]` section makes Factorio reject the whole file ("Bad file format; ignoring").
@@ -84,6 +84,27 @@ Found while testing Stargate with Winter is Coming (`stargate/tests/run-winter-t
 - **Settings:** a script cannot change another mod's settings, but a test mod that loads after it can change `default_value` in `settings-updates.lua`. A fresh test home then uses the new default.
 - **Commands:** a script cannot run a console command of another mod. The runner unpacks a copy of the mod and adds a remote interface to its `control.lua` that calls the command's handler.
 - **`player.exit_cutscene()`** raises an error if no cutscene runs. Check `player.controller_type` first.
+
+## Controlling a Running Game
+
+Found with probe mods on 2.1.28 (Steam build, macOS) while building the [live director](../../media-posts/tools/live/README.md):
+
+- **UDP into the game:** with `--enable-lua-udp=<port>`, a mod that calls `helpers.recv_udp()` every tick gets packets as `on_udp_packet_received`. It works with `--load-game` and `--benchmark-graphics`, with a round trip of about 35 ms, and 50 packets sent at once all arrived. In a headless `--benchmark` run `helpers.send_udp` works, but nothing is received.
+- **Packet size:** a packet of 4,000 bytes arrived in the game and one of 8,000 did not. The game sent 9,000 bytes, but not 12,000.
+- **`tick_paused` stops `on_tick`:** a mod that receives commands in `on_tick` cannot be told to resume. `game.speed = 0.02` (about 1.2 ticks a second) is close to a pause and still receives.
+- **RCON needs a dedicated server:** `--rcon-bind` opened its port with `--start-server`, but not with `--load-game`, `--host`, or `--benchmark`. On a server, commands also run while `tick_paused` is true, `ticks_to_run` steps an exact number of ticks, and a command of 20,000 bytes arrived.
+- **Spectators ignore remote view:** after `set_controller{type = defines.controllers.spectator}`, `set_controller{type = remote, ...}` did nothing and raised no error. `player.teleport` moved the view. Remote view works from the `god` controller. Read `player.surface` and `controller_type` back instead of trusting the call.
+- **Remote view hides the character's vehicle:** with the character in a locomotive and the player in remote view, `player.vehicle` was nil and `player.driving` false (headless probe). `LuaEntity.get_driver` and `set_driver` of the vehicle work.
+- **A dead player stops a windowed test:** after the character died in single player, the game stayed on the death screen and `on_tick` stopped. The same run without a window went on, but remote view then failed with "the player's controller does not allow remote view".
+- **The camera's surface changes the game:** headless runs of one save with remote view on five planets, compared at four points over 6,000 ticks, differed in logistic robots after 600 to 1,500 ticks, and later in units and trains. Only Nauvis and Vulcanus matched. The cause is not known: the character was on Fulgora, and the spectator and `god` controllers gave differences too. Cameras at two places on Nauvis matched over 6,000 ticks. For a split screen of two planets, keep takes short, and compare their logs before joining them.
+- **`screencapture -v` needs a fixed length:** it wrote its movie only when the time given with `-V` was up. After SIGINT it ended without a file, and a key on its standard input did nothing (macOS, tested on 6 s recordings). Give it a length that covers the take, and wait for it.
+- **`screencapture` with the lid closed:** it recorded with an external display connected. Without one, `screencapture -v` hung, and only a still screenshot (`-x`) returned.
+- **Train window in a video:** `player.opened = locomotive` opens the train's window at the left edge, also while the camera is in remote view. Stops that are not on the train's surface are red (graphics screenshot).
+- **Radar signals between planets:** since 2.1, a radar can share circuit signals with other planets. `LuaRadarControlBehavior.mode` is then `defines.control_behavior.radar.mode.universe`. `LuaEntity.get_signals` on such radars returned the same signals on five planets in the same tick (headless probe).
+- **Breaking something on purpose near roboports:** bots rebuilt a destroyed substation within 50 ticks (headless replay of a player save). `force.create_ghost_on_entity_death = false` prevents this. A ghost placed later with `create_entity` needs the `quality` of the original: a normal substation's ghost had no cable to a big pole 24 tiles away, and an epic one did.
+- **Filming a Spidertron:** a script cannot write its speed. A target that is moved a little every few ticks makes it speed up and brake all the time. One `autopilot_destination` for each straight leg gives an even walk. A `movement-bonus-equipment` with a negative `movement_bonus` slows it down: without exoskeletons and with a bonus of -0.5, it walked about 0.11 tiles a tick (headless replay of a player save). The live director has such an item, `bte-video-brake`.
+- **Text on the map:** `game.take_screenshot` always draws the world, never the map, so pictures of the map need `screencapture`. `rendering.draw_line` with `render_mode = "chart"` works for routes. Text drawn that way at scale 2 was too small to read in a 1080p video, as are the names of the train stops. Add names in the edit.
+- **Which way to use:** the live director for a game with a window, `tests/factorio.sh` with a test mod for repeatable tests, and RCON on a dedicated server if a test has to pause and step without a window.
 
 ## Without `/Applications/factorio.app` (Steam-Only macOS)
 

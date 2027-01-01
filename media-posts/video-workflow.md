@@ -1,12 +1,13 @@
 # Video Workflow
 
-Shared tools and lessons for the mods' YouTube demo videos. Each video's own scripts and notes are in `<mod>/video/`. Large media (recordings, masters, audio, uploads, screenshots) lives in the git-ignored `video-demo-output/<mod>/` (`media-posts/video-demo-output/` from the repository root); every video script reads and writes there.
+Shared tools and lessons for the mods' YouTube demo videos. Each video's own scripts and notes are in `<mod>/video/`. Stargate has two videos, in `video1/` and `video2/` there. Large media (recordings, masters, audio, uploads, screenshots) lives in the git-ignored `video-demo-output/<mod>/` (`media-posts/video-demo-output/` from the repository root); every video script reads and writes there.
 
 | Video | Published | Folder |
 | --- | --- | --- |
 | Warp Drive (5:25) | <https://www.youtube.com/watch?v=i347-PD4jQw> | [`warp-drive/video/`](warp-drive/video/README.md) |
 | Space Lab (2:54) | <https://www.youtube.com/watch?v=uR_VQmMyfWI> | [`spacelab/video/`](spacelab/video/README.md) |
-| Stargate (4:39) | <https://www.youtube.com/watch?v=GeVcboYy4k0> | [`stargate/video/`](stargate/video/README.md) |
+| Stargate, first demo (4:39) | <https://www.youtube.com/watch?v=GeVcboYy4k0> | [`stargate/video/video1/`](stargate/video/video1/README.md) |
+| Stargate 0.2.0 trailer (5:32) | <https://www.youtube.com/watch?v=Tc-ihxS6nJE> | [`stargate/video/video2/`](stargate/video/video2/README.md) |
 
 Each folder keeps the YouTube title and description (`youtube-description.txt`) and the thumbnail (`thumbnail.jpg`). All text is burned into the picture, so there are no subtitle files.
 
@@ -15,6 +16,8 @@ Each folder keeps the YouTube title and description (`youtube-description.txt`) 
 - `ffmpeg-full` (Homebrew, `/opt/homebrew/opt/ffmpeg-full/bin/ffmpeg`) for every cut, encode, and mix.
 - Factorio from Steam. Starting the Steam build with arguments needs `SteamAppId=427520`, and Steam asks once per launch to allow the custom arguments. Steam restarts the game from another directory, so every path passed to Factorio must be absolute.
 - Space Lab only: Xcode command-line tools (`swiftc`) for the two helpers in `tools/` (`movemouse.swift`, `winbounds.swift`), shared with Stargate's `record.sh`, and Screen Recording permission for the terminal or app that runs the scripts.
+- [`tools/live/`](tools/live/README.md): opens a save and takes commands while the game runs (camera, waiting for an event, Lua), then plays the session again for each take.
+- [`tools/music/`](tools/music/README.md): a page to listen to the game's music and mark the part to use in a video.
 
 ## Lessons Learned
 

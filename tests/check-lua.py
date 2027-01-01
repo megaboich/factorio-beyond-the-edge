@@ -125,10 +125,16 @@ def inventory(selected):
     groups = defaultdict(list)
     for name in sorted(set(files) - {''}):
         path = Path(name)
+        if not (ROOT / path).exists():
+            continue  # Moved or deleted, but not staged yet.
         parts = path.parts
         if parts[:2] == ('tests', 'lua') and parts[2] in LIBRARIES:
             continue  # Checker declarations, never executable modules.
-        if parts[0] == 'media-posts' and parts[2:4] in {('video', 'director'), ('mod-portal', 'screenshots')}:
+        if parts[:4] == ('media-posts', 'tools', 'live', 'director'):
+            mod, root = 'stargate', Path(*parts[:4])  # Films every mod, and calls Stargate's test interface.
+        elif parts[:3] == ('media-posts', 'stargate', 'video') and parts[4] == 'director':
+            mod, root = 'stargate', Path(*parts[:5])
+        elif parts[0] == 'media-posts' and parts[2:4] in {('video', 'director'), ('mod-portal', 'screenshots')}:
             mod, root = parts[1], Path(*parts[:4])
         elif parts[0] in MODS:
             mod = parts[0]

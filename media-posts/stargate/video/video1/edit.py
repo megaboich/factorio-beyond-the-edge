@@ -16,7 +16,7 @@ from fractions import Fraction
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-OUT = HERE.parent.parent / "video-demo-output" / "stargate"
+OUT = HERE.parents[2] / "video-demo-output" / "stargate"
 STAGE = OUT / "stage1"
 RATE = Fraction(60000, 1001)
 FIT = 3  # seconds a `fit3` stretch plays for

@@ -20,7 +20,7 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-OUT = HERE.parent.parent / "video-demo-output" / "stargate"
+OUT = HERE.parents[2] / "video-demo-output" / "stargate"
 W, H = 1920, 1080
 
 # Ticks before the send at which each clip starts (clips.lua `start`), and the trip's events in ticks

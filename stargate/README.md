@@ -8,7 +8,14 @@ The mod adds:
 - **Circuit control** to choose destinations, activate gates, and read their status.
 - A **technology tree with three tiers** that unlocks gates, longer connections, two-way travel, and the features above.
 
-[![Watch the Stargate demo on YouTube](../media-posts/stargate/video/thumbnail-small.jpg)](https://www.youtube.com/watch?v=GeVcboYy4k0)
+<table>
+  <tr><th width="50%">Opening burst, circuits, and trains (version 0.2.0)</th>
+  <th width="50%">Building a gate, Spidertron, and LTN (old demo)</th>
+  </tr>
+  <tr><td align="center"><a href="https://www.youtube.com/watch?v=Tc-ihxS6nJE"><img src="../media-posts/stargate/video/video2/thumbnail-small.jpg" alt="Watch the Stargate 0.2.0 video on YouTube"></a></td>
+  <td align="center"><a href="https://www.youtube.com/watch?v=GeVcboYy4k0"><img src="../media-posts/stargate/video/video1/thumbnail-small.jpg" alt="Watch the first Stargate demo on YouTube"></a></td>
+  </tr>
+</table>
 
 ## How it works
 

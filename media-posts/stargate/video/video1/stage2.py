@@ -11,14 +11,16 @@ The ffmpeg here has no libass or drawtext, so text is drawn as images.
 Needs Pillow (`python3 -m venv venv && venv/bin/pip install pillow`, then run with venv/bin/python).
 """
 import os
+import re
 import subprocess
 import sys
+from functools import lru_cache
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 HERE = Path(__file__).resolve().parent
-OUT = HERE.parent.parent / "video-demo-output" / "stargate"
+OUT = HERE.parents[2] / "video-demo-output" / "stargate"
 SRC = OUT / "stage1" / "journey.mov"
 STAGE = OUT / "stage2"
 W, H = 2560, 1440
@@ -29,6 +31,7 @@ ORANGE = (255, 166, 39)
 YELLOW = (255, 214, 64)
 FADE = 0.3  # seconds each overlay takes to fade in and out
 RATE = "60000/1001"
+PLANETS = False  # icons for trailer place names and map labels only
 
 
 def font(weight, size):
@@ -48,6 +51,33 @@ def spaced(draw, xy, text, f, fill, spacing):
         x += draw.textlength(c, font=f) + spacing
 
 
+@lru_cache
+def planet(name, size):
+    """The game's picture of a planet."""
+    path = next(FONTS.parents[1].glob(f"*/graphics/icons/starmap-planet-{name.lower()}.png"))
+    return Image.open(path).convert("RGBA").resize((size, size), Image.LANCZOS)
+
+
+def write(img, xy, text, f, fill, spacing=0, middle=False):
+    """Draws a line with its planets' icons and returns its width. Without `img`, it only measures it.
+
+    `xy` is the top left corner of the line, or the middle of its left end."""
+    d = ImageDraw.Draw(img or Image.new("RGBA", (1, 1)))
+    (x, y), size, (up, down) = xy, round(f.size * 1.1), f.getmetrics()
+    base = y + ((up - down) / 2 if middle else up)
+    for part in re.split(r"(?i)\b(?=nauvis|vulcanus|fulgora|gleba|aquilo)", text) if PLANETS else [text]:
+        name = PLANETS and re.match(r"(?i)nauvis|vulcanus|fulgora|gleba|aquilo", part)
+        if name:
+            if img:
+                img.alpha_composite(planet(name[0], size), (round(x), round(base - f.size * 0.34 - size / 2)))
+            x += size + f.size * 0.2 + spacing / 2
+        for piece in part if spacing else [part]:
+            if img:
+                d.text((x, base), piece, font=f, fill=fill, anchor="ls")
+            x += d.textlength(piece, font=f) + spacing
+    return x - xy[0] - spacing
+
+
 def shadowed(img, radius=10, alpha=170):
     """Adds a soft dark glow under everything drawn, so text reads on any ground."""
     a = img.getchannel("A").filter(ImageFilter.GaussianBlur(radius * S))
@@ -62,11 +92,12 @@ def caption(text):
     lines = [l.strip() for l in line.split("//")]
     f, fk = font("SemiBold", 36), font("Bold", 22)
     probe = ImageDraw.Draw(Image.new("RGBA", (1, 1)))
-    tw = max(probe.textlength(l, font=f) for l in lines)
+    fonts = [font("SemiBold", 25) if l.startswith("*") else f for l in lines]  # a footnote is small
+    tw = max(probe.textlength(l, font=g) for l, g in zip(lines, fonts))
     kw = text_size(probe, kicker, fk, 4 * S)[0] if kicker else 0
     pad_x, pad_y, bar = 26 * S, 14 * S, 6 * S
     kh = 30 * S if kicker else 0
-    w, h = int(max(tw, kw) + 2 * pad_x + bar), int(f.size * 1.25 * len(lines) + kh + 2 * pad_y)
+    w, h = int(max(tw, kw) + 2 * pad_x + bar), int(sum(g.size for g in fonts) * 1.25 + kh + 2 * pad_y)
     m = int(24 * S)
     img = Image.new("RGBA", (w + 2 * m, h + 2 * m), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
@@ -75,21 +106,23 @@ def caption(text):
     x = m + bar + pad_x
     if kicker:
         spaced(d, (x, m + pad_y - 2 * S), kicker.upper(), fk, ORANGE + (255,), 4 * S)
-    for n, l in enumerate(lines):
-        d.text((x, m + pad_y + kh - 4 * S + n * f.size * 1.25), l, font=f, fill=(255, 255, 255, 255))
+    y = m + pad_y + kh - 4 * S
+    for l, g in zip(lines, fonts):
+        d.text((x, y), l, font=g, fill=(255, 255, 255, 255) if g is f else (205, 205, 205, 255))
+        y += g.size * 1.25
     return shadowed(img, 12, 120)
 
 
 def tag(text):
     f = font("Bold", 40)
-    probe = ImageDraw.Draw(Image.new("RGBA", (1, 1)))
-    tw = text_size(probe, text.upper(), f, 8 * S)[0]
+    tw = write(None, (0, 0), text.upper(), f, None, 8 * S)
     m = int(30 * S)
     img = Image.new("RGBA", (int(tw + 2 * m), int(f.size * 1.6 + 2 * m)), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
-    spaced(d, (m, m), text.upper(), f, (255, 255, 255, 255), 8 * S)
+    write(img, (m, m), text.upper(), f, (255, 255, 255, 255), 8 * S)
     y = m + f.size * 1.32
-    d.rectangle((m, y, m + 56 * S, y + 4 * S), fill=ORANGE + (255,))
+    x = m + tw - text_size(d, text.upper(), f, 8 * S)[0]  # below the letters, not below a planet's icon
+    d.rectangle((x, y, x + 56 * S, y + 4 * S), fill=ORANGE + (255,))
     return shadowed(img, 14, 200)
 
 

@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Factorio music</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #18181a; color: #eee; font: 16px system-ui; }
+  header { position: sticky; top: 0; z-index: 1; padding: 14px 16px; background: #222225; border-bottom: 2px solid #c8641a; }
+  header > *, main { max-width: 900px; margin-left: auto; margin-right: auto; }
+  main { padding: 8px 16px 60px; }
+  h2 { margin: 20px 0 6px; color: #ff9f1c; font-size: 14px; text-transform: uppercase; }
+  canvas { display: block; width: 100%; height: 80px; margin: 10px auto; cursor: pointer; touch-action: none; }
+  button { padding: 10px 14px; border: 0; border-radius: 6px; background: #3a3a40; color: #eee; font: inherit; cursor: pointer; }
+  small { color: #aaa; }
+  .title { display: flex; justify-content: space-between; font-size: 21px; font-weight: 600; }
+  .buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+  .main { background: #c8641a; }
+  .track { display: flex; justify-content: space-between; width: 100%; margin: 3px 0; background: #2b2b2f; text-align: left; }
+  .track.on { background: #c8641a; }
+  .part { display: flex; gap: 6px; margin: 4px 0; }
+  .part .track { margin: 0; color: #ffb454; user-select: text; }
+</style>
+<header>
+  <div class="title"><span id="name">Click a track</span><span id="time"></span></div>
+  <canvas id="graph"></canvas>
+  <div class="buttons">
+    <button id="play" class="main">Play</button>
+    <button id="back">-10 s</button>
+    <button id="forward">+10 s</button>
+    <button id="next">Next track</button>
+    <button id="start">Start here</button>
+    <button id="end">End here</button>
+    <button id="save" class="main">Save this part</button>
+  </div>
+</header>
+<main>
+  <h2>Saved parts</h2>
+  <div id="parts"></div>
+  <div id="tracks"></div>
+</main>
+<audio id="audio" preload="auto"></audio>
+<script>
+  const TRACKS = /* TRACKS */ [];
+  const $ = id => document.getElementById(id);
+  const audio = $("audio"), graph = $("graph");
+  let track = null, start = 0, end = 0;
+  let wanted = null; // Where to start once the track has loaded.
+  let parts = [];
+  try { parts = JSON.parse(localStorage.parts || "[]"); } catch {}
+
+  const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+  const position = () => wanted ?? audio.currentTime;
+
+  function make(tag, text, className, onclick) {
+    const element = document.createElement(tag);
+    element.textContent = text;
+    element.className = className;
+    element.onclick = onclick;
+    return element;
+  }
+
+  function draw() {
+    const width = graph.width = graph.clientWidth * devicePixelRatio;
+    const height = graph.height = graph.clientHeight * devicePixelRatio;
+    if (!track) return;
+    const c = graph.getContext("2d"), played = position() / track.seconds, step = width / track.bars.length;
+    c.fillStyle = "#4a3420";
+    c.fillRect(start / track.seconds * width, 0, (end - start) / track.seconds * width, height);
+    track.bars.forEach((percent, i) => {
+      const bar = percent / 100 * height;
+      c.fillStyle = i / track.bars.length < played ? "#ff9f1c" : "#77777f";
+      c.fillRect(i * step, (height - bar) / 2, Math.max(1, step * 0.7), bar);
+    });
+    c.fillStyle = "#fff";
+    c.fillRect(played * width - 1, 0, 2 * devicePixelRatio, height);
+    $("time").textContent = `${clock(position())} / ${clock(track.seconds)}`;
+    $("start").textContent = `Start here (${clock(start)})`;
+    $("end").textContent = `End here (${clock(end)})`;
+  }
+
+  function seek(seconds) {
+    if (!track) return;
+    seconds = Math.max(0, Math.min(track.seconds - 1, seconds));
+    if (audio.readyState) audio.currentTime = seconds; else wanted = seconds;
+    draw();
+  }
+
+  function choose(chosen, from = 0, to = chosen.seconds) {
+    track = chosen;
+    start = wanted = from;
+    end = to;
+    audio.src = `tracks/${track.name}.ogg`;
+    audio.play().catch(() => {});
+    $("name").textContent = track.name;
+    for (const b of document.querySelectorAll("#tracks .track")) b.classList.toggle("on", b.dataset.name === track.name);
+    draw();
+  }
+
+  function showParts() {
+    try { localStorage.parts = JSON.stringify(parts); } catch {}
+    $("parts").replaceChildren(...parts.map((part, i) => {
+      const row = make("div", "", "part");
+      row.append(
+        make("button", `${part.n} ${clock(part.s)} to ${clock(part.e)}`, "track", () => {
+          const found = TRACKS.find(t => t.name === part.n);
+          if (found) choose(found, part.s, part.e);
+        }),
+        make("button", "Remove", "", () => { parts.splice(i, 1); showParts(); }));
+      return row;
+    }));
+    if (!parts.length) $("parts").append(make("small", "None yet", ""));
+  }
+
+  audio.onloadedmetadata = () => { if (wanted) audio.currentTime = wanted; wanted = null; draw(); };
+  audio.ontimeupdate = draw;
+  audio.onplay = () => $("play").textContent = "Pause";
+  audio.onpause = () => $("play").textContent = "Play";
+  $("play").onclick = () => !track ? choose(TRACKS[0]) : audio.paused ? audio.play() : audio.pause();
+  $("back").onclick = () => seek(position() - 10);
+  $("forward").onclick = () => seek(position() + 10);
+  $("next").onclick = () => choose(TRACKS[(TRACKS.indexOf(track) + 1) % TRACKS.length]);
+  $("start").onclick = () => { if (!track) return; start = Math.floor(position()); if (end <= start) end = track.seconds; draw(); };
+  $("end").onclick = () => { if (!track) return; end = Math.ceil(position()); if (start >= end) start = 0; draw(); };
+  $("save").onclick = () => { if (!track) return; parts.push({ n: track.name, s: start, e: end }); showParts(); };
+
+  let dragging = false;
+  const seekTo = event => track && seek((event.clientX - graph.getBoundingClientRect().left) / graph.clientWidth * track.seconds);
+  graph.onpointerdown = event => { dragging = true; graph.setPointerCapture(event.pointerId); seekTo(event); };
+  graph.onpointermove = event => dragging && seekTo(event);
+  graph.onpointerup = graph.onpointercancel = () => dragging = false;
+
+  let group = "";
+  for (const t of TRACKS) {
+    if (t.group !== group) $("tracks").append(make("h2", group = t.group, ""));
+    const button = make("button", "", "track", () => choose(t));
+    button.dataset.name = t.name;
+    button.append(make("span", t.name, ""), make("span", clock(t.seconds), ""));
+    $("tracks").append(button);
+  }
+  showParts();
+  draw();
+  onresize = draw;
+</script>
+</html>

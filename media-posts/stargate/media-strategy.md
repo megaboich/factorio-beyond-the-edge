@@ -1,6 +1,6 @@
 # Stargate media strategy
 
-How the Stargate video, Reddit post, and other materials are made, and why. Each decision comes from the response to the first Beyond the Edge post or from what was tried while filming the opening. The workflow and tools are in the [Stargate video README](video/README.md).
+How the Stargate video, Reddit post, and other materials are made, and why. Each decision comes from the response to the first Beyond the Edge post or from what was tried while filming the opening. The workflow and tools are in the [Stargate video README](video/video1/README.md).
 
 ## Where it comes from
 
@@ -39,7 +39,7 @@ The video has game sound and burned-in captions, and no narration. Reddit plays 
 Caption rules, so that every caption can be read comfortably:
 
 - One line of about 40 characters, occasionally two.
-- At most about 12 characters a second: a 40-character line stays at least 3.5 s, and none stays under 2 s.
+- About 12 characters a second: a 40-character line stays about 3.5 s, and none stays under 2 s. Up to 15 characters a second where the picture leaves no more time.
 - Short phrases rather than sentences.
 - Captions only where something needs naming. Many fragments need none.
 - One caption at a time, never across a cut.
@@ -89,7 +89,7 @@ No GUI, mod buttons, chat messages, FPS counter, or item icons over the wagons. 
 
 ## The video
 
-Status: published on YouTube (<https://www.youtube.com/watch?v=GeVcboYy4k0>), 4:39 at 1440p with captions, overlays, and closing titles burned in. Reddit gets a link to the YouTube video, with a first comment from the author, rather than a separate upload. The script, cut list, time map, and render steps are in [`video/README.md`](video/README.md); the final captions are in [`video/captions.md`](video/captions.md).
+Status: published on YouTube (<https://www.youtube.com/watch?v=GeVcboYy4k0>), 4:39 at 1440p with captions, overlays, and closing titles burned in. Reddit gets a link to the YouTube video, with a first comment from the author, rather than a separate upload. The script, cut list, time map, and render steps are in [`video/video1/README.md`](video/video1/README.md); the final captions are in [`video/video1/captions.md`](video/video1/captions.md).
 
 | Part | Content | Status |
 | --- | --- | --- |

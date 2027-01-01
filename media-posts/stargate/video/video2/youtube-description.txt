@@ -1,0 +1,44 @@
+Title:
+Factorio Stargate: Kawoosh, Biters, Circuits, and Trains, of Course
+
+Description:
+A Factorio mod, with or without Space Age, that adds player-built gates linking planets.
+Characters, vehicles, and whole trains on normal schedules travel between paired gates.
+Version 0.2.0 adds research for gate upgrades, circuits that select the destination, and a deadly opening burst.
+
+In this video:
+• One gate on each planet: circuits select the destination, and trains wait for their turn.
+• Several gates on each planet: trains cross in both directions at once.
+• A power failure while trains are in transit.
+
+Mod Portal: https://mods.factorio.com/mod/bte-stargate
+Stargate manual: https://github.com/megaboich/factorio-beyond-the-edge/tree/main/stargate
+Source code (GitHub repository): https://github.com/megaboich/factorio-beyond-the-edge
+Issues and feedback: https://github.com/megaboich/factorio-beyond-the-edge/issues
+
+Chapters:
+0:00 The opening burst
+0:26 One gate per planet
+1:41 Following the blue train
+2:42 Science packs come home
+3:08 More Stargate research
+3:20 Two tracks, two directions
+4:01 What could possibly go wrong?
+4:58 Credits
+
+Credits:
+Created by Olek9000: https://github.com/megaboich
+Contributions by 351n: https://github.com/351n
+Factorio and its music by Wube Software: https://factorio.com
+Space Exploration by Earendel: https://mods.factorio.com/mod/space-exploration
+RiftRail: https://mods.factorio.com/mod/RiftRail
+OpenCode: https://opencode.ai
+
+Part of Beyond the Edge, a set of independent post-game mods for Factorio: Space Age.
+
+Other Beyond the Edge demos:
+The first Stargate demo: https://www.youtube.com/watch?v=GeVcboYy4k0
+Warp Drive: https://www.youtube.com/watch?v=i347-PD4jQw
+Space Lab: https://www.youtube.com/watch?v=uR_VQmMyfWI
+
+#Factorio #FactorioSpaceAge #FactorioMods
