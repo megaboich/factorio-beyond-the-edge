@@ -53,6 +53,7 @@ https://github.com/megaboich/factorio-beyond-the-edge/tree/main/warp-drive
 ### Compatibility
 
 - Requires Factorio 2.1 with Space Age.
+- Needs no mod other than Space Age.
 - Other Beyond the Edge mods: [Space Lab](https://mods.factorio.com/mod/bte-spacelab) and [Stargate](https://mods.factorio.com/mod/bte-stargate).
 - Can be added to an existing save. It does not change existing recipes, technologies, or buildings.
 

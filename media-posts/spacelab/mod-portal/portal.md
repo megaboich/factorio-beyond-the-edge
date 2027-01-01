@@ -47,6 +47,7 @@ https://github.com/megaboich/factorio-beyond-the-edge/tree/main/spacelab
 ### Compatibility
 
 - Requires Factorio 2.1 with Space Age.
+- Needs no mod other than Space Age.
 - Other **Beyond the Edge** mods: [Warp Drive](https://mods.factorio.com/mod/bte-warp-drive) and [Stargate](https://mods.factorio.com/mod/bte-stargate).
 - Can be added to an existing save. The only change to the base game is that the four science packs above can be crafted in more places.
 

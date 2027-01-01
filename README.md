@@ -6,7 +6,7 @@ Each mod is packaged, versioned, and playable independently.
 
 ## Beyond the Edge: Space Lab
 
-✅ Latest version: [0.1.1](https://mods.factorio.com/mod/bte-spacelab) (2026-12-10).
+✅ Latest version: [0.1.2](https://mods.factorio.com/mod/bte-spacelab) (2027-01-01).
 
 Lets space platforms produce all 12 science packs without supplies from planets.
 
@@ -32,7 +32,7 @@ Recipes and technologies: [Space Lab manual](spacelab/README.md).
 
 ## Beyond the Edge: Warp Drive
 
-✅ Latest version: [0.2.0](https://mods.factorio.com/mod/bte-warp-drive) (2026-12-10).
+✅ Latest version: [0.2.1](https://mods.factorio.com/mod/bte-warp-drive) (2027-01-01).
 
 Adds the **Warp Drive**, a space platform building for faster travel and research.
 
@@ -61,7 +61,7 @@ Operation, formulas, and circuit control: [Warp Drive manual](warp-drive/README.
 
 ## Beyond the Edge: Stargate
 
-✅ Latest version: [0.1.2](https://mods.factorio.com/mod/bte-stargate) (2026-12-12). Works with or without Space Age.
+✅ Latest version: [0.2.0](https://mods.factorio.com/mod/bte-stargate) (2027-01-01). Works with or without Space Age.
 
 Adds Stargates that open wormholes between planets, for one-way travel or two-way travel after research.
 
