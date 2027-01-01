@@ -238,7 +238,7 @@ The pass marker is `STARGATE_COST_TEST_PASS`.
 
 The LTN and Cybersyn 2 tests cut two trains on their way to a provider. The long one has its delivery in the front half. The short one loses it in transit. All halves must be free of delivery records before the test removes them. LTN loses all spare parking for 100 ticks during braking and must still fail the delivery. Both Cybersyn 2 halves must have the original depot schedule and group. A new train then makes the delivery.
 
-`BTE_CUT_REPLAY=1 ./stargate/tests/run-runtime-tests.sh` opens the game for the single-track case. It saves while the wreck is pending and again while the front half brakes. Each save runs headlessly in a private test home through the stop and the return to automatic mode. The markers are `STARGATE_CUT_REPLAY_PASS: pending` and `STARGATE_CUT_REPLAY_PASS: braking`.
+`BTE_CUT_REPLAY=1 ./stargate/tests/run-runtime-tests.sh` opens the game for the single-track case. It saves while the wreck is pending and again while the front half brakes. Each save runs headlessly in a private test home through the stop and the return to automatic mode. The markers are `STARGATE_CUT_REPLAY_PASS: pending` and `STARGATE_CUT_REPLAY_PASS: braking`. `tests/run-all-tests.sh` includes this run.
 
 ## Logistic train layouts
 
@@ -355,7 +355,7 @@ The test also opens the window of a gate with a wired combinator (A = 7, B = 5).
 3. Ride normally until the camera changes surface. Destroy the receiving gate. The player must regain control of the same character on foot, outside limbo.
 4. Walk through the first gate again. Skip the arrival shot. The character must remain in limbo until tick 204. After deactivation, try to select a gate in the second pair. A busy gate can be selected and becomes the destination. The picker explains the competing connection. The notice clears when the second pair closes.
 
-Run `BTE_RIDER_TEST=replay ./stargate/tests/run-runtime-tests.sh` to include save and reload checks. The graphics run takes three temporary autosaves during the first crossing. Each runs headlessly from a private cache. The runner checks for a separate `STARGATE_RIDER_REPLAY_PASS` marker for each snapshot.
+The run also checks saving and reloading. It takes three temporary autosaves during the first crossing, in a world that the test builds itself. Each runs headlessly from a private cache. The runner checks for a separate `STARGATE_RIDER_REPLAY_PASS` marker for each snapshot.
 
 | Ticks after the locomotive enters | Snapshot |
 | ---: | --- |
@@ -363,7 +363,7 @@ Run `BTE_RIDER_TEST=replay ./stargate/tests/run-runtime-tests.sh` to include sav
 | 115 | All four carriages are parked. |
 | 214 | The locomotive has emerged. The three wagons are still parked. |
 
-Each replay must restore the original character and seat, four coupled carriages on the destination surface, zero active transfers, and the original free capacity. The default headless suite and `BTE_RIDER_TEST=1` create no autosaves.
+Each replay must restore the original character and seat, four coupled carriages on the destination surface, zero active transfers, and the original free capacity. The headless suite creates no autosaves.
 
 For a live check, keep a second player connected so the server keeps ticking. Disconnect the rider during the departure shot. Rejoin once during the wait and once after arrival on separate trips. An early return should show the receiving gate. A late return should give control of the original character in the arriving carriage.
 

@@ -49,7 +49,7 @@ replay_saves() {
   done
 }
 
-# The graphics benchmark supplies a player. Only the explicit replay modes write autosaves.
+# The graphics benchmark supplies a player and can write autosaves, which a headless one cannot.
 if [[ "${BTE_CUT_REPLAY:-0}" == "1" ]]; then
   prefix="${TEST_ROOT##*/}-"
   cp -R "$ROOT_DIR/tests/mods/bte-stargate-cut-test" "$TEST_ROOT/"
@@ -61,24 +61,18 @@ if [[ "${BTE_CUT_REPLAY:-0}" == "1" ]]; then
   exit 0
 fi
 HELPER="$ROOT_DIR/tests/mods/bte-stargate-runtime-test"
-if [[ "${BTE_RIDER_TEST:-0}" == "1" || "${BTE_RIDER_TEST:-0}" == "replay" ]]; then
-  if [[ "$BTE_RIDER_TEST" == "replay" ]]; then
-    prefix="${TEST_ROOT##*/}-"
-    cp -R "$HELPER" "$TEST_ROOT/"
-    HELPER="$TEST_ROOT/bte-stargate-runtime-test"
-    printf '\nLimbo.save_prefix = "%s"\n' "$prefix" >> "$HELPER/control.lua"
-  fi
+if [[ "${BTE_RIDER_TEST:-0}" == "1" ]]; then
+  prefix="${TEST_ROOT##*/}-"
+  cp -R "$HELPER" "$TEST_ROOT/"
+  HELPER="$TEST_ROOT/bte-stargate-runtime-test"
+  printf '\nLimbo.save_prefix = "%s"\n' "$prefix" >> "$HELPER/control.lua"
   "$RUN" graphics 2800 "$PACKAGE" "$HELPER" | tee "$TEST_ROOT/rider.log"
   grep -q 'STARGATE_RIDER_PASS' "$TEST_ROOT/rider.log"
+  replay_saves "$HELPER" "$prefix" 460 STARGATE_RIDER_REPLAY_PASS 6 115 214
   # Also with a player: a gate's window stays open when another mod replaces its building.
-  if [[ "$BTE_RIDER_TEST" == "1" ]]; then
-    "$RUN" graphics 6000 "$PACKAGE" "$ROOT_DIR/tests/mods/bte-stargate-swap-test" | tee "$TEST_ROOT/swap.log"
-    grep -q 'STARGATE_SWAP_WINDOW_PASS' "$TEST_ROOT/swap.log"
-    grep -q 'STARGATE_SWAP_TEST_PASS' "$TEST_ROOT/swap.log"
-  fi
-  if [[ "$BTE_RIDER_TEST" == "replay" ]]; then
-    replay_saves "$HELPER" "$prefix" 460 STARGATE_RIDER_REPLAY_PASS 6 115 214
-  fi
+  "$RUN" graphics 6000 "$PACKAGE" "$ROOT_DIR/tests/mods/bte-stargate-swap-test" | tee "$TEST_ROOT/swap.log"
+  grep -q 'STARGATE_SWAP_WINDOW_PASS' "$TEST_ROOT/swap.log"
+  grep -q 'STARGATE_SWAP_TEST_PASS' "$TEST_ROOT/swap.log"
   exit 0
 fi
 
