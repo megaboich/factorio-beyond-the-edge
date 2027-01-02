@@ -111,7 +111,8 @@ Unlike a total-conversion overhaul, **Beyond the Edge** builds on vanilla *Space
 - **Community discussions:**
   - [Factorio Forums release thread](https://forums.factorio.com/viewtopic.php?t=136909)
   - [Warp Drive Reddit discussion on r/factorio](https://www.reddit.com/r/factorio/comments/1xs3eze/the_shattered_planet_was_4000000_km_of_waiting/)
-  - [Stargate Reddit discussion on r/factorio](https://www.reddit.com/r/factorio/comments/1yibelv/factorio_stargate_yes_even_trains_and_spidertrons/)
+  - [Stargate 0.2.0 Reddit discussion on r/factorio](https://www.reddit.com/r/factorio/comments/1yzmyb9/factorio_stargate_kawoosh_biters_circuits_and/)
+  - [First Stargate Reddit discussion on r/factorio](https://www.reddit.com/r/factorio/comments/1yibelv/factorio_stargate_yes_even_trains_and_spidertrons/)
 - **Demo videos:**
   - [Space Lab on YouTube](https://www.youtube.com/watch?v=uR_VQmMyfWI)
   - [Warp Drive on YouTube](https://www.youtube.com/watch?v=i347-PD4jQw)
